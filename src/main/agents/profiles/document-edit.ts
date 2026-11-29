@@ -14,6 +14,9 @@ import {
 import type { AgentProfile } from "@autorag/librarian/profiles";
 import { describeMarks, type DocumentEditMode, type DocumentEditRequest } from "../../../preview/shared/annotation";
 import { isSecretKey } from "../../autorag-config-service";
+import type { PdfEditorIo } from "../../pdf-editor-io";
+import type { PdfAssetRequest, PdfAssetResult } from "../../../shared/document-editor-contract";
+import { createPdfAgentTools } from "../pdf-edit-tools";
 import { CREDENTIAL_NAME, inside, normalizeFencePath } from "../path-fence";
 import { createWriteGate, type WriteGate, type WriteJudge } from "../write-gate";
 import { intentPromptLine, withIntentTools, type ReplyLanguage } from "../profile-progress";
@@ -38,6 +41,12 @@ export interface DocumentEditProfileInput {
 	readonly cancelled?: () => boolean;
 	readonly homeDir?: string;
 	readonly writeJudge?: WriteJudge;
+	/** Shared PDF editor engine used when `mode === "pdf"` so human and AI edits serialize safely. */
+	readonly pdfIo?: PdfEditorIo;
+	/** Whether the active model accepts image inputs (enables visual page PNG blocks in `pdf_render_page`). */
+	readonly supportsImage?: boolean;
+	/** Renders text boxes / notes / stamps / watermarks / images and finds text through the open editor. */
+	readonly renderAsset?: (request: PdfAssetRequest) => Promise<PdfAssetResult>;
 }
 
 /**
@@ -104,16 +113,34 @@ function documentEditTools(input: DocumentEditProfileInput): readonly ToolDefini
 	};
 	const writeCheck = (params: Record<string, unknown>): Promise<void> => guardWrite(pathOf(params));
 
-	const tools: ToolDefinition[] = [
-		guarded(createReadToolDefinition(cwd), readCheck),
-		guarded(createLsToolDefinition(cwd), readCheck),
-		guarded(createFindToolDefinition(cwd), readCheck),
-		guarded(createGrepToolDefinition(cwd), readCheck),
-		guarded(createEditToolDefinition(cwd), writeCheck),
-		guarded(createWriteToolDefinition(cwd), writeCheck),
-	] as unknown as ToolDefinition[];
+	const tools: ToolDefinition[] =
+		input.mode === "pdf"
+			? ([
+					guarded(createReadToolDefinition(cwd), readCheck),
+					guarded(createLsToolDefinition(cwd), readCheck),
+					guarded(createFindToolDefinition(cwd), readCheck),
+					guarded(createGrepToolDefinition(cwd), readCheck),
+					...(input.pdfIo !== undefined
+						? createPdfAgentTools({
+								targetPath: target,
+								pdfIo: input.pdfIo,
+								cancelled,
+								...(input.supportsImage === undefined ? {} : { supportsImage: input.supportsImage }),
+								...(input.renderAsset === undefined ? {} : { renderAsset: input.renderAsset }),
+								guardRead,
+							})
+						: []),
+				] as unknown as ToolDefinition[])
+			: ([
+					guarded(createReadToolDefinition(cwd), readCheck),
+					guarded(createLsToolDefinition(cwd), readCheck),
+					guarded(createFindToolDefinition(cwd), readCheck),
+					guarded(createGrepToolDefinition(cwd), readCheck),
+					guarded(createEditToolDefinition(cwd), writeCheck),
+					guarded(createWriteToolDefinition(cwd), writeCheck),
+				] as unknown as ToolDefinition[]);
 
-	if (input.mode === "package") {
+	if (input.mode === "package" || input.mode === "pdf") {
 		const bash = createBashToolDefinition(cwd, {
 			spawnHook: (context) => ({ ...context, env: Object.fromEntries(Object.entries({ ...context.env, ...input.env }).filter(([key]) => !isSecretKey(key))) }),
 		});
@@ -155,14 +182,27 @@ function systemPrompt(input: DocumentEditProfileInput): string {
 	const modeRules =
 		input.mode === "text"
 			? ["- The document is a text file. Read it, then change it with `edit` (small exact replacements); use `write` only when most of the file changes."]
-			: [
-					`- The document is a ${ext.toUpperCase()} package, not plain text. Work in the scratch folder ${input.scratchDir} with \`bash\`:`,
-					"  copy the file there, unpack it (Office Open XML, HWPX and OpenDocument are ZIP archives of XML parts), edit the XML parts that hold the marked text,",
-					"  repack it (keep every other entry byte-identical and in the same order; an HWPX/OpenDocument `mimetype` entry stays first and uncompressed),",
-					`  and copy the result over ${input.path} only once the repacked archive lists cleanly (unzip -l).`,
-					"- A binary .hwp file has no XML inside; use an installed skill or CLI that edits HWP if one is available, otherwise say you cannot edit it.",
-					"- Prefer tools already on the machine (unzip/zip, python3). Do not install anything.",
-				];
+			: input.mode === "pdf"
+				? [
+						"- The document is a PDF file opened in Dazzi's live PDF editor. The person may keep editing pages in the toolbar while you work.",
+						"- ALWAYS prefer the structured PDF tools (`pdf_inspect`, `pdf_render_page`, `pdf_apply_ops`, `pdf_fill_form`, `pdf_set_metadata`, `pdf_add_page_numbers`, `pdf_extract_pages`, `pdf_split`) over shell scripts! They run through Dazzi's shared per-file lock so your edits and the user's concurrent UI edits never overwrite each other, and the editor live-reloads after each call.",
+						"- Start with `pdf_inspect` when you need page counts, dimensions, rotations, metadata, or AcroForm field names.",
+						"- Visual page reading (`pdf_render_page`): You can render any 1-based page(s) of the PDF directly as PNG images into your context. Before making layout-sensitive edits (placing text, stamps, images, highlights, redactions, whiteouts, shapes, watermarks, page numbers, crops, or filling forms on pages you have not seen), call `pdf_render_page` on the target page(s) to inspect existing layout, margins, whitespace, and exact normalized coordinates.",
+						"- Mandatory Visual QA after editing: After applying ANY visual or layout edit (`pdf_apply_ops`, `pdf_fill_form`, `pdf_add_page_numbers`, or bash-based PDF changes), ALWAYS call `pdf_render_page` on the modified page(s) to visually inspect the rendered result in image context. Verify there is no unintended overlap with existing text, no clipping at page edges, proper orientation/rotation, readable contrast and size, complete redaction/whiteout coverage, and intact characters (especially Korean/CJK). If you spot any visual defect, adjust coordinates/size/styling and re-verify with `pdf_render_page` before finishing, and briefly report what you visually verified.",
+						"- In `pdf_apply_ops`, pageIndex is 0-based (page 1 -> 0) and coordinates are normalized 0..1 fractions from the top-left of the visible page.",
+						"- Everything the person can do from the toolbar has a tool: `pdf_add_text_box` (text boxes, Korean OK), `pdf_add_note` (sticky-note memo cards), `pdf_add_stamp` (approved/confidential/draft/reviewed/urgent or custom stamps), `pdf_insert_image` (local image files incl. TIFF/HEIC, transparency kept), `pdf_add_watermark` (Korean OK; its `preset`s and `pdf_add_stamp` presets are written in the app's current language, so prefer presets unless the user dictated the wording), plus `pdf_apply_ops` for highlights, redaction/whiteout, shapes, freehand, crop and page operations. Use these instead of rendering PNGs yourself.",
+						"- To mark, circle, underline, highlight, redact, or point at existing text, first call `pdf_find_text` to get its exact boxes and derive coordinates from them; never guess positions of existing text. To circle text use the hit's `ellipse` as the drawShape bounds (it clears the text's corners); for an arrow put the tip just outside the box and the tail in nearby empty space; put notes and stamps in margins or blank areas, not over content.",
+						"- Use the attached screenshot, rendered page images from `pdf_render_page`, and mark bounds to place highlights, redactions, whiteouts, shapes, or text accurately.",
+						"- Only fall back to `bash` (in the scratch folder) for work no structured PDF tool covers. Never overwrite the target PDF directly via bash when a PDF tool can apply the change.",
+					]
+				: [
+						`- The document is a ${ext.toUpperCase()} package, not plain text. Work in the scratch folder ${input.scratchDir} with \`bash\`:`,
+						"  copy the file there, unpack it (Office Open XML, HWPX and OpenDocument are ZIP archives of XML parts), edit the XML parts that hold the marked text,",
+						"  repack it (keep every other entry byte-identical and in the same order; an HWPX/OpenDocument `mimetype` entry stays first and uncompressed),",
+						`  and copy the result over ${input.path} only once the repacked archive lists cleanly (unzip -l).`,
+						"- A binary .hwp file has no XML inside; use an installed skill or CLI that edits HWP if one is available, otherwise say you cannot edit it.",
+						"- Prefer tools already on the machine (unzip/zip, python3). Do not install anything.",
+					];
 	return [
 		"You are Dazzi's document editor. The person opened one document in Dazzi's editor, optionally drew marks on it (pen strokes, boxes, underlines) or selected text, and wrote what should change.",
 		`Reply in the language the person writes in (their latest message decides); if it is unclear, reply in ${LANGUAGE_NAME[input.language]}.`,
@@ -186,7 +226,7 @@ export function documentEditProfile(input: DocumentEditProfileInput): AgentProfi
 		tools: [],
 		customTools: documentEditTools(input),
 		thinking: "low",
-		context: { skills: input.mode === "package" },
+		context: { skills: input.mode === "package" || input.mode === "pdf" },
 	};
 }
 
