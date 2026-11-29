@@ -11,6 +11,8 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { LocaleKey } from "../../../../shared/i18n/core";
+import { canonicalDatasourceTemplate, isImpliedConnectionAlias } from "../../../../shared/datasource-template";
+import { t as translate } from "../../../../shared/i18n/core";
 import { isJsonObject } from "../../../../shared/settings-contract";
 import { SelectField } from "./SelectField";
 
@@ -38,7 +40,10 @@ export interface FieldGroup {
 
 export interface TemplateMeta {
 	readonly id: string;
+	/** The name shown when `labelKey` is absent: a product or program name that is not translated. */
 	readonly label: string;
+	/** A translated name, for a source a person knows by what it is rather than by a program name. */
+	readonly labelKey?: LocaleKey;
 	readonly binary: string | null;
 	readonly summary: LocaleKey;
 	/** Which channel allowlists this template's factory forwards. */
@@ -382,19 +387,20 @@ export const TEMPLATES: readonly TemplateMeta[] = [
 		],
 	},
 	{
-		id: "hister",
-		label: "Hister",
-		binary: "hister",
-		summary: "settingsSources.templates.hister.summary",
+		id: "nogon",
+		label: "Browser history",
+		labelKey: "settingsSources.templates.nogon.name",
+		binary: "nogon",
+		summary: "settingsSources.templates.nogon.summary",
 		channels: "none",
 		polling: false,
 		groups: [
 			{
-				title: "settingsSources.groups.hister",
+				title: "settingsSources.groups.nogon",
 				fields: [
 					{ key: "baseUrl", label: "settingsSources.fields.baseUrl", kind: "text", placeholder: "http://127.0.0.1:4433" },
-					{ key: "tokenEnv", label: "settingsSources.fields.tokenEnv", kind: "text", placeholder: "HISTER_TOKEN", hint: "settingsSources.fields.hint.tokenEnv" },
-					{ key: "semantic", label: "settingsSources.fields.semantic", kind: "boolean", defaultValue: false, hint: "settingsSources.fields.hint.histerSemantic" },
+					{ key: "tokenEnv", label: "settingsSources.fields.tokenEnv", kind: "text", placeholder: "NOGON_TOKEN", hint: "settingsSources.fields.hint.tokenEnv" },
+					{ key: "semantic", label: "settingsSources.fields.semantic", kind: "boolean", defaultValue: false, hint: "settingsSources.fields.hint.nogonSemantic" },
 					{ key: "timeoutMs", label: "settingsSources.fields.timeoutMs", kind: "number" },
 				],
 			},
@@ -480,15 +486,22 @@ export const TEMPLATES: readonly TemplateMeta[] = [
 
 export const TEMPLATE_BY_ID: Readonly<Record<string, TemplateMeta>> = Object.fromEntries(TEMPLATES.map((template) => [template.id, template]));
 
+/** The template a stored `type` resolves to; a type written before a rename (`hister`) finds its renamed template. */
+export function templateMeta(type: string): TemplateMeta | undefined {
+	return TEMPLATE_BY_ID[canonicalDatasourceTemplate(type)];
+}
+
 /** The template's product name ("Slack"); the bare type when no template carries it. */
 export function templateLabel(type: string): string {
-	return TEMPLATE_BY_ID[type]?.label ?? type;
+	const meta = templateMeta(type);
+	if (meta === undefined) return type;
+	return meta.labelKey === undefined ? meta.label : translate(meta.labelKey);
 }
 
 /** The connection's kind ("Slack"); the alias only joins it when it tells two connections of one kind apart. */
 export function sourceTitle(row: { readonly id: string; readonly type: string }): string {
 	const label = templateLabel(row.type);
-	return row.id === row.type ? label : `${label} · ${row.id}`;
+	return isImpliedConnectionAlias(row.type, row.id) ? label : `${label} · ${row.id}`;
 }
 
 /* -------------------------------------------------------- shared constants -- */
