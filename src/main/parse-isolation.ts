@@ -34,6 +34,8 @@ export type ParseOutcome =
 export interface ParsePoolOptions {
 	readonly workerUrl: URL;
 	readonly timeoutMs: number;
+	/** Extra deadline per MiB above 32 MiB; defaults to the librarian's measured rate. Tests lower it. */
+	readonly deadlineMsPerMiB?: number;
 	readonly maxHeapMb?: number;
 	readonly startupTimeoutMs?: number;
 	readonly idleMs?: number;
@@ -131,7 +133,7 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 	 */
 	async function run(bytes: Uint8Array, ocr: boolean | "force" | undefined, sourcePath: string | undefined, baseMs: number): Promise<ParseOutcome> {
 		const byPath = sourcePath !== undefined && bytes.byteLength === 0;
-		const timeoutMs = parseDeadlineMs(baseMs, byPath ? (await stat(sourcePath)).size : bytes.byteLength);
+		const timeoutMs = parseDeadlineMs(baseMs, byPath ? (await stat(sourcePath)).size : bytes.byteLength, options.deadlineMsPerMiB);
 		clearTimeout(idleTimer);
 		if (worker !== null && parsed >= recycleAfter) drop(worker, null);
 		if (worker === null) {

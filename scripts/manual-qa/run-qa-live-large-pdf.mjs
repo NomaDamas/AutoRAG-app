@@ -19,7 +19,8 @@
  *
  * Needs the on-device sparse model cache (the VM runner copies the host's). Exit 2 without it.
  */
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -84,16 +85,32 @@ async function buildPdf(path, targetMb, pages, tag) {
 	writeFileSync(path, await doc.save({ useObjectStreams: false }));
 }
 
-const smallPdf = join(DOCS, "annual-report-small.pdf");
-const bigPdf = join(DOCS, "scanned-manual-big.pdf");
-writeFileSync(join(DOCS, "readme.txt"), "A small text file next to the large PDFs.\n");
-const built = Date.now();
-await buildPdf(smallPdf, SMALL_MB, SMALL_PAGES, "smallmark");
-await buildPdf(bigPdf, BIG_MB, BIG_PAGES, "bigmark");
-const smallBytes = statSync(smallPdf).size;
-const bigBytes = statSync(bigPdf).size;
-log(`fixtures built in ${Math.round((Date.now() - built) / 1000)} s: small=${(smallBytes / MB).toFixed(0)} MB/${SMALL_PAGES}p, big=${(bigBytes / MB).toFixed(0)} MB/${BIG_PAGES}p`);
-check("the fixtures are over the old 50 MB cap", smallBytes > 50 * MB && bigBytes > 50 * MB);
+// Real mode: PDFs staged in `.omo/hippo-fixtures` (with `needles.json`: a phrase from each file's text, or null for a scan
+// with no text layer) replace the generated ones. Not committed; see the PR for how they were chosen.
+const REAL_DIR = join(ROOT, ".omo", "hippo-fixtures");
+const REAL = existsSync(join(REAL_DIR, "needles.json"));
+const needles = REAL ? JSON.parse(readFileSync(join(REAL_DIR, "needles.json"), "utf8")) : {};
+let smallPdf = "";
+let bigPdf = "";
+if (REAL) {
+	writeFileSync(join(DOCS, "readme.txt"), "A small text file next to the real PDFs.\n");
+	for (const name of readdirSync(REAL_DIR).filter((entry) => entry.endsWith(".pdf"))) copyFileSync(join(REAL_DIR, name), join(DOCS, name));
+	const pdfs = readdirSync(DOCS).filter((entry) => entry.endsWith(".pdf"));
+	const sizes = pdfs.map((name) => `${name}=${(statSync(join(DOCS, name)).size / MB).toFixed(0)}MB`);
+	log(`real PDFs: ${sizes.join(", ")}`);
+	check("at least one real PDF is over the old 50 MB cap", pdfs.some((name) => statSync(join(DOCS, name)).size > 50 * MB));
+} else {
+	smallPdf = join(DOCS, "annual-report-small.pdf");
+	bigPdf = join(DOCS, "scanned-manual-big.pdf");
+	writeFileSync(join(DOCS, "readme.txt"), "A small text file next to the large PDFs.\n");
+	const built = Date.now();
+	await buildPdf(smallPdf, SMALL_MB, SMALL_PAGES, "smallmark");
+	await buildPdf(bigPdf, BIG_MB, BIG_PAGES, "bigmark");
+	const smallBytes = statSync(smallPdf).size;
+	const bigBytes = statSync(bigPdf).size;
+	log(`fixtures built in ${Math.round((Date.now() - built) / 1000)} s: small=${(smallBytes / MB).toFixed(0)} MB/${SMALL_PAGES}p, big=${(bigBytes / MB).toFixed(0)} MB/${BIG_PAGES}p`);
+	check("the fixtures are over the old 50 MB cap", smallBytes > 50 * MB && bigBytes > 50 * MB);
+}
 
 writeFileSync(
 	CONFIG,
@@ -157,13 +174,29 @@ await page.evaluate(() => {
 	}, 50);
 });
 
-const sample = { mainLagMax: 0, mainLagSum: 0, mainLagCount: 0, peakWorkingSetMb: 0, stop: false };
+const sample = { mainLagMax: 0, mainLagSum: 0, mainLagCount: 0, peakWorkingSetMb: 0, stop: false, over300: 0, over1000: 0, stalls: [] };
+/** The busiest processes right now (macOS/Linux `ps`), so a stall can be tied to what was using the CPUs. */
+const busiest = () => {
+	if (process.platform === "win32") return "";
+	try {
+		return execFileSync("ps", ["-Ao", "pcpu,comm"], { encoding: "utf8" }).split("\n").slice(1).map((line) => line.trim().split(/\s+/u)).filter((cols) => Number(cols[0]) > 15).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 4).map((cols) => `${cols[0]}% ${basename(cols.slice(1).join(" "))}`).join(" | ");
+	} catch {
+		return "";
+	}
+};
+const cpuCount = (await import("node:os")).cpus().length;
+const startedAt = Date.now();
 const sampler = (async () => {
 	while (!sample.stop) {
 		const started = performance.now();
 		const metrics = await app.evaluate(({ app: electronApp }) => electronApp.getAppMetrics().map((entry) => entry.memory.workingSetSize));
 		const lag = performance.now() - started;
 		sample.mainLagMax = Math.max(sample.mainLagMax, lag);
+		if (lag > 300) {
+			sample.over300 += 1;
+			if (lag > 1000) sample.over1000 += 1;
+			sample.stalls.push(`${((Date.now() - startedAt) / 1000).toFixed(0)}s +${lag.toFixed(0)}ms  ${busiest()}`);
+		}
 		sample.mainLagSum += lag;
 		sample.mainLagCount += 1;
 		sample.peakWorkingSetMb = Math.max(sample.peakWorkingSetMb, metrics.reduce((sum, kb) => sum + kb, 0) / 1024);
@@ -180,13 +213,14 @@ const idleLag = await (async () => {
 	return Math.max(...lags);
 })();
 
-const startedAt = Date.now();
 const refresh = await page.evaluate(() => window.autorag.settings.configRefresh());
 const seconds = (Date.now() - startedAt) / 1000;
 sample.stop = true;
 await sampler;
 const gap = await page.evaluate(() => window.__gap.max);
 log(`refresh: ${JSON.stringify({ ok: refresh.ok, error: refresh.error, written: refresh.written, diagnostics: refresh.diagnostics?.map((d) => `${d.code}`).slice(0, 6) })}`);
+log(`cpus=${cpuCount}; main-lag samples over 300 ms: ${sample.over300}, over 1 s: ${sample.over1000}, of ${sample.mainLagCount}`);
+for (const stall of sample.stalls.slice(0, 25)) log(`  stall at ${stall}`);
 log(`refresh took ${seconds.toFixed(1)} s; main-process lag max ${sample.mainLagMax.toFixed(0)} ms (idle max ${idleLag.toFixed(0)} ms, mean ${(sample.mainLagSum / Math.max(1, sample.mainLagCount)).toFixed(0)} ms over ${sample.mainLagCount} samples); renderer gap max ${gap.toFixed(0)} ms; peak app working set ${sample.peakWorkingSetMb.toFixed(0)} MB`);
 
 check("the refresh completed successfully", refresh.ok === true, JSON.stringify(refresh).slice(0, 400));
@@ -196,7 +230,13 @@ check(
 	JSON.stringify((refresh.diagnostics ?? []).filter((d) => d.code === "parser-skipped")),
 );
 const sources = await page.evaluate(() => window.autorag.settings.sourcesList());
-check("both PDFs and the text file are in the index", sources.local.documentCount === 3, `local.documentCount=${sources.local.documentCount}`);
+const expectedDocs = REAL ? readdirSync(DOCS).length : 3;
+check("every PDF and the text file are in the index", sources.local.documentCount === expectedDocs, `local.documentCount=${sources.local.documentCount} expected=${expectedDocs}`);
+check(
+	"no PDF failed to parse or timed out",
+	!(refresh.diagnostics ?? []).some((d) => d.code === "parser-failed" || d.code === "parser-crashed"),
+	JSON.stringify((refresh.diagnostics ?? []).filter((d) => d.code === "parser-failed" || d.code === "parser-crashed")),
+);
 // A blocked main process is what makes an app feel stuck. 1 s is generous; a parse run on the main thread would exceed it by far.
 check("the main process never stalled for a second while indexing", sample.mainLagMax < 1000, `max ${sample.mainLagMax.toFixed(0)} ms`);
 check("the renderer never froze for a second while indexing", gap < 1000, `max ${gap.toFixed(0)} ms`);
@@ -214,11 +254,25 @@ const searchFor = async (needle, expectName) => {
 	check(`"${needle}" (from the last pages of ${expectName}) finds that file`, names.includes(expectName), JSON.stringify(names));
 	check(`the top passage for "${needle}" really holds it`, (top?.snippet ?? "").includes(needle) && names[0] === expectName, `${names[0]}: ${top?.snippet?.slice(0, 120)}`);
 };
-await searchFor(`bigmark${BIG_PAGES * 100 + 29}`, basename(bigPdf));
-await searchFor(`smallmark${SMALL_PAGES * 100 + 29}`, basename(smallPdf));
+if (REAL) {
+	for (const [name, phrase] of Object.entries(needles)) {
+		if (phrase === null) {
+			log(`no text layer in ${name}: indexed, nothing to search (OCR is off)`);
+			continue;
+		}
+		const found = await page.evaluate(([text]) => window.autorag.fs.contentSearch(text, 5), [phrase]);
+		const names = (found.hits ?? []).map((hit) => basename(hit.entry?.path ?? hit.entry?.name ?? ""));
+		log(`contentSearch("${phrase}") -> ${JSON.stringify(names)}`);
+		check(`a phrase from ${name} finds ${name}`, names.includes(name), JSON.stringify(names));
+	}
+} else {
+	await searchFor(`bigmark${BIG_PAGES * 100 + 29}`, basename(bigPdf));
+	await searchFor(`smallmark${SMALL_PAGES * 100 + 29}`, basename(smallPdf));
+}
 
 // What a person does: type the text into the sidebar search, press Enter, open the content tab, and read the panel.
-const needle = `bigmark${BIG_PAGES * 100 + 29}`;
+const uiName = REAL ? Object.entries(needles).find(([, phrase]) => phrase !== null)?.[0] ?? "" : basename(bigPdf);
+const needle = REAL ? needles[uiName] : `bigmark${BIG_PAGES * 100 + 29}`;
 const search = page.locator(".sidebar-search input, .side-search input").first();
 await search.click();
 await page.keyboard.type(needle);
@@ -227,7 +281,7 @@ const contentTab = page.locator('.search-groups [role="tab"][data-group="content
 await contentTab.waitFor({ timeout: 15_000 });
 await contentTab.click();
 const shown = await page
-	.waitForFunction((name) => document.querySelector(".search-results")?.textContent?.includes(name) === true, basename(bigPdf), { timeout: 30_000 })
+	.waitForFunction((name) => document.querySelector(".search-results")?.textContent?.includes(name) === true, uiName, { timeout: 30_000 })
 	.then(() => true, () => false);
 await page.mouse.move(2, 2);
 await page.waitForTimeout(400);

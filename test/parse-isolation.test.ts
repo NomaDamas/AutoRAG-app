@@ -110,14 +110,14 @@ describe("a file the worker reads itself", () => {
 
 	it("gives a large file more time than a small one, so a big legitimate parse is not killed at the base deadline", async () => {
 		// 33 MiB is 1 MiB over the free allowance: a 100 ms base becomes 100 + 500 = 600 ms.
-		const parsing = pool({ timeoutMs: 100 });
+		const parsing = pool({ timeoutMs: 100, deadlineMsPerMiB: 500 });
 		const failure = await withFile("spin.pdf", "spin", 33 * 1024 * 1024, (path) => parsing.parse(new Uint8Array(0), { ocr: false, sourcePath: path }).then(() => null, (error: Error) => error));
 
 		expect(failure?.message).toMatch(/timed out after 600ms/u);
 	});
 
 	it("stretches the deadline for in-memory bytes the same way", async () => {
-		const parsing = pool({ timeoutMs: 100 });
+		const parsing = pool({ timeoutMs: 100, deadlineMsPerMiB: 500 });
 		const big = new Uint8Array(33 * 1024 * 1024);
 		big.set(text("spin"));
 
