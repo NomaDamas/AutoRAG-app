@@ -159,6 +159,25 @@ describe("createSettingsService", () => {
 		expect((await reloaded.get()).showHiddenFiles).toBe(true);
 	});
 
+	it("keeps the host awake for remote access by default, persists the choice, and gives a profile saved before the setting existed the default", async () => {
+		const directory = await mkdtemp(join(tmpdir(), "autorag-settings-keep-awake-"));
+		directories.push(directory);
+		const service = createSettingsService({ directory, dataSources: noDataSources, models: noModels, ...baseDeps });
+		expect((await service.get()).remoteKeepAwake).toBe(true);
+
+		await service.set({ remoteKeepAwake: false });
+		const reloaded = createSettingsService({ directory, dataSources: noDataSources, models: noModels, ...baseDeps });
+		expect((await reloaded.get()).remoteKeepAwake).toBe(false);
+
+		const legacy = await mkdtemp(join(tmpdir(), "autorag-settings-keep-awake-legacy-"));
+		directories.push(legacy);
+		await writeFile(join(legacy, "settings-state.json"), JSON.stringify({ settings: { remoteAccess: true }, permissions: {} }), "utf8");
+		const migrated = createSettingsService({ directory: legacy, dataSources: noDataSources, models: noModels, ...baseDeps });
+		const settings = await migrated.get();
+		expect(settings.remoteAccess).toBe(true);
+		expect(settings.remoteKeepAwake).toBe(true);
+	});
+
 	it("starts the permission mode on readonly, migrates legacy ask/auto, persists a choice, and never keeps an invalid value", async () => {
 		const directory = await mkdtemp(join(tmpdir(), "autorag-settings-approval-"));
 		directories.push(directory);
