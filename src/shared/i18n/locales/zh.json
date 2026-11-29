@@ -1478,8 +1478,9 @@
           "description": "在本机上分析,文档不会发送到外部。"
         },
         "localMultimodal": {
-          "label": "本机 — 多模态图像+文本 (EmbeddingGemma 2)",
-          "description": "在本地运行 EmbeddingGemma 2,将文档和独立图像(PNG/JPG/WebP)直接嵌入同一语义空间进行检索。"
+          "label": "此电脑 — 多模态 图像、音频、视频+文本 (EmbeddingGemma 2)",
+          "description": "在本地运行 EmbeddingGemma 2,将文档、图像文件(PNG/JPG/WebP)以及音频和视频文件(按时间段检索)直接嵌入同一语义空间进行搜索。",
+          "needsFfmpeg": "音频和视频需要 ffmpeg,但未找到。请安装(例如 `brew install ffmpeg`)并重启 Dazzi;图像和文本无需 ffmpeg 即可使用。"
         },
         "dazzi": {
           "label": "Dazzi 云",

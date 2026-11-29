@@ -67,7 +67,7 @@ function fakeCredentials(env: NodeJS.ProcessEnv): { readonly service: ProviderCr
 
 const ELIGIBLE: LocalSpecVerdict = { eligible: true };
 
-function buildService(fixture: Fixture, fetchImpl?: typeof fetch, modelReady: () => boolean = () => true, spec: LocalSpecVerdict = ELIGIBLE, cloudEmbeddings: boolean | null = true) {
+function buildService(fixture: Fixture, fetchImpl?: typeof fetch, modelReady: () => boolean = () => true, spec: LocalSpecVerdict = ELIGIBLE, cloudEmbeddings: boolean | null = true, ffmpeg: () => boolean = () => true) {
 	const config = createAutoRagConfigService({ env: fixture.env, cwd: fixture.root });
 	const real = createDataSourceStatusService({ env: fixture.env, cwd: fixture.root });
 	const dataSources = {
@@ -87,6 +87,7 @@ function buildService(fixture: Fixture, fetchImpl?: typeof fetch, modelReady: ()
 		modelReady,
 		localSpec: async () => spec,
 		cloudEmbeddings: async () => cloudEmbeddings,
+		ffmpeg,
 		...(fetchImpl === undefined ? {} : { fetchImpl }),
 	});
 	return { embedding, credentials };
@@ -152,6 +153,17 @@ describe("createEmbeddingSettingsService", () => {
 		expect(profiles.find((profile) => profile.id === "local")?.model).toBe("google/embeddinggemma-2");
 		expect(profiles.find((profile) => profile.id === "local-multimodal")?.model).toBe("google/embeddinggemma-2");
 		expect(profiles.find((profile) => profile.id === "byok")?.model).toBe("Qwen/Qwen3-Embedding-0.6B");
+	});
+
+	it("says audio and video need ffmpeg only on the multimodal profile, and only while there is none", async () => {
+		const fixture = await createFixture({});
+		const without = (await buildService(fixture, undefined, () => true, ELIGIBLE, true, () => false).embedding.get()).profiles;
+		const note = without.find((profile) => profile.id === "local-multimodal")?.note ?? "";
+		expect(note).toMatch(/ffmpeg/i);
+		expect(without.filter((profile) => profile.id !== "local-multimodal").every((profile) => profile.note === undefined || profile.note === null)).toBe(true);
+
+		const withFfmpeg = (await buildService(fixture, undefined, () => true, ELIGIBLE, true, () => true).embedding.get()).profiles;
+		expect(withFfmpeg.find((profile) => profile.id === "local-multimodal")?.note ?? null).toBeNull();
 	});
 
 	it("applies the local-multimodal EmbeddingGemma 2 profile and detects it on reload", async () => {
