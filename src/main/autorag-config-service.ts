@@ -24,6 +24,7 @@ import type {
 } from "../shared/settings-contract";
 import { datasourceTemplateOf } from "../shared/datasource-template";
 import { isJsonObject } from "../shared/settings-contract";
+import { refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
 import { CALENDAR_MCP_EXPOSURES, syncCalendarMcpConfig } from "./calendar-mcp";
@@ -822,6 +823,8 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 					allowModelNetwork: false,
 				});
 				await registerDazziProvider(runtime, deps.env);
+				// The plan's list is the server's: ask for it (bounded; signed out or offline, the snapshot stands).
+				await refreshDazziCatalog(runtime, agentDir);
 				const available = new Set<string>();
 				try {
 					for (const model of await runtime.getAvailable()) available.add(`${model.provider}/${model.id}`);

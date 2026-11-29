@@ -1407,7 +1407,8 @@ app.whenReady().then(async () => {
 		deviceId: getDeviceId,
 		openExternal: (url) => shell.openExternal(url),
 		send: sendToMainWindow,
-		// The picker lists the plan's models from the runtime's persisted catalog.
+		// The picker lists the plan's models from the runtime's catalog. Sign-in always refreshes it from the server;
+		// the picker also re-reads it (throttled) whenever it opens, so a model added later needs no new sign-in.
 		onSignedIn: () => providerAuth.syncAutoragCatalog(),
 		// A chat agent built on the guest key keeps that key for Jev, rerank and decomposition; sign-in, sign-out or a dropped
 		// guest key must reach the next question, so idle agents are rebuilt (their conversation resumes from its file).
