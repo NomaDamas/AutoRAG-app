@@ -89,3 +89,31 @@ describe("scanFolder", () => {
 		expect(seen.at(-1)).toEqual(final);
 	});
 });
+
+describe("scanFolder per-extension caps", () => {
+	async function mixed(): Promise<string> {
+		const root = await mkdtemp(join(tmpdir(), "autorag-scan-ext-"));
+		directories.push(root);
+		await writeFile(join(root, "small.txt"), "x".repeat(5));
+		await writeFile(join(root, "long.txt"), "x".repeat(50));
+		await writeFile(join(root, "long.pdf"), "x".repeat(50));
+		await writeFile(join(root, "huge.pdf"), "x".repeat(500));
+		return root;
+	}
+
+	it("counts a PDF over the general cap when the PDF cap allows it, and still caps other formats", async () => {
+		const root = await mixed();
+		const final = await runScan(root, { maxSourceBytes: 10, maxBytesByExtension: { ".pdf": 100 } });
+		// small.txt (5) and long.pdf (50, under the 100-byte PDF cap); long.txt (50) is over 10; huge.pdf (500) is over 100.
+		expect(final.files).toBe(2);
+		expect(final.bytes).toBe(55);
+	});
+
+	it("matches extensions case-insensitively and leaves formats without an entry on the general cap", async () => {
+		const root = await mixed();
+		const final = await runScan(root, { maxSourceBytes: 10, maxBytesByExtension: { ".PDF": 1000 } });
+		expect(final.files).toBe(3);
+		expect(final.bytes).toBe(555);
+	});
+});
+

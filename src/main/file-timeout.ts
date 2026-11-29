@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { parse as kordocParse } from "kordoc";
 import type { KordocParseFn } from "@autorag/librarian";
 import { fileTimeoutReport, reportError } from "./error-report-core";
@@ -15,7 +16,13 @@ export const DEFAULT_FILE_TIMEOUT_MS = 180_000;
  * same call here to be able to wrap it.
  */
 export const kordocDefaultParse: KordocParseFn = async (bytes, options) => {
-	const input = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	// Empty bytes with a source path is a path request (`parseFromPath`): read the file here.
+	const input =
+		options.sourcePath !== undefined && bytes.byteLength === 0
+			? await readFile(options.sourcePath)
+			: Buffer.isBuffer(bytes)
+				? bytes
+				: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const result = await kordocParse(input, { plain: true, ...(options.ocr === undefined ? {} : { ocr: options.ocr }) });
 	if (!result.success) return { success: false, fileType: result.fileType, error: result.error, ...(result.code === undefined ? {} : { code: result.code }) };
 	return { success: true, fileType: result.fileType, markdown: result.markdown, ...(result.warnings === undefined ? {} : { warnings: result.warnings }) };

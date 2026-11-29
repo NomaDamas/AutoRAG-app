@@ -220,7 +220,9 @@ export async function applyAppIndexing(
 	const parserOptions = {
 		...config.parserOptions,
 		...(autoIncludeImages ? { images: true } : {}),
-		kordoc: { ...kordoc, parse },
+		// The pool and the default parse read `sourcePath` themselves, so a large file is neither held nor copied in this
+		// process; a caller-supplied parse function keeps receiving the bytes.
+		kordoc: { ...kordoc, parse, ...(typeof kordoc.parse === "function" ? {} : { parseFromPath: true }) },
 	};
 	const withExcludes = jikji === undefined ? { ...config, excludePaths, parserOptions } : { ...config, excludePaths, parserOptions, jikji };
 	return configPath === undefined ? withExcludes : withLearnedEmbeddingBatch(withExcludes, configPath);

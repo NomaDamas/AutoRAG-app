@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -81,6 +84,46 @@ describe("createParsePool", () => {
 		await pool().parse(bytes, { ocr: false });
 
 		expect(new TextDecoder().decode(bytes)).toBe("keep");
+	});
+});
+
+describe("a file the worker reads itself", () => {
+	function withFile<T>(name: string, body: string, bytes: number | null, run: (path: string) => Promise<T>): Promise<T> {
+		const dir = mkdtempSync(join(tmpdir(), "parse-pool-path-"));
+		const path = join(dir, name);
+		writeFileSync(path, body);
+		if (bytes !== null) truncateSync(path, bytes);
+		return run(path).finally(() => rmSync(dir, { recursive: true, force: true }));
+	}
+
+	it("sends the path, not the bytes, when the call carries a source path and no bytes", async () => {
+		const outcome = await withFile("a.pdf", "hello", null, (path) => pool().parse(new Uint8Array(0), { ocr: false, sourcePath: path }));
+
+		expect(outcome).toEqual({ success: true, markdown: "parsed path:hello" });
+	});
+
+	it("keeps sending bytes when the call has them, even if a path is given", async () => {
+		const outcome = await withFile("a.pdf", "ignored", null, (path) => pool().parse(text("hello"), { ocr: false, sourcePath: path }));
+
+		expect(outcome).toEqual({ success: true, markdown: "parsed hello" });
+	});
+
+	it("gives a large file more time than a small one, so a big legitimate parse is not killed at the base deadline", async () => {
+		// 33 MiB is 1 MiB over the free allowance: a 100 ms base becomes 100 + 500 = 600 ms.
+		const parsing = pool({ timeoutMs: 100 });
+		const failure = await withFile("spin.pdf", "spin", 33 * 1024 * 1024, (path) => parsing.parse(new Uint8Array(0), { ocr: false, sourcePath: path }).then(() => null, (error: Error) => error));
+
+		expect(failure?.message).toMatch(/timed out after 600ms/u);
+	});
+
+	it("stretches the deadline for in-memory bytes the same way", async () => {
+		const parsing = pool({ timeoutMs: 100 });
+		const big = new Uint8Array(33 * 1024 * 1024);
+		big.set(text("spin"));
+
+		const failure = await parsing.parse(big, { ocr: false }).then(() => null, (error: Error) => error);
+
+		expect(failure?.message).toMatch(/timed out after 600ms/u);
 	});
 });
 

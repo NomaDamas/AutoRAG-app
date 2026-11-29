@@ -46,7 +46,7 @@ import type { AppAppearance, AppSettings, ConfigRefreshResult } from "../shared/
 import { resolveEffectiveShortcuts } from "../shared/shortcuts-contract";
 import { attachQuickLook, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, registerQuickLookIpc, setQuickLookDocumentEdit, setQuickLookEditHandoff, type QuickLookWindowOptions } from "../preview/node/register";
 import { PREVIEW_CHANNELS } from "../preview/shared/contract";
-import { AutoRAGLite, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, writeDefaultConfig } from "@autorag/librarian";
+import { AutoRAGLite, createDefaultParserRegistry, DEFAULT_MAX_PDF_BYTES, DEFAULT_MAX_SOURCE_BYTES, writeDefaultConfig } from "@autorag/librarian";
 import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly, writeConfigObject } from "@autorag/librarian/core";
 import { DEFAULT_CODE_FOLDER_NAMES, DEFAULT_SETTINGS, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
 import { LOCAL_REFRESH_METHODS } from "./index-refresh";
@@ -1280,7 +1280,8 @@ app.whenReady().then(async () => {
 	);
 	const userDataDir = app.getPath("userData");
 	const supportedExtensions = supportedExtensionsFromRegistry(createDefaultParserRegistry());
-	const scanOptions = { supportedExtensions, maxSourceBytes: DEFAULT_MAX_SOURCE_BYTES };
+	// The same caps the refresh applies: a PDF has its own, larger one, so the file count and the ETA match what gets indexed.
+	const scanOptions = { supportedExtensions, maxSourceBytes: DEFAULT_MAX_SOURCE_BYTES, maxBytesByExtension: { ".pdf": DEFAULT_MAX_PDF_BYTES } };
 	const scanCoordinator = createFolderScanCoordinator({
 		options: scanOptions,
 		...(process.platform === "darwin" ? { listDatalessPaths: listMacDatalessPaths } : {}),

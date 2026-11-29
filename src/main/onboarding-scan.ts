@@ -62,6 +62,8 @@ export interface FolderScanOptions {
 	readonly skipDirNames?: Readonly<Record<string, true>>;
 	/** Sources larger than this are not parsed by the refresh either. */
 	readonly maxSourceBytes: number;
+	/** Per-extension caps (lower-case, with the dot) that replace `maxSourceBytes` for that format, such as the librarian's larger PDF cap. */
+	readonly maxBytesByExtension?: Readonly<Record<string, number>>;
 	/** Bound the walk so a giant tree cannot run unbounded. */
 	readonly maxEntries?: number;
 	/** How often running totals are pushed to the renderer. */
@@ -72,6 +74,13 @@ export interface FolderScanOptions {
 }
 
 const DEFAULT_MAX_ENTRIES = 200_000;
+
+/** The per-extension caps with lower-case keys, or null when there are none (so the native call stays as it was). */
+export function normalizedCaps(caps: Readonly<Record<string, number>> | undefined): Record<string, number> | null {
+	if (caps === undefined) return null;
+	const entries = Object.entries(caps).map(([extension, limit]) => [extension.toLowerCase(), limit] as const);
+	return entries.length === 0 ? null : Object.fromEntries(entries);
+}
 
 /** Walk one folder and report supported, size-capped file totals. */
 export async function scanFolder(
@@ -100,8 +109,10 @@ export async function scanFolder(
 		emit(snapshot(false));
 	};
 
+	const caps = normalizedCaps(options.maxBytesByExtension);
 	const native = !signal.aborted ? loadDazziNativeCore() : null;
-	if (native !== null) {
+	// A native addon that predates per-extension caps would ignore them and miscount, so it is skipped then.
+	if (native !== null && (caps === null || native.SUPPORTS_EXTENSION_LIMITS === true)) {
 		const control = new native.WalkControl();
 		const onAbort = (): void => control.cancel();
 		signal.addEventListener("abort", onAbort, { once: true });
@@ -127,6 +138,7 @@ export async function scanFolder(
 				maxEntries,
 				dataless === undefined ? null : [...dataless],
 				control,
+				caps,
 			);
 			files = result.files;
 			bytes = result.bytes;
@@ -168,14 +180,15 @@ export async function scanFolder(
 					continue;
 				}
 				if (!entry.isFile()) continue;
-				if (!options.supportedExtensions.has(extname(entry.name).toLowerCase())) continue;
+				const extension = extname(entry.name).toLowerCase();
+				if (!options.supportedExtensions.has(extension)) continue;
 				let size: number;
 				try {
 					size = (await stat(full)).size;
 				} catch {
 					continue;
 				}
-				if (size > options.maxSourceBytes) continue;
+				if (size > (caps?.[extension] ?? options.maxSourceBytes)) continue;
 				if (dataless?.has(full) === true) onlineOnly += 1;
 				else {
 					files += 1;

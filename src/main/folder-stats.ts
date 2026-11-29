@@ -2,7 +2,7 @@ import type { Dir } from "node:fs";
 import { opendir, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { loadDazziNativeCore, type NativeModifiedSpread } from "./dazzi-native-core";
-import { SCAN_SKIP_DIR_NAMES } from "./onboarding-scan";
+import { normalizedCaps, SCAN_SKIP_DIR_NAMES } from "./onboarding-scan";
 
 /**
  * Collects what is in a folder for the smart-indexing agent: counts by extension,
@@ -23,6 +23,8 @@ export interface FolderStatsOptions {
 	readonly supportedExtensions: ReadonlySet<string>;
 	/** A source over this is not read by the index. */
 	readonly maxSourceBytes: number;
+	/** Per-extension caps (with the dot) that replace `maxSourceBytes` for that format, such as the larger PDF cap. */
+	readonly maxBytesByExtension?: Readonly<Record<string, number>>;
 	readonly skipDirNames?: Readonly<Record<string, true>>;
 	/** Entries visited before the walk stops and the counts are marked partial. */
 	readonly maxEntries?: number;
@@ -145,8 +147,9 @@ export async function measureFolder(folder: string, options: FolderStatsOptions,
 	const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
 	const sampleSize = options.sampleNames ?? DEFAULT_SAMPLE_NAMES;
 
+	const caps = normalizedCaps(options.maxBytesByExtension);
 	const native = !signal.aborted ? loadDazziNativeCore() : null;
-	if (native !== null) {
+	if (native !== null && (caps === null || native.SUPPORTS_EXTENSION_LIMITS === true)) {
 		const control = new native.WalkControl();
 		const onAbort = (): void => control.cancel();
 		signal.addEventListener("abort", onAbort, { once: true });
@@ -159,6 +162,7 @@ export async function measureFolder(folder: string, options: FolderStatsOptions,
 				maxEntries,
 				sampleSize,
 				control,
+				caps,
 			);
 			return {
 				indexedFiles: stats.indexedFiles,
@@ -236,7 +240,7 @@ export async function measureFolder(folder: string, options: FolderStatsOptions,
 			} catch {
 				continue;
 			}
-			if (!options.supportedExtensions.has(extension) || size > options.maxSourceBytes) continue;
+			if (!options.supportedExtensions.has(extension) || size > (caps?.[extension] ?? options.maxSourceBytes)) continue;
 			bucket.indexedFiles += 1;
 			bucket.indexedBytes += size;
 		}
