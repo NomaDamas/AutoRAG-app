@@ -2379,6 +2379,8 @@
       "viaToken": "Connected with the access token.",
       "viaDevice": "This session came in from a connected device.",
       "accessHint": "When on, other devices on the same network can come in at the access address.",
+      "keepAwake": "Keep this computer awake",
+      "keepAwakeHint": "Remote devices cannot reach a computer that is asleep. While Remote Access is on, Dazzi stops this computer from sleeping when idle; the screen can still turn off. Closing a laptop lid can still put it to sleep.",
       "starting": "Starting the remote access server…",
       "connectTitle": "Connect a Device",
       "connectHint": "Open the address in the new device's browser and enter the connection code.",

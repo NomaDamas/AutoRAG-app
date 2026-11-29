@@ -4,7 +4,7 @@ Remote access serves the running Dazzi Finder interface to a web browser on your
 phone, tablet, or another computer. The desktop app stays responsible for files,
 search, indexing, and AI services; the browser controls that same host computer,
 not a separate copy of its files. Dazzi must remain running and the host must be
-awake.
+awake (see [Keep the host awake](#keep-the-host-awake)).
 
 ## Enable remote access and pair a device
 
@@ -24,6 +24,18 @@ awake.
    screen. Switching the route changes the QR code, not the code. Once paired,
    the browser keeps a 1-year `HttpOnly` device credential (`dazzi_device`)
    that survives Dazzi restarts until you revoke it in **Connected Devices**.
+
+### Keep the host awake
+
+A computer that has gone to sleep cannot answer a paired device. While Remote
+Access is on, the **Keep this computer awake** switch (on by default, shown
+under **Enable Remote Access**) stops the host from sleeping when idle. It
+holds Electron's `prevent-app-suspension` blocker only while the remote server
+is actually listening, and releases it when Remote Access is turned off, the
+server fails to start, the switch is turned off, or Dazzi quits. The display
+can still turn off, and closing a laptop lid can still put the machine to sleep.
+The blocker is separate from the one first-run indexing holds, so neither
+releases the other's.
 
 **Advanced**, below the card, holds the rest:
 

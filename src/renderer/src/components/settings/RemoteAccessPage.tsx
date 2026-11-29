@@ -411,6 +411,15 @@ export function RemoteAccessPage({
 				<PlainRow anchor="remote-access" name={t("settingsCore.remote.access")} hint={t("settingsCore.remote.accessHint")}>
 					<Switch checked={appSettings.remoteAccess} onChange={() => void setApp({ remoteAccess: !appSettings.remoteAccess })} ariaLabel={t("settingsCore.remote.access")} />
 				</PlainRow>
+				{enabled ? (
+					<PlainRow anchor="remote-keep-awake" name={t("settingsCore.remote.keepAwake")} hint={t("settingsCore.remote.keepAwakeHint")}>
+						<Switch
+							checked={appSettings.remoteKeepAwake}
+							onChange={() => void setApp({ remoteKeepAwake: !appSettings.remoteKeepAwake })}
+							ariaLabel={t("settingsCore.remote.keepAwake")}
+						/>
+					</PlainRow>
+				) : null}
 				{enabled && viaLabel !== null ? <p className="settings-remote-via">{viaLabel}</p> : null}
 			</div>
 

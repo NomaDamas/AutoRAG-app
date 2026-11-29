@@ -48,7 +48,7 @@ import { attachQuickLook, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, re
 import { PREVIEW_CHANNELS } from "../preview/shared/contract";
 import { AutoRAGLite, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, writeDefaultConfig } from "@autorag/librarian";
 import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly, writeConfigObject } from "@autorag/librarian/core";
-import { DEFAULT_CODE_FOLDER_NAMES, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
+import { DEFAULT_CODE_FOLDER_NAMES, DEFAULT_SETTINGS, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
 import { LOCAL_REFRESH_METHODS } from "./index-refresh";
 import { INDEX_ACTIVITY_CHANNELS } from "../shared/index-activity-contract";
 import { AUTOMATION_CHANNELS } from "../shared/automation-contract";
@@ -105,6 +105,7 @@ import { readDevLabel, resolveClonePath } from "./dev-label";
 import { createOsClipboard } from "./os-clipboard";
 import { createFsWorkerHost, registerFsWorkerIpc, type FsWorkerHost } from "./fs-worker-host";
 import { createRemoteHost, type RemoteHost } from "./remote/host";
+import { createRemoteKeepAwake } from "./remote/keep-awake";
 import { REMOTE_CHANNELS, type RemoteAccessStatus } from "../shared/remote-contract";
 import { SEARCH_CHANNELS } from "../shared/search-contract";
 import { ACCOUNT_CHANNELS, AUTORAG_PROVIDER_ID } from "../shared/account-contract";
@@ -382,6 +383,16 @@ function quickLookOptions(appearance: AppAppearance): QuickLookWindowOptions {
 let fsWorker: FsWorkerHost | null = null;
 /** Remote browser access; null until its host is built (and while the setting is off). */
 let remoteHost: RemoteHost | null = null;
+/** Holds the OS awake while the remote server is listening, so a paired device can reach this computer. */
+const remoteKeepAwake = createRemoteKeepAwake({
+	start: () => powerSaveBlocker.start("prevent-app-suspension"),
+	stop: (id) => powerSaveBlocker.stop(id),
+});
+let remoteServing = false;
+let remoteKeepAwakeSetting = DEFAULT_SETTINGS.remoteKeepAwake;
+function syncRemoteKeepAwake(): void {
+	remoteKeepAwake.update({ serving: remoteServing, enabled: remoteKeepAwakeSetting });
+}
 let providerAuthService: ProviderAuthService | null = null;
 let currentQuickLookChord = "Space";
 /** The system-wide quick-search shortcut; null until startup built the launcher it summons. */
@@ -1013,6 +1024,8 @@ app.whenReady().then(async () => {
 				console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
 			});
 			void remoteHost?.setTunnelHostname(settings.remoteTunnelHostname);
+			remoteKeepAwakeSetting = settings.remoteKeepAwake;
+			syncRemoteKeepAwake();
 			if (appliedLaunchAtLogin !== settings.launchAtLogin) {
 				appliedLaunchAtLogin = settings.launchAtLogin;
 				applyLoginItem(settings.launchAtLogin);
@@ -1149,7 +1162,11 @@ app.whenReady().then(async () => {
 			targets: remoteTargets,
 			window: () => mainWindow,
 			settings: () => settingsService.get(),
-			onStatusChanged: (next) => sendToAllWindows(REMOTE_CHANNELS.changed, next),
+			onStatusChanged: (next) => {
+				sendToAllWindows(REMOTE_CHANNELS.changed, next);
+				remoteServing = next.serving;
+				syncRemoteKeepAwake();
+			},
 		});
 		return remoteHost;
 	};
@@ -1182,9 +1199,11 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_CHANNELS.loginTunnel, () => ensureRemoteHost().loginTunnel());
 	app.once("will-quit", () => {
 		void remoteHost?.stop();
+		remoteKeepAwake.release();
 	});
 	const settings = await settingsService.get();
 	appliedLaunchAtLogin = settings.launchAtLogin;
+	remoteKeepAwakeSetting = settings.remoteKeepAwake;
 	// A stored choice applies on launch, not only when it changes. A taken port
 	// (another Dazzi on the same profile) must not abort the rest of startup.
 	await applyRemoteAccess(settings.remoteAccess).catch((error: unknown) => {
