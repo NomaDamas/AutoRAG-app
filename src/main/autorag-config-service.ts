@@ -22,6 +22,7 @@ import type {
 	ModelCatalogProvider,
 	ModelCatalogSnapshot,
 } from "../shared/settings-contract";
+import { datasourceTemplateOf } from "../shared/datasource-template";
 import { isJsonObject } from "../shared/settings-contract";
 import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
@@ -387,6 +388,12 @@ function checkKnownBlock(path: string, value: unknown): void {
 			fail("appIndexing.semanticSearch must be a boolean");
 		}
 		if (
+			value.indexingMode !== undefined &&
+			!(typeof value.indexingMode === "string" && ["auto", "bm25-only", "sparse+bm25", "full"].includes(value.indexingMode))
+		) {
+			fail("appIndexing.indexingMode must be one of: auto, bm25-only, sparse+bm25, full");
+		}
+		if (
 			value.refreshIntervalMs !== undefined &&
 			!(typeof value.refreshIntervalMs === "number" && Number.isInteger(value.refreshIntervalMs) && value.refreshIntervalMs >= 0)
 		) {
@@ -475,6 +482,33 @@ function checkKnownBlock(path: string, value: unknown): void {
 				}
 			}
 		}
+		if (value.sparse !== undefined) {
+			const sparse = value.sparse;
+			if (!isJsonObject(sparse)) return fail("minSync.sparse must be an object");
+			for (const key of ["id", "baseUrl"] as const) {
+				if (sparse[key] !== undefined && !(typeof sparse[key] === "string" && (sparse[key] as string).length > 0)) {
+					fail(`minSync.sparse.${key} must be a non-empty string`);
+				}
+			}
+			for (const key of ["timeoutMs", "batchSize", "maxRetries"] as const) {
+				if (sparse[key] !== undefined && !(typeof sparse[key] === "number" && Number.isInteger(sparse[key]) && sparse[key] > 0)) {
+					fail(`minSync.sparse.${key} must be a positive integer`);
+				}
+			}
+		}
+		if (value.bm25 !== undefined) {
+			const bm25 = value.bm25;
+			if (!isJsonObject(bm25)) return fail("minSync.bm25 must be an object");
+			if (bm25.enabled !== undefined && typeof bm25.enabled !== "boolean") {
+				fail("minSync.bm25.enabled must be a boolean");
+			}
+			if (
+				bm25.language !== undefined &&
+				!(typeof bm25.language === "string" && ["multilingual", "simple", "ko", "ja", "zh", "ar"].includes(bm25.language))
+			) {
+				fail("minSync.bm25.language must be one of: multilingual, simple, ko, ja, zh, ar");
+			}
+		}
 		return;
 	}
 	if (path === "datasources") {
@@ -506,8 +540,8 @@ function checkKnownBlock(path: string, value: unknown): void {
 			}
 			if (entry.connector !== undefined && !isJsonObject(entry.connector)) fail(`datasources.${id}.connector must be an object`);
 			if (isJsonObject(entry.connector)) assertConnectorOptions(id, entry.connector, fail);
-			const template = typeof entry.type === "string" && entry.type.length > 0 ? entry.type : id;
-			if (template === "hister" && isJsonObject(entry.connector) && entry.connector.baseUrl !== undefined) {
+			const template = datasourceTemplateOf(id, entry);
+			if (template === "nogon" && isJsonObject(entry.connector) && entry.connector.baseUrl !== undefined) {
 				const rawUrl = String(entry.connector.baseUrl).trim();
 				let parsedUrl: URL;
 				try {
