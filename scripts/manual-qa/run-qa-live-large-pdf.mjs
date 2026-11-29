@@ -120,6 +120,8 @@ writeFileSync(
 			workspacePath: join(WORK, "workspace"),
 			memoryPath: join(WORK, "memory.json"),
 			minSync: { enabled: true, autoInstall: false, embedder: { id: "none" } },
+			// QA_KEYWORD_ONLY=1: index keywords only, as a low-spec machine does. A big host would otherwise pick the dense tier.
+			...(process.env.QA_KEYWORD_ONLY === "1" ? { appIndexing: { semanticSearch: false } } : {}),
 			jikji: false,
 			webSearch: { enabled: false },
 			queryDecomposition: false,
