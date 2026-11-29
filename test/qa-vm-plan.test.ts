@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DENSE_EMBEDDING_CACHE_DIR, embeddingCacheExcludes, guestScriptPath, needsDenseEmbeddingModel, needsEmbeddingAssets, orphanVmNames, parseArgs, runVmName, vmCapacity, vmExitCode } from "../scripts/qa-vm/plan.mjs";
+import { DENSE_EMBEDDING_CACHE_DIR, embeddingCacheExcludes, guestScriptPath, needsDenseEmbeddingModel, needsEmbeddingAssets, orphanVmNames, parseArgs, parseSidecars, planTiers, runVmName, sidecarCapacity, vmCapacity, vmExitCode } from "../scripts/qa-vm/plan.mjs";
 
 const PREFIX = "autorag-qa-run-";
 const vm = (Name: string, Running: boolean) => ({ Name, Running });
@@ -129,5 +129,88 @@ describe("qa-vm embedding assets", () => {
 		expect(embeddingCacheExcludes({ kind: "sweep", lanes: ["settings-redesign"] })).toEqual([]);
 		expect(embeddingCacheExcludes({ kind: "sweep", lanes: [] })).toEqual([]);
 		expect(embeddingCacheExcludes({ kind: "script" })).toEqual([]);
+	});
+});
+
+describe("qa-vm sidecar arguments", () => {
+	it("reads --no-sidecar as a qa option and leaves it alone after a script file", () => {
+		expect(parseArgs(["--no-sidecar", "kind"])).toMatchObject({ noSidecar: true, lanes: ["kind"] });
+		expect(parseArgs(["script", "x.mjs", "--no-sidecar"])).toMatchObject({ noSidecar: false, scriptArgs: ["--no-sidecar"] });
+	});
+
+	it("takes the sidecar name for sidecar-setup, and insists on exactly one", () => {
+		expect(parseArgs(["sidecar-setup", "air", "--no-image"])).toMatchObject({ command: "sidecar-setup", lanes: ["air"], noImage: true });
+		expect(() => parseArgs(["sidecar-setup"])).toThrow(/usage: qa sidecar-setup/);
+		expect(() => parseArgs(["sidecar-setup", "a", "b"])).toThrow(/usage: qa sidecar-setup/);
+	});
+});
+
+describe("qa-vm sidecar config", () => {
+	it("is empty without a sidecars entry, and fills in the defaults", () => {
+		expect(parseSidecars({})).toEqual([]);
+		expect(parseSidecars({ sidecars: [{ name: "air", ssh: "my-air" }] })).toEqual([{ name: "air", ssh: "my-air", tartHome: null, host: false, maxVms: 2 }]);
+	});
+
+	it("keeps the desktop slot opt-in and skips a disabled sidecar", () => {
+		const parsed = parseSidecars({ sidecars: [{ name: "air", ssh: "me@air", host: true, tartHome: "/Volumes/X/tart" }, { name: "off", ssh: "off", enabled: false }] });
+		expect(parsed).toEqual([{ name: "air", ssh: "me@air", tartHome: "/Volumes/X/tart", host: true, maxVms: 2 }]);
+	});
+
+	it("rejects a malformed entry instead of quietly running with fewer machines", () => {
+		const one = (entry: object) => () => parseSidecars({ sidecars: [entry] });
+		expect(() => parseSidecars({ sidecars: "air" })).toThrow(/must be an array/);
+		expect(one({ ssh: "air" })).toThrow(/name/);
+		expect(one({ name: "bad name", ssh: "air" })).toThrow(/name/);
+		expect(one({ name: "air" })).toThrow(/ssh/);
+		// A destination that begins with "-" would be taken as an ssh option.
+		expect(one({ name: "air", ssh: "-oProxyCommand=evil" })).toThrow(/ssh/);
+		expect(one({ name: "air", ssh: "a b" })).toThrow(/ssh/);
+		// The destination lands in a shell-run ProxyCommand: no metacharacters.
+		expect(one({ name: "air", ssh: "air;touch /tmp/x" })).toThrow(/ssh/);
+		expect(one({ name: "air", ssh: "$(id)" })).toThrow(/ssh/);
+		expect(one({ name: "air", ssh: "air", maxVms: 3 })).toThrow(/maxVms/);
+		expect(one({ name: "air", ssh: "air", tartHome: "relative/tart" })).toThrow(/tartHome/);
+		expect(() => parseSidecars({ sidecars: [{ name: "air", ssh: "a" }, { name: "air", ssh: "b" }] })).toThrow(/twice/);
+	});
+});
+
+describe("qa-vm tier order", () => {
+	const air = { name: "air", ssh: "air", tartHome: null, host: true, maxVms: 2 };
+	const mini = { name: "mini", ssh: "mini", tartHome: null, host: false, maxVms: 2 };
+	const kinds = (tiers: { kind: string; sidecar?: { name: string } }[]) => tiers.map((tier) => (tier.sidecar ? `${tier.kind}:${tier.sidecar.name}` : tier.kind));
+
+	it("goes local VM, then every sidecar's VMs, then the desktops that opted in", () => {
+		expect(kinds(planTiers({ mode: "auto", localVm: true, sidecars: [air, mini] }))).toEqual(["local-vm", "sidecar-vm:air", "sidecar-vm:mini", "sidecar-host:air"]);
+	});
+
+	it("never offers a desktop to --vm, so it cannot take focus anywhere", () => {
+		expect(kinds(planTiers({ mode: "vm", localVm: true, sidecars: [air] }))).toEqual(["local-vm", "sidecar-vm:air"]);
+	});
+
+	it("uses nothing for --host, and starts at the sidecar when this machine cannot run VMs", () => {
+		expect(planTiers({ mode: "host", localVm: true, sidecars: [air] })).toEqual([]);
+		expect(kinds(planTiers({ mode: "auto", localVm: false, sidecars: [air] }))).toEqual(["sidecar-vm:air", "sidecar-host:air"]);
+	});
+
+	it("skips the VM tier of a sidecar capped at zero VMs but keeps its desktop", () => {
+		expect(kinds(planTiers({ mode: "auto", localVm: true, sidecars: [{ ...air, maxVms: 0 }] }))).toEqual(["local-vm", "sidecar-host:air"]);
+	});
+
+});
+
+describe("qa-vm sidecar capacity", () => {
+	const vm = (Name: string, Running: boolean) => ({ Name, Running });
+
+	it("offers both slots when nothing runs on the sidecar", () => {
+		expect(sidecarCapacity([vm("autorag-qa-golden", false)], [], { max: 2 })).toBe(2);
+	});
+
+	it("does not count the VMs this machine's own slots hold", () => {
+		expect(sidecarCapacity([vm("autorag-qa-run-a", true), vm("autorag-qa-run-b", true)], ["autorag-qa-run-a", "autorag-qa-run-b"], { max: 2 })).toBe(2);
+	});
+
+	it("counts every running VM the pool does not hold, such as one a person started on that Mac", () => {
+		expect(sidecarCapacity([vm("theirs", true)], [], { max: 2 })).toBe(1);
+		expect(sidecarCapacity([vm("theirs", true), vm("autorag-qa-run-local-user", true)], [], { max: 2 })).toBe(0);
 	});
 });
