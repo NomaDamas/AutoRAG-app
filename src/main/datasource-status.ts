@@ -9,8 +9,8 @@ import {
 	type DatasourceSkill,
 	type DatasourceSkillConfig,
 	datasourceChunkStorePath,
-	NogonClient,
 	loadMirrorIndex,
+	NogonClient,
 	resolveConfigReadOnly,
 	sanitizeIdSegment,
 	writeConfigObject,
@@ -18,6 +18,8 @@ import {
 import { readRawConfigObject, resolveConfigPath, type CliConfig } from "@autorag/librarian/core";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { isCalendarDatasourceType } from "../shared/calendar-platform";
+import { datasourceTemplateOf } from "../shared/datasource-template";
+import { t } from "../shared/i18n/core";
 import { datasourceEntrySupported, datasourceSupported } from "../shared/messenger-platform";
 import { calendarMcpServerName, syncCalendarMcpConfig } from "./calendar-mcp";
 import { backendIndexUnit, LIVE_QUERY_TEMPLATES, probeBackendIndex } from "./datasource-index-probe";
@@ -79,17 +81,9 @@ const BACKEND_BINARIES: Readonly<Record<string, string>> = {
 	"cloud-drive": "rclone",
 	clawgallery: "clawgallery",
 	spotlight: "mdfind",
-	hister: "hister",
+	nogon: "nogon",
 	wombat: "wombat",
 };
-
-/**
- * The librarian renamed the `hister` datasource to `nogon` (asciimoo/hister became asciimoo/nogon) and still builds
- * the nogon skill for `type: "hister"`. Existing Dazzi configs keep their `hister` type, so it stays a built-in here.
- */
-function isBuiltinDatasource(type: string): boolean {
-	return BUILTIN_DATASOURCE_SKILL_NAMES.includes(type) || (type === "hister" && BUILTIN_DATASOURCE_SKILL_NAMES.includes("nogon"));
-}
 
 /** Templates whose chunks AutoRAG itself persists under `.autorag/datasources/<id>/<instance>/chunks.json`. */
 const CHUNK_STORE_TEMPLATES = new Set(["cloud-drive", "rss", "github", "github-gist"]);
@@ -191,7 +185,7 @@ async function installState(type: string, entry: DatasourceSkillConfig, env: Nod
 			? { state: "missing", binary: configured, path: null, detail: `${configured} was not found on PATH`, app }
 			: { state: "installed", binary: configured, path, detail: `${configured} at ${path}`, app };
 	}
-	if (!isBuiltinDatasource(type)) {
+	if (!BUILTIN_DATASOURCE_SKILL_NAMES.includes(type)) {
 		return { state: "unsupported", binary: null, path: null, detail: `No built-in Dazzi datasource named "${type}"`, app };
 	}
 	const connector = isJsonObject(entry.connector) ? entry.connector : {};
@@ -203,16 +197,17 @@ async function installState(type: string, entry: DatasourceSkillConfig, env: Nod
 			? { state: "builtin", binary: null, path: gh, detail: hasToken ? `Token from ${tokenEnv}` : "Token from gh auth", app }
 			: { state: "credential-missing", binary: null, path: null, detail: `Set ${tokenEnv} to let Dazzi reach GitHub`, app };
 	}
-	if (type === "hister") {
+	if (type === "nogon") {
 		const tokenEnv = typeof connector.tokenEnv === "string" && connector.tokenEnv.trim().length > 0 ? connector.tokenEnv.trim() : undefined;
 		if (tokenEnv !== undefined && !env[tokenEnv]) {
-			return { state: "credential-missing", binary: "hister", path: null, detail: `Set ${tokenEnv} to let Dazzi reach Hister`, app };
+			return { state: "credential-missing", binary: "nogon", path: null, detail: t("main.datasourceStatus.browserHistory.credentialMissing", { env: tokenEnv }), app };
 		}
-		// The program is `nogon` since v0.22.0; a machine not yet relinked by Homebrew still has `hister`.
 		const configured = typeof connector.binaryPath === "string" ? connector.binaryPath : "nogon";
+		// Nogon was `hister` before v0.22.0 and Homebrew keeps the old program until it relinks, so an install that has
+		// not been upgraded yet still answers to the old name (unless the operator pinned a path).
 		const path = (await findExecutable(configured, env)) ?? (typeof connector.binaryPath === "string" ? null : await findExecutable("hister", env));
 		if (path !== null) {
-			return { state: "installed", binary: "hister", path, detail: `hister at ${path}`, app };
+			return { state: "installed", binary: "nogon", path, detail: t("main.datasourceStatus.browserHistory.programFound", { path }), app };
 		}
 		if (typeof connector.baseUrl === "string" && connector.baseUrl.trim().length > 0) {
 			try {
@@ -224,13 +219,13 @@ async function installState(type: string, entry: DatasourceSkillConfig, env: Nod
 				});
 				const cfg = await client.config();
 				if (cfg.ok) {
-					return { state: "installed", binary: "hister", path: connector.baseUrl, detail: `hister server at ${connector.baseUrl}`, app };
+					return { state: "installed", binary: "nogon", path: connector.baseUrl, detail: t("main.datasourceStatus.browserHistory.serverAt", { url: connector.baseUrl }), app };
 				}
 			} catch {
 				// Fall through to missing binary report.
 			}
 		}
-		return { state: "missing", binary: "hister", path: null, detail: `${configured} was not found on PATH`, app };
+		return { state: "missing", binary: "nogon", path: null, detail: t("main.datasourceStatus.browserHistory.programMissing", { name: configured }), app };
 	}
 	const binary = BACKEND_BINARIES[type];
 	if (binary === undefined) return { state: "builtin", binary: null, path: null, detail: "Built into Dazzi", app };
@@ -360,7 +355,7 @@ async function indexState(
 		}
 		return { state: "live", chunkCount: null, unit: null, indexedAt: null, detail: "Searched live through its own CLI" };
 	}
-	if (type === "hister") {
+	if (type === "nogon") {
 		if (install.state === "missing" || install.state === "credential-missing") {
 			return { state: "not-indexed", chunkCount: null, unit: "document", indexedAt: null, detail: install.detail };
 		}
@@ -379,7 +374,7 @@ async function indexState(
 					chunkCount: null,
 					unit: "document",
 					indexedAt: null,
-					detail: cfg.ok ? "Hister requires authentication" : cfg.message,
+					detail: cfg.ok ? t("main.datasourceStatus.browserHistory.authRequired") : cfg.message,
 				};
 			}
 			const count = await client.count("type:web");
@@ -387,8 +382,8 @@ async function indexState(
 				return { state: "not-indexed", chunkCount: null, unit: "document", indexedAt: null, detail: count.message };
 			}
 			return count.value === 0
-				? { state: "empty", chunkCount: 0, unit: "document", indexedAt: null, detail: "hister holds nothing yet" }
-				: { state: "indexed", chunkCount: count.value, unit: "document", indexedAt: null, detail: `${count.value} items in hister` };
+				? { state: "empty", chunkCount: 0, unit: "document", indexedAt: null, detail: t("main.datasourceStatus.browserHistory.empty") }
+				: { state: "indexed", chunkCount: count.value, unit: "document", indexedAt: null, detail: t("main.datasourceStatus.browserHistory.pages", { count: count.value }) };
 		} catch (error) {
 			return {
 				state: "not-indexed",
@@ -508,8 +503,8 @@ export function createDataSourceStatusService(deps: DataSourceStatusDeps): DataS
 			Object.entries(config.datasources ?? {}).map(async ([id, raw]): Promise<DataSourceRow> => {
 				const entry: DatasourceSkillConfig = isJsonObject(raw) ? raw : {};
 				const enabled = raw !== false && entry.enabled !== false;
-				const type = entry.type ?? id;
-				const skill = isBuiltinDatasource(type) ? buildSkill(id, entry, config.workspacePath) : undefined;
+				const type = datasourceTemplateOf(id, entry);
+				const skill = BUILTIN_DATASOURCE_SKILL_NAMES.includes(type) ? buildSkill(id, entry, config.workspacePath) : undefined;
 				const install = await installState(type, entry, deps.env, platform);
 				const index = await indexState(id, type, entry, skill, install, config.workspacePath, deps.env);
 				const agent = agentState(id, type, entry, skill, enabled, platform);
@@ -564,9 +559,9 @@ export function createDataSourceStatusService(deps: DataSourceStatusDeps): DataS
 		if (rawEntry === false || entry.enabled === false) {
 			return { ...base, error: "This datasource is turned off" };
 		}
-		const type = entry.type ?? id;
+		const type = datasourceTemplateOf(id, entry);
 		await ensureMessengerConfigsFor({ [id]: entry }, { platform, env: deps.env, home: platform === "win32" ? (deps.env.USERPROFILE ?? "") : (deps.env.HOME ?? "") });
-		if (!isBuiltinDatasource(type) && !isCalendarDatasourceType(type)) {
+		if (!BUILTIN_DATASOURCE_SKILL_NAMES.includes(type) && !isCalendarDatasourceType(type)) {
 			return { ...base, state: "unsupported", error: `No built-in Dazzi datasource named "${type}"` };
 		}
 		const install = await installState(type, entry, deps.env, platform);
