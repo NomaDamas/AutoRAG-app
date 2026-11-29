@@ -573,7 +573,20 @@
     "notePlaceholder": "代わりにどうしますか？（例：コピーで作業）",
     "sendNote": "送信",
     "prevQuestion": "前の質問",
-    "nextQuestion": "次の質問"
+    "nextQuestion": "次の質問",
+    "send": {
+      "headline": "このメッセージを送信しますか?",
+      "irreversible": "このコンピューターの外に出るため、取り消せません。",
+      "channel": "チャンネル",
+      "to": "宛先",
+      "subject": "件名",
+      "dontSend": "送信しない",
+      "send": "送信",
+      "tellInstead": "代わりにしてほしいことを伝える…",
+      "notePlaceholder": "代わりに何をしますか?(例:先に短くして)",
+      "sendNote": "この返答を送る",
+      "back": "戻る"
+    }
   },
   "automations": {
     "list": "自動化ルール",

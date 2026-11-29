@@ -1,6 +1,6 @@
 import { baselineJev } from "./baseline-jev";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AssistantMessage, type FauxResponseStep, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
@@ -39,6 +39,7 @@ async function build(
 	responses: FauxResponseStep[],
 	respond: (request: InteractionRequest) => InteractionAnswer,
 	input: ("text" | "image")[] = ["text", "image"],
+	extra: Record<string, unknown> = {},
 ) {
 	const registration = registerFauxProvider({ api: `faux-dazzi-${randomUUID()}`, models: [{ id: "interactive", input }] });
 	registration.setResponses(responses);
@@ -71,6 +72,7 @@ async function build(
 			jev: baselineJev(),
 			filee: false,
 			permissionMode: "full",
+			...extra,
 		},
 		createAgentInteraction(),
 	);
@@ -441,5 +443,93 @@ describe("explicit Turn-1 routeOverride", () => {
 		// Jev route classification ("route") must NOT be called when routeOverride is explicit.
 		expect(askedQuestionIds).not.toContain("route");
 		expect(response.diagnostics?.some((d) => d.code === "query-routed" && d.source === "route-override" && d.message.includes("organize"))).toBe(true);
+	});
+});
+
+describe("a message the agent wants to send is put to the person as a card", () => {
+	/** A stand-in for the `himalaya` binary: records what it was asked to do and answers with a sent receipt. */
+	function fakeHimalaya(): { readonly binary: string; readonly calls: () => { args: string[]; body: string }[] } {
+		const dir = mkdtempSync(join(tmpdir(), "dazzi-fake-himalaya-"));
+		disposers.push(() => rmSync(dir, { recursive: true, force: true }));
+		const log = join(dir, "calls.log");
+		const binary = join(dir, "himalaya");
+		writeFileSync(
+			binary,
+			`#!/bin/sh\nbody=""\nfor a in "$@"; do case "$a" in --body-file=*) body="$(cat "${"${a#--body-file=}"}")";; esac; done\nprintf '%s\\n' "ARGS:$*" >> "${log}"\nprintf '%s\\n' "BODY:$body" >> "${log}"\nprintf '{"id":null,"saved":false,"sent":true,"queued":false,"errors":[]}'\n`,
+			{ mode: 0o755 },
+		);
+		return {
+			binary,
+			calls: () => {
+				if (!existsSync(log)) return [];
+				const lines = readFileSync(log, "utf8").split("\n");
+				const calls: { args: string[]; body: string }[] = [];
+				for (let i = 0; i < lines.length; i++) {
+					if (lines[i]?.startsWith("ARGS:")) calls.push({ args: (lines[i] as string).slice(5).split(" "), body: (lines[i + 1] ?? "").slice(5) });
+				}
+				return calls;
+			},
+		};
+	}
+
+	const sendCall = fauxToolCall("send_message", { channel: "mail", to: ["minji@example.com"], subject: "Q3 numbers", text: "Attached the numbers." });
+	const script = (): FauxResponseStep[] => [
+		fauxAssistantMessage("fast answer", { stopReason: "stop" }),
+		fauxAssistantMessage([sendCall], { stopReason: "toolUse" }),
+		fauxAssistantMessage("done", { stopReason: "stop" }),
+	];
+	const channel = (binary: string) => ({ messaging: { channels: { mail: { kind: "himalaya", account: "gmail", binaryPath: binary } } } });
+
+	for (const mode of ["readonly", "full"] as const) {
+		it(`shows the whole draft as a card and sends only after the person says send (${mode})`, async () => {
+			const himalaya = fakeHimalaya();
+			const t = await build(mode, script(), () => ({ kind: "send", choice: "send" }), ["text", "image"], channel(himalaya.binary));
+			await t.agent.searchDocuments("email Minji the numbers");
+
+			const cards = t.requests.filter((request) => request.kind === "send");
+			expect(cards).toHaveLength(1);
+			expect(cards[0]).toMatchObject({
+				kind: "send",
+				channel: "mail",
+				to: ["minji@example.com"],
+				subject: "Q3 numbers",
+				text: "Attached the numbers.",
+			});
+			expect((cards[0] as { destination?: string }).destination).toMatch(/Himalaya account "gmail"/);
+			const calls = himalaya.calls();
+			expect(calls).toHaveLength(1);
+			expect(calls[0]?.args).toContain("--to=minji@example.com");
+			expect(calls[0]?.args).toContain("--send");
+			expect(calls[0]?.body).toBe("Attached the numbers.");
+		});
+
+		it(`sends nothing when the person presses don't send (${mode})`, async () => {
+			const himalaya = fakeHimalaya();
+			const t = await build(mode, script(), () => ({ kind: "send", choice: "deny" }), ["text", "image"], channel(himalaya.binary));
+			await t.agent.searchDocuments("email Minji the numbers");
+			expect(t.requests.filter((request) => request.kind === "send")).toHaveLength(1);
+			expect(himalaya.calls()).toHaveLength(0);
+		});
+
+		it(`sends nothing when the card is dismissed (${mode})`, async () => {
+			const himalaya = fakeHimalaya();
+			const t = await build(mode, script(), () => ({ kind: "cancel" }), ["text", "image"], channel(himalaya.binary));
+			await t.agent.searchDocuments("email Minji the numbers");
+			expect(himalaya.calls()).toHaveLength(0);
+		});
+	}
+
+	it("tells the model what the person said to do instead, and still sends nothing", async () => {
+		const himalaya = fakeHimalaya();
+		const t = await build(
+			"readonly",
+			script(),
+			() => ({ kind: "send", choice: "deny-with-note", note: "make it shorter first" }),
+			["text", "image"],
+			channel(himalaya.binary),
+		);
+		await t.agent.searchDocuments("email Minji the numbers");
+		expect(himalaya.calls()).toHaveLength(0);
+		expect(t.results.find((result) => result.toolName === "send_message")?.text).toContain("make it shorter first");
 	});
 });

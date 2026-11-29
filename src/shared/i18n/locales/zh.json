@@ -573,7 +573,20 @@
     "notePlaceholder": "应该改做什么？（例如：在副本上操作）",
     "sendNote": "发送",
     "prevQuestion": "上一个问题",
-    "nextQuestion": "下一个问题"
+    "nextQuestion": "下一个问题",
+    "send": {
+      "headline": "要发送这条消息吗?",
+      "irreversible": "消息会离开这台电脑,无法撤回。",
+      "channel": "渠道",
+      "to": "收件人",
+      "subject": "主题",
+      "dontSend": "不发送",
+      "send": "发送",
+      "tellInstead": "告诉它改做什么…",
+      "notePlaceholder": "改做什么?(例如:先改得更短)",
+      "sendNote": "发送这条回复",
+      "back": "返回"
+    }
   },
   "automations": {
     "list": "自动化规则",

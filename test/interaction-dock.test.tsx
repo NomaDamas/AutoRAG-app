@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractionDock } from "../src/renderer/src/components/InteractionDock";
-import type { ApprovalRequest, InteractionRequest, Question, QuestionRequest } from "../src/shared/interaction-contract";
+import type { ApprovalRequest, InteractionRequest, Question, QuestionRequest, SendRequest } from "../src/shared/interaction-contract";
 import { setAppLanguage, t } from "../src/shared/i18n";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -304,5 +304,106 @@ describe("InteractionDock — right-click automation confirmation card", () => {
 
 		act(() => host.querySelector<HTMLButtonElement>('[data-action="automation-request-cancel"]')?.click());
 		expect(answer).toHaveBeenCalledWith("m2", { kind: "cancel" });
+	});
+});
+
+const sendRequest = (patch: Partial<SendRequest> = {}): SendRequest => ({
+	kind: "send",
+	id: "m1",
+	searchId: "s1",
+	channel: "mail",
+	destination: 'email from your own mailbox (Himalaya account "gmail")',
+	to: ["minji@example.com", "kim@example.com"],
+	subject: "Q3 numbers",
+	text: "Attached.\n두 번째 줄",
+	...patch,
+});
+
+describe("InteractionDock send card", () => {
+	it("shows the whole draft: where it goes, who gets it, the subject, and every line of the text", () => {
+		render(sendRequest());
+		const card = host.textContent ?? "";
+		expect(card).toContain(t("interaction.send.headline"));
+		expect(card).toContain("minji@example.com");
+		expect(card).toContain("kim@example.com");
+		expect(card).toContain("Q3 numbers");
+		expect(card).toContain("Himalaya account");
+		expect(card).toContain("Attached.");
+		expect(card).toContain("두 번째 줄");
+		expect(card).toContain(t("interaction.send.irreversible"));
+	});
+
+	it("never cuts a long text", () => {
+		const long = `start ${"word ".repeat(5000)}END`;
+		render(sendRequest({ text: long }));
+		expect(host.textContent).toContain("END");
+		expect(host.textContent).toContain("start");
+	});
+
+	it("leaves out what a chat has no use for: no recipients and no subject lines when there are none", () => {
+		render(sendRequest({ to: undefined, subject: undefined, channel: "tg", destination: "Telegram chat -100123" }));
+		expect(host.textContent).not.toContain(t("interaction.send.to"));
+		expect(host.textContent).not.toContain(t("interaction.send.subject"));
+		expect(host.textContent).toContain("Telegram chat -100123");
+	});
+
+	it("sends only when the person presses the send button", () => {
+		render(sendRequest());
+		act(() => buttonByText(t("interaction.send.send")).click());
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
+	});
+
+	it("does not send on the don't-send button", () => {
+		render(sendRequest());
+		act(() => buttonByText(t("interaction.send.dontSend")).click());
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "deny" });
+	});
+
+	it("puts the don't-send button in focus, so a stray Enter cannot send a message", () => {
+		render(sendRequest());
+		expect(document.activeElement?.textContent?.trim()).toBe(t("interaction.send.dontSend"));
+	});
+
+	it("Escape refuses the send, it does not send and it does not stop the run", () => {
+		render(sendRequest());
+		act(() => {
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "deny" });
+		expect(answer).not.toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
+	});
+
+	it("takes what the assistant should do instead and sends it back as a refusal with a note", () => {
+		render(sendRequest());
+		act(() => buttonByText(t("interaction.send.tellInstead")).click());
+		const field = host.querySelector("textarea, input[type=text]") as HTMLTextAreaElement | HTMLInputElement;
+		expect(field).not.toBeNull();
+		act(() => {
+			const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set;
+			setter?.call(field, "make it shorter");
+			field.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		act(() => buttonByText(t("interaction.send.sendNote")).click());
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "deny-with-note", note: "make it shorter" });
+	});
+
+	it("does not offer a note submit with nothing typed", () => {
+		render(sendRequest());
+		act(() => buttonByText(t("interaction.send.tellInstead")).click());
+		expect((buttonByText(t("interaction.send.sendNote")) as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	it("keeps Stop reachable while the card is open, and Stop sends nothing", () => {
+		const stop = vi.fn();
+		act(() => root.render(<InteractionDock request={sendRequest()} onStop={stop} />));
+		act(() => buttonByText(t("interaction.stop")).click());
+		expect(stop).toHaveBeenCalledTimes(1);
+		expect(answer).not.toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
+	});
+
+	it("shows the channel's own line for the person, with nothing for the model in it", () => {
+		render(sendRequest({ destination: 'your own mailbox (Himalaya account "gmail")' }));
+		expect(host.textContent).toContain('your own mailbox (Himalaya account "gmail")');
+		expect(host.textContent).not.toMatch(/needs "to"/);
 	});
 });

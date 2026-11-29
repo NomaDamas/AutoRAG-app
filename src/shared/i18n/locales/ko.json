@@ -573,7 +573,20 @@
     "notePlaceholder": "대신 어떻게 할까요? (예: 복사본에서 작업)",
     "sendNote": "보내기",
     "prevQuestion": "이전 질문",
-    "nextQuestion": "다음 질문"
+    "nextQuestion": "다음 질문",
+    "send": {
+      "headline": "이 메시지를 보낼까요?",
+      "irreversible": "이 컴퓨터 밖으로 나가며 되돌릴 수 없습니다.",
+      "channel": "채널",
+      "to": "받는 사람",
+      "subject": "제목",
+      "dontSend": "보내지 않기",
+      "send": "보내기",
+      "tellInstead": "대신 할 일을 알려주기…",
+      "notePlaceholder": "대신 무엇을 할까요? (예: 먼저 더 짧게 줄여줘)",
+      "sendNote": "이 답변 보내기",
+      "back": "뒤로"
+    }
   },
   "automations": {
     "list": "자동화 규칙",
