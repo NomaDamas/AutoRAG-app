@@ -99,6 +99,7 @@ const CONFIG = join(WORK, "config.json");
 const RULES = join(AUTORAG_HOME, "automations.json");
 const USER_DATA = join(WORK, "user-data");
 const CHAT_SESSIONS_DIR = join(USER_DATA, "chat-sessions");
+const SEED_ACTION_ID = "manual-editor-seed";
 
 for (const folder of ["Desktop", "Documents", "Downloads", "Music", "Movies", "Pictures", ".Trash"]) {
 	mkdirSync(join(HOME_DIR, folder), { recursive: true });
@@ -208,7 +209,31 @@ const baseConfig =
 writeFileSync(CONFIG, `${JSON.stringify(baseConfig, null, 2)}\n`);
 writeFileSync(
 	join(USER_DATA, "settings", "settings-state.json"),
-	`${JSON.stringify({ settings: { language: "ko", approvalMode: "full" }, permissions: {} }, null, 2)}\n`,
+	`${JSON.stringify(
+		{
+			settings: {
+				language: "ko",
+				approvalMode: "full",
+				// 자동화 추가 opens a card in the assistant now, not a modal: the manual editor is reached through an action that exists.
+				contextMenu: {
+					magicActions: [
+						{
+							id: SEED_ACTION_ID,
+							label: "수동 편집기 시드",
+							enabled: true,
+							selection: "single",
+							targetKind: "file",
+							extensions: ["txt"],
+							execution: { kind: "script", command: "true" },
+						},
+					],
+				},
+			},
+			permissions: {},
+		},
+		null,
+		2,
+	)}\n`,
 );
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -332,11 +357,10 @@ try {
 	await page.locator(".settings-nav-item", { hasText: "우클릭 메뉴" }).click();
 	await page.locator("h1.linear-title", { hasText: "우클릭 메뉴" }).waitFor();
 
-	await page.locator('[data-action="add-magic-action"]').click();
+	await page.locator(`[data-action="edit-magic-${SEED_ACTION_ID}"]`).click();
 	const editor = page.locator('[data-testid="magic-action-editor-modal"]');
 	await editor.waitFor();
 	await editor.locator('[data-testid="magic-editor-label"]').fill("수동 임시폴더 테스트");
-	await editor.locator('[data-testid="magic-editor-kind-script"]').click();
 	await editor.locator('[data-testid="magic-editor-command"]').fill('nonexistent_sandbox_cmd_xyz "$@"');
 	await editor.locator('[data-action="test-magic-editor"]').click();
 
@@ -397,7 +421,7 @@ try {
 
 	const settingsPath = join(USER_DATA, "settings", "settings-state.json");
 	const savedMenuV1 = JSON.parse(readFileSync(settingsPath, "utf8")).settings?.contextMenu ?? { magicActions: [] };
-	const magicV1 = (savedMenuV1.magicActions ?? []).find((a) => a.execution.kind === "script");
+	const magicV1 = (savedMenuV1.magicActions ?? []).find((a) => a.id !== SEED_ACTION_ID && a.execution.kind === "script");
 	check(
 		"Main AI Agent Turn 1 created and saved verified Magic Action directly from AI Search",
 		magicTurn1Settled && magicV1 !== undefined && !magicV1.execution.command.includes("dazzi_broken_main_magic_xyz"),
@@ -416,7 +440,7 @@ try {
 	await shot("04-main-agent-magic-customized");
 
 	const savedMenuV2 = JSON.parse(readFileSync(settingsPath, "utf8")).settings?.contextMenu ?? { magicActions: [] };
-	const magicV2 = (savedMenuV2.magicActions ?? []).find((a) => a.execution.kind === "script");
+	const magicV2 = (savedMenuV2.magicActions ?? []).find((a) => a.id !== SEED_ACTION_ID && a.execution.kind === "script");
 	check(
 		"Main AI Agent Turn 2 customized Magic Action to v2 (.v2.txt) after re-verification",
 		magicTurn2Settled &&

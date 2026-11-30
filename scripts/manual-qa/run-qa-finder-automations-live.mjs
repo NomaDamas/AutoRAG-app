@@ -89,7 +89,11 @@ for (const dir of [USER_HOME, QA_ROOT, join(WORK, "workspace"), HOME, join(HOME,
 writeFileSync(join(DOWNLOADS, "report.pdf"), "%PDF-1.4\n");
 writeFileSync(join(NOTES, "todo.md"), "# todo\n");
 const minsync = join(HOME, "bin", "minsync");
-writeFileSync(minsync, "#!/bin/sh\nexit 0\n");
+// The rule agent verifies a refresh rule in a sandbox with the real `autorag refresh`, which probes MinSync's capabilities, so
+// a stub that always exits 0 makes it spend its whole turn chasing a "MinSync capabilities error". Hand over to the machine's
+// own minsync when it has one; the no-op stands in only where there is none.
+const realMinsync = join(homedir(), "bin", "minsync");
+writeFileSync(minsync, existsSync(realMinsync) ? `#!/bin/sh\nexec ${JSON.stringify(realMinsync)} "$@"\n` : "#!/bin/sh\nexit 0\n");
 chmodSync(minsync, 0o755);
 // The Dazzi plan's credential, in the shape the app's account service stores it.
 writeFileSync(join(AGENT_DIR, "auth.json"), `${JSON.stringify({ dazzi: { type: "oauth", access: TOKEN, refresh: "", expires: Number.MAX_SAFE_INTEGER } })}\n`, { mode: 0o600 });
@@ -100,7 +104,7 @@ writeFileSync(
 			searchPaths: [QA_ROOT],
 			workspacePath: join(WORK, "workspace"),
 			memoryPath: join(WORK, "memory.json"),
-			// MinSync cannot be disabled; the stub binary above keeps it from indexing anything here.
+			// MinSync cannot be disabled; the binary above is the machine's own, or a no-op where there is none.
 			minSync: { enabled: true, autoInstall: true, embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024 } },
 			jikji: false,
 			// What a signed-in profile pins for query decomposition; without it the librarian looks the default up in a catalog this profile has not fetched.
