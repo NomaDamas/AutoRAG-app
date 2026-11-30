@@ -106,7 +106,7 @@ writeFileSync(
 			minSync: { enabled: true, autoInstall: false, embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024 } },
 			jikji: false,
 			jev: { backend: "sllm", sllm: { model: QA_MODEL } },
-			webSearch: false,
+			webSearch: { enabled: false },
 			queryDecomposition: false,
 			model: QA_MODEL,
 		},
@@ -255,9 +255,9 @@ check("a stopped run is named", /The last document reading stopped partway/.test
 await shot("03-stopped-run");
 
 // ── 3. A small index: the warning quotes the count Settings → Indexing shows. ──
-await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
+const smallRefresh = await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
 const small = await indexedCount();
-check("Settings' own refresh indexed the three documents", small === 3, `local.documentCount=${small}`);
+check("Settings' own refresh indexed the three documents", small === 3, `local.documentCount=${small} refresh=${JSON.stringify(smallRefresh).slice(0, 600)}`);
 check("a refresh that finished clears the stopped run", (await page.evaluate(() => window.autorag.indexProblem.get())).failure === null);
 await newChat();
 await ask("do the notes have a quarterly figure?");
@@ -268,9 +268,9 @@ await shot("04-small-index");
 
 // ── 4. An index with enough in it: no warning. ──
 addDocs(4, 15);
-await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
+const enoughRefresh = await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
 const enough = await indexedCount();
-check("the refresh indexed all fifteen documents", enough === 15, `local.documentCount=${enough}`);
+check("the refresh indexed all fifteen documents", enough === 15, `local.documentCount=${enough} refresh=${JSON.stringify(enoughRefresh).slice(0, 600)}`);
 await newChat();
 await ask("do the notes have a quarterly figure?");
 check("a ready index shows no warning", (await notices().count()) === 0, (await notices().allInnerTexts()).join(" | "));
