@@ -242,9 +242,11 @@ addDocs(1, 3);
 await page.evaluate(() => window.autorag.settings.configRefresh());
 const problem = await page.evaluate(() => window.autorag.indexProblem.get());
 check("the app recorded the stopped run", problem.failure !== null, JSON.stringify(problem));
+// Settings takes over the window; Back returns to the Finder and its sidebar.
+await page.locator(".settings-sidebar-back").click();
 await openAiSearch(page);
 panel = page.locator(AI_PANEL);
-composer = panel.locator('textarea[aria-label="Ask Dazzi"]');
+composer = panel.locator('textarea[aria-label="Ask AI"]');
 await newChat();
 await ask("do the notes have a quarterly figure?");
 await waitNotice("n");
