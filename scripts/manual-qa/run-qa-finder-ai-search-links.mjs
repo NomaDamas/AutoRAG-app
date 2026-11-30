@@ -188,9 +188,10 @@ check("the Finder window did not navigate and no window opened", page.url() === 
 // A citation chip beside a link still opens its evidence, and the excerpt's links work too.
 const before = (await opened()).length;
 await quick.locator(".cite").first().click();
-const evTitle = (await page.locator('.inspector-half[aria-label="Evidence"] .preview-title').textContent().catch(() => "")) ?? "";
-check("a citation chip still opens its source in the Evidence panel", evTitle.startsWith("1.") && (await opened()).length === before, evTitle.trim());
-const excerptLinks = page.locator('.inspector-half[aria-label="Evidence"] a');
+const evTitle = (await page.locator('.inspector-half[aria-label="Sources"] .preview-title').textContent().catch(() => "")) ?? "";
+const evSelected = ((await page.locator('.inspector-half[aria-label="Sources"] .evidence-tab.bg-accent').textContent().catch(() => "")) ?? "").trim();
+check("a citation chip still opens its source in the Evidence panel", evSelected === "1" && evTitle.trim() === "press.md" && (await opened()).length === before, `tab ${evSelected}: ${evTitle.trim()}`);
+const excerptLinks = page.locator('.inspector-half[aria-label="Sources"] a');
 await excerptLinks.first().waitFor({ state: "visible" });
 await page.screenshot({ path: join(EVIDENCE, "04-evidence-links.png") });
 const excerptHrefs = await excerptLinks.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));

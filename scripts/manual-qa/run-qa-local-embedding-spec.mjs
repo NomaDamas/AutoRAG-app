@@ -7,9 +7,10 @@
 //
 // Dense embedding is opt-in now: the zero-question first run is keyword-only, so
 // the old onboarding embedding card is gone and the only place the spec is shown
-// is Settings → AI Models → document understanding. Per machine the lane checks
-// that picker: the four profiles, the local one marked available or unavailable,
-// the reason on it, and that choosing it does not select it. Screenshots go to
+// is Settings → AI Models → Document understanding. Per machine the lane checks
+// that picker: the five profiles (off, this computer, this computer multimodal,
+// Dazzi cloud, own server), the two local ones marked available or unavailable,
+// the reason on the text one, and that choosing it does not select it. Screenshots go to
 // .omo/evidence/local-embedding-spec/.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
@@ -67,7 +68,8 @@ async function settingsPicker(page) {
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-panel");
 	await page.locator(".settings-nav-item", { hasText: "AI Models" }).first().click();
-	await page.locator(".linear-row", { hasText: "Document Understanding Model" }).locator(".settings-trigger").click();
+	// The row is "Document understanding"; its picker is the only trigger on the page that opens a dialog.
+	await page.locator(".linear-row", { hasText: "Document understanding" }).locator('.settings-trigger[aria-haspopup="dialog"]').click();
 	await page.waitForSelector('input[name="embedding-profile"]');
 	return page.locator('input[name="embedding-profile"]').evaluateAll((inputs) =>
 		inputs.map((input) => ({
@@ -85,9 +87,11 @@ if (only !== "real") {
 		await withApp({ hardware: machine.hardware, language: "en" }, async (page) => {
 			const rows = await settingsPicker(page);
 			const local = rows[1];
+			const multimodal = rows[2];
 			const pass = machine.reason === null;
-			check(`${machine.name}: Settings lists the four profiles`, rows.length === 4, String(rows.length));
+			check(`${machine.name}: Settings lists the five profiles`, rows.length === 5, String(rows.length));
 			check(`${machine.name}: Settings marks the local model ${pass ? "available" : "unavailable"}`, local?.disabled === !pass, JSON.stringify(local));
+			check(`${machine.name}: the multimodal local model follows the same spec guard`, multimodal?.disabled === !pass && /Multimodal/u.test(multimodal?.text ?? ""), JSON.stringify(multimodal));
 			if (!pass) check(`${machine.name}: Settings shows the reason`, local?.text.includes(machine.reason) === true, local?.text ?? "");
 			if (!pass) {
 				await page.locator('input[name="embedding-profile"]').nth(1).click({ force: true });
@@ -105,7 +109,7 @@ if (only === undefined || only === "real") {
 		const rows = await settingsPicker(page);
 		const local = rows[1];
 		console.log(`INFO cpu: ${cpus()[0]?.model} ; local profile: ${JSON.stringify(local)}`);
-		check("the local profile is offered in Settings", rows.length === 4 && local !== undefined, String(rows.length));
+		check("the local profile is offered in Settings", rows.length === 5 && local !== undefined, String(rows.length));
 		if (local?.disabled === true) check("a disabled local profile shows a reason", local.text.trim().length > 0, local.text);
 		await page.locator(".settings-modal, [role='dialog']").first().screenshot({ path: join(EVIDENCE, "settings-this-machine.png") }).catch(() => undefined);
 	});

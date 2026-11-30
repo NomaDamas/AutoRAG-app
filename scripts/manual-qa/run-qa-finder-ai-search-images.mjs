@@ -238,7 +238,7 @@ for (let waited = 0; waited < 10_000; waited += 250) {
 check("the web image card opens the page in the OS browser", JSON.stringify(opened) === JSON.stringify([WEB_IMAGE]), JSON.stringify(opened));
 
 // Evidence half: image source and a relative image in an excerpt.
-const EVIDENCE_HALF = '.inspector-half[aria-label="Evidence"]';
+const EVIDENCE_HALF = '.inspector-half[aria-label="Sources"]';
 await page.waitForSelector(`${EVIDENCE_HALF} .evidence-tab`);
 const paperImage = await waitDecoded(page.locator(EVIDENCE_HALF), EVIDENCE_IMAGE);
 check("an image evidence source renders in the Evidence paper", paperImage?.width === 180 && paperImage?.height === 240, JSON.stringify(paperImage));

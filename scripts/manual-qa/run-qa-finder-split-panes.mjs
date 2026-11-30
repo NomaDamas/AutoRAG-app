@@ -13,10 +13,10 @@
  *      focus returns to the pane of the tab focused before — not a neighbor;
  *   5. dropping a tab on another pane's strip or body merges it there, and its
  *      emptied pane closes back to full width;
- *   6. AI Chat is a tab like any other: it splits off beside a folder, its chat sits inside its pane, and its
+ *   6. AI Agent is a tab like any other: it splits off beside a folder, its chat sits inside its pane, and its
  *      draft survives moving between panes; ⌘K focuses the AI tab on screen. Settings is a tab that takes over
  *      the whole window instead of docking, and Back restores the split layout;
- *   7. an Evidence title opens the source folder as a new tab in the pane of
+ *   7. a Sources title opens the source folder as a new tab in the pane of
  *      the last focused tab, leaving the other pane alone;
  *   8. ⌘W and ⌘T act on the focused pane only;
  *   9. dragging the seam between panes resizes them.
@@ -290,36 +290,36 @@ try {
 	state = await panes(page);
 	check("dropping on a pane body's middle merges into that pane", state.length === 1 && state[0].tabs.length === 3);
 
-	// 6. AI Chat as a tab: show it in a tab, split it off to the right, type a draft, move it back.
-	await page.locator(".sidebar__item", { hasText: "AI Chat" }).click();
-	await page.waitForSelector(`${AI_PANEL} textarea[aria-label="Ask Dazzi"]`);
+	// 6. AI Agent as a tab: show it in a tab, split it off to the right, type a draft, move it back.
+	await page.locator(".sidebar__item", { hasText: "AI Agent" }).click();
+	await page.waitForSelector(`${AI_PANEL} textarea[aria-label="Ask AI"]`);
 	const aiTabIndex = (await panes(page))[0].tabs.findIndex((entry) => entry.active);
 	await dragTab(page, tabIn(page, left.id, aiTabIndex), [await bodyPoint(page, left.id, 0.96, 0.5)], "08-ai-drag");
 	state = await panes(page);
-	const aiPane = state.find((pane) => pane.tabs.some((entry) => entry.title === "AI Chat"));
+	const aiPane = state.find((pane) => pane.tabs.some((entry) => entry.title === "AI Agent"));
 	const folderPane = state.find((pane) => pane !== aiPane);
 	const aiBox = await page.locator(AI_PANEL).boundingBox();
 	check(
-		"the AI Chat chat sits inside its own pane, under its strip",
+		"the AI Agent chat sits inside its own pane, under its strip",
 		aiPane !== undefined && Math.abs(aiBox.x - aiPane.x) <= 1 && Math.abs(aiBox.width - aiPane.width) <= 1 && aiBox.y >= aiPane.y + 24,
 		JSON.stringify({ aiBox, aiPane: aiPane && { x: aiPane.x, y: aiPane.y, width: aiPane.width } }),
 	);
 	check("the folder pane stays on screen beside the chat", folderPane !== undefined && folderPane.pathbar);
-	await page.locator(`${AI_PANEL} textarea[aria-label="Ask Dazzi"]`).fill("draft survives moving");
+	await page.locator(`${AI_PANEL} textarea[aria-label="Ask AI"]`).fill("draft survives moving");
 	await page.screenshot({ path: join(EVIDENCE, "09-ai-split.png") });
 	// ⌘K from the folder pane focuses the AI tab already on screen instead of opening another.
 	await paneEl(page, folderPane.id).locator(".pathbar").click();
 	await page.keyboard.press(chord("k"));
 	await sleep(300);
 	state = await panes(page);
-	check("⌘K focuses the AI Chat tab on screen in the other pane", state.find((pane) => pane.id === aiPane.id).focused && state.flatMap((pane) => pane.tabs).filter((entry) => entry.title === "AI Chat").length === 1);
+	check("⌘K focuses the AI Agent tab on screen in the other pane", state.find((pane) => pane.id === aiPane.id).focused && state.flatMap((pane) => pane.tabs).filter((entry) => entry.title === "AI Agent").length === 1);
 
 	// 7. Evidence → new tab in the last focused tab's pane (the AI pane), folder pane untouched.
 	await page.locator('[aria-label="Chat history"]').click();
 	await page.locator(".history-item").first().click();
-	await page.waitForSelector('.inspector-half[aria-label="Evidence"] .evidence-tab');
+	await page.waitForSelector('.inspector-half[aria-label="Sources"] .evidence-tab');
 	const before = await panes(page);
-	await page.locator('.inspector-half[aria-label="Evidence"] button[data-action="evidence-folder"]').click();
+	await page.locator('.inspector-half[aria-label="Sources"] button[data-action="evidence-folder"]').click();
 	await page.waitForFunction(
 		([id, count]) => document.querySelectorAll(`[data-workspace-pane="${id}"] .tabs .tab`).length === count + 1,
 		[aiPane.id, before.find((pane) => pane.id === aiPane.id).tabs.length],
@@ -327,17 +327,17 @@ try {
 	);
 	state = await panes(page);
 	const revealed = state.find((pane) => pane.id === aiPane.id);
-	check("the Evidence Folder opens in a new tab in the last focused tab's pane", revealed.tabs.find((entry) => entry.active)?.title === "Evidence Folder", JSON.stringify(revealed.tabs));
+	check("the Sources Folder opens in a new tab in the last focused tab's pane", revealed.tabs.find((entry) => entry.active)?.title === "Sources Folder", JSON.stringify(revealed.tabs));
 	check("the other pane is left alone", JSON.stringify(state.find((pane) => pane.id === folderPane.id).tabs) === JSON.stringify(before.find((pane) => pane.id === folderPane.id).tabs));
 	await page.waitForFunction((name) => [...document.querySelectorAll('[role="row"]')].some((row) => row.textContent?.includes(name)), basename(POLICY), { timeout: 10_000 });
-	check("the source file is listed in the Evidence Folder tab", true);
+	check("the source file is listed in the Sources Folder tab", true);
 	await page.screenshot({ path: join(EVIDENCE, "10-evidence-reveal.png") });
 
 	// The AI tab's chat survives moving into the folder pane's strip.
-	const aiIndex = revealed.tabs.findIndex((entry) => entry.title === "AI Chat");
+	const aiIndex = revealed.tabs.findIndex((entry) => entry.title === "AI Agent");
 	const folderStrip = await tabIn(page, folderPane.id, 0).boundingBox();
 	await dragTab(page, tabIn(page, aiPane.id, aiIndex), [[folderStrip.x + folderStrip.width - 10, folderStrip.y + folderStrip.height / 2]]);
-	const draft = await page.locator(`${AI_PANEL} textarea[aria-label="Ask Dazzi"]`).inputValue();
+	const draft = await page.locator(`${AI_PANEL} textarea[aria-label="Ask AI"]`).inputValue();
 	check("the AI tab's chat (draft) survives moving to another pane", draft === "draft survives moving", draft);
 
 	// 6b. Settings is a tab that takes over the whole window (its own sidebar, no panes or strips) instead of docking:

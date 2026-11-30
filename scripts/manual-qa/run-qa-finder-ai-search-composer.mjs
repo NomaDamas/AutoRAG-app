@@ -31,11 +31,11 @@ const check = (label, ok, detail) => {
 
 const COPY = {
 	en: {
-		ask: "Ask Dazzi",
+		ask: "Ask AI",
 		sentence: "Please compare the refund policy with last quarter's finance review and list every exception that needs director approval, with the document each one comes from. ",
 	},
 	ko: {
-		ask: "Dazzi에게 물어보기",
+		ask: "AI에게 묻기",
 		sentence: "환불 정책과 지난 분기 재무 검토 내용을 비교해서, 이사 승인이 필요한 예외를 모두 찾고 각각의 출처 문서를 함께 정리해 주세요. ",
 	},
 };
@@ -52,13 +52,14 @@ async function run(language) {
 		const page = await finderWindow(app, 30_000);
 		page.setDefaultTimeout(15_000);
 		page.on("pageerror", (error) => console.log(`[pageerror] ${String(error).slice(0, 300)}`));
-		await page.locator(".sidebar__item", { hasText: /AI Chat|AI 채팅/u }).first().click();
+		await page.locator(".sidebar__item", { hasText: /AI Agent|AI 에이전트/u }).first().click();
 		await page.waitForSelector('section.ai:not([aria-hidden="true"]) textarea', { timeout: 30_000 });
 		const panel = page.locator('section.ai:not([aria-hidden="true"])');
 		const field = panel.locator(`textarea[aria-label="${copy.ask}"]`);
 		const box = panel.locator(".compose-box");
 		const pill = panel.locator('.composer-toolbar button[aria-haspopup="menu"]');
-		const send = panel.locator('.composer-actions button[type="submit"]');
+		// The one round button at the bottom-right: the mic while the draft is empty, Send once there is text.
+		const send = panel.locator(".composer-actions button").last();
 		const tag = `[${language}]`;
 		const shot = (name) => page.screenshot({ path: join(EVIDENCE, `${language}-${name}.png`) });
 		const geometry = () =>
@@ -88,7 +89,7 @@ async function run(language) {
 			JSON.stringify({ pillBox, fieldBox, emptyBox }),
 		);
 		check(
-			`${tag} Send sits bottom-right`,
+			`${tag} the round action button (mic while empty) sits bottom-right`,
 			sendBox !== null && emptyBox !== null && emptyBox.x + emptyBox.width - (sendBox.x + sendBox.width) < 40 && sendBox.y >= (fieldBox?.y ?? 0),
 			JSON.stringify(sendBox),
 		);
@@ -98,11 +99,14 @@ async function run(language) {
 		await field.fill("");
 		await page.keyboard.insertText(copy.sentence.repeat(3));
 		const wrapped = await geometry();
+		check(`${tag} typing turns the action button into Send`, (await panel.locator('.composer-actions button[type="submit"]').count()) === 1);
 		check(`${tag} a long draft wraps onto several rows`, wrapped.height >= empty.height * 2.5, JSON.stringify(wrapped));
 		check(`${tag} the wrapped draft has no horizontal overflow`, wrapped.scrollWidth <= wrapped.clientWidth + 1, JSON.stringify(wrapped));
 		check(`${tag} the whole draft is visible (field fits its content)`, wrapped.scrollHeight <= wrapped.clientHeight + 1 && wrapped.overflowY === "hidden", JSON.stringify(wrapped));
 		const wrappedBox = await box.boundingBox();
-		check(`${tag} the composer grew upward, the bottom edge stayed put`, wrappedBox !== null && emptyBox !== null && wrappedBox.height > emptyBox.height + 20 && Math.abs(wrappedBox.y + wrappedBox.height - (emptyBox.y + emptyBox.height)) < 2, JSON.stringify({ wrappedBox, emptyBox }));
+		// The empty chat is the centred start screen ("What can I help you with?"): the box sits in the middle of the pane, so a longer draft
+		// grows it around that middle (a chat with turns docks it at the bottom, where it grows upward).
+		check(`${tag} the composer grew around its centre on the start screen`, wrappedBox !== null && emptyBox !== null && wrappedBox.height > emptyBox.height + 20 && Math.abs(wrappedBox.y + wrappedBox.height / 2 - (emptyBox.y + emptyBox.height / 2)) < 8, JSON.stringify({ wrappedBox, emptyBox }));
 		await shot("02-wrapped");
 
 		// 3. A string with no break opportunity wraps too.
@@ -147,7 +151,7 @@ async function run(language) {
 		const pillNow = await pill.boundingBox();
 		check(`${tag} the mode menu opens above the pill`, menuBox !== null && pillNow !== null && menuBox.y + menuBox.height <= pillNow.y + 1, JSON.stringify({ menuBox, pillNow }));
 		check(`${tag} the menu is left-aligned with the pill`, menuBox !== null && pillNow !== null && Math.abs(menuBox.x - pillNow.x) < 2, JSON.stringify({ menuBox, pillNow }));
-		check(`${tag} the menu lists the three modes`, (await menu.locator('[role="menuitemradio"]').count()) === 3);
+		check(`${tag} the menu lists the two modes (Read-only, Full)`, (await menu.locator('[role="menuitemradio"]').count()) === 2);
 		await shot("04-mode-menu");
 		await page.keyboard.press("Escape");
 		await menu.waitFor({ state: "detached" });

@@ -146,7 +146,7 @@ try {
 		await search.click();
 		await search.fill(query);
 		await search.press("Enter");
-		await page.waitForSelector(".scope", { timeout: 10_000 });
+		await page.waitForSelector('.search-groups [role="tab"][data-group="files"]', { timeout: 10_000 });
 		await page.waitForFunction(() => document.querySelectorAll('[role="row"] .row__label').length > 0, null, { timeout: 8000 }).catch(() => undefined);
 		await sleep(1500);
 		return rowNames();
