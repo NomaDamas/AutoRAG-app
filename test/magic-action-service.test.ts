@@ -90,6 +90,8 @@ describe("magic-action pi agent profile", () => {
 			"read",
 			"write",
 		]);
+		expect(orgProf.systemPrompt).toMatch(/never permanently delete/i);
+		expect(orgProf.systemPrompt).not.toMatch(/never overwrite/i);
 	});
 
 	it("enforces case-insensitive and slash-normalized agentDir credential fences on win32", async () => {
