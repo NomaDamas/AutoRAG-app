@@ -104,7 +104,9 @@ async function run(language) {
 		check(`${tag} the wrapped draft has no horizontal overflow`, wrapped.scrollWidth <= wrapped.clientWidth + 1, JSON.stringify(wrapped));
 		check(`${tag} the whole draft is visible (field fits its content)`, wrapped.scrollHeight <= wrapped.clientHeight + 1 && wrapped.overflowY === "hidden", JSON.stringify(wrapped));
 		const wrappedBox = await box.boundingBox();
-		check(`${tag} the composer grew upward, the bottom edge stayed put`, wrappedBox !== null && emptyBox !== null && wrappedBox.height > emptyBox.height + 20 && Math.abs(wrappedBox.y + wrappedBox.height - (emptyBox.y + emptyBox.height)) < 2, JSON.stringify({ wrappedBox, emptyBox }));
+		// The empty chat is the centred start screen ("What can I help you with?"): the box sits in the middle of the pane, so a longer draft
+		// grows it around that middle (a chat with turns docks it at the bottom, where it grows upward).
+		check(`${tag} the composer grew around its centre on the start screen`, wrappedBox !== null && emptyBox !== null && wrappedBox.height > emptyBox.height + 20 && Math.abs(wrappedBox.y + wrappedBox.height / 2 - (emptyBox.y + emptyBox.height / 2)) < 8, JSON.stringify({ wrappedBox, emptyBox }));
 		await shot("02-wrapped");
 
 		// 3. A string with no break opportunity wraps too.
@@ -149,7 +151,7 @@ async function run(language) {
 		const pillNow = await pill.boundingBox();
 		check(`${tag} the mode menu opens above the pill`, menuBox !== null && pillNow !== null && menuBox.y + menuBox.height <= pillNow.y + 1, JSON.stringify({ menuBox, pillNow }));
 		check(`${tag} the menu is left-aligned with the pill`, menuBox !== null && pillNow !== null && Math.abs(menuBox.x - pillNow.x) < 2, JSON.stringify({ menuBox, pillNow }));
-		check(`${tag} the menu lists the three modes`, (await menu.locator('[role="menuitemradio"]').count()) === 3);
+		check(`${tag} the menu lists the two modes (Read-only, Full)`, (await menu.locator('[role="menuitemradio"]').count()) === 2);
 		await shot("04-mode-menu");
 		await page.keyboard.press("Escape");
 		await menu.waitFor({ state: "detached" });

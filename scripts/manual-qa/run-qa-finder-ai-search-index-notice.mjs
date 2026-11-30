@@ -1,10 +1,10 @@
 /**
- * Manual QA — AI Chat warns when the index it is about to search is not ready, in the real app.
+ * Manual QA — AI Agent warns when the index it is about to search is not ready, in the real app.
  *
  * A question that takes the local track (the librarian searches the person's own index) over an index that is
  * empty, small, or still being built shows a warning under the question, with a button to Settings → Indexing. A
- * question over a healthy index shows nothing. The model is a scripted loopback endpoint and Jev is off, so every
- * question takes the local track; the index states are made the way a person makes them (documents in a folder,
+ * question over a healthy index shows nothing. The model is a scripted loopback endpoint (it is also the Jev decision model
+ * and always routes local), so every question takes the local track; the index states are made the way a person makes them (documents in a folder,
  * Settings' own refresh), and the counts the warning quotes are checked against the ones Settings → Indexing shows.
  *
  *   bun run build
@@ -53,10 +53,36 @@ const ANSWER = "The notes carry a quarterly figure.";
 const frame = (delta, finish) =>
 	`data: ${JSON.stringify({ id: "chatcmpl-qa", object: "chat.completion.chunk", created: 0, model: "qa-model", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 const server = createServer((req, res) => {
-	req.resume();
+	const chunks = [];
+	req.on("data", (chunk) => chunks.push(chunk));
 	req.on("end", () => {
 		if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/v1/chat/completions") {
 			res.writeHead(404).end();
+			return;
+		}
+		// The librarian's decision model is required (`jev: false` is refused): it asks its typed questions through the
+		// `submit_decisions` tool. Answer them the plain way (local route, no file change approved on its own), like the
+		// thinking-line lane, so every question takes the local track.
+		const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+		const decisionTool = (body.tools ?? []).find((tool) => tool.function?.name === "submit_decisions");
+		if (decisionTool !== undefined) {
+			const asked = decisionTool.function.parameters?.properties?.answers?.properties ?? {};
+			const answers = {};
+			for (const [key, schema] of Object.entries(asked)) {
+				const shares = schema.properties?.probabilities?.properties;
+				if (shares === undefined) {
+					answers[key] = { yes: key === "follow_up" || key.startsWith("citation:") || key.startsWith("citation_") || key.startsWith("permission_") ? 1 : 0, confidence: 1 };
+					continue;
+				}
+				const labels = Object.keys(shares);
+				const winner = key === "route" && labels.includes("local") ? "local" : key === "permission_gate" && labels.includes("deny") ? "deny" : labels[0];
+				answers[key] = { probabilities: Object.fromEntries(labels.map((label) => [label, label === winner ? 1 : 0])), confidence: 1 };
+			}
+			const call = { index: 0, id: "call_decision", type: "function", function: { name: "submit_decisions", arguments: JSON.stringify({ answers }) } };
+			res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+			res.write(frame({ role: "assistant", tool_calls: [call] }, null));
+			res.write(frame({}, "tool_calls"));
+			res.end("data: [DONE]\n\n");
 			return;
 		}
 		res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
@@ -68,6 +94,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const MODEL_URL = `http://127.0.0.1:${server.address().port}`;
+const QA_MODEL = { provider: "qa", id: "qa-model", name: "QA", baseUrl: `${MODEL_URL}/v1`, api: "openai-completions", apiKeyEnv: "QA_API_KEY", reasoning: false, input: ["text"], contextWindow: 128000, maxTokens: 4096 };
 
 writeFileSync(
 	CONFIG,
@@ -78,10 +105,10 @@ writeFileSync(
 			memoryPath: join(WORK, "memory.json"),
 			minSync: { enabled: true, autoInstall: false, embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024 } },
 			jikji: false,
-			jev: false,
+			jev: { backend: "sllm", sllm: { model: QA_MODEL } },
 			webSearch: false,
 			queryDecomposition: false,
-			model: { provider: "qa", id: "qa-model", name: "QA", baseUrl: `${MODEL_URL}/v1`, api: "openai-completions", apiKeyEnv: "QA_API_KEY", reasoning: false, input: ["text"], contextWindow: 128000, maxTokens: 4096 },
+			model: QA_MODEL,
 		},
 		null,
 		2,
