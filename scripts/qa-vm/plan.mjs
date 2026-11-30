@@ -175,6 +175,9 @@ export const DENSE_EMBEDDING_CACHE_DIR = "models--Qwen--Qwen3-Embedding-0.6B";
  */
 export const REAL_INDEX_LANES = ["quick-search", "ai-search-index-notice"];
 
+/** Lanes that really index but only with the sparse encoder, so the dense weights stay out of their guest cache. */
+export const SPARSE_INDEX_LANES = ["index-map", "index-progress-map"];
+
 /**
  * Whether a job indexes for real and so needs the host's shared embedding model
  * cache (`~/.cache/im-not-llm/models`) in the guest. A fresh VM has none, so a real
@@ -186,7 +189,7 @@ export const REAL_INDEX_LANES = ["quick-search", "ai-search-index-notice"];
  */
 export function needsEmbeddingAssets(job) {
 	if (job.kind === "script") return true;
-	return job.lanes.length === 0 || job.lanes.includes("onboarding") || job.lanes.includes("settings-redesign") || job.lanes.some((lane) => REAL_INDEX_LANES.includes(lane));
+	return job.lanes.length === 0 || job.lanes.includes("onboarding") || job.lanes.includes("settings-redesign") || job.lanes.some((lane) => REAL_INDEX_LANES.includes(lane) || SPARSE_INDEX_LANES.includes(lane));
 }
 
 /**

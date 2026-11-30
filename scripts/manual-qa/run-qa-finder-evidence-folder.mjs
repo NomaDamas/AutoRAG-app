@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -342,7 +342,7 @@ const pastedPath = join(DEST, "yoink-policy.md");
 check(
 	"Pasting a file copied from the Evidence Folder creates a real standalone file with the renamed name even after the Evidence Folder was closed",
 	existsSync(pastedPath) && !lstatSync(pastedPath).isSymbolicLink() && readFileSync(pastedPath, "utf8") === POLICY_BODY,
-	`exists=${existsSync(pastedPath)}`,
+	`exists=${existsSync(pastedPath)} symlink=${existsSync(pastedPath) && lstatSync(pastedPath).isSymbolicLink()} body=${existsSync(pastedPath) ? JSON.stringify(readFileSync(pastedPath, "utf8").slice(0, 120)) : "-"} dest=${JSON.stringify(readdirSync(DEST))}`,
 );
 
 // 8. Return to the AI Chat tab, reload session from Chat History, and click Evidence Folder again -> recreates temp folder.
