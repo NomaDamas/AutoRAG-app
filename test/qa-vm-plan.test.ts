@@ -112,6 +112,8 @@ describe("qa-vm embedding assets", () => {
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: [] })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["quick-search"] })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["ai-search-index-notice"] })).toBe(true);
+		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["index-map"] })).toBe(true);
+		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["index-progress-map"] })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "script" })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["kind", "split-panes"] })).toBe(false);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["datasource-status"] })).toBe(false);
@@ -124,6 +126,8 @@ describe("qa-vm embedding assets", () => {
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["quick-search"] })).toBe(true);
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["ai-search-index-notice"] })).toBe(true);
 		expect(needsDenseEmbeddingModel({ kind: "script" })).toBe(true);
+		// The index map lanes index with the sparse encoder alone.
+		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["index-map"] })).toBe(false);
 		// The first run is keyword-only: parsed mirror + SPLADE, no dense model.
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["onboarding"] })).toBe(false);
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["onboarding", "kind"] })).toBe(false);
