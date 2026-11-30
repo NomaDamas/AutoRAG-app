@@ -15,6 +15,7 @@ import { isAppLanguage, LANGUAGE_FLAG } from "../shared/language-contract";
 import type { AppSettings } from "../shared/settings-contract";
 import { createPreviewBridge } from "../preview/node/bridge";
 import { REMOTE_CHANNELS, type RemoteAccessBridge, type RemoteAccessStatus } from "../shared/remote-contract";
+import { REMOTE_RELAY_CHANNELS, type RemoteRelayBridge, type RemoteRelayStatus } from "../shared/remote-relay-contract";
 import { QUICK_SEARCH_CHANNELS, type QuickSearchSettingsBridge } from "../shared/quick-search-contract";
 import { createActionsBridge } from "./actions-bridge";
 import { createAppCustomizerBridge } from "./app-customizer-bridge";
@@ -85,6 +86,7 @@ contextBridge.exposeInMainWorld("autorag", {
 	settings: createSettingsBridge(ipcRenderer),
 	services: createServicesBridge(ipcRenderer),
 	remote: createRemoteBridge(ipcRenderer),
+	remoteRelay: createRemoteRelayBridge(ipcRenderer),
 	quickSearch: {
 		status: () => ipcRenderer.invoke(QUICK_SEARCH_CHANNELS.status),
 		setRecording: (recording: boolean) => ipcRenderer.invoke(QUICK_SEARCH_CHANNELS.recording, recording),
@@ -92,6 +94,26 @@ contextBridge.exposeInMainWorld("autorag", {
 	// Electron dropped `File.path`; only the preload can map a dropped file to its disk path.
 	pathForFile: (file: File) => webUtils.getPathForFile(file),
 });
+
+/** Dazzi E2EE relay: connection, same-account peers, remote Finder calls, and agent tokens. */
+function createRemoteRelayBridge(ipcRenderer: IpcRenderer): RemoteRelayBridge {
+	return {
+		status: () => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.status),
+		connect: (options) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.connect, options),
+		disconnect: () => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.disconnect),
+		browsePeer: (peerDeviceId, path) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.browsePeer, peerDeviceId, path),
+		searchPeer: (peerDeviceId, query, root) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.searchPeer, peerDeviceId, query, root),
+		createAgentToken: (mode, label) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.createAgentToken, mode, label),
+		revokeAgentToken: (id) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.revokeAgentToken, id),
+		onChange: (listener) => {
+			const handler = (_event: IpcRendererEvent, status: RemoteRelayStatus): void => listener(status);
+			ipcRenderer.on(REMOTE_RELAY_CHANNELS.changed, handler);
+			return () => {
+				ipcRenderer.removeListener(REMOTE_RELAY_CHANNELS.changed, handler);
+			};
+		},
+	};
+}
 
 /** Remote access: live status, pairing codes, paired devices, and Quick Tunnel. */
 function createRemoteBridge(ipcRenderer: IpcRenderer): RemoteAccessBridge {

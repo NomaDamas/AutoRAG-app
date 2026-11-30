@@ -24,6 +24,7 @@ import { QrCode } from "./QrCode";
 import { PlainRow, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
 import { SelectField } from "./SelectField";
 import { Switch } from "../primitives/Switch";
+import { RemoteRelaySection } from "./RemoteRelaySection";
 
 type ConnectRoute = "lan" | "internet";
 
@@ -648,6 +649,7 @@ export function RemoteAccessPage({
 					</div>
 				</section>
 			) : null}
+			{isRemoteClient ? null : <RemoteRelaySection onError={onSettingsError} />}
 		</>
 	);
 }

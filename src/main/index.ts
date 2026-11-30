@@ -107,6 +107,9 @@ import { createFsWorkerHost, registerFsWorkerIpc, type FsWorkerHost } from "./fs
 import { createRemoteHost, type RemoteHost } from "./remote/host";
 import { createRemoteKeepAwake } from "./remote/keep-awake";
 import { REMOTE_CHANNELS, type RemoteAccessStatus } from "../shared/remote-contract";
+import { REMOTE_RELAY_CHANNELS, type RelayAgentAccessMode, type RemoteRelayConnectOptions } from "../shared/remote-relay-contract";
+import { createE2eeRelayService } from "./remote/e2ee-relay";
+import { createRemoteDispatcher } from "./remote/registry";
 import { SEARCH_CHANNELS } from "../shared/search-contract";
 import { ACCOUNT_CHANNELS, AUTORAG_PROVIDER_ID } from "../shared/account-contract";
 import { ANALYTICS_CHANNELS } from "../shared/analytics-contract";
@@ -1197,7 +1200,35 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_CHANNELS.startTunnel, () => ensureRemoteHost().startTunnel());
 	ipcMain.handle(REMOTE_CHANNELS.stopTunnel, () => ensureRemoteHost().stopTunnel());
 	ipcMain.handle(REMOTE_CHANNELS.loginTunnel, () => ensureRemoteHost().loginTunnel());
+	// Dazzi E2EE relay: same-account machines browse each other, and agents reach this one, through the hosted relay.
+	// Its calls run on their own fs-worker clients and only the read-only fs subset the relay service allows.
+	const relayWorkers = new Map<string, ReturnType<typeof workerHost.remoteClient>>();
+	const remoteRelay = createE2eeRelayService({
+		stateDir: join(app.getPath("userData"), "settings"),
+		dispatchRemoteCall: createRemoteDispatcher({
+			workerFor: (sessionId) => {
+				let entry = relayWorkers.get(sessionId);
+				if (entry === undefined) {
+					entry = workerHost.remoteClient();
+					relayWorkers.set(sessionId, entry);
+				}
+				return entry.client;
+			},
+			targets: {},
+		}),
+		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
+		onStatusChanged: (next) => sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next),
+	});
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.status, () => remoteRelay.status());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.connect, (_event, options?: RemoteRelayConnectOptions) => remoteRelay.connect(options));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.disconnect, () => remoteRelay.disconnect());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.browsePeer, (_event, peerDeviceId: string, path: string) => remoteRelay.browsePeer(peerDeviceId, path));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
+	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
 	app.once("will-quit", () => {
+		void remoteRelay.stop();
 		void remoteHost?.stop();
 		remoteKeepAwake.release();
 	});
