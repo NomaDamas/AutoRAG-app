@@ -494,16 +494,15 @@ try {
 	// 3. Main AI Agent (AI Search): Create + Verify (fail->fix->pass) + Customize Automation + REAL TRACE
 	// =========================================================================
 	const sessionFilesBeforeAuto = new Set(existsSync(CHAT_SESSIONS_DIR) ? readdirSync(CHAT_SESSIONS_DIR) : []);
-	await page.locator(".sidebar .sidebar__item", { hasText: "자동화" }).click();
-	await page.waitForSelector('[data-rules-body], [data-daemon]', { timeout: 20_000 });
-	const emptyAddBtn = page.locator("button", { hasText: /자동화 만들기|추가|규칙/ }).first();
-	if ((await emptyAddBtn.count()) > 0) {
-		await emptyAddBtn.click();
-	} else {
-		await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 200 } });
-		await page.waitForSelector('[role="menu"]');
-		await page.locator('[role="menu"] [role="menuitem"]').first().click();
-	}
+	// Automations are the 자동화 side of the AI 에이전트 tab's 채팅 | 자동화 segment (no sidebar row of their own).
+	await page.locator(".sidebar .sidebar__item", { hasText: "AI 에이전트" }).click();
+	await page.waitForSelector("[data-agent-segment]:visible", { timeout: 20_000 });
+	if ((await page.locator("[data-automations-view]:visible").count()) === 0) await page.locator('[data-agent-segment] [role="tab"][data-side="automations"]:visible').click();
+	await page.waitForSelector("[data-rules-body]", { timeout: 20_000 });
+	// With no rules the page is the recommendations (their 추가하기 would write a rule): the menu's 새 규칙 추가 is the way to a draft in the chat.
+	await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 200 } });
+	await page.waitForSelector('[role="menu"]');
+	await page.locator('[role="menu"] [role="menuitem"]').first().click();
 
 	await page.waitForSelector(COMPOSER, { timeout: 20_000 });
 	await page.locator(COMPOSER).click();
@@ -572,7 +571,7 @@ try {
 	);
 
 	// Switch back to Automations tab and screenshot the saved customized rule
-	await page.locator(".tabs .tab").filter({ hasText: "자동화" }).first().click();
+	await page.locator('.tabs .tab:not([data-ai-search="true"])').filter({ hasText: "AI 에이전트" }).first().click();
 	await page.waitForSelector(`[role="row"][data-rule-id="${cssAttr(finalAutoRule?.id ?? "")}"]`, { timeout: 30_000 }).catch(() => undefined);
 	await shot("08-automations-list");
 

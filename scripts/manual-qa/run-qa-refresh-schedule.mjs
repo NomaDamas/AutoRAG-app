@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launchFinder, finderWindow } from "./launch-finder.mjs";
 import { isolatedToolPath, rmRetry } from "./platform.mjs";
-import { pickSelect, selectField, selectValue } from "./settings-select.mjs";
+import { pickSelect, selectField, selectListsClosed, selectValue } from "./settings-select.mjs";
 
 // Automatic refresh cadence against the real app: choosing a cadence writes
 // the shared config and registers a real OS job; choosing "직접" removes it.
@@ -69,7 +69,14 @@ try {
 
 	check("nothing is scheduled by default (manual)", (await selectValue(local)) === "0" && readConfig().appIndexing?.refreshIntervalMs === undefined);
 	check("no OS job exists before a cadence is chosen", process.platform !== "darwin" || !existsSync(plistPath));
-	check("local cadence offers manual plus the preset cadences", (await (async () => { await local.click(); const rows = (await page.locator('.select-field__positioner [role="option"]').allInnerTexts()).map((text) => text.replace("✓", "").trim()); await page.keyboard.press("Escape"); return rows; })()).join(",") === "Manual,5 min,15 min,30 min,1 hour,6 hours,Daily");
+	// Open the list, read its rows, close it with Escape and wait until it is really closed: the next pick reopens it, and
+	// a click that lands while the list is still closing leaves it shut.
+	await local.click();
+	await page.locator('.select-field__positioner:visible [role="option"]').first().waitFor();
+	const cadences = (await page.locator('.select-field__positioner:visible [role="option"]').allInnerTexts()).map((text) => text.replace("✓", "").trim());
+	await page.keyboard.press("Escape");
+	await selectListsClosed(page);
+	check("local cadence offers manual plus the preset cadences", cadences.join(",") === "Manual,5 min,15 min,30 min,1 hour,6 hours,Daily", cadences.join(","));
 	await page.screenshot({ path: join(EVIDENCE, "01-manual.png") });
 
 	await pickSelect(local, { label: "1 hour" });

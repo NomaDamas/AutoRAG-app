@@ -128,8 +128,9 @@ check("a pipe table inside a code fence stays code", (await deep.locator("pre").
 await page.screenshot({ path: join(EVIDENCE, "02-deep.png") });
 
 await quick.locator("table .cite").nth(1).click();
-const evTitle = (await page.locator('.inspector-half[aria-label="Evidence"] .preview-title').textContent().catch(() => "")) ?? "";
-check("clicking a chip in a cell opens that source in the Evidence panel", evTitle.startsWith("2."), evTitle.trim());
+const evTitle = (await page.locator('.inspector-half[aria-label="Sources"] .preview-title').textContent().catch(() => "")) ?? "";
+const evSelected = ((await page.locator('.inspector-half[aria-label="Sources"] .evidence-tab.bg-accent').textContent().catch(() => "")) ?? "").trim();
+check("clicking a chip in a cell opens that source in the Evidence panel", evSelected === "2" && evTitle.trim() === "free-plan.md", `tab ${evSelected}: ${evTitle.trim()}`);
 await page.screenshot({ path: join(EVIDENCE, "03-chip-opens-evidence.png") });
 
 log(`RESULT ${failures.length === 0 ? "ALL PASS" : `${failures.length} FAILURES: ${failures.join(" | ")}`}`);

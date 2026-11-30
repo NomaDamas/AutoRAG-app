@@ -126,8 +126,8 @@ let panel;
 let composer;
 /** The panel's own labels per interface language (the shared helpers look for the English ones). */
 const LABELS = {
-	en: { sidebar: "AI Chat", panel: "AI Chat", ask: "Ask Dazzi", stop: "Stop", newChat: "New chat" },
-	ko: { sidebar: "AI 채팅", panel: "AI 채팅", ask: "Dazzi에게 물어보기", stop: "중지", newChat: "새 대화" },
+	en: { sidebar: "AI Agent", panel: "AI Agent", ask: "Ask AI", stop: "Stop", newChat: "New chat" },
+	ko: { sidebar: "AI 에이전트", panel: "AI 에이전트", ask: "AI에게 묻기", stop: "중단", newChat: "새 대화" },
 };
 let labels = LABELS.en;
 const start = async (language) => {
@@ -152,7 +152,7 @@ const shot = async (name) => {
 };
 const finished = () =>
 	page.waitForFunction(
-		({ ask, stopLabel }) => document.querySelector(`input[aria-label="${ask}"]`) !== null && document.querySelector(`button[aria-label="${stopLabel}"]`) === null,
+		({ ask, stopLabel }) => document.querySelector(`textarea[aria-label="${ask}"]`) !== null && document.querySelector(`button[aria-label="${stopLabel}"]`) === null,
 		{ ask: labels.ask, stopLabel: labels.stop },
 		{ timeout: 60_000 },
 	);
@@ -165,15 +165,25 @@ const ask = async (text) => {
 const newChat = () => panel.locator(`button[aria-label="${labels.newChat}"]`).click();
 /** The warning boxes the panel shows (the panel has no other `status` region that talks about the index). */
 const notices = () => panel.locator('[role="status"]', { hasText: /index|インデックス|索引|인덱싱/iu });
+/** Waits for the warning; when it never comes, the panel's own words and a screenshot say what showed instead. */
+const waitNotice = async (name) => {
+	try {
+		await notices().first().waitFor();
+	} catch (error) {
+		await shot(`fail-${name}`);
+		log(`no warning in the panel: ${((await panel.innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 600)}`);
+		throw error;
+	}
+};
 const indexedCount = async () => (await page.evaluate(() => window.autorag.settings.sourcesList())).local.documentCount;
 
 // ── 0. The Korean interface, empty index: the layout and the words in a second language. ──
 await start("ko");
 log("app ready (ko)");
 await ask("note 파일에 분기 수치가 있나요?");
-await notices().first().waitFor();
+await waitNotice("n");
 const ko = await notices().first().innerText();
-check("Korean: the warning says nothing is indexed", /인덱싱된 문서가 없어/.test(ko), ko.replace(/\s+/g, " "));
+check("Korean: the warning says nothing is indexed", /읽은 문서가 없어/.test(ko), ko.replace(/\s+/g, " "));
 check("Korean: the warning carries the button", (await notices().first().getByRole("button", { name: "인덱싱 관리" }).count()) === 1);
 await shot("00-ko-empty-index");
 await stop();
@@ -182,11 +192,11 @@ await stop();
 await start("en");
 log("app ready (en)");
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const empty = await notices().first().innerText();
-check("an empty index is named", /No documents are indexed/.test(empty), empty.replace(/\s+/g, " "));
+check("an empty index is named", /hasn't read any documents/.test(empty), empty.replace(/\s+/g, " "));
 check("the question was still answered", (await panel.getByText(ANSWER).count()) > 0);
-check("the warning offers exactly one button, Manage indexing", (await notices().first().getByRole("button").count()) === 1 && (await notices().first().getByRole("button", { name: "Manage indexing" }).count()) === 1);
+check("the warning offers exactly one action button, Manage indexing (and the × that hides it)", (await notices().first().locator(".notice-btn").count()) === 1 && (await notices().first().getByRole("button", { name: "Close" }).count()) === 1 && (await notices().first().getByRole("button", { name: "Manage indexing" }).count()) === 1);
 check("one warning per run", (await notices().count()) === 1);
 await shot("01-empty-index");
 
@@ -194,11 +204,11 @@ await notices().first().getByRole("button", { name: "Manage indexing" }).click()
 await page.waitForSelector(".settings-view", { timeout: 20_000 });
 const active = await page.locator(".settings-nav-item.is-active").first().innerText();
 check("the button opens Settings on the Indexing page", /Indexing/.test(active), active.replace(/\s+/g, " "));
-const indexingPage = page.getByText("Check that your search folders and connected apps are up to date").first();
+const indexingPage = page.locator(".settings-view").getByText("Refresh All").first();
 await indexingPage.waitFor();
 check("the Indexing page is the one showing", await indexingPage.isVisible());
 await shot("02-settings-indexing");
-check("the AI Chat tab keeps the warning while Settings is open", (await page.locator('section[aria-label="AI Chat"]', { hasText: "No documents are indexed" }).count()) === 1);
+check("the AI Agent tab keeps the warning while Settings is open", (await page.locator('section[aria-label="AI Agent"]', { hasText: "hasn't read any documents" }).count()) === 1);
 
 // ── 2. A run that stopped: Settings' own refresh needs the on-device model, which this profile does not have. ──
 addDocs(1, 3);
@@ -210,9 +220,9 @@ panel = page.locator(AI_PANEL);
 composer = panel.locator('textarea[aria-label="Ask Dazzi"]');
 await newChat();
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const failed = await notices().first().innerText();
-check("a stopped run is named", /The last indexing run stopped before it finished/.test(failed), failed.replace(/\s+/g, " "));
+check("a stopped run is named", /The last document reading stopped partway/.test(failed), failed.replace(/\s+/g, " "));
 await shot("03-stopped-run");
 
 // ── 3. A small index: the warning quotes the count Settings → Indexing shows. ──
@@ -222,9 +232,9 @@ check("Settings' own refresh indexed the three documents", small === 3, `local.d
 check("a refresh that finished clears the stopped run", (await page.evaluate(() => window.autorag.indexProblem.get())).failure === null);
 await newChat();
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const few = await notices().first().innerText();
-check("a small index quotes how many documents it holds", /Only 3 documents are indexed/.test(few), few.replace(/\s+/g, " "));
+check("a small index quotes how many documents it holds", /read only 3 documents/.test(few), few.replace(/\s+/g, " "));
 await shot("04-small-index");
 
 // ── 4. An index with enough in it: no warning. ──
@@ -247,9 +257,9 @@ await page.waitForFunction(async () => (await window.autorag.indexActivity.get()
 check("the app sees the other process indexing", (await page.evaluate(() => window.autorag.indexActivity.get())).state === "running");
 await newChat();
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const running = await notices().first().innerText();
-check("a run in progress is named, although fifteen documents are already indexed", /Indexing isn't finished yet/.test(running), running.replace(/\s+/g, " "));
+check("a run in progress is named, although fifteen documents are already indexed", /still reading your documents/.test(running), running.replace(/\s+/g, " "));
 await shot("06-indexing-in-progress");
 
 // ── 6. The run ends: no warning. ──

@@ -107,16 +107,19 @@ try {
 	// textContent, not innerText: the group titles are uppercased by CSS.
 	const groups = await page.locator(".settings-sidebar-group-title").evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
 	check("sidebar groups follow the prototype", JSON.stringify(groups.slice(0, 5)) === JSON.stringify(["Account", "General", "AI", "Search", "Connected Apps"]), JSON.stringify(groups));
-	for (const [label, heading] of [["My Account", "My Account"], ["Subscription & Usage", "Subscription & Usage"], ["General", "General"], ["AI Models", "AI Models"], ["Web Search", "Web search"], ["Indexing", "Indexing"], ["Search Scope", "Search scope"], ["Document Reading", "Document reading"], ["Duplicate Cleanup", "Duplicate cleanup"], ["All Connections", "Connected apps"]]) {
+	for (const [label, heading] of [["My Account", "My Account"], ["Subscription & Usage", "Subscription & Usage"], ["General", "General"], ["AI Models", "AI Models"], ["Web Search", "Web search"], ["Indexing", "Indexing"], ["Duplicate Cleanup", "Duplicate cleanup"], ["All Connections", "Connected apps"]]) {
 		await nav(label);
 		const got = await waitFor(async () => ((await title()) === heading ? heading : null));
 		const overflow = await page.evaluate(() => { const el = document.querySelector(".settings-content"); return el.scrollWidth - el.clientWidth; });
 		check(`page ${label} renders`, got === heading, await title());
 		check(`page ${label} has no horizontal overflow`, overflow <= 1, String(overflow));
 	}
+	const allPages = await page.locator(".settings-nav-item:not(.settings-nav-item--source)").count();
 	await page.locator('input[aria-label="Search settings"]').fill("Embedding");
-	const filtered = await page.locator(".settings-nav-item").allInnerTexts();
-	check("search filters to matching pages", filtered.length >= 1 && filtered.every((text) => text.includes("AI Models")), JSON.stringify(filtered));
+	// "Embedding" is a keyword of AI Models (the document-understanding model) and of the pages that carry an embedding
+	// setting too (Indexing's embedding server); pages with nothing to do with it drop out.
+	const filtered = (await page.locator(".settings-nav-item:not(.settings-nav-item--source)").allInnerTexts()).map((text) => text.trim());
+	check("search filters to matching pages", filtered.includes("AI Models") && !filtered.includes("My Account") && !filtered.includes("Shortcuts") && filtered.length < allPages, JSON.stringify({ filtered, allPages }));
 	await page.locator('input[aria-label="Search settings"]').fill("");
 	const sourceTabs = await page.locator(".settings-nav-item--source").allInnerTexts();
 	check("each configured datasource has its own nav item", sourceTabs.length === 2, JSON.stringify(sourceTabs));
@@ -124,7 +127,7 @@ try {
 	await page.screenshot({ path: join(EVIDENCE, "01-general.png") });
 
 	// --- General writes app settings --------------------------------------
-	const hidden = page.locator('.linear-row:has-text("Hidden Files") [role="switch"]');
+	const hidden = page.locator('[role="switch"][aria-label="Show Hidden Files"]');
 	const before = await hidden.getAttribute("aria-checked");
 	await hidden.click();
 	await waitFor(async () => (await hidden.getAttribute("aria-checked")) !== before);
@@ -133,8 +136,8 @@ try {
 
 	// --- AI page: real providers + roles ---------------------------------
 	await nav("AI Models");
-	await page.waitForSelector(".settings-list-row");
-	const connected = await waitFor(async () => (await page.locator(".settings-list-title", { hasText: "OpenRouter" }).count()) > 0);
+	await page.waitForSelector(".ai-service-row");
+	const connected = await waitFor(async () => (await page.locator(".ai-service-name", { hasText: "OpenRouter" }).count()) > 0);
 	check("env-configured OpenRouter appears as a connected Pi provider", Boolean(connected));
 	await page.screenshot({ path: join(EVIDENCE, "02-ai.png") });
 
@@ -152,7 +155,7 @@ try {
 	check("answer model choice writes config.model", answer?.provider === "openrouter" && answer?.id === pickedId, JSON.stringify(readConfig().model));
 	check("unknown config keys survive role writes", readConfig().unknownTopLevel?.keep === true);
 
-	await page.locator('[aria-label="Answer Model thinking depth"]').click();
+	await page.locator('[aria-label="Answering thinking depth"]').click();
 	await page.locator(".settings-menu .settings-menu-item", { hasText: "Medium" }).click();
 	const thinking = await waitFor(() => readConfig().thinking?.final === "medium");
 	check("thinking menu writes thinking.final", Boolean(thinking), JSON.stringify(readConfig().thinking));
@@ -176,7 +179,7 @@ try {
 	await page.keyboard.press("Escape");
 
 	// Real /login session: API-key login for an unconfigured provider prompts for the key.
-	await page.locator(".settings-add-row").click();
+	await page.locator(".ai-service-add").click();
 	await page.waitForSelector(".settings-menu");
 	const groupsInMenu = await page.locator(".settings-menu .settings-menu-group").allInnerTexts();
 	check("connect menu groups subscription / API key / local", groupsInMenu.includes("Subscription Account") && groupsInMenu.includes("API Keys") && groupsInMenu.includes("This Computer"), JSON.stringify(groupsInMenu));
@@ -193,11 +196,11 @@ try {
 	}, 10000);
 	check("completed /login persists the key to Pi auth.json", stored?.type === "api_key" && stored?.key === "gsk_qa_secret");
 	check("the key never lands in config.json", !readFileSync(configPath, "utf8").includes("gsk_qa_secret"));
-	const groqRow = await waitFor(async () => (await page.locator(".settings-list-title", { hasText: "Groq" }).count()) > 0);
+	const groqRow = await waitFor(async () => (await page.locator(".ai-service-name", { hasText: "Groq" }).count()) > 0);
 	check("logged-in provider shows as connected", Boolean(groqRow));
 
 	// OAuth session start + cancel (no browser completion in CI).
-	await page.locator(".settings-add-row").click();
+	await page.locator(".ai-service-add").click();
 	await page.locator(".settings-menu .settings-menu-item", { hasText: "GitHub Copilot" }).first().click();
 	const oauth = await waitFor(async () => (await page.locator(".settings-modal").count()) > 0 && ((await page.locator(".settings-modal").innerText()).includes("GitHub Copilot")));
 	check("subscription login opens a live OAuth session", Boolean(oauth));
@@ -206,7 +209,7 @@ try {
 	check("cancel closes the login session", Boolean(await waitFor(async () => (await page.locator(".settings-modal").count()) === 0)));
 
 	// Local server discovery + persistence in Pi models.json.
-	await page.locator(".settings-add-row").click();
+	await page.locator(".ai-service-add").click();
 	await page.locator(".settings-menu .settings-menu-item", { hasText: "Add Local Server" }).click();
 	await page.locator(".settings-modal label:has-text('Server URL') input").fill(serverUrl);
 	await page.locator(".settings-modal button", { hasText: "Connect" }).last().click();
@@ -217,7 +220,7 @@ try {
 	// --- Embedding: plan + apply propagates to datasources ---------------
 	await page.locator(".settings-trigger[aria-haspopup='dialog']").click();
 	await page.waitForSelector(".settings-modal input[name='embedding-profile']");
-	await page.locator(".settings-modal .settings-list-row").filter({ has: page.locator(".settings-list-title", { hasText: "This computer" }) }).click();
+	await page.locator(".settings-modal .settings-list-row").filter({ has: page.locator(".settings-list-title", { hasText: /^This computer \(MinSync/u }) }).click();
 	await page.locator(".settings-modal button", { hasText: "Review Plan" }).click();
 	const planText = await waitFor(async () => { const text = await page.locator(".settings-modal").innerText(); return text.includes("mail") ? text : null; });
 	check("embedding plan lists per-datasource adoption", planText !== null && planText.includes("mail") && planText.includes("slack"), planText ?? "");
@@ -255,12 +258,14 @@ try {
 
 	// --- Config pages -----------------------------------------------------
 	await nav("Web Search");
-	await page.locator('.linear-row:has-text("Use web search") [role="switch"]').click();
+	await page.locator('[role="switch"][aria-label="Use web search"]').click();
 	check("web search toggle writes webSearch.enabled:false", Boolean(await waitFor(() => readConfig().webSearch?.enabled === false)));
 	await nav("Duplicate Cleanup");
-	await page.locator('.linear-row:has-text("exact duplicate") [role="switch"]').click();
+	await page.locator('[role="switch"][aria-label="Show identical files once"]').click();
 	check("duplicates toggle writes excludeExactDuplicates", Boolean(await waitFor(() => readConfig().excludeExactDuplicates === false)));
-	await nav("Search Scope");
+	// The search folders are a section of Indexing now (there is no Search Scope page).
+	await nav("Indexing");
+	await page.waitForSelector('[data-index-scope="folders"]');
 	// "Add folder" opens the system folder dialog, which is the OS's: answer it as a person picking this folder would.
 	const picked = join(workspace, "extra");
 	mkdirSync(picked, { recursive: true });

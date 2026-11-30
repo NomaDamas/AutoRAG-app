@@ -151,9 +151,12 @@ try {
 
 	/* ----------------------------------------------- 4. unsupported extension */
 	await startRename(page, "cr-song.mp3", "cr-song.pdf");
-	const toast = await page.locator(".toast", { hasText: "not supported" }).waitFor({ timeout: 10_000 }).then(() => page.locator(".toast").innerText());
-	await page.screenshot({ path: join(EVIDENCE, "4-unsupported.png") });
-	check("an unsupported route says so", /mp3/.test(toast) && /pdf/.test(toast), JSON.stringify(toast));
+	const toast = await page.locator(".toast", { hasText: /can.t be converted/ }).waitFor({ timeout: 10_000 }).then(async () => {
+		// Shoot while the toast is up; it leaves the screen within moments.
+		await page.screenshot({ path: join(EVIDENCE, "4-unsupported.png") });
+		return page.locator(".toast").innerText();
+	});
+	check("an unsupported route says so", /mp3/i.test(toast) && /pdf/i.test(toast) && /name was left unchanged/.test(toast), JSON.stringify(toast));
 	check("an unsupported route opens no dialog and renames nothing", (await dialog(page).count()) === 0 && existsSync(join(DIR, "cr-song.mp3")) && !existsSync(join(DIR, "cr-song.pdf")), names().join(", "));
 
 	/* ------------------------------------------------- 5. same-format rename */

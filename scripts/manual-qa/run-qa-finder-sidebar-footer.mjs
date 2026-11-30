@@ -115,7 +115,13 @@ try {
 	await page.locator(FOOTER).screenshot({ path: join(EVIDENCE, "04-footer-ko.png") });
 	// 6. Short window: the footer is pinned, the nav list scrolls.
 	for (const height of [900, 600, 420]) {
-		await app.evaluate(({ BrowserWindow }, h) => BrowserWindow.getAllWindows().find((w) => w.isVisible())?.setContentSize(1200, h), height);
+		// The Finder window keeps a minimum height of 820 (src/main/window-size.ts), so lift that floor first or a 600/420px
+		// content height is clamped back up and the sidebar list never has to scroll.
+		await app.evaluate(({ BrowserWindow }, h) => {
+			const win = BrowserWindow.getAllWindows().find((w) => w.isVisible());
+			win?.setMinimumSize(400, 300);
+			win?.setContentSize(1200, h);
+		}, height);
 		await page.waitForTimeout(600);
 		const m = await page.evaluate(
 			([footer, gear, update]) => {
