@@ -170,6 +170,12 @@ export function orphanVmNames(vms, holders, runPrefix) {
 export const DENSE_EMBEDDING_CACHE_DIR = "models--Qwen--Qwen3-Embedding-0.6B";
 
 /**
+ * Lanes that refresh a real index through the app (not a stub) and so need the host's model cache,
+ * dense weights included: the app refuses to index until the on-device model is cached.
+ */
+export const REAL_INDEX_LANES = ["quick-search", "ai-search-index-notice"];
+
+/**
  * Whether a job indexes for real and so needs the host's shared embedding model
  * cache (`~/.cache/im-not-llm/models`) in the guest. A fresh VM has none, so a real
  * index would download from Hugging Face inside the VM. Only the onboarding lane
@@ -180,7 +186,7 @@ export const DENSE_EMBEDDING_CACHE_DIR = "models--Qwen--Qwen3-Embedding-0.6B";
  */
 export function needsEmbeddingAssets(job) {
 	if (job.kind === "script") return true;
-	return job.lanes.length === 0 || job.lanes.includes("onboarding") || job.lanes.includes("settings-redesign");
+	return job.lanes.length === 0 || job.lanes.includes("onboarding") || job.lanes.includes("settings-redesign") || job.lanes.some((lane) => REAL_INDEX_LANES.includes(lane));
 }
 
 /**
@@ -193,7 +199,7 @@ export function needsEmbeddingAssets(job) {
  */
 export function needsDenseEmbeddingModel(job) {
 	if (job.kind === "script") return true;
-	return job.lanes.length === 0 || job.lanes.includes("settings-redesign");
+	return job.lanes.length === 0 || job.lanes.includes("settings-redesign") || job.lanes.some((lane) => REAL_INDEX_LANES.includes(lane));
 }
 
 /**

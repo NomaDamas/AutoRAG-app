@@ -110,6 +110,8 @@ describe("qa-vm embedding assets", () => {
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["settings-redesign"] })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["onboarding", "settings-redesign"] })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: [] })).toBe(true);
+		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["quick-search"] })).toBe(true);
+		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["ai-search-index-notice"] })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "script" })).toBe(true);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["kind", "split-panes"] })).toBe(false);
 		expect(needsEmbeddingAssets({ kind: "sweep", lanes: ["datasource-status"] })).toBe(false);
@@ -118,6 +120,9 @@ describe("qa-vm embedding assets", () => {
 	it("needs the dense model only for jobs that apply the on-device embedding profile", () => {
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["settings-redesign"] })).toBe(true);
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: [] })).toBe(true);
+		// Lanes that refresh a real index while the "This computer" profile is active: the app refuses to index until the dense model is cached.
+		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["quick-search"] })).toBe(true);
+		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["ai-search-index-notice"] })).toBe(true);
 		expect(needsDenseEmbeddingModel({ kind: "script" })).toBe(true);
 		// The first run is keyword-only: parsed mirror + SPLADE, no dense model.
 		expect(needsDenseEmbeddingModel({ kind: "sweep", lanes: ["onboarding"] })).toBe(false);
