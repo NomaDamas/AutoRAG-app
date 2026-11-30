@@ -3152,7 +3152,8 @@
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
-	background: var(--bg-subtle-alt);
+	/* The right-sidebar chat sits on the window's own colour, the same as the column's head above it. */
+	background: var(--bg-window);
 }
 
 .customizer-panel[hidden] {
