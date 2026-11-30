@@ -283,6 +283,7 @@ export function IndexingPage({
 					searchPaths={searchPaths}
 					excludePaths={excludePaths}
 					busy={saving}
+					refreshedKey={`${sources?.local.updatedAt ?? ""}:${sources?.local.documentCount ?? ""}`}
 					onExclude={(path) => void run([listUpdate("excludePaths", excludePath(excludePaths, path))])}
 					onInclude={(path) => void run([listUpdate("excludePaths", includePath(excludePaths, path))])}
 					header={(scope) => <SearchFoldersSection editor={editor} scope={scope} />}
