@@ -118,7 +118,7 @@ writeFileSync(
 	[
 		"#!/usr/bin/env node",
 		'const c = process.argv[2];',
-		'if (c === "--version" || c === "-V") { console.log("minsync 0.7.6"); process.exit(0); }',
+		'if (c === "--version" || c === "-V") { console.log("minsync 0.7.7"); process.exit(0); }',
 		'if (c === "query") { console.log(JSON.stringify({ results: [] })); process.exit(0); }',
 		'if (c === "check") { console.log(JSON.stringify({ vectorstore_ok: true, embedder_ok: true })); process.exit(0); }',
 		'if (c === "sync") { console.log(JSON.stringify({ files_processed: 0 })); process.exit(0); }',
