@@ -119,6 +119,15 @@ describe("the error-fix profile", () => {
 		expect(prompt).not.toMatch(/check_path|update_config/u);
 	});
 
+	it("keeps the limits but not a numbered procedure or a minimal-change rule", () => {
+		const prompt = errorFixProfile({ message: "x", surface: "ai-search", language: "en", toolkit: toolkit() }).systemPrompt;
+
+		expect(prompt).not.toMatch(/How to work/u);
+		expect(prompt).not.toMatch(/Change as little as possible/iu);
+		expect(prompt).not.toMatch(/Do not change anything when the config is fine/iu);
+		expect(prompt).toMatch(/never remove a folder or a data source/iu);
+	});
+
 	it("keeps the person's own documents out of what the agent may change, and the AI's own sign-in files out of what it may open", () => {
 		const prompt = errorFixProfile({ message: "x", surface: "ai-search", language: "en", toolkit: toolkit() }).systemPrompt;
 

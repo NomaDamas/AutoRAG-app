@@ -79,6 +79,7 @@ describe("document-edit profile", () => {
 		const pkg = documentEditProfile({ ...base, path: join(docsDir, "a.docx"), mode: "package" });
 		expect(pkg.customTools?.map((tool: { name: string }) => tool.name).sort()).toEqual(["bash", "edit", "find", "grep", "ls", "read", "write"]);
 		expect(pkg.systemPrompt).toContain(join(docsDir, "a.docx"));
+		expect(pkg.systemPrompt).not.toMatch(/do not install anything/iu);
 
 		const pdfIo = createPdfEditorIo(join(root, "pdf-backups"));
 		cleanups.push(() => pdfIo.dispose());
