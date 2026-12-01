@@ -8,7 +8,7 @@
  *   1. the card replaces the sidebar's message box and shows the whole draft; nothing is sent while it is open;
  *   2. nothing in it leaves the sidebar, every way out is visible and none overlaps another;
  *   3. a long text scrolls inside the card and the answers stay reachable;
- *   4. "Tell Dazzi what to do instead" opens the note box in the sidebar; Don't send sends nothing; Send sends once.
+ *   4. the card is only the draft and two buttons (no icon, no title, no second box); Don't send sends nothing; Send sends once.
  *
  * POSIX only (a shell stub for himalaya and MinSync). Run it in a VM:
  *   bun run qa script --vm scripts/manual-qa/run-qa-finder-inspector-chat-send-approval.mjs
@@ -246,7 +246,7 @@ const geometry = () =>
 		const dialog = document.querySelector('.inspector-chat [role="alertdialog"]');
 		const bounds = root.getBoundingClientRect();
 		const box = dialog.getBoundingClientRect();
-		const named = ["Tell Dazzi what to do instead", "Stop", "Don't send", "Send"];
+		const named = ["Don't send", "Send"];
 		const buttons = [...dialog.querySelectorAll("button")].map((el) => ({ label: (el.textContent ?? "").trim(), rect: el.getBoundingClientRect() }));
 		const outside = [...dialog.querySelectorAll("button, dt, dd, pre, strong")]
 			.map((el) => ({ text: (el.textContent ?? "").trim().slice(0, 24), rect: el.getBoundingClientRect() }))
@@ -286,32 +286,26 @@ await askFresh("email Minji the Q3 numbers");
 await card.waitFor();
 const text1 = await card.innerText();
 check("the card replaces the sidebar's message box", (await card.count()) === 1 && (await inspector.locator("textarea").count()) === 0);
-check("it says it cannot be taken back", /can't be taken back/i.test(text1), text1.slice(0, 120));
+check("it has no title or reassurance line, no icon and no nested box", !/Send this message\?/i.test(text1) && !/can't be taken back/i.test(text1) && (await card.locator("svg, strong").count()) === 0, text1.slice(0, 120));
 check("it shows every recipient, the subject and every line of the text", ["minji@example.com", "kim@example.com", "Q3 numbers", "Hi Minji", "revenue 120, cost 80", "Please reply by Friday", "Jeffrey"].every((part) => text1.includes(part)), text1.slice(0, 240));
 check("it is a labelled list over the body", (await card.locator("dl > dt").count()) === 3 && (await card.locator("[data-send-body]").count()) === 1);
 check("nothing is sent while the card is open", himalayaCalls() === 0);
 const g1 = await geometry();
 log(`geometry ${JSON.stringify(g1)}`);
 check("nothing in the card leaves the sidebar", g1.outside.length === 0 && g1.scrollOverflow <= 0, JSON.stringify(g1.outside));
-check("all four ways out are visible", g1.missing.length === 0, JSON.stringify(g1.missing));
+check("both buttons are visible", g1.missing.length === 0, JSON.stringify(g1.missing));
 check("no two of them overlap", g1.overlaps === 0, `overlaps=${g1.overlaps}`);
 check("the focus starts on Don't send", (await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "")) === "Don't send");
 await shotSidebar("01-sidebar-send-card");
 await page.screenshot({ path: join(EVIDENCE, "01-whole-window.png") });
 
-// ── 2. Tell it what to do instead, in the sidebar. ────────────────────────
-await card.getByRole("button", { name: /Tell Dazzi what to do instead/ }).click();
-const note = card.locator("textarea");
-await note.waitFor();
-await note.fill("make it shorter first");
-await shotSidebar("02-sidebar-note");
-const g2 = await geometry();
-check("the note box stays inside the sidebar", g2.outside.length === 0 && g2.scrollOverflow <= 0, JSON.stringify(g2.outside));
-check("telling it what to do instead sends nothing", himalayaCalls() === 0);
-await card.getByRole("button", { name: "Send this reply" }).click();
+// ── 2. Exactly two buttons; Don't send sends nothing. ─────────────────────
+const buttonNames = (await card.getByRole("button").allInnerTexts()).map((name) => name.trim());
+check("the card offers exactly Don't send and Send", JSON.stringify(buttonNames) === JSON.stringify(["Don't send", "Send"]), JSON.stringify(buttonNames));
+await card.getByRole("button", { name: "Don't send", exact: true }).click();
 await idle();
-check("the model hears the person's own words", toolResults().some((text) => text.includes("make it shorter first")), JSON.stringify(toolResults()).slice(0, 300));
-check("nothing was sent", himalayaCalls() === 0);
+check("Don't send sends nothing", himalayaCalls() === 0);
+check("the model is told it was denied", toolResults().some((text) => /Denied by the user/i.test(text)), JSON.stringify(toolResults()).slice(0, 300));
 
 // ── 3. A long text scrolls inside the card. ───────────────────────────────
 const LONG = `START ${"The quick brown fox jumps over the lazy dog. ".repeat(400)}THE END`;

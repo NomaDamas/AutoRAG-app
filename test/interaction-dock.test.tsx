@@ -323,14 +323,12 @@ describe("InteractionDock send card", () => {
 	it("shows the whole draft: where it goes, who gets it, the subject, and every line of the text", () => {
 		render(sendRequest());
 		const card = host.textContent ?? "";
-		expect(card).toContain(t("interaction.send.headline"));
 		expect(card).toContain("minji@example.com");
 		expect(card).toContain("kim@example.com");
 		expect(card).toContain("Q3 numbers");
 		expect(card).toContain("Himalaya account");
 		expect(card).toContain("Attached.");
 		expect(card).toContain("두 번째 줄");
-		expect(card).toContain(t("interaction.send.irreversible"));
 	});
 
 	it("never cuts a long text", () => {
@@ -373,47 +371,20 @@ describe("InteractionDock send card", () => {
 		expect(answer).not.toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
 	});
 
-	it("takes what the assistant should do instead and sends it back as a refusal with a note", () => {
-		render(sendRequest());
-		act(() => buttonByText(t("interaction.send.tellInstead")).click());
-		const field = host.querySelector("textarea, input[type=text]") as HTMLTextAreaElement | HTMLInputElement;
-		expect(field).not.toBeNull();
-		act(() => {
-			const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set;
-			setter?.call(field, "make it shorter");
-			field.dispatchEvent(new Event("input", { bubbles: true }));
-		});
-		act(() => buttonByText(t("interaction.send.sendNote")).click());
-		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "deny-with-note", note: "make it shorter" });
-	});
-
-	it("does not offer a note submit with nothing typed", () => {
-		render(sendRequest());
-		act(() => buttonByText(t("interaction.send.tellInstead")).click());
-		expect((buttonByText(t("interaction.send.sendNote")) as HTMLButtonElement).disabled).toBe(true);
-	});
-
-	it("keeps Stop reachable while the card is open, and Stop sends nothing", () => {
-		const stop = vi.fn();
-		act(() => root.render(<InteractionDock request={sendRequest()} onStop={stop} />));
-		act(() => buttonByText(t("interaction.stop")).click());
-		expect(stop).toHaveBeenCalledTimes(1);
-		expect(answer).not.toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
-	});
-
 	it("shows the channel's own line for the person, with nothing for the model in it", () => {
 		render(sendRequest({ destination: 'your own mailbox (Himalaya account "gmail")' }));
 		expect(host.textContent).toContain('your own mailbox (Himalaya account "gmail")');
 		expect(host.textContent).not.toMatch(/needs "to"/);
 	});
 
-	it("reads like a mail: the channel, recipients and subject are a labelled list above the body, and the body is its own block", () => {
+	it("reads like a mail: recipients and subject are a labelled list above the body, and the body is its own block", () => {
 		render(sendRequest());
 		const draft = host.querySelector("[data-send-draft]");
 		expect(draft).not.toBeNull();
 		const terms = [...(draft?.querySelectorAll("dl > dt") ?? [])].map((term) => term.textContent?.trim());
 		expect(terms).toEqual([t("interaction.send.channel"), t("interaction.send.to"), t("interaction.send.subject")]);
 		const values = [...(draft?.querySelectorAll("dl > dd") ?? [])].map((value) => value.textContent ?? "");
+		expect(values[0]).toBe('email from your own mailbox (Himalaya account "gmail")');
 		expect(values[1]).toBe("minji@example.com, kim@example.com");
 		expect(values[2]).toBe("Q3 numbers");
 		const body = draft?.querySelector("[data-send-body]");
@@ -421,11 +392,19 @@ describe("InteractionDock send card", () => {
 		expect(draft?.querySelector("dl")?.contains(body ?? null)).toBe(false);
 	});
 
-	it("keeps every way out on one row, the two answers on its end with Send last", () => {
+	it("is just the draft and two buttons: no icon, no title or reassurance line, no grey box inside the card", () => {
 		render(sendRequest());
-		const actions = host.querySelector("[data-send-actions]");
-		expect(actions).not.toBeNull();
-		const labels = [...(actions?.querySelectorAll("button") ?? [])].map((button) => button.textContent?.trim());
-		expect(labels).toEqual([t("interaction.send.tellInstead"), t("interaction.stop"), t("interaction.send.dontSend"), t("interaction.send.send")]);
+		expect(host.querySelector("svg")).toBeNull();
+		expect(host.querySelector("strong")).toBeNull();
+		expect(host.textContent).not.toContain(t("interaction.send.headline"));
+		expect(host.textContent).not.toContain(t("interaction.send.irreversible"));
+		expect(host.querySelector("[data-send-draft]")?.className ?? "").not.toMatch(/\bbg-code\b/);
+		const labels = [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
+		expect(labels).toEqual([t("interaction.send.dontSend"), t("interaction.send.send")]);
+	});
+
+	it("still names the card for a screen reader though it shows no title", () => {
+		render(sendRequest());
+		expect(host.querySelector('[role="alertdialog"]')?.getAttribute("aria-label")).toBe(t("interaction.send.headline"));
 	});
 });

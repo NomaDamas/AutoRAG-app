@@ -6,15 +6,15 @@
  * out the steps each scenario queues) and the `himalaya` program (a script on PATH that records what it was asked to do
  * and answers with a "sent" receipt), so nothing real is sent and what happened is checked on disk, not guessed.
  *
- *   1. the model asks to send an email: a card replaces the message box and shows the whole draft (channel and whose
- *      mailbox, recipients, subject, every line of the text) and says it cannot be taken back; nothing is sent yet;
+ *   1. the model asks to send an email: a card replaces the message box and shows the whole draft (whose mailbox,
+ *      recipients, subject, every line of the text) and nothing else; nothing is sent yet;
  *   2. the card starts focused on "Don't send": a stray Enter sends nothing;
  *   3. "Don't send" and Esc send nothing and the model is told it was denied;
- *   4. "Tell Dazzi what to do instead" hands the person's words to the model and sends nothing;
+ *   4. the card has no icon, no title, no second box and exactly two buttons: "Don't send" and "Send";
  *   5. "Send" is the only thing that runs himalaya, once, with the right recipients, subject and the body file;
  *   6. a long text is shown in full (the end of it is on screen);
  *   7. the same in Full permissions: Full is not consent to send;
- *   8. Stop with the card open ends the run and sends nothing;
+ *   8. (gone: the card has no Stop; refusing is "Don't send");
  *   9. the card follows the Interface language.
  *
  * POSIX only (a shell stub for himalaya and MinSync). Run it in a VM:
@@ -235,7 +235,7 @@ await ask("email Minji the Q3 numbers");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
 const text1 = await cardText();
 check("a card replaces the message box", (await card.count()) === 1 && (await composer.count()) === 0);
-check("the card says it cannot be taken back", /can't be taken back/i.test(text1), text1.slice(0, 120));
+check("the card has no title or reassurance line", !/Send this message\?/i.test(text1) && !/can't be taken back/i.test(text1), text1.slice(0, 120));
 check("the card shows the channel and whose mailbox", /mail/.test(text1) && /Himalaya account "gmail"/.test(text1), text1.slice(0, 220));
 check("the card shows nothing written for the model (no usage notes)", !/needs "to"/.test(text1) && !/needs "subject"/.test(text1), text1.slice(0, 220));
 check("the card shows every recipient", text1.includes("minji@example.com") && text1.includes("kim@example.com"));
@@ -262,24 +262,17 @@ await finished();
 check("Esc sends nothing", himalayaCalls() === 0);
 check("Esc is a refusal the model hears", toolResults().some((result) => /Denied by the user/i.test(result)));
 
-// ── 4. "Tell Dazzi what to do instead": the person's words reach the model; nothing is sent. ──
+// ── 4. Just the draft and two buttons. ────────────────────────────────────
 script(sendSteps());
 await ask("email Minji the Q3 numbers once more");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
-const sendButton = card.getByRole("button", { name: "Send", exact: true });
-check("the card offers Send, and Stop stays reachable", (await sendButton.count()) === 1 && (await card.getByRole("button", { name: "Stop", exact: true }).count()) === 1);
-await card.getByRole("button", { name: /Tell Dazzi what to do instead/ }).click();
-const field = card.locator("textarea");
-await field.waitFor({ state: "visible" });
-const submitNote = card.getByRole("button", { name: "Send this reply" });
-check("an empty note cannot be submitted", await submitNote.isDisabled());
-await field.fill("make it shorter first");
-await shot("02-tell-instead");
-check("a typed note can be submitted", await submitNote.isEnabled());
-await submitNote.click();
+const buttonNames = (await card.getByRole("button").allInnerTexts()).map((name) => name.trim());
+check("the card offers exactly Don't send and Send", JSON.stringify(buttonNames) === JSON.stringify(["Don't send", "Send"]), JSON.stringify(buttonNames));
+check("the card has no icon and no nested box", (await card.locator("svg").count()) === 0 && (await card.locator("strong").count()) === 0);
+await shot("02-two-buttons");
+await card.getByRole("button", { name: "Don't send", exact: true }).click();
 await finished();
-check("telling it what to do instead sends nothing", himalayaCalls() === 0);
-check("the model hears the person's own words", toolResults().some((result) => result.includes("make it shorter first")), JSON.stringify(toolResults()).slice(0, 300));
+check("Don't send sends nothing", himalayaCalls() === 0);
 
 // ── 5. "Send" is the only thing that runs himalaya. ────────────────────────
 script(sendSteps());
@@ -330,17 +323,6 @@ await finished();
 check("in Full, Send sends once", himalayaCalls() === fullBefore + 1, `calls=${himalayaCalls()}`);
 await chooseMode("Read-only");
 
-// ── 8. Stop with the card open. ────────────────────────────────────────────
-script(sendSteps());
-const stopBefore = himalayaCalls();
-await ask("email Minji, then I will stop");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
-await card.getByRole("button", { name: "Stop", exact: true }).click();
-await finished();
-check("Stop with the card open ends the run and the message box comes back", (await composer.count()) === 1 && (await card.count()) === 0);
-check("Stop sends nothing", himalayaCalls() === stopBefore);
-check("no request is left open", (await pending()).length === 0);
-
 // ── 9. The card follows the Interface language (a fresh profile that starts in Korean). ──
 await app.close();
 app = await launchFinder({ userDataDir: join(WORK, "user-data-ko"), env: APP_ENV, language: "ko" });
@@ -360,7 +342,7 @@ await koPage.keyboard.press("Enter");
 await koCard.first().waitFor({ state: "visible", timeout: 60_000 });
 const ko = (await koCard.first().innerText()).replace(/\s+/g, " ");
 log(`korean card text: ${ko.slice(0, 200)}`);
-check("the card headline is Korean", ko.includes("이 메시지를 보낼까요?"), ko.slice(0, 80));
+check("the card has no title line, in Korean too", !ko.includes("이 메시지를 보낼까요?"), ko.slice(0, 80));
 check("the card buttons are Korean", (await koCard.getByRole("button", { name: "보내기", exact: true }).count()) === 1 && (await koCard.getByRole("button", { name: "보내지 않기" }).count()) === 1);
 check("the draft itself is shown as written, not translated", ko.includes("minji@example.com") && ko.includes("Q3 numbers") && ko.includes("Please reply by Friday"));
 await koPage.screenshot({ path: join(EVIDENCE, "06-korean-card.png") });

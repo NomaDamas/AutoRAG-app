@@ -576,16 +576,11 @@
     "nextQuestion": "Next question",
     "send": {
       "headline": "Send this message?",
-      "irreversible": "It leaves this computer and can't be taken back.",
       "channel": "Channel",
       "to": "To",
       "subject": "Subject",
       "dontSend": "Don't send",
-      "send": "Send",
-      "tellInstead": "Tell Dazzi what to do instead…",
-      "notePlaceholder": "What should it do instead? (e.g. make it shorter first)",
-      "sendNote": "Send this reply",
-      "back": "Back"
+      "send": "Send"
     }
   },
   "automations": {

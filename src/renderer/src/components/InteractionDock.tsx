@@ -19,7 +19,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, Copy, Info, Send, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Info, ShieldCheck } from "lucide-react";
 import type {
 	ApprovalRequest,
 	AutomationRequest,
@@ -144,7 +144,7 @@ export function InteractionDock({ request, onStop }: InteractionDockProps): Reac
 
 	if (request.kind === "automation") return <AutomationRequestCard request={request} />;
 	if (request.kind === "magic-action") return <MagicActionRequestCard request={request} />;
-	if (request.kind === "send") return <SendCard request={request} onStop={onStop} />;
+	if (request.kind === "send") return <SendCard request={request} />;
 	return request.kind === "approval" ? (
 		<ApprovalCard request={request} />
 	) : (
@@ -376,33 +376,20 @@ function QuestionCard({ request, onStop }: { readonly request: QuestionRequest; 
 
 /**
  * A message the agent wants to send out of this machine. It cannot be taken back, so the whole draft is shown (never a
- * cut of it) and the person decides: the focus starts on "don't send", so a stray Enter sends nothing, and only the
- * send button sends. Escape refuses.
+ * cut of it) and nothing else: no title, no icon, no second box. The person reads it and picks one of two buttons.
+ * The focus starts on "don't send", so a stray Enter sends nothing, and only the send button sends. Escape refuses.
  */
-function SendCard({ request, onStop }: { readonly request: SendRequest; readonly onStop: () => void }): ReactElement {
+function SendCard({ request }: { readonly request: SendRequest }): ReactElement {
 	const { t } = useTranslation();
-	const headlineId = useId();
-	const [telling, setTelling] = useState(false);
-	const [note, setNote] = useState("");
 	const hasTo = request.to !== undefined && request.to.length > 0;
 	const hasSubject = request.subject !== undefined && request.subject !== "";
 
 	return (
-		<div className={DOCK_CARD} role="alertdialog" aria-labelledby={headlineId}>
-			<CardHead
-				icon={<Send size={16} strokeWidth={1.6} className="text-warn-text" aria-hidden="true" />}
-				titleId={headlineId}
-				title={t("interaction.send.headline")}
-				sub={<p className="m-0 text-[11px] leading-[16px] text-ink-muted">{t("interaction.send.irreversible")}</p>}
-			/>
-
-			<div className="overflow-hidden rounded-8 bg-code" data-send-draft>
-				<dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-12 gap-y-4 border-b border-divider px-12 py-12 select-text">
-					<dt className="text-[11px] leading-[20px] text-ink-muted">{t("interaction.send.channel")}</dt>
-					<dd className="m-0 text-[11px] leading-[20px] text-ink-muted">
-						{request.channel}
-						{request.destination === undefined ? null : <span> · {request.destination}</span>}
-					</dd>
+		<div className={DOCK_CARD} role="alertdialog" aria-label={t("interaction.send.headline")}>
+			<div className="flex flex-col gap-12" data-send-draft>
+				<dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-12 gap-y-4 border-b border-divider pb-12 select-text">
+					<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.channel")}</dt>
+					<dd className="m-0 text-[12px] leading-[20px] text-ink-muted">{request.destination ?? request.channel}</dd>
 					{hasTo ? (
 						<>
 							<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.to")}</dt>
@@ -417,57 +404,21 @@ function SendCard({ request, onStop }: { readonly request: SendRequest; readonly
 					) : null}
 				</dl>
 				<pre
-					className="m-0 max-h-[260px] select-text overflow-auto whitespace-pre-wrap break-words px-12 py-12 font-sans text-[13px] leading-[20px] text-ink"
+					className="m-0 max-h-[260px] select-text overflow-auto whitespace-pre-wrap break-words font-sans text-[13px] leading-[20px] text-ink"
 					data-send-body
 				>
 					{request.text}
 				</pre>
 			</div>
 
-			{telling ? (
-				<div className="flex flex-col gap-8">
-					<textarea
-						autoFocus
-						rows={2}
-						className={`${FIELD} resize-none`}
-						placeholder={t("interaction.send.notePlaceholder")}
-						value={note}
-						onChange={(event) => setNote(event.target.value)}
-					/>
-					<div className="flex items-center gap-8">
-						<button
-							type="button"
-							className={`${PRIMARY_BUTTON} min-w-0 flex-1`}
-							disabled={note.trim() === ""}
-							onClick={() => answerRequest(request.id, sendAnswer("deny-with-note", note))}
-						>
-							{t("interaction.send.sendNote")}
-						</button>
-						<button type="button" className={`${LINK_BUTTON} justify-center px-6`} onClick={() => setTelling(false)}>
-							{t("interaction.send.back")}
-						</button>
-					</div>
-				</div>
-			) : (
-				<div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-8" data-send-actions>
-					<div className="flex items-center gap-16">
-						<button type="button" className={`${LINK_BUTTON} ${FOCUS_RING}`} onClick={() => setTelling(true)}>
-							{t("interaction.send.tellInstead")}
-						</button>
-						<button type="button" className={`${LINK_BUTTON} ${FOCUS_RING}`} onClick={onStop}>
-							{t("interaction.stop")}
-						</button>
-					</div>
-					<div className="ml-auto flex items-center gap-8">
-						<button type="button" autoFocus className={`${DECISION_SECONDARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("deny"))}>
-							{t("interaction.send.dontSend")}
-						</button>
-						<button type="button" className={`${DECISION_PRIMARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("send"))}>
-							{t("interaction.send.send")}
-						</button>
-					</div>
-				</div>
-			)}
+			<div className="flex items-center justify-end gap-8" data-send-actions>
+				<button type="button" autoFocus className={`${DECISION_SECONDARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("deny"))}>
+					{t("interaction.send.dontSend")}
+				</button>
+				<button type="button" className={`${DECISION_PRIMARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("send"))}>
+					{t("interaction.send.send")}
+				</button>
+			</div>
 		</div>
 	);
 }
