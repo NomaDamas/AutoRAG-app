@@ -34,6 +34,7 @@ import { readScheduleSettings, scheduleUpdates, type ScheduleSettings } from "..
 import { hostPlatform } from "../../lib/shortcuts";
 import { ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, templateMeta, type FieldSpec } from "./datasourceTemplates";
 import { ModalShell, ModalActions, Note, PlainRow, PromptModal, Row, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
+import { GmailSendSection } from "./GmailSendSection";
 import { SelectField } from "./SelectField";
 import { SourceIcon } from "./SourceIcon";
 import { asRecord, getAt, listOf, listUpdate, stringOf, useConfigWriter } from "./configSupport";
@@ -614,6 +615,8 @@ export function AppsPage({
 					</div>
 				))}
 			</Section>
+			<hr className="settings-apps-divider" />
+			<GmailSendSection />
 			</div>
 			{disconnecting !== null ? (
 				<ModalShell className="settings-alert" onClose={() => setDisconnecting(null)}>

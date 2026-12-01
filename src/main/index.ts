@@ -46,7 +46,7 @@ import type { AppAppearance, AppSettings, ConfigRefreshResult } from "../shared/
 import { resolveEffectiveShortcuts } from "../shared/shortcuts-contract";
 import { attachQuickLook, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, registerQuickLookIpc, setQuickLookDocumentEdit, setQuickLookEditHandoff, type QuickLookWindowOptions } from "../preview/node/register";
 import { PREVIEW_CHANNELS } from "../preview/shared/contract";
-import { AutoRAGLite, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, writeDefaultConfig } from "@autorag/librarian";
+import { AutoRAGLite, connectGmail, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, gmailLoginStatus, resolveGoogleClient, writeDefaultConfig } from "@autorag/librarian";
 import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly, writeConfigObject } from "@autorag/librarian/core";
 import { DEFAULT_CODE_FOLDER_NAMES, DEFAULT_SETTINGS, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
 import { LOCAL_REFRESH_METHODS } from "./index-refresh";
@@ -113,6 +113,7 @@ import { ANALYTICS_CHANNELS } from "../shared/analytics-contract";
 import { CONVERSION_CHANNELS } from "../shared/conversion-contract";
 import { SERVICES_CHANNELS } from "../shared/services-contract";
 import { createAutoRagConfigService } from "./autorag-config-service";
+import { createGmailConnectService, standInFetch, standInOpen } from "./gmail-connect";
 import { createModelStatusService, modelAcceptsImages } from "./model-status";
 import { createPastedImageStore } from "./pasted-images";
 import { createProviderAuthService, type ProviderAuthService } from "./provider-auth-service";
@@ -168,6 +169,7 @@ import {
 	registerDragOutIpcHandlers,
 	registerIndexActivityIpcHandlers,
 	registerErrorFixIpcHandlers,
+	registerGmailIpcHandlers,
 	registerInteractionIpcHandlers,
 	registerIndexProblemIpcHandlers,
 	registerModelDownloadIpcHandlers,
@@ -790,6 +792,24 @@ app.whenReady().then(async () => {
 		getMode: async () => (await settingsService.get()).approvalMode,
 		setMode: async (mode) => (await settingsService.set({ approvalMode: mode })).approvalMode,
 	});
+	// Settings → Apps → Send mail with Gmail. The login page opens in the person's own browser. The stand-in for
+	// Google exists only for the QA harness: it needs an unpackaged app and an explicit variable, and changes nothing else.
+	const googleStandIn = !app.isPackaged ? process.env.AUTORAG_QA_GOOGLE_STAND_IN : undefined;
+	registerGmailIpcHandlers(
+		createGmailConnectService({
+			configPath: () => resolveConfigPath({ flags: {}, env: process.env, cwd: process.cwd() }).configPath,
+			env: process.env,
+			openExternal:
+				googleStandIn === undefined
+					? async (url) => {
+							if (new URL(url).origin !== "https://accounts.google.com") throw new Error("Refused to open an address that is not Google's login page.");
+							await shell.openExternal(url);
+						}
+					: standInOpen(googleStandIn),
+			librarian: { connectGmail, gmailLoginStatus, resolveGoogleClient },
+			...(googleStandIn === undefined ? {} : { fetch: standInFetch(googleStandIn) }),
+		}),
+	);
 	let appliedApprovalMode: ApprovalMode | null = null;
 	let previousSettings: AppSettings | null = null;
 	const applyAppearance = (appearance: AppAppearance): void => {

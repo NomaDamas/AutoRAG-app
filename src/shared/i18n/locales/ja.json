@@ -3276,6 +3276,13 @@
         "hour12": "12時間ごと",
         "day1": "1日ごと"
       }
+    },
+    "gmail": {
+      "title": "Gmail でメールを送信",
+      "connect": "接続",
+      "disconnect": "接続を解除",
+      "waiting": "Google の応答を待っています…",
+      "noClient": "このビルドには Google ログインが設定されていません。"
     }
   },
   "localSpec": {

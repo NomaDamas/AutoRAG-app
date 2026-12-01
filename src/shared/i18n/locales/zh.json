@@ -3276,6 +3276,13 @@
         "hour12": "每 12 小时",
         "day1": "每天"
       }
+    },
+    "gmail": {
+      "title": "通过 Gmail 发送邮件",
+      "connect": "连接",
+      "disconnect": "断开连接",
+      "waiting": "正在等待 Google…",
+      "noClient": "此版本未配置 Google 登录。"
     }
   },
   "localSpec": {

@@ -3276,6 +3276,13 @@
         "hour12": "12시간마다",
         "day1": "하루마다"
       }
+    },
+    "gmail": {
+      "title": "Gmail로 메일 보내기",
+      "connect": "연결",
+      "disconnect": "연결 해제",
+      "waiting": "Google 응답을 기다리는 중…",
+      "noClient": "이 빌드에는 Google 로그인이 설정되어 있지 않습니다."
     }
   },
   "localSpec": {

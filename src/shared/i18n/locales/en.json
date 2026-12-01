@@ -3276,6 +3276,13 @@
         "hour12": "Every 12 hours",
         "day1": "Every day"
       }
+    },
+    "gmail": {
+      "title": "Send mail with Gmail",
+      "connect": "Connect",
+      "disconnect": "Disconnect",
+      "waiting": "Waiting for Google…",
+      "noClient": "This build has no Google sign-in set up."
     }
   },
   "localSpec": {
