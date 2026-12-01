@@ -1,7 +1,7 @@
 /**
  * Contextual tutorials: short coach-mark walkthroughs that start the first
- * time a person reaches a feature on their own (the 자동화 sidebar item,
- * Settings), never during the first run. Each one
+ * time a person reaches a feature on their own (the 자동화 view), never
+ * during the first run. Each one
  * shows once per profile. Automations and Magic Actions are taught by making
  * a real example with the person and watching it work (`shared/demo-contract.ts`);
  * the React layer (`Tutorials.tsx`) renders them.
@@ -9,10 +9,10 @@
 
 import { AI_HOST } from "./tour";
 
-export type TutorialId = "automations" | "remoteAccess";
+export type TutorialId = "automations";
 
 /** What an offer step's button does in the app before the tutorial goes on. */
-export type TutorialEffect = "showNewRightClick" | "openSample" | "backToAutomations" | "showAutomations" | "showRemoteSettings";
+export type TutorialEffect = "showNewRightClick" | "openSample" | "backToAutomations" | "showAutomations";
 
 /** What the effects learned about the practice material; later steps point at it. */
 export interface TutorialFacts {
@@ -108,12 +108,6 @@ export const TUTORIALS: Readonly<Record<TutorialId, readonly TutorialStep[]>> = 
 		// The dialog opens while the summary is still being written: the box frames it then, "짠!" waits for the result.
 		{ key: "result", anchors: ['[data-testid="magic-action-dialog"]'], followsTap: true, cardWhen: '[data-testid="magic-action-dialog"]:not([data-run-status="running"])' },
 		{ key: "chat", anchors: [NEW_AUTOMATION], newPage: true, enter: "backToAutomations", waitFor: NEW_AUTOMATION },
-	],
-	remoteAccess: [
-		{ key: "offer", anchors: ['[data-settings-nav="remote"]'], offer: "showRemoteSettings" },
-		{ key: "toggle", anchors: ['[data-settings-row="remote-access"]'], newPage: true, waitFor: '[data-settings-row="remote-access"]' },
-		{ key: "security", anchors: ['[data-settings-section="remote-access"]'], waitFor: '[data-settings-section="remote-access"]' },
-		{ key: "connect", anchors: ['[data-settings-section="remote-connect"]'], requires: '[data-settings-section="remote-connect"]' },
 	],
 };
 

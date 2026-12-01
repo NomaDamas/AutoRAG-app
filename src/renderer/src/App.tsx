@@ -735,11 +735,7 @@ export function App(): ReactElement {
 		setRightSidebarVisible: setInspectorVisible,
 		settingsFocused: path === SETTINGS_PATH,
 	});
-	const settingsTabActive = path === SETTINGS_PATH;
-	const tutorialTriggers = useMemo(
-		() => ({ automations: automationsTabActive, settings: settingsTabActive }),
-		[automationsTabActive, settingsTabActive],
-	);
+	const tutorialTriggers = useMemo(() => ({ automations: automationsTabActive }), [automationsTabActive]);
 	const { view: automationsView, store: automationsStore } = useAutomations();
 	/** The row selected, else (in a folder some rule watches) the folder itself, so its rules show with nothing selected. */
 	const inspectorEntry = inspectorEntryFor({
@@ -887,9 +883,6 @@ export function App(): ReactElement {
 						return {};
 					case "showAutomations":
 						finder?.showAutomations();
-						return {};
-					case "showRemoteSettings":
-						requestSettingsCategory("remote");
 						return {};
 				}
 			} catch (error) {

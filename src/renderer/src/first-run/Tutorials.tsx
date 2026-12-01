@@ -57,8 +57,6 @@ const LONG_WAIT_MS = 180_000;
 export interface TutorialTriggers {
 	/** The focused pane shows the 자동화 view. */
 	readonly automations: boolean;
-	/** The focused pane shows Settings. */
-	readonly settings: boolean;
 }
 
 interface Running {
@@ -113,7 +111,7 @@ export function Tutorials({
 	const [running, setRunning] = useState<Running | null>(null);
 	const runningRef = useRef(running);
 	runningRef.current = running;
-	const previous = useRef<TutorialTriggers>({ automations: false, settings: false });
+	const previous = useRef<TutorialTriggers>({ automations: false });
 
 	// Start a tutorial on the rising edge of its trigger: one at a time, once per profile.
 	useEffect(() => {
@@ -128,8 +126,7 @@ export function Tutorials({
 			setRunning({ id, index: first, shown: 0, facts: {}, page: 0 });
 			return true;
 		};
-		if (triggers.automations && !before.automations && start("automations")) return;
-		if (triggers.settings && !before.settings && typeof window.autorag.remote?.status === "function") start("remoteAccess");
+		if (triggers.automations && !before.automations) start("automations");
 	}, [enabled, triggers]);
 
 	useEffect(() => {

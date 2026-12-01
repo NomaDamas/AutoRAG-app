@@ -3736,25 +3736,6 @@
         "body": "Whenever you want AI to handle file work, set it up as an automation."
       }
     },
-    "remoteAccess": {
-      "offer": {
-        "title": "Want to try Remote Access?",
-        "body": "Open this computer's Dazzi from a browser on your phone or another computer. Nothing is opened until you switch it on yourself.",
-        "action": "Show me"
-      },
-      "toggle": {
-        "title": "Turn it on and it's live",
-        "body": "Turning it on starts a small web server on this computer. Nothing is opened until you switch it on yourself."
-      },
-      "security": {
-        "title": "Trusted networks only",
-        "body": "The connection is unencrypted HTTP. Keep it on only on a network you trust, like home or work, or through an encrypted tunnel."
-      },
-      "connect": {
-        "title": "Devices pair with a code",
-        "body": "Once it's on, connection options appear below. Open the address on the new device and enter the pairing code shown here to register it. Registered devices can be renamed or removed in the list underneath."
-      }
-    },
     "dragHint": "Drag the photo over"
   },
   "fullDiskAccess": {
