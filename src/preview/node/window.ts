@@ -50,7 +50,7 @@ import { focusTextEntry as focusPreviewTextEntry } from "./text-entry-focus";
 import { previewSheetFile } from "./sheet";
 import { findPdfAnchorPages } from "./pdf-anchor";
 import { looksLikeText } from "../shared/text-sample";
-import { needsPlaybackCopy, type VideoPlaybackPlan } from "../shared/video-playback";
+import { isVideoPlaybackOptions, needsPlaybackCopy, type VideoPlaybackPlan } from "../shared/video-playback";
 import { type Bounds, fitQuickLook, placeQuickLook, QUICK_LOOK_MIN } from "../shared/fit";
 import { quickLookKeyAction } from "../shared/keys";
 import { sniffLegacyContainer } from "../shared/legacy-office";
@@ -907,15 +907,19 @@ export function registerQuickLookIpc(icons: (BundleIconSource & Partial<Pick<Ico
 	ipc.handle(PREVIEW_CHANNELS.videoAudio, (event, path: unknown) => planVideoAudio(shownPath(event, path).path));
 	const videoPlayback = createVideoPlayback({ dir: join(app.getPath("userData"), "video-playback") });
 	const videoJobs = new Map<string, AbortController>();
-	ipc.handle(PREVIEW_CHANNELS.videoPlayback, async (event, path: unknown, id: unknown): Promise<VideoPlaybackPlan> => {
+	ipc.handle(PREVIEW_CHANNELS.videoPlayback, async (event, path: unknown, id: unknown, options: unknown): Promise<VideoPlaybackPlan> => {
 		const shown = shownPath(event, path);
-		if (typeof id !== "string" || id === "" || !needsPlaybackCopy(extname(shown.path).slice(1))) return { kind: "native" };
+		const ext = extname(shown.path).slice(1);
+		const forceTranscode = isVideoPlaybackOptions(options) && options.forceTranscode === true;
+		const allowed = needsPlaybackCopy(ext) || (forceTranscode && viewerForExtension(ext) === "video");
+		if (typeof id !== "string" || id === "" || !allowed) return { kind: "native" };
 		videoJobs.get(id)?.abort();
 		const controller = new AbortController();
 		videoJobs.set(id, controller);
 		try {
 			return await videoPlayback.prepare(shown.path, {
 				signal: controller.signal,
+				forceTranscode,
 				onProgress: (fraction) => {
 					if (live(shown.state.window)) shown.state.window.webContents.send(PREVIEW_CHANNELS.videoPlaybackProgress, { id, fraction });
 				},
