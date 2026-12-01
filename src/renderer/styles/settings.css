@@ -1335,7 +1335,8 @@
 	max-height: calc(100vh - 48px);
 	overflow-y: auto;
 	padding: 22px 22px 18px;
-	border: 1px solid var(--border);
+	/* A modal over the dimmed window draws no outline: the dim and the shadow set it apart. */
+	border: 0;
 	border-radius: var(--radius-modal-md);
 	background: var(--bg-window);
 	box-shadow: var(--shadow-menu);
