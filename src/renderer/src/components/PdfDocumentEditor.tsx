@@ -1799,91 +1799,92 @@ export function PdfDocumentEditor({
 
 				<div className="flex-1" />
 
-				{/* Find, at the right as in other toolbars */}
-				<button
-					type="button"
-					aria-pressed={findOpen}
-					aria-label={t("documentEditor.pdf.findPlaceholder")}
-					title={`${t("documentEditor.pdf.findPlaceholder")} (⌘F)`}
-					className={iconToolBtn(findOpen)}
-					onClick={() => setFindOpen((open) => !open)}
-				>
-					<Search size={15} strokeWidth={1.65} />
-				</button>
-			</div>
-
-			{/* Find bar */}
-			{findOpen ? (
-				<div className="flex h-36 flex-none items-center gap-8 border-b border-divider bg-window px-12">
-					<Search size={14} className="text-ink-muted" />
-					<input
-						ref={findInputRef}
-						type="text"
-						value={findQuery}
-						data-pdf-find-input="true"
-						placeholder={t("documentEditor.pdf.findPlaceholder")}
-						className="h-24 w-240 rounded-6 border border-border bg-input px-8 text-meta text-ink outline-none focus:border-accent"
-						onChange={(e) => setFindQuery(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" && findHits.length > 0) {
-								e.preventDefault();
-								const delta = e.shiftKey ? -1 : 1;
-								const next = (findCursor + delta + findHits.length) % findHits.length;
+				{/* Find, at the right: the glyph opens into a search field in place (no bar below the toolbar). */}
+				{findOpen ? (
+					<div
+						className="flex h-28 flex-none items-center gap-2 rounded-8 border border-border bg-input pl-8 pr-2 transition-[border-color] duration-(--dur-color) ease-[ease] focus-within:border-accent"
+						data-pdf-find-field="true"
+					>
+						<Search size={14} className="flex-none text-ink-muted" />
+						<input
+							ref={findInputRef}
+							type="text"
+							value={findQuery}
+							data-pdf-find-input="true"
+							placeholder={t("documentEditor.pdf.findPlaceholder")}
+							className="h-24 w-120 min-w-0 border-0 bg-transparent px-2 text-meta text-ink outline-none"
+							onChange={(e) => setFindQuery(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter" && findHits.length > 0) {
+									e.preventDefault();
+									const delta = e.shiftKey ? -1 : 1;
+									const next = (findCursor + delta + findHits.length) % findHits.length;
+									setFindCursor(next);
+									setActivePage(findHits[next]!.pageIndex);
+								}
+							}}
+							autoFocus
+						/>
+						{findQuery.trim() !== "" ? (
+							<span className="text-badge tabular-nums text-ink-muted" data-pdf-find-count="true">
+								{findHits.length > 0
+									? t("documentEditor.pdf.findMatches", { current: findCursor + 1, total: findHits.length })
+									: t("documentEditor.pdf.findNoMatch")}
+							</span>
+						) : null}
+						<button
+							type="button"
+							disabled={findHits.length === 0}
+							aria-label={t("documentEditor.pdf.findPrev")}
+							className={railIconBtn}
+							onClick={() => {
+								if (findHits.length === 0) return;
+								const next = (findCursor - 1 + findHits.length) % findHits.length;
 								setFindCursor(next);
 								setActivePage(findHits[next]!.pageIndex);
-							}
-						}}
-						autoFocus
-					/>
-					{findQuery.trim() !== "" ? (
-						<span className="text-badge tabular-nums text-ink-muted" data-pdf-find-count="true">
-							{findHits.length > 0
-								? t("documentEditor.pdf.findMatches", { current: findCursor + 1, total: findHits.length })
-								: t("documentEditor.pdf.findNoMatch")}
-						</span>
-					) : null}
+							}}
+						>
+							<ChevronLeft size={13} />
+						</button>
+						<button
+							type="button"
+							disabled={findHits.length === 0}
+							aria-label={t("documentEditor.pdf.findNext")}
+							className={railIconBtn}
+							onClick={() => {
+								if (findHits.length === 0) return;
+								const next = (findCursor + 1) % findHits.length;
+								setFindCursor(next);
+								setActivePage(findHits[next]!.pageIndex);
+							}}
+						>
+							<ChevronRight size={13} />
+						</button>
+						<button
+							type="button"
+							aria-label={t("common.close")}
+							className={railIconBtn}
+							onClick={() => {
+								setFindOpen(false);
+								setFindQuery("");
+							}}
+						>
+							<X size={13} />
+						</button>
+					</div>
+				) : (
 					<button
 						type="button"
-						disabled={findHits.length === 0}
-						aria-label={t("documentEditor.pdf.findPrev")}
-						className={railIconBtn}
-						onClick={() => {
-							if (findHits.length === 0) return;
-							const next = (findCursor - 1 + findHits.length) % findHits.length;
-							setFindCursor(next);
-							setActivePage(findHits[next]!.pageIndex);
-						}}
+						aria-pressed={false}
+						aria-label={t("documentEditor.pdf.findPlaceholder")}
+						title={`${t("documentEditor.pdf.findPlaceholder")} (⌘F)`}
+						className={iconToolBtn(false)}
+						onClick={() => setFindOpen(true)}
 					>
-						<ChevronLeft size={13} />
+						<Search size={15} strokeWidth={1.65} />
 					</button>
-					<button
-						type="button"
-						disabled={findHits.length === 0}
-						aria-label={t("documentEditor.pdf.findNext")}
-						className={railIconBtn}
-						onClick={() => {
-							if (findHits.length === 0) return;
-							const next = (findCursor + 1) % findHits.length;
-							setFindCursor(next);
-							setActivePage(findHits[next]!.pageIndex);
-						}}
-					>
-						<ChevronRight size={13} />
-					</button>
-					<div className="flex-1" />
-					<button
-						type="button"
-						aria-label={t("common.close")}
-						className={railIconBtn}
-						onClick={() => {
-							setFindOpen(false);
-							setFindQuery("");
-						}}
-					>
-						<X size={13} />
-					</button>
-				</div>
-			) : null}
+				)}
+			</div>
 
 			{/* Contextual active-tool sub-bar (Apple Preview / Acrobat style) */}
 			{activeHint !== null ? (
