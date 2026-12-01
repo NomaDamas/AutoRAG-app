@@ -1,3 +1,4 @@
+import { extname, isAbsolute } from "node:path";
 import { app, BrowserWindow, ipcMain, nativeImage, type WebContents } from "electron";
 import {
 	ACTIONS_CHANNELS,
@@ -67,6 +68,8 @@ import type { DocumentEditService } from "./document-edit-service";
 import { isVersionDiffSummaryRequest, type VersionDiffSummaryService } from "./version-diff-summary";
 import { openDocumentForEditor, saveDocumentText } from "./document-editor-io";
 import type { PdfEditorIo } from "./pdf-editor-io";
+import { decodeImageForPdf, MAIN_DECODED_IMAGE_EXTENSIONS } from "./pdf-image-decode";
+import { createPdfAssetBridge, type PdfAssetBridge } from "./pdf-asset-bridge";
 import { isDocumentEditRequest, type DocumentEditEvent } from "../preview/shared/annotation";
 import {
 	DOCUMENT_EDITOR_CHANNELS,
@@ -74,6 +77,10 @@ import {
 	isDocumentEditorSaveRequest,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
+	isPdfFormSaveRequest,
+	isPdfSplitRequest,
+	type PdfAssetRequest,
+	type PdfAssetResult,
 } from "../shared/document-editor-contract";
 
 /**
@@ -627,6 +634,8 @@ export function registerDocumentEditorIpcHandlers(
 	service: DocumentEditService,
 	pdfIo: PdfEditorIo,
 	sendEvent: (event: DocumentEditEvent) => void,
+	pickPdfFiles?: () => Promise<readonly string[]>,
+	assets: PdfAssetBridge = createPdfAssetBridge(),
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -644,9 +653,33 @@ export function registerDocumentEditorIpcHandlers(
 		if (!isPdfExtractRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
 		return pdfIo.extract(request);
 	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfSplit, (_event, request: unknown) => {
+		if (!isPdfSplitRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		return pdfIo.split(request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfPickMergeFiles, () => {
+		return pickPdfFiles ? pickPdfFiles() : [];
+	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfRestore, (_event, snapshotId: unknown) => {
 		if (typeof snapshotId !== "string" || snapshotId === "") return { ok: false };
 		return pdfIo.restore(snapshotId);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfReadMetadata, (_event, filePath: unknown) => {
+		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
+		return pdfIo.readMetadata(filePath);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfReadFormFields, (_event, filePath: unknown) => {
+		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
+		return pdfIo.readFormFields(filePath);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfSaveFormFields, (_event, request: unknown) => {
+		if (!isPdfFormSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		return pdfIo.saveFormFields(request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfDecodeImage, (_event, filePath: unknown) => {
+		if (typeof filePath !== "string" || !isAbsolute(filePath) || filePath.includes("\0")) throw new Error(t("main.ipc.invalidPaths"));
+		if (!MAIN_DECODED_IMAGE_EXTENSIONS.has(extname(filePath).slice(1).toLowerCase())) throw new Error(t("main.ipc.invalidPaths"));
+		return decodeImageForPdf(filePath);
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.aiStart, async (event, runId: unknown, request: unknown, capture: unknown) => {
 		if (typeof runId !== "string" || runId === "" || !isDocumentEditRequest(request)) {
@@ -672,8 +705,12 @@ export function registerDocumentEditorIpcHandlers(
 			const { width } = image.getSize();
 			return (width > EDITOR_SCREENSHOT_WIDTH ? image.resize({ width: EDITOR_SCREENSHOT_WIDTH, quality: "good" }) : image).toPNG();
 		};
-		return service.start(runId, request, { send: sendEvent, screenshot });
+		// The agent asks this same editor window to render text boxes, notes, stamps, images and to find text,
+		// so its edits look exactly like the toolbar's.
+		const renderAsset = (asset: PdfAssetRequest): Promise<PdfAssetResult> => assets.request(sender, asset, runId);
+		return service.start(runId, request, { send: sendEvent, screenshot, renderAsset });
 	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfAssetReply, (_event, id: unknown, reply: unknown) => assets.reply(id, reply));
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.aiCancel, async (_event, runId: unknown) => {
 		if (typeof runId !== "string" || runId === "") return;
 		await service.cancel(runId);

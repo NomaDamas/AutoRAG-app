@@ -4,15 +4,15 @@
  * Real Playwright input against the built Electron app, with a loopback OpenAI-compatible model so the
  * Settings assistant in the right sidebar can answer a real chat turn:
  *   1. Before: the Finder shows its tab strip and toolbar (view / sort / group) and its own left sidebar.
- *   2. Opening Settings (sidebar gear, ⌘,): the left column becomes Settings' own sidebar with a back
- *      button and the 설정 title at its top-left; the tab strip and the toolbar are gone; the page content
- *      starts right under the window's top edge; the Finder sidebar is not on screen.
+ *   2. Opening Settings (sidebar gear, ⌘,): the left column becomes Settings' own sidebar (a head with the
+ *      hide-sidebar toggle, the search, the pages, and Back as its footer); the tab strip and the toolbar are
+ *      gone; the page content starts right under the window's top edge; the Finder sidebar is not on screen.
  *   3. The right sidebar stays: on the one page with an assistant (우클릭 메뉴) it hosts it, and a chat turn
  *      streams a reply there.
  *   4. The right sidebar's hide button works, and Settings' own button brings it back.
  *   5. Back returns to the Finder, on the folder and tab that were focused before; the Settings tab is gone
  *      and the Finder chrome is back.
- *   6. A hidden Finder sidebar stays hidden after Settings, but Settings still shows its own sidebar.
+ *   6. A hidden Finder sidebar stays hidden after Settings; Settings' own sidebar follows it and its head offers a show button.
  *   7. Korean copy; the sidebar width follows the Finder sidebar's width.
  *
  * Run `bun run build` first, then (VM, no focus steal):
@@ -161,7 +161,7 @@ try {
 	const finderRow = await page.evaluate(`(${TYPE})(".sidebar .sidebar__item")`);
 	const finderLabel = await page.evaluate(`(${TYPE})(".sidebar .side-label")`);
 	const finderGap = await page.evaluate(() => { const rows = [...document.querySelectorAll(".sidebar .side-group")[0].querySelectorAll(".sidebar__item")].map((el) => el.getBoundingClientRect()); return Math.round(rows[1].top - rows[0].bottom); });
-	const emptyInspector = await page.evaluate(() => { const half = document.querySelector(".inspector-column .inspector-half"); return half === null ? null : { logo: half.querySelectorAll("img").length, text: (half.textContent ?? "").trim() }; });
+	const emptyInspector = await page.evaluate(() => { const half = document.querySelector(".inspector-column .inspector-half"); return half === null ? null : { logo: [...half.querySelectorAll("img")].filter((img) => img.getClientRects().length > 0).length, text: (half.textContent ?? "").trim() }; });
 	check("right sidebar with nothing to show is the Dazzi logo alone: no caption", emptyInspector !== null && emptyInspector.logo === 1 && emptyInspector.text === "", JSON.stringify(emptyInspector));
 
 	// 2. Open Settings with the sidebar gear.
@@ -174,11 +174,15 @@ try {
 	const nav = await box("aside.settings-sidebar");
 	check("Settings' own sidebar fills the left column, flush at the window's left edge", nav !== null && nav.x === 0 && nav.y === 0 && sidebarBefore !== null && nav.width === sidebarBefore.width && nav.bottom === (await page.evaluate(() => innerHeight)), JSON.stringify({ nav, sidebarBefore }));
 	const search = await box("aside.settings-sidebar label.side-search");
+	const head = await box("aside.settings-sidebar .settings-sidebar-head");
 	const finderSearchClass = await page.evaluate(() => document.querySelector("aside.settings-sidebar label.side-search")?.className.replace(/\bsettings-search\b/, "").trim());
 	const back = await box("aside.settings-sidebar .settings-sidebar-back");
-	check("no title or back button at the sidebar's top-left: the head is empty", (await page.locator(".settings-sidebar-title").count()) === 0 && (await page.locator(".settings-sidebar-head button, .settings-sidebar-head :text('Settings')").count()) === 0);
-	check("the back button sits right under the head, where the Finder sidebar's search does, as wide as a page row", back !== null && back.y >= 52 && back.y < 64 && (await page.locator("aside.settings-sidebar .settings-sidebar-back").innerText()).trim() === "Back", JSON.stringify(back));
-	check("the search is one row directly under the back button", search !== null && back !== null && search.y > back.bottom && search.y - back.bottom < 24, JSON.stringify({ back, search }));
+	const foot = await box("aside.settings-sidebar .settings-sidebar-foot");
+	// The head carries no title and no back button: only the hide-sidebar toggle, at its right end (Figma 403:8201).
+	const headButtons = await page.locator(".settings-sidebar-head button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+	check("no title or back button at the sidebar's top-left: the head holds only the hide-sidebar toggle at its right", (await page.locator(".settings-sidebar-title").count()) === 0 && JSON.stringify(headButtons) === JSON.stringify(["Hide sidebar"]) && (await page.locator(".settings-sidebar-head :text('Settings')").count()) === 0 && head !== null && (await box(".settings-sidebar-head button")).x > head.x + head.width / 2, JSON.stringify({ headButtons, head }));
+	check("Back is the sidebar's footer: pinned to the bottom edge under a rule, 'Back to app' with a chevron", back !== null && foot !== null && foot.bottom === nav?.bottom && foot.height === 49 && back.x >= foot.x && back.bottom <= foot.bottom && (await page.locator("aside.settings-sidebar .settings-sidebar-foot .settings-sidebar-back").innerText()).trim() === "Back to app", JSON.stringify({ back, foot, nav }));
+	check("the search is one row directly under the head, where the Finder sidebar's search is", search !== null && head !== null && search.y >= head.bottom && search.y - head.bottom < 12 && search.height === 30, JSON.stringify({ head, search }));
 	check("the search carries the Finder sidebar's design classes", /rounded-8/.test(finderSearchClass ?? "") && /bg-hover/.test(finderSearchClass ?? "") && /h-30/.test(finderSearchClass ?? ""), finderSearchClass);
 	const content = await box("main.settings-content");
 	check("the settings content starts right at the window's top, beside the sidebar", content !== null && content.y === 0 && content.x >= (nav?.right ?? 0), JSON.stringify(content));
@@ -192,7 +196,8 @@ try {
 	const settingsLabel = await page.evaluate(`(${TYPE})("aside.settings-sidebar .settings-sidebar-group-title")`);
 	const settingsGap = await page.evaluate(() => { const rows = [...document.querySelectorAll("aside.settings-sidebar .settings-nav-group")[1].querySelectorAll(".settings-nav-item")].map((el) => el.getBoundingClientRect()); return Math.round(rows[1].top - rows[0].bottom); });
 	check("settings rows use the Finder sidebar's font size, line height, weight, height, padding, radius and row gap", JSON.stringify({ ...settingsRow }) === JSON.stringify({ ...finderRow }) && settingsGap === finderGap, JSON.stringify({ finderRow, settingsRow, finderGap, settingsGap }));
-	check("settings group labels use the Finder sidebar's label type", settingsLabel.fontSize === finderLabel.fontSize && settingsLabel.fontWeight === finderLabel.fontWeight && settingsLabel.letterSpacing === finderLabel.letterSpacing && settingsLabel.lineHeight === finderLabel.lineHeight, JSON.stringify({ finderLabel, settingsLabel }));
+	// Figma 403:8201 gave Settings' group titles their own spec: the Finder label's 11px size, but medium weight, a 14px line and no tracking.
+	check("settings group labels use the Finder sidebar's label size, in Figma 403:8201's medium weight, 14px line, no tracking", settingsLabel.fontSize === finderLabel.fontSize && settingsLabel.fontWeight === "500" && settingsLabel.letterSpacing === "normal" && settingsLabel.lineHeight === "14px" && settingsLabel.paddingLeft === finderLabel.paddingLeft, JSON.stringify({ finderLabel, settingsLabel }));
 	const headBg = await page.evaluate(() => { const col = document.querySelector(".inspector-column"); return col === null ? null : getComputedStyle(col).backgroundColor; });
 	const generalPanel = page.locator('[data-testid="app-customizer-panel"][data-surface="general"]:not([hidden])');
 	await generalPanel.waitFor();
@@ -252,16 +257,16 @@ try {
 	await page.locator(".settings-sidebar-back").click();
 	await page.waitForSelector("aside.sidebar", { state: "visible" });
 
-	// The Finder chrome stays mounted under Settings: an AI Chat tab's composer draft survives a round trip.
-	await page.locator('.sidebar__item:has-text("AI Chat")').first().click();
-	const composer = page.locator('section[aria-label="AI Chat"]:not([aria-hidden="true"]) textarea[aria-label="Ask Dazzi"]');
+	// The Finder chrome stays mounted under Settings: an AI Agent tab's composer draft survives a round trip.
+	await page.locator('.sidebar__item:has-text("AI Agent")').first().click();
+	const composer = page.locator('section[aria-label="AI Agent"]:not([aria-hidden="true"]) textarea[aria-label="Ask AI"]');
 	await composer.fill("draft kept while Settings is open");
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-view");
 	await page.waitForTimeout(300);
 	await page.locator(".settings-sidebar-back").click();
 	await page.waitForSelector("aside.sidebar", { state: "visible" });
-	check("Back returns to the AI Chat tab with its composer draft intact", (await composer.inputValue()) === "draft kept while Settings is open");
+	check("Back returns to the AI Agent tab with its composer draft intact", (await composer.inputValue()) === "draft kept while Settings is open");
 	await shot("05b-ai-draft-after-settings");
 
 	// 6. A hidden Finder sidebar stays hidden; Settings still has its own.
@@ -272,22 +277,28 @@ try {
 	await page.waitForSelector(".settings-view");
 	await page.waitForTimeout(400);
 	const navHidden = await box("aside.settings-sidebar");
-	check("Settings still shows its own sidebar while the Finder's is hidden", navHidden !== null && navHidden.x === 0 && navHidden.width > 100, JSON.stringify(navHidden));
+	// The sidebar's hidden state is one switch: Settings' own sidebar follows it, and Settings' head carries the show button
+	// (beside the traffic lights) that brings Settings' sidebar back, as the Finder's toolbar button does for the Finder's.
+	check("Settings' own sidebar follows the hidden state, and its head offers the show-sidebar button", navHidden === null && (await shown('.settings-main-head button[aria-label="Show sidebar"]')), JSON.stringify(navHidden));
 	await shot("06-settings-finder-sidebar-hidden");
+	await page.locator('.settings-main-head button[aria-label="Show sidebar"]').click();
+	await page.waitForSelector("aside.settings-sidebar", { state: "visible" });
+	const navShown = await box("aside.settings-sidebar");
+	check("Settings' show-sidebar button brings its sidebar back at the sidebar width", navShown !== null && navShown.x === 0 && navShown.width === sidebarBefore.width, JSON.stringify(navShown));
+	// The shared switch is on again: Back lands in a Finder whose sidebar is shown (Settings' sidebar, with Back in its footer, is the
+	// only way out, so the lane shows it before leaving).
 	await page.locator(".settings-sidebar-back").click();
 	await page.waitForSelector(".toolbar", { state: "visible" });
 	await page.waitForTimeout(400);
-	check("Back leaves the Finder sidebar hidden, as it was", !(await shown("aside.sidebar")) && (await shown('.toolbar button[aria-label="Show sidebar"]')));
-	await page.locator('.toolbar button[aria-label="Show sidebar"]').click();
-	await page.waitForSelector("aside.sidebar", { state: "visible" });
+	check("Back leaves the Finder sidebar as Settings left it: shown, with no show button in the toolbar", (await shown("aside.sidebar")) && !(await shown('.toolbar button[aria-label="Show sidebar"]')));
 
 	// 7. Korean.
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-view");
 	await page.locator(".settings-nav-item", { hasText: "General" }).click();
 	await pickSelect(page.locator(selectField("App Language")), "ko");
-	await page.waitForFunction(() => document.querySelector(".settings-sidebar-back")?.textContent?.trim() === "뒤로", null, { timeout: 10_000 });
-	check("the back row follows the interface language", (await page.locator(".settings-sidebar-back").innerText()).trim() === "뒤로");
+	await page.waitForFunction(() => document.querySelector(".settings-sidebar-back")?.textContent?.trim() === "앱으로 돌아가기", null, { timeout: 10_000 });
+	check("the back row follows the interface language", (await page.locator(".settings-sidebar-back").innerText()).trim() === "앱으로 돌아가기");
 	await shot("07-settings-ko");
 	await page.locator(".settings-sidebar-back").click();
 	await page.waitForSelector(".toolbar", { state: "visible" });

@@ -146,6 +146,33 @@ export interface NativeSearchHit {
 	readonly location: string;
 }
 
+export interface NativeSheetPreview {
+	readonly names: readonly string[];
+	readonly rows: readonly (readonly string[])[];
+	readonly sheetsRead: readonly string[];
+	readonly scannedRows: number;
+	readonly namesPass: boolean;
+	readonly handled: boolean;
+}
+
+export interface NativeArchiveEntry {
+	readonly name: string;
+	readonly size: number;
+	readonly modified: number | null;
+}
+
+export interface NativeArchiveListResult {
+	readonly status: "ok" | "encrypted" | "corrupt" | "tooLarge" | "tooManyEntries" | "unsupported";
+	readonly entries: readonly NativeArchiveEntry[];
+}
+
+export interface NativeFinderXattrs {
+	readonly tags?: readonly string[] | null;
+	readonly comment?: string | null;
+	readonly tagsError?: string | null;
+	readonly commentError?: string | null;
+}
+
 export interface DazziNativeCore {
 	canHandleExclusionsNatively(exclusions: readonly string[]): boolean;
 	findExclusionBatch(exclusions: readonly string[], paths: readonly string[]): (NativeExclusionMatch | null)[];
@@ -188,6 +215,25 @@ export interface DazziNativeCore {
 		discordRoots: readonly string[],
 		control: NativeWalkControl,
 	): Promise<NativeSearchHit[]>;
+	previewSheetNative(
+		path: string,
+		sheetIndex: number,
+		maxScanRows: number,
+		maxRows: number,
+		maxCols: number,
+	): Promise<NativeSheetPreview>;
+	downscaleAndEncodePngNative(rgba: Uint8Array, width: number, height: number, maxSide: number): Buffer;
+	decodeTiffPreviewNative(path: string, maxSide: number): Promise<Buffer | null>;
+	findPdfAnchorPagesNative(path: string, excerpts: readonly string[], maxCandidates: number): Promise<number[]>;
+	listArchiveNative(path: string, maxOutputBytes: number, maxEntries: number): Promise<NativeArchiveListResult>;
+	listTarBytesNative(bytes: Uint8Array, maxEntries: number): NativeArchiveListResult;
+	readFinderXattrsNative(path: string): NativeFinderXattrs;
+	readFinderTagsNative(path: string): string[];
+	writeFinderTagsNative(path: string, stored: readonly string[]): void;
+	decodePlistToJsonNative(bytes: Uint8Array): string;
+	encodeBinaryPlistStringsNative(values: readonly string[]): Buffer;
+	decodePlistStringsNative(bytes: Uint8Array): string[] | null;
+	lookupWindowsFileKindsNative(extensions: readonly string[]): (string | null)[] | null;
 }
 
 let cachedAddon: DazziNativeCore | null | undefined;
@@ -195,11 +241,17 @@ let loadErrorLogged = false;
 
 function resolveAddonPath(): string | null {
 	const baseDir = import.meta.dirname;
+	const unpackedBase = baseDir.replace(/([\\/])app\.asar([\\/])/u, "$1app.asar.unpacked$2");
+	const resourcesPath = (process as NodeJS.Process & { readonly resourcesPath?: string }).resourcesPath ?? "";
 	const candidates = [
+		join(unpackedBase, "vendor", "dazzi-core.node"),
 		join(baseDir, "vendor", "dazzi-core.node"),
+		join(dirname(unpackedBase), "main", "vendor", "dazzi-core.node"),
 		join(dirname(baseDir), "main", "vendor", "dazzi-core.node"),
+		join(dirname(unpackedBase), "..", "main", "vendor", "dazzi-core.node"),
 		join(dirname(baseDir), "..", "main", "vendor", "dazzi-core.node"),
-		join(process.resourcesPath ?? "", "app", "out", "main", "vendor", "dazzi-core.node"),
+		join(resourcesPath, "app.asar.unpacked", "out", "main", "vendor", "dazzi-core.node"),
+		join(resourcesPath, "app", "out", "main", "vendor", "dazzi-core.node"),
 	];
 	for (const candidate of candidates) {
 		if (candidate && existsSync(candidate)) return candidate;

@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync 
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { AI_PANEL, finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
+import { AI_PANEL, finderWindow, launchFinder, openAiSearch, ROOT } from "./launch-finder.mjs";
 import { homeEnv } from "./platform.mjs";
 
 const OUT = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/analytics");
@@ -89,7 +89,7 @@ async function openSettings(page) {
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-panel");
 }
-const switchFor = (page, label) => page.locator(".linear-row", { hasText: label }).locator('[role="switch"]');
+const switchFor = (page, label) => page.locator(`.settings-plain-row [role="switch"][aria-label="${label}"]`);
 async function gotoPage(page, label) {
 	await page.locator(".settings-nav-item", { hasText: label }).click();
 	await sleep(250);
@@ -142,12 +142,21 @@ let idB = "";
 	await sleep(400);
 	// Settings takes over the window; Back returns to the Finder and its sidebar.
 	await page.locator(".settings-sidebar-back").click();
-	await page.locator(".sidebar__item", { hasText: "AI Chat" }).click();
-	const composer = page.locator(`${AI_PANEL} textarea[aria-label="Ask Dazzi"]`);
+	await openAiSearch(page);
+	const composer = page.locator(`${AI_PANEL} textarea[aria-label="Ask AI"]`);
 	await composer.waitFor();
+	// The search ends in its own time (no model key here, so it ends in an error): wait for the end the panel itself
+	// listens to, because the end event is only reported if the app is still running when it happens.
+	await page.evaluate(() => {
+		window.__qaSearchEnded = false;
+		window.autorag.search.onEvent?.((event) => {
+			if (event.type === "done" || event.type === "error" || event.type === "cancelled") window.__qaSearchEnded = true;
+		});
+	});
 	await composer.fill(CANARY);
 	await composer.press("Enter");
-	await sleep(4000);
+	await page.waitForFunction(() => window.__qaSearchEnded === true, null, { timeout: 60_000 }).catch(() => undefined);
+	await sleep(500);
 	await app.close();
 }
 {

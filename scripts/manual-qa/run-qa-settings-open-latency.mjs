@@ -75,12 +75,16 @@ try {
 	const pending = await page.locator(".settings-content-wrap").innerText();
 	check("Indexing says Checking… while the scan runs", pending.includes("Checking…"));
 	check("Indexing never claims there are no data sources while the scan runs", !pending.includes("No data sources connected"));
+	// The refresh list (where the per-connection counts and "Checking…" live) is below the fold: bring it into view for the evidence.
+	await page.locator('[data-index-scope="refresh"]').scrollIntoViewIfNeeded();
 	await page.screenshot({ path: join(EVIDENCE, "02-indexing-checking.png") });
 
-	await page.waitForFunction(() => document.querySelectorAll(".settings-sync-row").length === 4, null, { timeout: 30_000 });
+	// The local folders plus the three connections; the list's closing "connect an app" row is a `.settings-sync-add`, not a source.
+	await page.waitForFunction(() => document.querySelectorAll(".settings-sync-row:not(.settings-sync-add)").length === 4, null, { timeout: 30_000 });
 	const settled = await page.locator(".settings-content-wrap").innerText();
 	check("counts appear once the scan finishes", settled.includes("179 messages") && settled.includes("3,536 messages") && settled.includes("976 messages"));
 	check("Checking… is gone once the scan finishes", !settled.includes("Checking…"));
+	await page.locator('[data-index-scope="refresh"]').scrollIntoViewIfNeeded();
 	await page.screenshot({ path: join(EVIDENCE, "03-indexing-counts.png") });
 
 	await page.locator('.settings-nav-item--source[data-source-alias="slack"]').click();
