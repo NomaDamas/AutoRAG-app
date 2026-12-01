@@ -3150,7 +3150,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "この接続の設定を管理します。",
-      "statusSection": "接続状態",
       "enabledName": "有効",
       "enabledHint": "オフにすると、この接続を検索から一時的に除外します。",
       "appRow": "{{name}} デスクトップアプリ",

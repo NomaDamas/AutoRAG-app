@@ -1427,6 +1427,26 @@
 	overflow: visible;
 }
 
+/* A connected app's page: no line between its rows; one line only sets the remove part apart from the rest. */
+.settings-view .settings-source.is-open .linear-row {
+	border-bottom: 0;
+}
+
+/* Its rows start 40px under the page head with no top padding on the first, as on 중복 파일 정리 (`.settings-plain`). */
+.settings-view .settings-source.is-open [data-settings-section="status"] {
+	margin-top: 40px;
+}
+
+.settings-view .settings-source.is-open [data-settings-section="status"] > .linear-row:first-child {
+	padding-top: 0;
+}
+
+.settings-view .settings-source.is-open [data-settings-section="remove"] {
+	margin-top: var(--space-16);
+	padding-top: var(--space-16);
+	border-top: 1px solid var(--border-divider);
+}
+
 .settings-view .settings-modal input:focus,
 .settings-view .settings-modal select:focus,
 .settings-view .settings-modal .select-field:focus-visible,

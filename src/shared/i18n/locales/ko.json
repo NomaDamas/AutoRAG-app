@@ -3150,7 +3150,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "이 연결의 설정을 관리합니다.",
-      "statusSection": "연결 상태",
       "enabledName": "사용 여부",
       "enabledHint": "끄면 이 연결을 검색에서 잠시 제외합니다.",
       "appRow": "{{name}} 컴퓨터 앱",

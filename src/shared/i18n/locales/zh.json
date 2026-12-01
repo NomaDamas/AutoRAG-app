@@ -3150,7 +3150,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "管理此连接的设置。",
-      "statusSection": "连接状态",
       "enabledName": "启用状态",
       "enabledHint": "关闭后将从搜索中暂时排除此连接。",
       "appRow": "{{name}} 桌面应用",

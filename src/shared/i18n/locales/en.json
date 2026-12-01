@@ -3150,7 +3150,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "Manage the settings for this connection.",
-      "statusSection": "Connection status",
       "enabledName": "Enabled",
       "enabledHint": "Turn off to temporarily exclude this connection from search.",
       "appRow": "{{name}} desktop app",
