@@ -4016,8 +4016,15 @@
       "findNoMatch": "No matches",
       "findPrev": "Previous match",
       "findNext": "Next match",
-      "aiEmptyTitle": "Co-edit PDF with AI",
-      "aiEmptyDesc": "Keep editing with the toolbar while AI adds watermarks, page numbers, redactions, rotations, form fills, metadata, splits, or merges in real time—or mark up the page first.",
+      "aiEmptyTitle": "How should we edit this PDF?",
+      "aiEmptyDesc": "Edit it yourself, or hand parts to AI. You can undo any edit.",
+      "suggestions": {
+        "highlight": "Highlight the key sentences",
+        "signHere": "Find where to sign and mark it",
+        "upright": "Turn sideways pages upright",
+        "summaryNote": "Add a summary note on the first page"
+      },
+      "redone": "Redid the PDF edit.",
       "aiPlaceholder": "Describe edits to this PDF…",
       "signatureShort": "Sign",
       "textShort": "Text",

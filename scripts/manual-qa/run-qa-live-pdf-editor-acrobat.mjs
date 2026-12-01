@@ -4,8 +4,8 @@
  * Verifies every UI/UX & functional invariant against the real built Electron app:
  *   1. Landscape 16:9 PDF (`slides-landscape.pdf`, 960x540):
  *      - Single-row non-wrapping native toolbar (height <= 44px, zero clipped buttons)
- *      - No redundant DocumentEditorTab header bar or duplicate Edit / AI Edit buttons
- *      - Right-side thumbnail rail (unified with Quick Look) where landscape thumbnails
+ *      - The editor header shared with the text editor (name, saved state, AI Edit), one tools row below it
+ *      - Left-side thumbnail rail (unified with Quick Look) where landscape thumbnails
  *        fit strictly inside the rail with zero horizontal overflow or clipping
  *   2. In-app Dazzi File Picker (never opens native OS Finder):
  *      - Insert Image (`stamp-logo.png`) via DazziFilePickerModal -> stamped onto PDF
@@ -241,8 +241,8 @@ try {
 	const toolbarBox = await landscapeEditor.locator('[role="toolbar"][aria-label="PDF"]').boundingBox();
 	check("PDF toolbar stays on one clean row (height <= 44px)", toolbarBox !== null && toolbarBox.height <= 44, JSON.stringify(toolbarBox));
 
-	// Verify no redundant header bar above the PDF toolbar
-	check("No redundant DocumentEditorTab header above PDF toolbar", (await landscapeEditor.locator(".doc-editor__header").count()) === 0);
+	// The PDF tab shares the editor header row with the text editor
+	check("PDF tab shows the shared editor header above its tools", (await landscapeEditor.locator(".doc-editor__header").count()) === 1);
 
 	// Verify the left-side thumbnail rail position & zero landscape thumbnail overflow/clipping
 	const rail = landscapeEditor.locator('[data-pdf-thumbnail-rail="left"]');

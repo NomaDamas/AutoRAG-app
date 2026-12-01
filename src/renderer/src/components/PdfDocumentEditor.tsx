@@ -14,7 +14,6 @@ import {
 	Copy,
 	Crop,
 	Droplets,
-	ExternalLink,
 	EyeOff,
 	FileInput,
 	FileOutput,
@@ -30,6 +29,7 @@ import {
 	Minus,
 	Pencil,
 	PenLine,
+	Redo2,
 	RotateCcw,
 	RotateCw,
 	Scissors,
@@ -41,6 +41,7 @@ import {
 	StickyNote,
 	Trash2,
 	Type,
+	Undo2,
 	Upload,
 	X,
 } from "lucide-react";
@@ -522,6 +523,8 @@ export function PdfDocumentEditor({
 	const [statusMsg, setStatusMsg] = useState<string | null>(null);
 	const [extractedFile, setExtractedFile] = useState<{ readonly path: string; readonly name: string } | null>(null);
 	const [undoStack, setUndoStack] = useState<readonly string[]>([]);
+	/** Snapshots an undo replaced, newest last: redo restores them; a new edit clears them. */
+	const [redoStack, setRedoStack] = useState<readonly string[]>([]);
 
 	// Modals, composers, menus & active interactive overlays
 	const [sigModalOpen, setSigModalOpen] = useState(false);
@@ -732,6 +735,7 @@ export function PdfDocumentEditor({
 					return false;
 				}
 				setUndoStack((stack) => [...stack, result.snapshotId]);
+				setRedoStack([]);
 				onPayloadChange({
 					...payload,
 					size: result.size,
@@ -751,30 +755,44 @@ export function PdfDocumentEditor({
 		[busy, editorApi, onPayloadChange, payload, t],
 	);
 
-	const undoLast = useCallback(async () => {
-		const snapshotId = undoStack.at(-1);
-		if (snapshotId === undefined || busy) return;
-		setBusy(true);
-		setStatusMsg(null);
-		try {
-			const res = await editorApi.pdfRestore(snapshotId);
-			if (res.ok && res.size !== undefined && res.modifiedAt !== undefined && res.mtimeMs !== undefined && res.pageCount !== undefined) {
-				setUndoStack((stack) => stack.slice(0, -1));
-				onPayloadChange({
-					...payload,
-					size: res.size,
-					modifiedAt: res.modifiedAt,
-					mtimeMs: res.mtimeMs,
-					pageCount: res.pageCount,
-				});
-				setStatusMsg(t("documentEditor.pdf.undone"));
+	/** Undo restores the newest snapshot and keeps what it replaced for redo; redo does the reverse. */
+	const restoreStep = useCallback(
+		async (direction: "undo" | "redo") => {
+			const from = direction === "undo" ? undoStack : redoStack;
+			const snapshotId = from.at(-1);
+			if (snapshotId === undefined || busy) return;
+			setBusy(true);
+			setStatusMsg(null);
+			try {
+				const res = await editorApi.pdfRestore(snapshotId);
+				if (res.ok && res.size !== undefined && res.modifiedAt !== undefined && res.mtimeMs !== undefined && res.pageCount !== undefined) {
+					const replaced = res.snapshotId;
+					if (direction === "undo") {
+						setUndoStack((stack) => stack.slice(0, -1));
+						setRedoStack((stack) => (replaced === undefined ? stack : [...stack, replaced]));
+					} else {
+						setRedoStack((stack) => stack.slice(0, -1));
+						setUndoStack((stack) => (replaced === undefined ? stack : [...stack, replaced]));
+					}
+					onPayloadChange({
+						...payload,
+						size: res.size,
+						modifiedAt: res.modifiedAt,
+						mtimeMs: res.mtimeMs,
+						pageCount: res.pageCount,
+					});
+					setStatusMsg(t(direction === "undo" ? "documentEditor.pdf.undone" : "documentEditor.pdf.redone"));
+				}
+			} catch (error: unknown) {
+				setStatusMsg(error instanceof Error ? error.message : String(error));
+			} finally {
+				setBusy(false);
 			}
-		} catch (error: unknown) {
-			setStatusMsg(error instanceof Error ? error.message : String(error));
-		} finally {
-			setBusy(false);
-		}
-	}, [busy, editorApi, onPayloadChange, payload, t, undoStack]);
+		},
+		[busy, editorApi, onPayloadChange, payload, redoStack, t, undoStack],
+	);
+	const undoLast = useCallback(() => restoreStep("undo"), [restoreStep]);
+	const redoLast = useCallback(() => restoreStep("redo"), [restoreStep]);
 
 	const numPages = pdf?.numPages ?? payload.pageCount;
 
@@ -885,11 +903,11 @@ export function PdfDocumentEditor({
 			const mod = event.metaKey || event.ctrlKey;
 			const key = event.key.toLowerCase();
 
-			if (mod && !event.shiftKey && !event.altKey && (key === "z" || event.code === "KeyZ")) {
+			if (mod && !event.altKey && (key === "z" || event.code === "KeyZ")) {
 				if (typing) return;
 				event.preventDefault();
 				event.stopPropagation();
-				void undoLast();
+				void (event.shiftKey ? redoLast() : undoLast());
 				return;
 			}
 			if (mod && !event.shiftKey && !event.altKey && (key === "f" || event.code === "KeyF")) {
@@ -1457,11 +1475,10 @@ export function PdfDocumentEditor({
 					title={t("documentEditor.pdf.addSignature")}
 					aria-label={t("documentEditor.pdf.addSignature")}
 					data-pdf-action="signature"
-					className={labeledToolBtn(sigModalOpen)}
+					className={iconToolBtn(sigModalOpen)}
 					onClick={() => setSigModalOpen(true)}
 				>
 					<PenLine size={15} strokeWidth={1.65} />
-					<span>{t("documentEditor.pdf.signatureShort")}</span>
 				</button>
 				<button
 					type="button"
@@ -1470,11 +1487,10 @@ export function PdfDocumentEditor({
 					title={t("documentEditor.pdf.addText")}
 					aria-label={t("documentEditor.pdf.addText")}
 					data-pdf-tool="text"
-					className={labeledToolBtn(tool === "text")}
+					className={iconToolBtn(tool === "text")}
 					onClick={() => activateTool("text")}
 				>
 					<Type size={15} strokeWidth={1.65} />
-					<span>{t("documentEditor.pdf.textShort")}</span>
 				</button>
 				<button
 					type="button"
@@ -1482,7 +1498,7 @@ export function PdfDocumentEditor({
 					title={t("documentEditor.pdf.addImage")}
 					aria-label={t("documentEditor.pdf.addImage")}
 					data-pdf-action="insert-image"
-					className={labeledToolBtn(pickerMode?.kind === "image")}
+					className={iconToolBtn(pickerMode?.kind === "image")}
 					onClick={() => {
 						setStampMenuOpen(false);
 						setMoreMenuOpen(false);
@@ -1490,7 +1506,6 @@ export function PdfDocumentEditor({
 					}}
 				>
 					<ImageIcon size={15} strokeWidth={1.65} />
-					<span>{t("documentEditor.pdf.addImage")}</span>
 				</button>
 
 				<span className="mx-4 h-16 w-px flex-none bg-divider" aria-hidden="true" />
@@ -1619,14 +1634,15 @@ export function PdfDocumentEditor({
 						disabled={busy || payload.encrypted}
 						aria-expanded={moreMenuOpen}
 						data-pdf-more-tools="true"
-						className={labeledToolBtn(moreMenuOpen)}
+						title={t("documentEditor.pdf.documentTools")}
+						aria-label={t("documentEditor.pdf.documentTools")}
+						className={cn(iconToolBtn(moreMenuOpen), "w-auto gap-2 px-6")}
 						onClick={() => {
 							setStampMenuOpen(false);
 							setMoreMenuOpen((open) => !open);
 						}}
 					>
 						<Layers size={15} strokeWidth={1.65} />
-						<span>{t("documentEditor.pdf.documentTools")}</span>
 						<ChevronDown size={12} className="text-ink-muted" />
 					</button>
 					{moreMenuOpen ? (
@@ -1702,9 +1718,35 @@ export function PdfDocumentEditor({
 					) : null}
 				</div>
 
+				<span className="mx-4 h-16 w-px flex-none bg-divider" aria-hidden="true" />
+
+				{/* Edit history at the end of the tools, as in the Markdown toolbar */}
+				<button
+					type="button"
+					disabled={busy || undoStack.length === 0}
+					aria-label={t("documentEditor.toolbar.undo")}
+					title={t("documentEditor.toolbar.undo")}
+					data-pdf-undo="true"
+					className={iconToolBtn(false)}
+					onClick={() => void undoLast()}
+				>
+					<Undo2 size={15} strokeWidth={1.65} />
+				</button>
+				<button
+					type="button"
+					disabled={busy || redoStack.length === 0}
+					aria-label={t("documentEditor.toolbar.redo")}
+					title={t("documentEditor.toolbar.redo")}
+					data-pdf-redo="true"
+					className={iconToolBtn(false)}
+					onClick={() => void redoLast()}
+				>
+					<Redo2 size={15} strokeWidth={1.65} />
+				</button>
+
 				<div className="flex-1" />
 
-				{/* Right Utility Cluster: Find, Undo, Page Rail Toggle, External */}
+				{/* Find, at the right as in other toolbars */}
 				<button
 					type="button"
 					aria-pressed={findOpen}
@@ -1715,28 +1757,6 @@ export function PdfDocumentEditor({
 				>
 					<Search size={15} strokeWidth={1.65} />
 				</button>
-				<button
-					type="button"
-					disabled={busy || undoStack.length === 0}
-					aria-label={t("documentEditor.toolbar.undo")}
-					title={t("documentEditor.toolbar.undo")}
-					data-pdf-undo="true"
-					className={iconToolBtn(false)}
-					onClick={() => void undoLast()}
-				>
-					<RotateCcw size={15} strokeWidth={1.65} />
-				</button>
-				{onOpenExternal !== undefined ? (
-					<button
-						type="button"
-						aria-label={t("documentEditor.package.openExternal")}
-						title={t("documentEditor.package.openExternal")}
-						className={iconToolBtn(false)}
-						onClick={() => onOpenExternal(payload.path)}
-					>
-						<ExternalLink size={15} strokeWidth={1.65} />
-					</button>
-				) : null}
 			</div>
 
 			{/* Find bar */}

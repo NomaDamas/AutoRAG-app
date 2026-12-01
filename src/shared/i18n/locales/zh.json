@@ -4016,8 +4016,15 @@
       "findNoMatch": "无匹配项",
       "findPrev": "上一处",
       "findNext": "下一处",
-      "aiEmptyTitle": "与 AI 协同编辑 PDF",
-      "aiEmptyDesc": "在使用顶部工具栏直接编辑的同时，可让 AI 实时添加水印、页码、涂黑、旋转、填写表单、修改属性或拆分合并，也可先在页面上标记再提问。",
+      "aiEmptyTitle": "要怎样修改这份 PDF？",
+      "aiEmptyDesc": "可以自己编辑，也可以交给 AI。任何修改都可以随时撤销。",
+      "suggestions": {
+        "highlight": "给重要的句子画上荧光笔",
+        "signHere": "找到需要签名的位置并标出来",
+        "upright": "把横着的页面转正",
+        "summaryNote": "在第一页贴一张摘要便签"
+      },
+      "redone": "已重做 PDF 编辑。",
       "aiPlaceholder": "输入要对 PDF 进行的修改…",
       "signatureShort": "签名",
       "textShort": "文字",

@@ -335,8 +335,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			data-editor-surface={loaded?.surface ?? "loading"}
 			onKeyDown={onRootKeyDown}
 		>
-			{/* Top editor header bar (omitted for PDF tabs, which provide a unified single-row toolbar) */}
-			{loaded?.kind !== "pdf" ? (
+			{/* Top editor header bar: the same for every kind of file (name and state, then the file's own actions). */}
+			{(
 				<header className="doc-editor__header flex h-36 flex-none items-center gap-8 border-b border-divider bg-chrome px-12">
 					<div className="flex min-w-0 items-center gap-6">
 						{loaded?.surface === "code" ? (
@@ -361,6 +361,11 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								{saveState === "saving" ? <Loader2 size={10} className="animate-spin" /> : null}
 								{saveState === "saved" ? <Check size={10} /> : null}
 								{statusLabel}
+							</span>
+						) : loaded?.kind === "pdf" ? (
+							<span className="inline-flex flex-none items-center gap-4 rounded-full bg-subtle px-8 py-2 text-badge font-medium text-ink-muted" data-save-state="saved">
+								<Check size={10} />
+								{t("documentEditor.status.saved")}
 							</span>
 						) : null}
 					</div>
@@ -413,7 +418,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						</button>
 					) : null}
 
-					{loaded?.kind === "package" && onOpenExternal !== undefined ? (
+					{(loaded?.kind === "package" || loaded?.kind === "pdf") && onOpenExternal !== undefined ? (
 						<button
 							type="button"
 							onClick={() => onOpenExternal(filePath)}
@@ -440,7 +445,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						</button>
 					) : null}
 				</header>
-			) : null}
+			)}
 
 			{/* Banners: truncation, conflict, save error */}
 			{textPayload?.truncated ? (
@@ -554,8 +559,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			</div>
 
 			{/* Compact footer with stats & file metadata */}
-			<footer className="doc-editor__footer flex h-24 flex-none items-center gap-12 border-t border-divider bg-chrome px-14 text-badge text-ink-muted">
-				<span className="truncate font-mono" title={filePath}>
+			<footer className="doc-editor__footer flex h-24 flex-none items-center gap-12 border-t border-divider bg-chrome px-14 text-badge text-ink-muted [&>span:not(:first-child)]:flex-none [&>span:not(:first-child)]:whitespace-nowrap">
+				<span className="min-w-0 truncate font-mono" title={filePath}>
 					{filePath}
 				</span>
 				<span className="flex-1" />

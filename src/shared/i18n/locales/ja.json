@@ -4016,8 +4016,15 @@
       "findNoMatch": "一致なし",
       "findPrev": "前の候補",
       "findNext": "次の候補",
-      "aiEmptyTitle": "AIと同時にPDFを編集",
-      "aiEmptyDesc": "ツールバーで直接編集しながら、透かし・ページ番号・墨消し・回転・フォーム入力・プロパティ・分割・結合をAIに同時に任せられます。ページに印を付けて依頼することも可能です。",
+      "aiEmptyTitle": "この PDF をどう直しましょうか？",
+      "aiEmptyDesc": "自分で編集しながら、AI に任せることもできます。修正はいつでも元に戻せます。",
+      "suggestions": {
+        "highlight": "重要な文に蛍光ペンを引いて",
+        "signHere": "署名する場所を探して印を付けて",
+        "upright": "横向きのページをまっすぐに直して",
+        "summaryNote": "最初のページに要約メモを付けて"
+      },
+      "redone": "PDF の編集をやり直しました。",
       "aiPlaceholder": "PDFの編集内容を入力…",
       "signatureShort": "署名",
       "textShort": "テキスト",
