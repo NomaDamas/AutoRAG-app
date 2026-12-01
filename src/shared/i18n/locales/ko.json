@@ -129,7 +129,15 @@
       "reset": "열 초기화"
     },
     "versionBanner": {
-      "retry": "다시 확인"
+      "retry": "다시 확인",
+      "missingTitle": "중복 파일 검사 도구가 없습니다",
+      "missingHint": "버전 묶음을 보려면 아래 명령으로 dupey를 설치해 주세요.",
+      "scanFailedTitle": "중복 파일 검사를 끝내지 못했습니다",
+      "scanFailedHint": "폴더가 크면 검사가 오래 걸려 멈출 수 있습니다. 잠시 뒤 다시 확인해 주세요.",
+      "checkingLine": "중복 파일을 다시 확인하는 중입니다. 진행 상황은 왼쪽 아래에서 볼 수 있습니다.",
+      "taskHeadline": "중복 파일 다시 확인 중",
+      "taskDone": "중복 파일 확인을 마쳤습니다",
+      "taskFailed": "중복 파일 확인을 끝내지 못했습니다"
     },
     "pathBar": {
       "edit": "경로로 이동",
@@ -637,6 +645,7 @@
       "agentAccess": "AI 권한",
       "agentProfile": "AI 프로필",
       "more": "더보기",
+      "openResult": "결과 보기",
       "menuEdit": "수정",
       "menuDelete": "삭제",
       "runDone": "완료",
@@ -650,7 +659,8 @@
       "noMatches": "지금은 조건에 맞는 파일이 없습니다",
       "notRun": "아직 실행되지 않음",
       "runFiles": "파일 {{count}}개",
-      "runFilesMore": "{{name}} 외 {{count}}개"
+      "runFilesMore": "{{name}} 외 {{count}}개",
+      "runFileMissing": "파일을 찾을 수 없습니다. 옮겨졌거나 삭제되었을 수 있습니다."
     },
     "quickLook": {
       "when": "언제",
@@ -661,20 +671,20 @@
       "ranFail": "{{time}} 실행 · {{reason}}"
     },
     "confirm": {
-      "title": "‘{{title}}’ 규칙을 삭제할까요?",
-      "message": "규칙만 삭제되고 폴더와 파일은 그대로 유지됩니다.",
+      "title": "‘{{title}}’ 자동화를 삭제할까요?",
+      "message": "자동화만 삭제되고 폴더와 파일은 그대로 유지됩니다.",
       "magicMessage": "우클릭 메뉴에서만 빠지고 파일과 폴더는 그대로 유지됩니다.",
       "action": "삭제"
     },
     "toast": {
-      "deleted": "‘{{title}}’ 규칙을 삭제했습니다.",
+      "deleted": "‘{{title}}’ 자동화를 삭제했습니다.",
       "creating": "자동화를 만드는 중…",
       "created": "자동화를 만들었습니다.",
       "saving": "변경 사항을 저장하는 중…",
       "saved": "변경 사항을 저장했습니다.",
-      "deleting": "‘{{title}}’ 규칙을 삭제하는 중…",
+      "deleting": "‘{{title}}’ 자동화를 삭제하는 중…",
       "undo": "실행 취소",
-      "restored": "‘{{title}}’ 규칙을 되돌렸습니다.",
+      "restored": "‘{{title}}’ 자동화를 되돌렸습니다.",
       "addingToMenu": "우클릭 메뉴에 추가하는 중…",
       "addedToMenu": "‘{{title}}’ 항목을 우클릭 메뉴에 추가했습니다."
     },
@@ -792,6 +802,11 @@
         "desc": "문서 폴더의 파일이 생기거나 바뀌면, 검색에 바로 반영해 줘",
         "task": "검색에 바로 반영해 줘"
       },
+      "summary": {
+        "title": "문서 세 줄 요약",
+        "desc": "문서 파일 하나를 우클릭하면, 세 줄로 요약해 줘",
+        "task": "세 줄로 요약해 줘"
+      },
       "translate": {
         "title": "문서 번역",
         "desc": "문서 파일 하나를 우클릭하면, 한국어로 번역한 사본을 만들어 줘",
@@ -811,7 +826,9 @@
       "failed": "실패",
       "settings": "설정",
       "history": "실행 기록",
-      "task": "할 일"
+      "task": "할 일",
+      "showMore": "{{count}}개 더 보기",
+      "showLess": "접기"
     },
     "tabs": {
       "rules": "자동화",
@@ -1453,12 +1470,12 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "사용 안 함 (키워드 검색만)",
-          "description": "문서를 임베딩하지 않고 키워드 검색만 사용합니다. 모델 내려받기와 임베딩 시간이 들지 않으며, 의미·하이브리드 검색은 꺼집니다."
+          "label": "키워드 검색만",
+          "description": "의미 분석 없이 단어가 일치하는 문서만 검색합니다."
         },
         "local": {
-          "label": "이 컴퓨터 (MinSync 로컬 서버)",
-          "description": "Dazzi가 켜져 있는 동안 MinSync 임베딩 서버를 이 컴퓨터에서 직접 실행합니다. 임베딩을 위해 문서를 외부로 보내지 않습니다."
+          "label": "이 컴퓨터",
+          "description": "이 컴퓨터에서 분석하며, 문서는 외부로 전송되지 않습니다."
         },
         "localMultimodal": {
           "label": "이 컴퓨터 — 멀티모달 이미지+텍스트 (EmbeddingGemma 2)",
@@ -1466,12 +1483,12 @@
         },
         "dazzi": {
           "label": "Dazzi 클라우드",
-          "description": "Dazzi 계정으로 호스팅 임베딩을 사용합니다. 로그인이 필요하고, 문서 내용이 Dazzi 서버로 전송됩니다.",
+          "description": "Dazzi 계정 로그인이 필요하며, 문서는 Dazzi 서버로 전송됩니다.",
           "planRequired": "Pro 이상 요금제(Pro, Max)에서만 사용할 수 있습니다."
         },
         "byok": {
-          "label": "내 서버 (OpenAI / TEI 호환)",
-          "description": "직접 운영하거나 구독 중인 임베딩 서버를 사용합니다. 서버 주소와 API 키만 입력하며, 서버가 컴퓨터 밖에 있으면 문서 내용이 그 서버로 전송됩니다."
+          "label": "내 서버",
+          "description": "서버 주소와 API 키가 필요하며, 문서는 해당 서버로 전송됩니다."
         }
       },
       "errors": {
@@ -1598,8 +1615,6 @@
       "samples": "연습 파일",
       "sampleName": "주간 보고 예시.txt",
       "sampleBody": "주간 보고 (예시)\n\n이번 주 한 일: 신규 기능 QA, 고객 인터뷰 3건\n다음 주 계획: 출시 준비, 문서 정리\n막힌 점: 없음\n",
-      "glanceLabel": "내용 한눈에 보기",
-      "glanceDesc": "선택한 텍스트 파일의 크기와 첫 줄들을 바로 보여 줍니다. (Dazzi 체험용 예시)",
       "photos": "연습 사진",
       "gray": "흑백"
     }
@@ -2598,16 +2613,15 @@
     "embedding": {
       "title": "문서 이해",
       "hint": "문서의 의미를 분석합니다. 이 컴퓨터를 선택하면 임베딩을 위해 문서를 외부로 보내지 않습니다.",
-      "body": "문서의 의미를 분석하는 임베딩 모델이 어디에서 실행될지 선택합니다. 모델은 Qwen3 Embedding 0.6B로 고정되어 있고, 문서 내용이 컴퓨터 밖으로 나가는 선택지는 동의가 필요합니다.",
-      "dimension": "{{count}}차원",
+      "body": "문서의 의미를 분석할 방식과 처리 위치를 선택합니다.",
+      "change": "변경",
+      "reindexNote": "변경 시 연결된 문서 전체를 다시 분석합니다.",
+      "remoteNote": "적용 시 문서 내용의 외부 전송에 동의한 것으로 간주합니다. 변경 시 연결된 문서 전체를 다시 분석합니다.",
       "applied": "적용했습니다.",
       "notApplied": "적용되지 않았습니다.",
       "written": "config {{count}}개 항목 기록",
       "rebuild": "{{count}}개 소스 다시 인덱싱",
-      "preview": "계획 확인",
       "apply": "적용",
-      "dimensionFixed": "모델: Qwen3 Embedding 0.6B (1024차원). 모델은 바꿀 수 없습니다.",
-      "dimensionMultimodal": "모델: EmbeddingGemma 2 (768차원) — 문서와 이미지(PNG/JPG/WebP)를 같은 의미 공간으로 직접 임베딩합니다.",
       "serverUrl": "서버 주소",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "서버 방식",
@@ -2616,8 +2630,6 @@
       "apiKey": "API 키",
       "apiKeyPlaceholder": "비워 두면 저장된 키를 사용합니다",
       "apiKeyHint": "키는 이 Mac의 보안 키체인에 저장되며 설정 파일에는 기록되지 않습니다.",
-      "consentRemote": "문서 내용이 이 컴퓨터 밖의 서버로 전송되는 것에 동의합니다",
-      "signInNote": "Dazzi 클라우드는 Dazzi 계정 로그인이 필요합니다. 계정 설정에서 먼저 로그인하세요.",
       "apiKeyHintPc": "키는 이 PC의 안전한 자격 증명 저장소에 보관되며 설정 파일에는 기록되지 않습니다."
     },
     "language": {
@@ -3271,13 +3283,13 @@
     }
   },
   "localSpec": {
-    "blocked": "이 컴퓨터는 최소 사양을 충족하지 못해 로컬 임베딩을 사용할 수 없습니다. {{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "{{chip}} 기본 칩은 지원하지 않습니다. Pro·Max·Ultra 칩(예: M2 Pro)과 통합 메모리 {{minMemoryGb}}GB 이상이 필요합니다.",
-      "appleMemory": "통합 메모리가 {{memoryGb}}GB입니다. {{minMemoryGb}}GB 이상이 필요합니다.",
+      "appleMemory": "{{minMemoryGb}}GB 이상의 통합 메모리가 필요합니다. (현재 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple 실리콘(Pro·Max·Ultra 칩, 통합 메모리 {{minMemoryGb}}GB 이상)이 필요합니다.",
       "noCudaGpu": "CUDA를 지원하는 NVIDIA GPU(VRAM {{minVramGb}}GB 이상)를 찾지 못했습니다.",
-      "gpuVram": "{{gpu}}의 VRAM이 {{vramGb}}GB입니다. {{minVramGb}}GB 이상이 필요합니다.",
+      "gpuVram": "{{minVramGb}}GB 이상의 그래픽 메모리가 필요합니다. (현재 {{vramGb}}GB)",
       "unsupportedPlatform": "이 운영체제에서는 로컬 임베딩을 지원하지 않습니다.",
       "hardwareUnreadable": "이 컴퓨터의 사양을 확인하지 못했습니다."
     }
@@ -3330,9 +3342,9 @@
     "close": "닫기",
     "copyOutput": "결과 복사",
     "copied": "복사됨",
-    "saveToHistory": "대화 기록에 저장",
+    "saveToHistory": "채팅 기록에 저장",
     "savedToHistory": "저장됨",
-    "saveFailed": "대화 기록에 저장하지 못했습니다.",
+    "saveFailed": "채팅 기록에 저장하지 못했습니다.",
     "emptyOutput": "출력된 텍스트가 없습니다.",
     "targetsCount": "대상 {{count}}개",
     "sidebarOpen": "자동화 실행 결과 열기"
@@ -3667,22 +3679,26 @@
       "clickHint": "직접 클릭해 보세요",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "내 파일에 물어보세요",
+        "title": "Dazzi에게 무엇이든 물어보세요",
         "body": "내 문서를 읽고 물어볼 거리를 준비해 뒀어요.\n보내기를 눌러 보세요.",
         "fallbackTitle": "기본 질문으로 시작해 볼까요",
         "fallbackBody": "파일이 적어서 맞춤 질문은 만들지 못했어요. 우선 기본 예시 질문으로 보내 보거나, 원하는 내용을 직접 물어보세요."
       },
       "cite": {
-        "title": "답에는 근거를 표시해요",
-        "body": "번호를 눌러 보세요. 이 문장이 어느 파일에서 왔는지 오른쪽 정보 창에서 볼 수 있어요.",
+        "title": "답에는 근거가 표시돼요",
+        "body": "근거를 눌러 보세요. 오른쪽 정보 창에서 이 문장이 어느 파일에서 왔는지 확인할 수 있어요.",
         "waitingTitle": "답을 찾고 있어요",
-        "waitingBody": "파일 속 내용을 읽는 중이에요.",
-        "noCiteTitle": "답이 나왔어요",
-        "noCiteBody": "답은 당신의 파일에만 근거해요."
+        "waitingBody": "파일 속 내용을 읽는 중이에요. 조금만 기다려 주세요.",
+        "noCiteTitle": "Dazzi가 찾은 답이에요",
+        "noCiteBody": "Dazzi가 이 컴퓨터에 있는 파일들을 읽고 찾아서 대답해요. 근거가 있는 답이면 오른쪽 창에서 바로 확인할 수 있어요."
       },
       "evidence": {
-        "title": "원본 파일로 바로가기",
-        "body": "근거 제목을 눌러 보세요. 해당 파일이 있는 폴더가 새 탭으로 열려요."
+        "title": "답의 근거는 여기서 확인해요",
+        "body": "Dazzi는 내 파일에 적힌 내용으로만 답해요. 어느 파일의 어떤 문장인지 이 창에서 바로 확인할 수 있어요."
+      },
+      "anything": {
+        "title": "이제 무엇이든 물어보세요",
+        "body": "파일을 찾거나, 요약하거나, 정리할 일이 생기면 언제든 Dazzi에게 편하게 물어보세요."
       }
     },
     "signin": {
@@ -3722,80 +3738,33 @@
     "waitingHint": "잠시만요…",
     "rightClickHint": "파일을 우클릭해 보세요",
     "automations": {
-      "askText": "{{folder}} 폴더에 사진이 새로 들어오면, 흑백으로 바꾼 사본을 {{gray}} 폴더에 저장해 줘. 원본은 그대로 두고, 파일 변환(filee-cli의 grayscale 프리셋)을 쓰는 명령 규칙으로 만들어 줘. 새 파일 경로는 명령 인자로 받도록 appendFiles를 켜고, 흑백 폴더 안의 파일은 규칙에서 제외해서 사본이 규칙을 다시 부르지 않게 해 줘.",
       "intro": {
-        "title": "자동화는 말로 만들어요",
-        "body": "설정 화면은 없어요. AI에게 원하는 걸 말하면 규칙을 만들어 줘요. '다운로드에 사진이 들어오면 흑백으로 바꿔서 흑백 폴더에 저장해 줘'를 지금 부탁해 볼게요.",
-        "action": "AI에게 부탁하기"
+        "title": "Dazzi의 특별한 기능을 소개할게요",
+        "body": "자동화는 정해 둔 순간이 오면 Dazzi가 파일 일을 대신 해 주는 기능이에요."
       },
-      "send": {
-        "title": "보내기를 눌러 주세요",
-        "body": "요청을 적어 뒀어요. 고쳐 써도 되고, 그대로 보내도 돼요."
+      "add": {
+        "title": "자동화를 하나 추가해 볼까요?",
+        "body": "파일을 우클릭해야 동작하는 자동화 중 하나예요. 추가하기를 눌러 보세요."
       },
-      "asking": {
-        "title": "AI가 규칙을 만들고 있어요",
-        "body": "폴더를 감시하고 사진을 흑백으로 바꿔 저장하는 규칙을 만드는 중이에요. 중간에 승인을 물으면 허용해 주세요."
-      },
-      "rule": {
-        "title": "규칙이 만들어졌어요",
-        "body": "자동화 목록에 새 규칙이 생겼어요. 한 줄에 감시할 폴더, 언제 실행할지, 무엇을 할지가 보여요. 규칙은 앱을 닫아도 백그라운드에서 계속 지켜봐요.",
-        "action": "다음"
-      },
-      "panes": {
-        "title": "이제 직접 확인해 볼까요?",
-        "body": "화면을 둘로 나눠서 왼쪽에는 다운로드, 오른쪽에는 연습 사진 폴더를 열어 드릴게요. 사진을 왼쪽으로 옮겨 보면 돼요.",
-        "action": "화면 나누기"
-      },
-      "drag": {
-        "title": "사진을 다운로드 폴더로 끌어다 놓으세요",
-        "body": "오른쪽의 IMG_0001.jpg를 왼쪽 다운로드 폴더로 끌어 놓으세요. 복사하려면 Option(Alt)을 누른 채 끌어요. 놓으면 규칙이 사진을 알아채요."
-      },
-      "result": {
-        "title": "흑백 사진이 만들어졌어요!",
-        "body": "다운로드 폴더의 '흑백' 폴더에 흑백 사본이 생겼어요. 이제 다운로드에 사진이 들어올 때마다 자동으로 그렇게 돼요. 이 규칙은 연습용이니 마음대로 지워도 돼요."
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "우클릭에 나만의 버튼을 붙여요",
-        "body": "'내용 한눈에 보기'라는 자동화를 지금 하나 만들어 볼게요. 텍스트 파일을 우클릭하면 크기와 첫 줄을 바로 보여 줘요.",
-        "action": "예시 만들기"
+      "made": {
+        "title": "자동화가 추가됐어요",
+        "body": "항목을 누르면 설정을 바꾸거나 실행 기록을 볼 수 있어요."
       },
       "sample": {
-        "title": "연습용 파일을 우클릭해 보세요",
-        "body": "'연습 파일' 폴더를 열어 뒀어요. 파일을 우클릭하면 방금 만든 버튼이 메뉴에 나타나요."
+        "title": "어떻게 동작하는지 볼까요?",
+        "body": "연습 파일을 우클릭해 보세요."
       },
       "pick": {
-        "title": "여기 있어요",
-        "body": "내가 만든 우클릭 자동화는 맞는 파일을 우클릭할 때만 메뉴에 나타나요. 눌러서 실행해 보세요."
+        "title": "자동화를 눌러 보세요",
+        "body": "방금 추가한 자동화 항목이에요."
       },
       "result": {
-        "title": "결과가 바로 나와요",
-        "body": "스크립트가 선택한 파일에서 크기와 첫 줄을 읽어 왔어요. AI가 요약하는 자동화도 같은 방식으로 만들 수 있어요."
+        "title": "짠! 세 줄로 요약됐어요",
+        "body": "앞으로 문서를 우클릭할 때마다 쓸 수 있어요."
       },
-      "more": {
-        "title": "나만의 자동화 더 만들기",
-        "body": "설정 › 우클릭 메뉴에서 말로 자동화를 만들거나 항목을 숨기고 순서를 바꿀 수 있어요. 이 예시는 연습용이니 마음대로 지워도 돼요.",
-        "action": "설정 열기"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "원격 접속, 알아볼까요?",
-        "body": "휴대폰이나 다른 컴퓨터의 브라우저에서 이 컴퓨터의 Dazzi를 그대로 열 수 있어요. 직접 켤 때까지는 아무것도 열리지 않아요.",
-        "action": "알아보기"
-      },
-      "toggle": {
-        "title": "켜면 바로 열려요",
-        "body": "켜면 Dazzi가 이 컴퓨터에서 작은 웹 서버를 띄워요. 직접 켤 때까지는 아무것도 열리지 않아요."
-      },
-      "security": {
-        "title": "믿을 수 있는 네트워크에서만",
-        "body": "연결은 암호화되지 않은 HTTP예요. 집이나 회사처럼 믿을 수 있는 네트워크, 또는 암호화된 터널에서만 켜 두세요."
-      },
-      "connect": {
-        "title": "연결은 기기를 짝짓는 방식이에요",
-        "body": "켜면 이 아래에 연결 방법이 나와요. 새 기기에서 주소를 열고 화면의 페어링 코드를 입력하면 그 기기가 등록돼요. 등록된 기기는 아래 목록에서 이름을 바꾸거나 해제할 수 있어요."
+      "chat": {
+        "title": "이제 나만의 자동화를 만들 수 있어요",
+        "body": "파일 처리를 AI에게 맡기고 싶을 때, 자동화로 만들어 두세요."
       }
     },
     "dragHint": "사진을 끌어다 놓아 보세요"
@@ -3853,8 +3822,21 @@
     "placeholder": "내용을 입력하세요…",
     "ai": {
       "title": "AI와 함께 편집",
-      "emptyTitle": "표시하고 바로 요청하세요",
-      "emptyDesc": "문서에 펜·네모·밑줄로 표시하거나 텍스트를 선택한 뒤 여기서 수정할 내용을 입력하면 바로 반영됩니다.",
+      "welcomeTitle": "문서를 어떻게 고쳐 볼까요?",
+      "welcomeDesc": "고칠 내용을 말하면 AI가 문서를 바로 수정합니다. 수정한 내용은 언제든 되돌릴 수 있습니다.",
+      "selectionTitle": "선택한 부분을 어떻게 바꿀까요?",
+      "selectionDesc": "말하면 AI가 선택한 부분을 바로 고칩니다.",
+      "followUpTitle": "이렇게 이어서 요청해 보세요",
+      "followUpSelectionTitle": "선택한 부분에 이렇게 요청해 보세요",
+      "suggestions": {
+        "spelling": "맞춤법과 띄어쓰기를 고쳐 줘",
+        "concise": "문장을 더 간결하게 다듬어 줘",
+        "summary": "맨 위에 세 줄 요약을 넣어 줘",
+        "natural": "어색한 표현을 자연스럽게 바꿔 줘",
+        "selectionShorter": "선택한 부분을 더 짧게 줄여 줘",
+        "selectionTable": "선택한 부분을 표로 정리해 줘",
+        "selectionPolite": "선택한 부분을 존댓말로 바꿔 줘"
+      },
       "selectionBadge": "선택 영역 포함 ({{chars}}자)",
       "marksBadge": "표시 {{count}}개",
       "placeholder": "AI에게 수정할 내용을 알려주세요… (Enter로 실행)",

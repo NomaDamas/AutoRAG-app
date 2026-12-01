@@ -194,3 +194,16 @@
 .doc-editor__prose .tiptap td {
 	position: relative;
 }
+
+/* The AI sidebar's welcome and suggestions rise in like the settings assistant's (settings.css `customizer-rise`),
+   anew each time the toolbar's AI 편집 brings them up. */
+.doc-editor-sidebar .doc-editor-rise {
+	animation: customizer-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	animation-delay: calc(var(--rise-i, 0) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.doc-editor-sidebar .doc-editor-rise {
+		animation: none;
+	}
+}

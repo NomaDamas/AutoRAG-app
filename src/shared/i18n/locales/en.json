@@ -129,7 +129,15 @@
       "reset": "Reset Columns"
     },
     "versionBanner": {
-      "retry": "Check again"
+      "retry": "Check again",
+      "missingTitle": "The duplicate-file checker is missing",
+      "missingHint": "Install dupey with the command below to see version stacks.",
+      "scanFailedTitle": "The duplicate-file check didn't finish",
+      "scanFailedHint": "A large folder can take too long to check. Try again in a moment.",
+      "checkingLine": "Checking for duplicate files again. See the progress at the bottom left.",
+      "taskHeadline": "Rechecking duplicate files",
+      "taskDone": "Duplicate check finished",
+      "taskFailed": "Duplicate check didn't finish"
     },
     "pathBar": {
       "edit": "Go to path",
@@ -637,6 +645,7 @@
       "agentAccess": "AI access",
       "agentProfile": "AI profile",
       "more": "More",
+      "openResult": "View result",
       "menuEdit": "Edit",
       "menuDelete": "Delete",
       "runDone": "Done",
@@ -650,7 +659,8 @@
       "noMatches": "No files match right now",
       "notRun": "Not run yet",
       "runFiles": "Files: {{count}}",
-      "runFilesMore": "{{name}} and {{count}} more"
+      "runFilesMore": "{{name}} and {{count}} more",
+      "runFileMissing": "Can't find this file. It may have been moved or deleted."
     },
     "quickLook": {
       "when": "When",
@@ -661,20 +671,20 @@
       "ranFail": "Ran {{time}} · {{reason}}"
     },
     "confirm": {
-      "title": "Delete the rule “{{title}}”?",
-      "message": "Only the rule is removed; the folder and its files stay as they are.",
+      "title": "Delete the automation “{{title}}”?",
+      "message": "Only the automation is removed; the folder and its files stay as they are.",
       "magicMessage": "It only leaves the right-click menu; your files and folders stay as they are.",
       "action": "Delete"
     },
     "toast": {
-      "deleted": "Deleted the rule “{{title}}”.",
+      "deleted": "Deleted the automation “{{title}}”.",
       "creating": "Creating the automation…",
       "created": "Automation created.",
       "saving": "Saving your changes…",
       "saved": "Changes saved.",
-      "deleting": "Deleting the rule ‘{{title}}’…",
+      "deleting": "Deleting the automation ‘{{title}}’…",
       "undo": "Undo",
-      "restored": "Restored the rule “{{title}}”.",
+      "restored": "Restored the automation “{{title}}”.",
       "addingToMenu": "Adding to the right-click menu…",
       "addedToMenu": "Added ‘{{title}}’ to the right-click menu."
     },
@@ -792,6 +802,11 @@
         "desc": "When files in Documents are added or changed, update search right away",
         "task": "Update search right away"
       },
+      "summary": {
+        "title": "Three-line summary",
+        "desc": "Right-click a document to sum it up in three lines",
+        "task": "Sum it up in three lines"
+      },
       "translate": {
         "title": "Translate a document",
         "desc": "Right-click a document to make a copy translated into English",
@@ -811,7 +826,9 @@
       "failed": "Failed",
       "settings": "Settings",
       "history": "Run history",
-      "task": "Task"
+      "task": "Task",
+      "showMore": "Show {{count}} more",
+      "showLess": "Show less"
     },
     "tabs": {
       "rules": "Automations",
@@ -1453,12 +1470,12 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "Off (keyword search only)",
-          "description": "Documents are not embedded; only keyword search is used. No model download or embedding time, and semantic and hybrid search are off."
+          "label": "Keyword search only",
+          "description": "Finds only documents whose words match, without analyzing meaning."
         },
         "local": {
-          "label": "This computer (MinSync local server)",
-          "description": "Dazzi runs the MinSync embedding server on this computer while it is open, so documents are not sent anywhere for embedding."
+          "label": "This computer",
+          "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
           "label": "This computer — Multimodal images + text (EmbeddingGemma 2)",
@@ -1466,12 +1483,12 @@
         },
         "dazzi": {
           "label": "Dazzi cloud",
-          "description": "Uses the hosted embedding with your Dazzi account. Requires sign-in, and document text is sent to Dazzi's servers.",
+          "description": "Requires a Dazzi account sign-in; documents are sent to Dazzi's servers.",
           "planRequired": "Available on Pro and above (Pro, Max)."
         },
         "byok": {
-          "label": "My own server (OpenAI / TEI compatible)",
-          "description": "Uses an embedding server you run or pay for. Enter its address and API key; if it is off this computer, document text is sent to it."
+          "label": "My own server",
+          "description": "Requires a server address and API key; documents are sent to that server."
         }
       },
       "errors": {
@@ -1598,8 +1615,6 @@
       "samples": "Samples",
       "sampleName": "Weekly report (example).txt",
       "sampleBody": "Weekly report (example)\n\nDone this week: QA on the new feature, 3 customer interviews\nNext week: release prep, doc cleanup\nBlockers: none\n",
-      "glanceLabel": "Peek at contents",
-      "glanceDesc": "Shows the size and first lines of the selected text files. (A Dazzi practice example)",
       "photos": "Practice Photos",
       "gray": "Black and White"
     }
@@ -2598,16 +2613,15 @@
     "embedding": {
       "title": "Document Understanding",
       "hint": "Analyzes the meaning of documents. If you pick this computer, documents are not sent anywhere for embedding.",
-      "body": "Choose where the embedding model that analyzes document meaning runs. The model is fixed to Qwen3 Embedding 0.6B, and any choice that sends document text off this computer needs your consent.",
-      "dimension": "{{count}}d",
+      "body": "Choose how document meaning is analyzed and where it is processed.",
+      "change": "Change",
+      "reindexNote": "Changing this reanalyzes all connected documents.",
+      "remoteNote": "Applying this counts as consent to sending document content off this computer. Changing this reanalyzes all connected documents.",
       "applied": "Applied.",
       "notApplied": "Not applied.",
       "written": "config {{count}} entries recorded",
       "rebuild": "{{count}} sources reindexed",
-      "preview": "Review Plan",
       "apply": "Apply",
-      "dimensionFixed": "Model: Qwen3 Embedding 0.6B (1024 dimensions). The model cannot be changed.",
-      "dimensionMultimodal": "Model: EmbeddingGemma 2 (768 dimensions) — embeds documents and images (PNG/JPG/WebP) into one shared semantic space.",
       "serverUrl": "Server address",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "Server type",
@@ -2616,8 +2630,6 @@
       "apiKey": "API key",
       "apiKeyPlaceholder": "Leave empty to use the stored key",
       "apiKeyHint": "The key is stored in this Mac's secure keychain and never written to the config file.",
-      "consentRemote": "I agree that document text is sent to a server off this computer",
-      "signInNote": "The Dazzi cloud needs a Dazzi account sign-in. Sign in from the account settings first.",
       "apiKeyHintPc": "The key is stored in this PC's secure credential store and never written to the config file."
     },
     "language": {
@@ -3271,13 +3283,13 @@
     }
   },
   "localSpec": {
-    "blocked": "This computer doesn't meet the minimum spec for local embedding. {{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "The base {{chip}} chip isn't supported. You need a Pro, Max or Ultra chip (for example M2 Pro) with at least {{minMemoryGb}} GB of unified memory.",
-      "appleMemory": "It has {{memoryGb}} GB of unified memory; at least {{minMemoryGb}} GB is required.",
+      "appleMemory": "Requires at least {{minMemoryGb}} GB of unified memory. (Currently {{memoryGb}} GB)",
       "appleSiliconRequired": "You need Apple silicon (a Pro, Max or Ultra chip with at least {{minMemoryGb}} GB of unified memory).",
       "noCudaGpu": "No CUDA-capable NVIDIA GPU with at least {{minVramGb}} GB of VRAM was found.",
-      "gpuVram": "{{gpu}} has {{vramGb}} GB of VRAM; at least {{minVramGb}} GB is required.",
+      "gpuVram": "Requires at least {{minVramGb}} GB of graphics memory. (Currently {{vramGb}} GB)",
       "unsupportedPlatform": "Local embedding isn't supported on this operating system.",
       "hardwareUnreadable": "Couldn't read this computer's hardware."
     }
@@ -3667,22 +3679,26 @@
       "clickHint": "Click it to try",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "Ask about your files",
+        "title": "Ask Dazzi anything",
         "body": "We drafted something to ask from your own documents.\nClick send to try it.",
         "fallbackTitle": "Try a default question",
         "fallbackBody": "There weren't enough files yet to craft a custom question. Try sending this example, or edit it to ask your own."
       },
       "cite": {
         "title": "Answers show their sources",
-        "body": "Click a number to see, in the info pane on the right, which file that sentence came from.",
+        "body": "Click a source number. The info panel on the right shows which file the sentence came from.",
         "waitingTitle": "Finding the answer",
-        "waitingBody": "Reading what's inside your files.",
-        "noCiteTitle": "Here's your answer",
-        "noCiteBody": "Every answer is grounded in your files only."
+        "waitingBody": "Reading what's inside your files. Just a moment.",
+        "noCiteTitle": "Here's what Dazzi found",
+        "noCiteBody": "Dazzi reads the files on this computer to find its answers. When an answer has sources, you can check them in the panel on the right."
       },
       "evidence": {
-        "title": "Jump to the original file",
-        "body": "Click the source title. The folder holding that file opens in a new tab."
+        "title": "Check the sources here",
+        "body": "Dazzi answers only from what's written in your files. This panel shows which sentence in which file each answer came from."
+      },
+      "anything": {
+        "title": "Now ask anything",
+        "body": "Whenever you need to find, summarize, or organize files, just ask Dazzi."
       }
     },
     "signin": {
@@ -3722,80 +3738,33 @@
     "waitingHint": "One moment…",
     "rightClickHint": "Right-click the file",
     "automations": {
-      "askText": "When a new photo lands in {{folder}}, save a black-and-white copy of it in {{gray}}. Leave the original alone. Make it a command rule that uses file conversion (the grayscale preset of filee-cli). Turn on appendFiles so the new file paths arrive as command arguments, and exclude everything inside the black-and-white folder so the copies never trigger the rule again.",
       "intro": {
-        "title": "Automations are made by talking",
-        "body": "There's no settings form. Tell the AI what you want and it builds the rule. Let's ask for: \"when a photo lands in Downloads, make a black-and-white copy in a Black and White folder.\"",
-        "action": "Ask the AI"
+        "title": "Meet one of Dazzi's special features",
+        "body": "Automations let Dazzi take care of file work for you when the moment you set comes."
       },
-      "send": {
-        "title": "Press send",
-        "body": "We wrote the request for you. Edit it if you like, or send it as it is."
+      "add": {
+        "title": "Shall we add one?",
+        "body": "One of the automations that runs when you right-click a file. Click Add."
       },
-      "asking": {
-        "title": "The AI is making the rule",
-        "body": "It's setting up a rule that watches the folder and saves black-and-white copies. If it asks for approval, allow it."
-      },
-      "rule": {
-        "title": "The rule is ready",
-        "body": "A new rule appeared in your automations. One line shows the folder it watches, when it runs, and what it does. It keeps watching in the background even when the app is closed.",
-        "action": "Next"
-      },
-      "panes": {
-        "title": "Now let's see it work",
-        "body": "We'll split the window: Downloads on the left, a practice photos folder on the right. Move the photo to the left and watch.",
-        "action": "Split the window"
-      },
-      "drag": {
-        "title": "Drag the photo into Downloads",
-        "body": "Drag IMG_0001.jpg from the right into the Downloads folder on the left. Hold Option (Alt) while dragging to copy instead of move. The rule notices as soon as it lands."
-      },
-      "result": {
-        "title": "A black-and-white photo appeared!",
-        "body": "A black-and-white copy is now in the Black and White folder inside Downloads. From now on every photo that lands in Downloads gets one. This rule is just for practice, so feel free to delete it."
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "Add your own button to the right-click menu",
-        "body": "Let's make an automation called \"Peek at contents\". Right-click a text file and it shows the size and first lines right away.",
-        "action": "Create the example"
+      "made": {
+        "title": "Automation added",
+        "body": "Click the item to change its settings or see its run history."
       },
       "sample": {
-        "title": "Right-click the practice file",
-        "body": "We opened the Samples folder. Right-click the file and the button you just made shows up in the menu."
+        "title": "Want to see how it works?",
+        "body": "Right-click the practice file."
       },
       "pick": {
-        "title": "There it is",
-        "body": "A right-click automation you make only appears when you right-click a matching file. Click it to run it."
+        "title": "Click the automation",
+        "body": "It's the automation you just added."
       },
       "result": {
-        "title": "The result is right there",
-        "body": "The script read the size and first lines of the selected file. An AI automation that summarizes works the same way."
+        "title": "Ta-da! Summed up in three lines",
+        "body": "You can use it every time you right-click a document."
       },
-      "more": {
-        "title": "Make more of your own",
-        "body": "In Settings › Right-click menu you can create automations by describing them, hide items, and reorder them. This example is for practice, so feel free to delete it.",
-        "action": "Open Settings"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "Want to try Remote Access?",
-        "body": "Open this computer's Dazzi from a browser on your phone or another computer. Nothing is opened until you switch it on yourself.",
-        "action": "Show me"
-      },
-      "toggle": {
-        "title": "Turn it on and it's live",
-        "body": "Turning it on starts a small web server on this computer. Nothing is opened until you switch it on yourself."
-      },
-      "security": {
-        "title": "Trusted networks only",
-        "body": "The connection is unencrypted HTTP. Keep it on only on a network you trust, like home or work, or through an encrypted tunnel."
-      },
-      "connect": {
-        "title": "Devices pair with a code",
-        "body": "Once it's on, connection options appear below. Open the address on the new device and enter the pairing code shown here to register it. Registered devices can be renamed or removed in the list underneath."
+      "chat": {
+        "title": "Now you can make your own automations",
+        "body": "Whenever you want AI to handle file work, set it up as an automation."
       }
     },
     "dragHint": "Drag the photo over"
@@ -3853,8 +3822,21 @@
     "placeholder": "Start writing…",
     "ai": {
       "title": "Edit with AI",
-      "emptyTitle": "Mark up and ask right here",
-      "emptyDesc": "Draw with pen, box, or underline on the document—or select text—then tell AI what to change.",
+      "welcomeTitle": "How should we edit this document?",
+      "welcomeDesc": "Say what to change and AI edits the document right away. You can undo any edit.",
+      "selectionTitle": "How should we change the selection?",
+      "selectionDesc": "Say what to change and AI edits the selected part right away.",
+      "followUpTitle": "Try asking next",
+      "followUpSelectionTitle": "Try asking about the selection",
+      "suggestions": {
+        "spelling": "Fix the spelling and spacing",
+        "concise": "Make the sentences more concise",
+        "summary": "Add a three-line summary at the top",
+        "natural": "Make awkward phrasing sound natural",
+        "selectionShorter": "Make the selection shorter",
+        "selectionTable": "Turn the selection into a table",
+        "selectionPolite": "Rewrite the selection in a polite tone"
+      },
       "selectionBadge": "Selection attached ({{chars}} chars)",
       "marksBadge": "{{count}} marks",
       "placeholder": "Tell AI what to change… (Enter to apply)",

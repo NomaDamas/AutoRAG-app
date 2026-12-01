@@ -178,4 +178,55 @@ describe("the notification center", () => {
 			assistantPrompt: t("notifications.scheduleFailingPrompt", { items: "kakao" }),
 		});
 	});
+
+	it("puts the dot out when the panel opens and tints what was new until it closes", () => {
+		pushNotice({ title: "older" }, 1_000);
+		act(() => setNotificationCenterOpen(true));
+		act(() => setNotificationCenterOpen(false));
+		pushNotice({ title: "newer" }, 2_000);
+		render();
+		expect(bell().getAttribute("aria-label")).toBe(t("notifications.openUnread"));
+		act(() => bell().click());
+		expect(bell().getAttribute("aria-label")).toBe(t("notifications.open"));
+		const fresh = [...(panel()?.querySelectorAll("[data-fresh]") ?? [])].map((row) => row.textContent);
+		expect(fresh).toHaveLength(1);
+		expect(fresh[0]).toContain("newer");
+		act(() => bell().click());
+		act(() => bell().click());
+		expect(panel()?.querySelectorAll("[data-fresh]")).toHaveLength(0);
+	});
+
+	it("counts a live problem as seen once the panel showed it, without hiding it", async () => {
+		Reflect.set(window, "autorag", {
+			settings: {
+				sourcesList: async () => ({
+					sources: [
+						{ id: "gmail", type: "gmail", description: "", enabled: true, status: "attention", install: { detail: "다시 로그인해야 합니다." }, agent: { detail: "" }, index: { detail: "" } },
+					],
+				}),
+			},
+		});
+		render();
+		await act(async () => Promise.resolve());
+		expect(bell().getAttribute("aria-label")).toBe(t("notifications.openUnread"));
+		await act(async () => {
+			bell().click();
+			await Promise.resolve();
+		});
+		await act(async () => Promise.resolve());
+		expect(panel()?.querySelector("[data-fresh]")?.textContent).toContain("다시 로그인해야 합니다.");
+		expect(bell().getAttribute("aria-label")).toBe(t("notifications.open"));
+		await act(async () => {
+			bell().click();
+			await Promise.resolve();
+		});
+		expect(bell().getAttribute("aria-label")).toBe(t("notifications.open"));
+		await act(async () => {
+			bell().click();
+			await Promise.resolve();
+		});
+		await act(async () => Promise.resolve());
+		expect(panel()?.textContent).toContain("다시 로그인해야 합니다.");
+		expect(panel()?.querySelectorAll("[data-fresh]")).toHaveLength(0);
+	});
 });

@@ -428,7 +428,11 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 					{loaded !== null && sidebar !== null ? (
 						<button
 							type="button"
-							onClick={() => sidebar.openRightSidebar()}
+							data-action="document-editor-ai"
+							onClick={() => {
+								sidebar.openRightSidebar();
+								sidebar.requestSuggestions(filePath);
+							}}
 							className="inline-flex h-26 items-center gap-5 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover hover:text-ink"
 						>
 							<PanelRight size={14} strokeWidth={1.65} />
