@@ -28,7 +28,6 @@ import {
 	Layers,
 	Loader2,
 	Minus,
-	PanelRight,
 	Pencil,
 	PenLine,
 	RotateCcw,
@@ -514,7 +513,8 @@ export function PdfDocumentEditor({
 	const [pdfError, setPdfError] = useState<string | null>(null);
 	const [activePage, setActivePage] = useState(0); // 0-based
 	const [selectedPages, setSelectedPages] = useState<ReadonlySet<number>>(() => new Set());
-	const [railOpen, setRailOpen] = useState(true);
+	/** The page rail is part of the layout: always shown (it has no toggle). */
+	const railOpen = true;
 	const [manualScale, setManualScale] = useState<number | null>(null);
 	const [fitScale, setFitScale] = useState(1);
 	const [pageNaturalSize, setPageNaturalSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
@@ -1698,57 +1698,6 @@ export function PdfDocumentEditor({
 								{t("documentEditor.pdf.rotateLeft")}
 							</button>
 
-							<div className="my-4 h-px bg-divider" />
-							<div className="px-8 py-4 text-badge font-medium text-ink-muted">{t("documentEditor.pdf.sectionDocument")}</div>
-
-							<button
-								type="button"
-								data-pdf-action="watermark"
-								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
-								onClick={() => {
-									setMoreMenuOpen(false);
-									setWatermarkOpen(true);
-								}}
-							>
-								<Droplets size={14} strokeWidth={1.65} className="text-ink-muted" />
-								{t("documentEditor.pdf.watermark")}
-							</button>
-							<button
-								type="button"
-								data-pdf-action="page-numbers"
-								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
-								onClick={() => {
-									setMoreMenuOpen(false);
-									setPageNumbersOpen(true);
-								}}
-							>
-								<Hash size={14} strokeWidth={1.65} className="text-ink-muted" />
-								{t("documentEditor.pdf.pageNumbers")}
-							</button>
-							<button
-								type="button"
-								data-pdf-action="forms"
-								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
-								onClick={() => {
-									setMoreMenuOpen(false);
-									setFormsOpen(true);
-								}}
-							>
-								<FileSliders size={14} strokeWidth={1.65} className="text-ink-muted" />
-								{t("documentEditor.pdf.forms")}
-							</button>
-							<button
-								type="button"
-								data-pdf-action="properties"
-								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
-								onClick={() => {
-									setMoreMenuOpen(false);
-									setPropertiesOpen(true);
-								}}
-							>
-								<Info size={14} strokeWidth={1.65} className="text-ink-muted" />
-								{t("documentEditor.pdf.properties")}
-							</button>
 						</div>
 					) : null}
 				</div>
@@ -1788,16 +1737,6 @@ export function PdfDocumentEditor({
 						<ExternalLink size={15} strokeWidth={1.65} />
 					</button>
 				) : null}
-				<button
-					type="button"
-					aria-pressed={railOpen}
-					aria-label={t("documentEditor.pdf.togglePagesRail")}
-					title={t("documentEditor.pdf.togglePagesRail")}
-					className={iconToolBtn(railOpen)}
-					onClick={() => setRailOpen((open) => !open)}
-				>
-					<PanelRight size={15} strokeWidth={1.65} />
-				</button>
 			</div>
 
 			{/* Find bar */}
@@ -2622,11 +2561,11 @@ export function PdfDocumentEditor({
 						</div>
 					</div>
 
-					{/* Right-side Page Thumbnail Rail (unified with Quick Look PagedView, aspect-ratio fitted for portrait & landscape) */}
+					{/* Page Thumbnail Rail, at the left of the page (unified with Quick Look PagedView, aspect-ratio fitted for portrait & landscape) */}
 					{railOpen ? (
 						<aside
-							data-pdf-thumbnail-rail="right"
-							className="flex w-[144px] flex-none flex-col border-l border-divider bg-chrome/75"
+							data-pdf-thumbnail-rail="left"
+							className="order-first flex w-[144px] flex-none flex-col border-r border-divider bg-chrome/75"
 							aria-label={t("documentEditor.pdf.pages")}
 						>
 							{/* Contextual page action strip */}

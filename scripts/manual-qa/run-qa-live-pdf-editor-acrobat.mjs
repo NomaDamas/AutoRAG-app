@@ -244,18 +244,18 @@ try {
 	// Verify no redundant header bar above the PDF toolbar
 	check("No redundant DocumentEditorTab header above PDF toolbar", (await landscapeEditor.locator(".doc-editor__header").count()) === 0);
 
-	// Verify right-side thumbnail rail position & zero landscape thumbnail overflow/clipping
-	const rail = landscapeEditor.locator('[data-pdf-thumbnail-rail="right"]');
+	// Verify the left-side thumbnail rail position & zero landscape thumbnail overflow/clipping
+	const rail = landscapeEditor.locator('[data-pdf-thumbnail-rail="left"]');
 	const stageBox = await landscapeEditor.locator('[data-pdf-page-stage="1"]').boundingBox();
 	const railBox = await rail.boundingBox();
 	const thumbCanvasBox = await landscapeEditor.locator('[data-pdf-thumb="1"] canvas').boundingBox();
 	check(
-		"Thumbnail rail sits on the RIGHT side of the PDF canvas",
-		railBox !== null && stageBox !== null && railBox.x >= stageBox.x + stageBox.width - 2,
-		`stageRight=${stageBox ? Math.round(stageBox.x + stageBox.width) : "?"} railX=${railBox ? Math.round(railBox.x) : "?"}`,
+		"Thumbnail rail sits on the LEFT side of the PDF canvas",
+		railBox !== null && stageBox !== null && railBox.x + railBox.width <= stageBox.x + 2,
+		`stageLeft=${stageBox ? Math.round(stageBox.x) : "?"} railRight=${railBox ? Math.round(railBox.x + railBox.width) : "?"}`,
 	);
 	check(
-		"Landscape thumbnail fits cleanly inside right rail with zero clipping",
+		"Landscape thumbnail fits cleanly inside the rail with zero clipping",
 		railBox !== null &&
 			thumbCanvasBox !== null &&
 			thumbCanvasBox.width <= 108 &&
@@ -484,22 +484,10 @@ try {
 	await shot("03c-memo-committed-to-pdf");
 	await pdfEditor.locator('button[data-pdf-tool="note"]').click();
 
-	// 5. Document Tools -> Watermark, Page Numbers, Duplicate, Insert Blank, In-app Merge PDF
+	// 5. Page tools -> Duplicate, Insert Blank, In-app Merge PDF
 	const openMore = async () => {
 		await pdfEditor.locator('button[data-pdf-more-tools="true"]').click();
 	};
-
-	await openMore();
-	await pdfEditor.locator('button[data-pdf-action="watermark"]').click();
-	await main.locator('button[data-pdf-watermark-apply="true"]').click();
-	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("워터마크를 적용했습니다"), 10_000);
-	check("Watermark applied across pages", true);
-
-	await openMore();
-	await pdfEditor.locator('button[data-pdf-action="page-numbers"]').click();
-	await main.locator('button[data-pdf-page-numbers-apply="true"]').click();
-	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("페이지 번호를 적용했습니다"), 10_000);
-	check("Page numbers applied across pages", true);
 
 	await openMore();
 	await pdfEditor.locator('button[data-pdf-action="duplicate"]').click();
@@ -520,32 +508,12 @@ try {
 	const countAfterMerge = await poll(async () => (await PDFDocument.load(readFileSync(CONTRACT))).getPageCount(), (n) => n === 6, 10_000);
 	check("In-app Dazzi PDF Merge picker merged addendum.pdf (5 -> 6 pages)", countAfterMerge === 6, `pages=${countAfterMerge}`);
 
-	// 6. Document Properties (metadata)
+	// 6. The 페이지 menu offers no document tools
 	await openMore();
-	await pdfEditor.locator('button[data-pdf-action="properties"]').click();
-	await main.locator('input[data-pdf-prop-title="true"]').fill("Dazzi Master Agreement");
-	await main.locator('input[data-pdf-prop-author="true"]').fill("Jeffrey Kim");
-	await main.locator('button[data-pdf-prop-save="true"]').click();
-	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("PDF 문서 속성을 저장했습니다"), 10_000);
-	const savedDoc = await PDFDocument.load(readFileSync(CONTRACT));
-	check(
-		"PDF metadata updated on disk",
-		savedDoc.getTitle() === "Dazzi Master Agreement" && savedDoc.getAuthor() === "Jeffrey Kim",
-		`title=${savedDoc.getTitle()} author=${savedDoc.getAuthor()}`,
-	);
-
-	// 7. AcroForm Fill & Flatten
-	await openMore();
-	await pdfEditor.locator('button[data-pdf-action="forms"]').click();
-	const signerInput = main.locator('input[data-pdf-form-field="signer_name"]');
-	await signerInput.waitFor({ timeout: 10_000 });
-	await signerInput.fill("Jeffrey Kim");
-	await main.locator('input[data-pdf-form-field="agree_terms"]').check();
-	await main.locator('input[data-pdf-form-flatten="true"]').check();
-	await main.locator('button[data-pdf-form-save="true"]').click();
-	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("PDF 양식을 저장하고 고정(병합)했습니다"), 10_000);
-	const afterFormDoc = await PDFDocument.load(readFileSync(CONTRACT));
-	check("AcroForm filled and flattened on disk", afterFormDoc.getForm().getFields().length === 0);
+	for (const action of ["watermark", "page-numbers", "properties", "forms"]) {
+		check(`No ${action} in the 페이지 menu`, (await pdfEditor.locator(`button[data-pdf-action="${action}"]`).count()) === 0);
+	}
+	await openMore(); // the menu button toggles it closed again
 
 	// 8. Split PDF by ranges
 	await openMore();

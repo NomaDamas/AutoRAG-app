@@ -227,30 +227,6 @@ try {
 	await pdfEditor.locator('[data-pdf-commit-stamp="true"]').click();
 	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("スタンプ"), 10_000);
 
-	// 2. Watermark dialog: localized default and presets, apply コピー
-	const imagesBefore = await countImages();
-	await pdfEditor.locator('button[data-pdf-more-tools="true"]').click();
-	await pdfEditor.locator('button[data-pdf-action="watermark"]').click();
-	const wmInput = main.locator('input[data-pdf-watermark-input="true"]');
-	check("Watermark default text is Japanese CONFIDENTIAL (社外秘)", (await wmInput.inputValue()) === "社外秘", await wmInput.inputValue());
-	const presets = await main.locator("button[data-pdf-watermark-preset]").allInnerTexts();
-	check("Watermark presets are Japanese", JSON.stringify(presets) === JSON.stringify(["社外秘", "下書き", "コピー", "サンプル"]), JSON.stringify(presets));
-	await main.locator('button[data-pdf-watermark-preset="copy"]').click();
-	await shot("02-ja-watermark-dialog");
-	await main.locator('button[data-pdf-watermark-apply="true"]').click();
-	await poll(countImages, (n) => n > imagesBefore, 10_000);
-
-	// 3. Page numbers with a Japanese header: drawn on every page (it used to be dropped silently)
-	const imagesBeforeNumbers = await countImages();
-	await pdfEditor.locator('button[data-pdf-more-tools="true"]').click();
-	await pdfEditor.locator('button[data-pdf-action="page-numbers"]').click();
-	await main.locator('input[data-pdf-page-numbers-header="true"]').fill("機密文書 — 2026年度");
-	await main.locator('button[data-pdf-page-numbers-apply="true"]').click();
-	const imagesAfterNumbers = await poll(countImages, (n) => n > imagesBeforeNumbers, 10_000);
-	check("Japanese page-number header embedded as a rendered line (not dropped)", imagesAfterNumbers > imagesBeforeNumbers, `images ${imagesBeforeNumbers} -> ${imagesAfterNumbers}`);
-	await sleep(1200);
-	await shot("03-ja-stamp-watermark-header-on-page");
-
 	// 4. Switch the app to Chinese at runtime: the open editor relabels immediately.
 	await main.evaluate(() => window.autorag.settings.set({ language: "zh" }));
 	await poll(() => main.locator('button[data-pdf-stamp-menu="true"]').getAttribute("title"), (title) => title !== null && !/スタンプ/.test(title), 10_000);
@@ -259,9 +235,6 @@ try {
 	check("After switching to Chinese, the Stamp menu is Chinese without reopening the PDF (已批准 / 机密 / 草稿 / 已审核 / 紧急)", ["已批准", "机密", "草稿", "已审核", "紧急"].every((label, i) => zhStamps[i]?.includes(label)), JSON.stringify(zhStamps));
 	await shot("04-zh-stamp-menu");
 	await pdfEditor.locator('button[data-pdf-stamp-menu="true"]').click();
-	await pdfEditor.locator('button[data-pdf-more-tools="true"]').click();
-	await pdfEditor.locator('button[data-pdf-action="watermark"]').click();
-	check("Watermark default text is Chinese CONFIDENTIAL (机密) after the switch", (await main.locator('input[data-pdf-watermark-input="true"]').inputValue()) === "机密");
 } catch (error) {
 	check("the lane ran to the end", false, error instanceof Error ? error.message.split("\n")[0] : String(error));
 	for (const page of app.windows()) await page.screenshot({ path: join(EVIDENCE, "failure.png") }).catch(() => undefined);
