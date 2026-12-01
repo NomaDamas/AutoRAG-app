@@ -3905,6 +3905,7 @@
       "extracted": "已提取 {{count}} 页至 {{name}}。",
       "openExtracted": "打开 {{name}}",
       "undone": "已撤销上一次 PDF 编辑。",
+      "redone": "已重做 PDF 编辑。",
       "encryptedNotice": "受密码保护的 PDF 无法在 Dazzi 中直接编辑。",
       "pages": "页面列表",
       "selectPage": "选择第 {{page}} 页",

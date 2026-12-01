@@ -3905,6 +3905,7 @@
       "extracted": "{{name}}（{{count}}ページ）に抽出しました。",
       "openExtracted": "{{name}}を開く",
       "undone": "直前のPDF編集を元に戻しました。",
+      "redone": "PDF の編集をやり直しました。",
       "encryptedNotice": "パスワードで保護されたPDFはDazziで直接編集できません。",
       "pages": "ページ一覧",
       "selectPage": "{{page}}ページを選択",

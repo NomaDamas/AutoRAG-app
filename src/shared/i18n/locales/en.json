@@ -3905,6 +3905,7 @@
       "extracted": "Extracted {{count}} pages to {{name}}.",
       "openExtracted": "Open {{name}}",
       "undone": "Last PDF edit undone.",
+      "redone": "Redid the PDF edit.",
       "encryptedNotice": "Password-protected PDFs cannot be edited directly in Dazzi.",
       "pages": "Pages",
       "selectPage": "Select page {{page}}",

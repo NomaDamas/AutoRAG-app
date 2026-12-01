@@ -187,6 +187,8 @@ export interface PdfRestoreResult {
 	readonly modifiedAt?: string;
 	readonly mtimeMs?: number;
 	readonly pageCount?: number;
+	/** The state this restore replaced, kept as a snapshot: restoring it undoes the restore (redo after an undo). */
+	readonly snapshotId?: string;
 }
 export interface DocumentEditorSaveRequest {
 	readonly path: string;

@@ -3905,6 +3905,7 @@
       "extracted": "{{name}}({{count}}페이지)으로 추출했습니다.",
       "openExtracted": "{{name}} 열기",
       "undone": "마지막 PDF 편집을 되돌렸습니다.",
+      "redone": "PDF 편집을 다시 실행했습니다.",
       "encryptedNotice": "암호로 보호된 PDF는 Dazzi에서 직접 편집할 수 없습니다.",
       "pages": "페이지 목록",
       "selectPage": "{{page}}페이지 선택",

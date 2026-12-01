@@ -11,11 +11,12 @@ import {
 	FileOutput,
 	Loader2,
 	PenLine,
-	RotateCcw,
+	Redo2,
 	RotateCw,
 	Scissors,
 	Trash2,
 	Type,
+	Undo2,
 	Upload,
 	X,
 	ZoomIn,
@@ -439,6 +440,8 @@ export function PdfDocumentEditor({
 	const [statusMsg, setStatusMsg] = useState<string | null>(null);
 	const [extractedFile, setExtractedFile] = useState<{ readonly path: string; readonly name: string } | null>(null);
 	const [undoStack, setUndoStack] = useState<readonly string[]>([]);
+	/** Snapshots an undo replaced, newest last: redo restores them; a new edit clears them. */
+	const [redoStack, setRedoStack] = useState<readonly string[]>([]);
 
 	// Modals & active overlays
 	const [sigModalOpen, setSigModalOpen] = useState(false);
@@ -525,6 +528,7 @@ export function PdfDocumentEditor({
 					return false;
 				}
 				setUndoStack((stack) => [...stack, result.snapshotId]);
+				setRedoStack([]);
 				onPayloadChange({
 					...payload,
 					size: result.size,
@@ -544,30 +548,45 @@ export function PdfDocumentEditor({
 		[busy, editorApi, onPayloadChange, payload, t],
 	);
 
-	const undoLast = useCallback(async () => {
-		const snapshotId = undoStack.at(-1);
-		if (snapshotId === undefined || busy) return;
-		setBusy(true);
-		setStatusMsg(null);
-		try {
-			const res = await editorApi.pdfRestore(snapshotId);
-			if (res.ok && res.size !== undefined && res.modifiedAt !== undefined && res.mtimeMs !== undefined && res.pageCount !== undefined) {
-				setUndoStack((stack) => stack.slice(0, -1));
-				onPayloadChange({
-					...payload,
-					size: res.size,
-					modifiedAt: res.modifiedAt,
-					mtimeMs: res.mtimeMs,
-					pageCount: res.pageCount,
-				});
-				setStatusMsg(t("documentEditor.pdf.undone"));
+	/**
+	 * Undo restores the newest snapshot and keeps what it replaced for redo; redo restores that and keeps what it
+	 * replaced for undo again. Each restore hands back the state it replaced (`PdfRestoreResult.snapshotId`).
+	 */
+	const restoreStep = useCallback(
+		async (direction: "undo" | "redo") => {
+			const from = direction === "undo" ? undoStack : redoStack;
+			const snapshotId = from.at(-1);
+			if (snapshotId === undefined || busy) return;
+			setBusy(true);
+			setStatusMsg(null);
+			try {
+				const res = await editorApi.pdfRestore(snapshotId);
+				if (res.ok && res.size !== undefined && res.modifiedAt !== undefined && res.mtimeMs !== undefined && res.pageCount !== undefined) {
+					const replaced = res.snapshotId;
+					if (direction === "undo") {
+						setUndoStack((stack) => stack.slice(0, -1));
+						setRedoStack((stack) => (replaced === undefined ? stack : [...stack, replaced]));
+					} else {
+						setRedoStack((stack) => stack.slice(0, -1));
+						setUndoStack((stack) => (replaced === undefined ? stack : [...stack, replaced]));
+					}
+					onPayloadChange({
+						...payload,
+						size: res.size,
+						modifiedAt: res.modifiedAt,
+						mtimeMs: res.mtimeMs,
+						pageCount: res.pageCount,
+					});
+					setStatusMsg(t(direction === "undo" ? "documentEditor.pdf.undone" : "documentEditor.pdf.redone"));
+				}
+			} catch (error: unknown) {
+				setStatusMsg(error instanceof Error ? error.message : String(error));
+			} finally {
+				setBusy(false);
 			}
-		} catch (error: unknown) {
-			setStatusMsg(error instanceof Error ? error.message : String(error));
-		} finally {
-			setBusy(false);
-		}
-	}, [busy, editorApi, onPayloadChange, payload, t, undoStack]);
+		},
+		[busy, editorApi, onPayloadChange, payload, redoStack, t, undoStack],
+	);
 
 	const handleExtractPages = useCallback(async () => {
 		if (busy || payload.encrypted || payload.pageCount === 0) return;
@@ -716,14 +735,15 @@ export function PdfDocumentEditor({
 	return (
 		<div className="doc-editor__pdf flex min-h-0 flex-1 flex-col bg-subtle text-ink" data-pdf-editor="true">
 			{/* PDF Action Toolbar */}
-			<div className="flex flex-none flex-wrap items-center gap-6 border-b border-divider bg-window px-12 py-6" role="toolbar" aria-label="PDF">
+			{/* Every icon on the toolbar in grey, as the other toolbars; the words carry the colour where there is one. */}
+			<div className="flex flex-none flex-wrap items-center gap-6 border-b border-divider bg-window px-12 py-6 [&_svg]:text-ink-muted" role="toolbar" aria-label="PDF">
 				<button
 					type="button"
 					disabled={busy || payload.encrypted}
 					className="inline-flex h-26 items-center gap-5 rounded-6 border border-border bg-window px-10 text-meta font-medium text-ink hover:bg-hover-row disabled:opacity-40"
 					onClick={() => setSigModalOpen(true)}
 				>
-					<PenLine size={13} className="text-accent" />
+					<PenLine size={13} />
 					{t("documentEditor.pdf.addSignature")}
 				</button>
 				<button
@@ -738,6 +758,9 @@ export function PdfDocumentEditor({
 					<Type size={13} />
 					{t("documentEditor.pdf.addText")}
 				</button>
+
+				<span className="mx-2 h-16 w-px bg-divider" aria-hidden="true" />
+
 				<button
 					type="button"
 					aria-pressed={cropMode}
@@ -758,9 +781,6 @@ export function PdfDocumentEditor({
 					<Crop size={13} />
 					{t("documentEditor.pdf.cropPage")}
 				</button>
-
-				<span className="mx-2 h-16 w-px bg-divider" aria-hidden="true" />
-
 				<button
 					type="button"
 					disabled={busy || payload.encrypted || numPages === 0}
@@ -772,6 +792,8 @@ export function PdfDocumentEditor({
 					<RotateCw size={13} />
 					{t("documentEditor.pdf.rotate")}
 				</button>
+
+				<span className="mx-2 h-16 w-px bg-divider" aria-hidden="true" />
 				<button
 					type="button"
 					disabled={busy || payload.encrypted || activePage <= 0}
@@ -829,18 +851,37 @@ export function PdfDocumentEditor({
 						: t("documentEditor.pdf.extractCurrent")}
 				</button>
 
+				<span className="mx-2 h-16 w-px bg-divider" aria-hidden="true" />
+
+				{/* Edit history, right after the tools it undoes, as in the text editor's toolbar. */}
+				<div className="inline-flex items-center gap-2">
+					<button
+						type="button"
+						disabled={busy || undoStack.length === 0}
+						aria-label={t("documentEditor.toolbar.undo")}
+						title={t("documentEditor.toolbar.undo")}
+						data-action="pdf-undo"
+						className="flex size-24 items-center justify-center rounded-5 border-0 bg-transparent text-ink-body hover:bg-hover-icon disabled:opacity-35"
+						onClick={() => void restoreStep("undo")}
+					>
+						<Undo2 size={15} />
+					</button>
+					<button
+						type="button"
+						disabled={busy || redoStack.length === 0}
+						aria-label={t("documentEditor.toolbar.redo")}
+						title={t("documentEditor.toolbar.redo")}
+						data-action="pdf-redo"
+						className="flex size-24 items-center justify-center rounded-5 border-0 bg-transparent text-ink-body hover:bg-hover-icon disabled:opacity-35"
+						onClick={() => void restoreStep("redo")}
+					>
+						<Redo2 size={15} />
+					</button>
+				</div>
+
 				<div className="flex-1" />
 
-				{/* Undo & Zoom */}
-				<button
-					type="button"
-					disabled={busy || undoStack.length === 0}
-					className="inline-flex h-26 items-center gap-4 rounded-6 border border-border bg-window px-8 text-meta font-medium text-ink hover:bg-hover-row disabled:opacity-35"
-					onClick={() => void undoLast()}
-				>
-					<RotateCcw size={13} />
-					{t("documentEditor.toolbar.undo")}
-				</button>
+				{/* Zoom: glyphs alone. */}
 				<div className="inline-flex items-center gap-2">
 					<button
 						type="button"
@@ -848,7 +889,7 @@ export function PdfDocumentEditor({
 						className="flex size-24 items-center justify-center rounded-5 border-0 bg-transparent text-ink-body hover:bg-hover-icon"
 						onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.15).toFixed(2))))}
 					>
-						<ZoomOut size={13} />
+						<ZoomOut size={15} />
 					</button>
 					<span className="w-40 text-center text-badge tabular-nums text-ink-muted">{Math.round(scale * 100)}%</span>
 					<button
@@ -857,7 +898,7 @@ export function PdfDocumentEditor({
 						className="flex size-24 items-center justify-center rounded-5 border-0 bg-transparent text-ink-body hover:bg-hover-icon"
 						onClick={() => setScale((s) => Math.min(2.2, Number((s + 0.15).toFixed(2))))}
 					>
-						<ZoomIn size={13} />
+						<ZoomIn size={15} />
 					</button>
 				</div>
 				{onOpenExternal !== undefined ? (

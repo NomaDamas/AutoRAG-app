@@ -104,6 +104,16 @@ describe("pdf editor I/O (pdf-lib)", () => {
 		expect(undo1.ok).toBe(true);
 		expect(readFileSync(pdfPath).equals(originalBytes)).toBe(true);
 
+		// 4. Each restore hands back what it replaced: restoring that redoes step1, and once more undoes it again.
+		expect(undo1.snapshotId).toBeDefined();
+		const redo1 = await io.restore(undo1.snapshotId!);
+		expect(redo1.ok).toBe(true);
+		expect(redo1.pageCount).toBe(3);
+		expect(readFileSync(pdfPath).equals(originalBytes)).toBe(false);
+		const undoAgain = await io.restore(redo1.snapshotId!);
+		expect(undoAgain.ok).toBe(true);
+		expect(readFileSync(pdfPath).equals(originalBytes)).toBe(true);
+
 		await io.dispose();
 	});
 
