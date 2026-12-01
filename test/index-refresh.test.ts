@@ -372,11 +372,24 @@ describe("refreshAutoragIndex against unreliable folders and files", () => {
 	});
 });
 
+/** A machine that picks the `full` tier (dense + SPLADE + BM25): Apple silicon with 32 GiB. */
+const FULL_TIER_HARDWARE = JSON.stringify({ platform: "darwin", arch: "arm64", cpuModel: "Apple M4 Max", memoryBytes: 32 * 1024 ** 3, cores: 12, gpus: [] });
+/** A 2-core, 4 GiB PC: the `bm25-only` tier, which embeds nothing. */
+const LOW_SPEC_HARDWARE = JSON.stringify({ platform: "win32", arch: "x64", cpuModel: "Low", memoryBytes: 4 * 1024 ** 3, cores: 2, gpus: [] });
+/** 12 cores, 32 GiB, no GPU: the `sparse+bm25` tier, SPLADE only. */
+const SPARSE_TIER_HARDWARE = JSON.stringify({ platform: "win32", arch: "x64", cpuModel: "Mid", memoryBytes: 32 * 1024 ** 3, cores: 12, gpus: [] });
+
+async function withIndexing(setup: Awaited<ReturnType<typeof fixture>>, appIndexing: Record<string, unknown>, hardware?: string): Promise<Awaited<ReturnType<typeof fixture>>> {
+	const path = setup.env.AUTORAG_CONFIG as string;
+	await writeFile(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), appIndexing }));
+	return hardware === undefined ? setup : { ...setup, env: { ...setup.env, AUTORAG_HARDWARE_OVERRIDE: hardware } };
+}
+
 describe("refreshAutoragIndex while the on-device model is not downloaded", () => {
 	it("stops with a message that points at the download instead of letting MinSync fetch 1.2 GB itself", async () => {
 		modelMissing.value = true;
 
-		const outcome = await refreshAutoragIndex(await fixture());
+		const outcome = await refreshAutoragIndex(await withIndexing(await fixture(), {}, FULL_TIER_HARDWARE));
 
 		expect(refresh).not.toHaveBeenCalled();
 		expect(outcome.ok).toBe(false);
@@ -395,6 +408,41 @@ describe("refreshAutoragIndex while the on-device model is not downloaded", () =
 
 		expect(outcome.ok).toBe(true);
 		expect(refresh).toHaveBeenCalled();
+	});
+});
+
+describe("refreshAutoragIndex on a tier that embeds nothing dense", () => {
+	beforeEach(() => {
+		modelMissing.value = true;
+		refresh.mockResolvedValue({ scanned: 1, written: 1, deleted: 0, skipped: 0, diagnostics: [] });
+	});
+
+	it("indexes on a low-spec machine (bm25-only) without the dense model: the model is not downloaded there", async () => {
+		const outcome = await refreshAutoragIndex(await withIndexing(await fixture(), {}, LOW_SPEC_HARDWARE));
+
+		expect(outcome.ok).toBe(true);
+		expect(refresh).toHaveBeenCalled();
+	});
+
+	it("indexes on the sparse+bm25 tier without the dense model", async () => {
+		const outcome = await refreshAutoragIndex(await withIndexing(await fixture(), {}, SPARSE_TIER_HARDWARE));
+
+		expect(outcome.ok).toBe(true);
+		expect(refresh).toHaveBeenCalled();
+	});
+
+	it("honors an explicit bm25-only mode on a machine that would auto-pick the full tier", async () => {
+		const outcome = await refreshAutoragIndex(await withIndexing(await fixture(), { indexingMode: "bm25-only" }, FULL_TIER_HARDWARE));
+
+		expect(outcome.ok).toBe(true);
+		expect(refresh).toHaveBeenCalled();
+	});
+
+	it("still waits for the download when the full tier is forced on a low-spec machine", async () => {
+		const outcome = await refreshAutoragIndex(await withIndexing(await fixture(), { indexingMode: "full" }, LOW_SPEC_HARDWARE));
+
+		expect(refresh).not.toHaveBeenCalled();
+		expect(outcome.diagnostics).toEqual([expect.objectContaining({ code: "embedding-model-missing" })]);
 	});
 });
 

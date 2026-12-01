@@ -15,6 +15,7 @@ import {
 	startingBatchSize,
 } from "./embedding-batch";
 import { ensureEmbeddingForConfig, localModelMissing } from "./embedding-daemon";
+import { readCurrentIndexingTier } from "./hardware-probe";
 import { ensureMessengerConfigsFor } from "./messenger-config";
 import { takeSharedParseFailures } from "./parse-isolation";
 import { runWithRecovery } from "./refresh-recovery";
@@ -101,11 +102,15 @@ async function runRefresh(
 	const configPath = resolveConfigPath(input).configPath;
 	const raw = existsSync(configPath) ? readRawConfigObject(configPath) : {};
 	// Keyword-only mode still runs MinSync: as a sparse-only index (`withSemanticPolicyApplied`), it needs no dense model.
-	const semantic = readAppIndexing(raw).semanticSearch;
+	const indexing = readAppIndexing(raw);
+	const semantic = indexing.semanticSearch;
 	const selected = requested as readonly RefreshMethod[];
+	// Only the `full` tier embeds densely. `sparse+bm25` and `bm25-only` (a machine under 16 GiB RAM or under 4 cores)
+	// run MinSync with no dense model, so a missing download must not stop them: that machine is not offered the download.
+	const tier = indexing.indexingMode === "auto" ? (await readCurrentIndexingTier(deps.env)).tier : indexing.indexingMode;
 	// MinSync would download the missing dense weights itself, with no progress and no way to stop it: the app's own
 	// download comes first. A sparse-only index uses only the bundled SPLADE model, so keyword-only mode never waits.
-	if (semantic && selected.includes("minsync") && localModelMissing(raw)) {
+	if (semantic && tier === "full" && selected.includes("minsync") && localModelMissing(raw)) {
 		const message = t("main.refresh.modelMissing");
 		return {
 			ok: false,
