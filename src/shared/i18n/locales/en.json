@@ -3662,8 +3662,12 @@
         "noCiteBody": "Dazzi reads the files on this computer to find its answers. When an answer has sources, you can check them in the panel on the right."
       },
       "evidence": {
-        "title": "Shall we check the source?",
-        "body": "Click the file to open the folder it's in, in a new tab."
+        "title": "Check the sources here",
+        "body": "Dazzi answers only from what's written in your files. This panel shows which sentence in which file each answer came from."
+      },
+      "anything": {
+        "title": "Now ask anything",
+        "body": "Whenever you need to find, summarize, or organize files, just ask Dazzi."
       }
     },
     "signin": {

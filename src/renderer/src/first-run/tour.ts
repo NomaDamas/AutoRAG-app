@@ -27,11 +27,11 @@ export function canStartEarly(status: SetupStatus | null): boolean {
 	return status !== null && status.demo !== null && status.stage === "indexing";
 }
 
-/** One thing, shown well: ask about your own files, get an answer, open what it rests on. */
-export type TourStepId = "ask" | "cite" | "evidence";
+/** One thing, shown well: ask about your own files, get an answer, see what it rests on, then the chat bar is yours. */
+export type TourStepId = "ask" | "cite" | "evidence" | "anything";
 
-/** Steps that only make sense once the demo question produced a cited answer. */
-const CITED_STEPS: Readonly<Partial<Record<TourStepId, true>>> = { evidence: true };
+/** Steps that only make sense once the demo question produced a cited answer (an uncited answer ends the tour at `cite`). */
+const CITED_STEPS: Readonly<Partial<Record<TourStepId, true>>> = { evidence: true, anything: true };
 
 /** Steps where the user acts on the real Finder controls rather than pressing a Next button. */
 export const ACTION_REQUIRED_STEPS: Readonly<Partial<Record<TourStepId, true>>> = {
@@ -46,7 +46,7 @@ export const ACTION_REQUIRED_STEPS: Readonly<Partial<Record<TourStepId, true>>> 
  * for later, where the person meets a stacked row.
  */
 export function tourSteps(input: { readonly demo: boolean }): readonly TourStepId[] {
-	return input.demo ? ["ask", "cite", "evidence"] : [];
+	return input.demo ? ["ask", "cite", "evidence", "anything"] : [];
 }
 
 /** The step after `current`; an answer without citations skips the citation steps. Null ends the tour. */

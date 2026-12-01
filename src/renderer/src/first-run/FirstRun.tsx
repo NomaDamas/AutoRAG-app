@@ -543,7 +543,26 @@ function anchorFor(step: TourStepId, citeReady: boolean): string | null {
 			return citeReady ? `${AI_HOST} .assistant-msg` : `${AI_HOST} .ai-body`;
 		case "evidence":
 			return ".inspector-column";
+		case "anything":
+			return `${AI_HOST} form.composer .compose-box`;
 	}
+}
+
+/** How long `.fr-lap-glow` stays on the chat bar: its light's lap and fade (first-run.css) with room to spare. */
+const LAP_GLOW_MS = 1400;
+
+/**
+ * 완료 at the tour's end: the app's yellow/blue AI light runs once around the chat bar (first-run.css `.fr-lap-glow`)
+ * and the field takes the caret, so the next question is the person's own.
+ */
+function lapChatBar(): void {
+	const box = document.querySelector<HTMLElement>(`${AI_HOST} form.composer .compose-box`);
+	if (box === null) return;
+	box.classList.remove("fr-lap-glow");
+	void box.offsetWidth; // restart the animation if it is still running
+	box.classList.add("fr-lap-glow");
+	window.setTimeout(() => box.classList.remove("fr-lap-glow"), LAP_GLOW_MS);
+	box.querySelector<HTMLTextAreaElement>("textarea")?.focus();
 }
 
 /** Exact clickable target the animated cursor taps on during click-required steps. */
@@ -615,8 +634,10 @@ function Tour({
 		const current = stepRef.current;
 		if (current === null) return;
 		const next = nextStep(steps, current, { cited });
-		if (next === null) onEnd();
-		else setStep(next);
+		if (next === null) {
+			if (current === "anything") lapChatBar();
+			onEnd();
+		} else setStep(next);
 	}, [steps, cited, onEnd]);
 
 	// The answer's progress, from the search stream the panel itself listens to.
@@ -702,7 +723,7 @@ function Tour({
 	const showNext = step !== null && (ACTION_REQUIRED_STEPS[step] !== true || citeFallbackNext);
 	const nextBlocked = !showNext;
 
-	// Enter moves on at readout steps (`evidence`, or an uncited answer fallback), never bypassing action steps.
+	// Enter moves on at readout steps (`evidence`, `anything`, or an uncited answer fallback), never bypassing action steps.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent): void => {
 			if (event.key !== "Enter" || event.isComposing || isTextTarget(event.target) || nextBlocked || stepRef.current === null) return;

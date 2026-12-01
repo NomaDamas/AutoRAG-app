@@ -1865,3 +1865,75 @@ html[data-appearance="dark"] .fr-reveal-base {
 	word-break: keep-all;
 	text-wrap: pretty;
 }
+
+/* 완료 on the tour's last step: the app's yellow/blue AI light (tokens.css --ai-glow-warm: --tag-yellow 70%,
+   --accent 55%) turns once around the chat bar, clockwise, then fades. One light over two thirds of the ring (a blue
+   tail behind a yellow head) so it reads as a sweep, not a spinning spot; one blurred layer with no edge anywhere. The
+   bar's parent is the stacking context, so the light paints over the pane and under the bar's own fill: only its halo
+   shows. */
+@property --fr-lap-angle {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
+}
+
+:has(> .compose-box.fr-lap-glow) {
+	isolation: isolate;
+}
+
+.compose-box.fr-lap-glow {
+	position: relative;
+}
+
+.compose-box.fr-lap-glow::after {
+	content: "";
+	position: absolute;
+	inset: -7px;
+	border-radius: 22px;
+	pointer-events: none;
+	z-index: -1;
+	background: conic-gradient(
+		from var(--fr-lap-angle),
+		transparent 0% 30%,
+		color-mix(in srgb, var(--accent) 55%, transparent) 62%,
+		color-mix(in srgb, var(--tag-yellow) 70%, transparent) 88%,
+		transparent 100%
+	);
+	filter: blur(18px);
+	opacity: 0;
+	animation:
+		fr-lap-spin 900ms linear forwards,
+		fr-lap-out 1100ms ease-in-out forwards;
+}
+
+@keyframes fr-lap-spin {
+	to {
+		--fr-lap-angle: 360deg;
+	}
+}
+
+@keyframes fr-lap-out {
+	0% {
+		opacity: 0;
+	}
+	15% {
+		opacity: var(--fr-lap-opacity, 0.7);
+	}
+	75% {
+		opacity: var(--fr-lap-opacity, 0.7);
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+/* On a dark window the same light would glare, as the AI glow's own dark strength (tokens.css §8). */
+html[data-appearance="dark"] .compose-box.fr-lap-glow {
+	--fr-lap-opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.compose-box.fr-lap-glow::after {
+		display: none;
+	}
+}
