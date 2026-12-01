@@ -140,6 +140,15 @@
   --qs-fade: 28px;
   --qs-foot: 52px;
   --qs-icon: 26px;
+  /* Opaque-window fallbacks (Windows, Linux: `data-material="solid"`): dark-ink washes so selection, hover,
+   * capsule and actions menu stay legible on the solid light background. */
+  --qs-solid-selection: rgba(29,29,31,0.07);
+  --qs-solid-selection-rim: inset 0 0 0 0.5px rgba(29,29,31,0.10);
+  --qs-solid-hover: rgba(29,29,31,0.04);
+  --qs-solid-pill: #F5F5F7;
+  --qs-solid-pill-hover: #EBEBEF;
+  --qs-solid-pill-rim: inset 0 0 0 1px rgba(29,29,31,0.10), 0 1px 2px rgba(0,0,0,0.06);
+  --qs-solid-menu: #FFFFFF;
 
   /* ------------------------------------------------------------ §2.2 Hover washes */
   --bg-hover: rgba(29,29,31,0.05);
@@ -585,6 +594,13 @@ html[data-appearance="dark"] {
     --qs-pill-hover: linear-gradient(to bottom, rgba(255,255,255,0.24), rgba(255,255,255,0.11));
     --qs-pill-rim: inset 0 0 0 0.5px rgba(255,255,255,0.24), inset 0 1px 0 rgba(255,255,255,0.32), 0 1px 3px rgba(0,0,0,0.35);
     --qs-menu: rgba(58,58,64,0.56);
+    --qs-solid-selection: rgba(255,255,255,0.11);
+    --qs-solid-selection-rim: inset 0 0 0 0.5px rgba(255,255,255,0.14);
+    --qs-solid-hover: rgba(255,255,255,0.06);
+    --qs-solid-pill: #2C2C2E;
+    --qs-solid-pill-hover: #36363A;
+    --qs-solid-pill-rim: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.35);
+    --qs-solid-menu: #2C2C2E;
 
     /* --------------------------------------------------------------- Hovers */
     --bg-hover: rgba(255,255,255,0.08);

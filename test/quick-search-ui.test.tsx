@@ -308,5 +308,37 @@ describe("quick search launcher page", () => {
 			await type("report");
 			expect(host.querySelector(".qs__foot-spacer")?.textContent).toBe("/d");
 		});
+
+		it("renders solid material and Windows shortcuts (Ctrl+K, Alt+Enter, Ctrl+C) identically on win32 with Windows paths", async () => {
+			const winEntry = (path: string): FsEntry => {
+				const name = path.split("\\").pop() ?? path;
+				return { name, path, kind: "file", ext: name.split(".").pop() ?? "", size: 1, mtimeMs: 1, flags: 0 };
+			};
+			const winBridge: QuickSearchBridge = {
+				...fakeBridge(calls, "solid"),
+				platform: "win32",
+				recents: async () => [winEntry("C:\\Users\\demo\\Docs\\recent.md")],
+				searchNames: async (query) => (query === "report" ? [winEntry("C:\\Users\\demo\\Docs\\report.md")].map((entry) => ({ entry, location: "Docs" })) : []),
+				searchContent: async (): Promise<ContentSearchResult> => ({ state: "ok", hits: [] }),
+			};
+			await act(async () => root.render(<QuickSearch bridge={winBridge} />));
+			expect(host.querySelector(".qs")?.getAttribute("data-material")).toBe("solid");
+
+			await type("report");
+			expect(host.querySelector(".qs__ask-hint .qs__key")?.textContent).toBe("Alt+Enter");
+			expect(host.querySelector(".qs__pill")?.textContent).toContain("Ctrl+K");
+			expect(host.querySelector(".qs__row[role=option] .qs__trail")?.textContent).toBe("Docs");
+			expect(host.querySelector(".qs__foot-spacer")?.textContent).toBe("C:\\Users\\demo\\Docs");
+
+			await press("k", { code: "KeyK", ctrlKey: true });
+			expect(host.querySelector(".qs__panel")).not.toBeNull();
+			await press("Escape", { code: "Escape" });
+			expect(host.querySelector(".qs__panel")).toBeNull();
+
+			await press("c", { code: "KeyC", ctrlKey: true });
+			await press("C", { code: "KeyC", ctrlKey: true, shiftKey: true });
+			expect(calls.copied).toEqual([["C:\\Users\\demo\\Docs\\report.md"]]);
+			expect(calls.paths).toEqual([["C:\\Users\\demo\\Docs\\report.md"]]);
+		});
 	});
 });
