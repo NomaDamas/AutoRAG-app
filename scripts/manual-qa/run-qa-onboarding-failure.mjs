@@ -93,7 +93,13 @@ try {
 	chmodSync(WORKSPACE, 0o700);
 	await page.locator('[data-action="setup-retry"]').click();
 	await page.waitForSelector('[data-action="setup-retry"]', { state: "detached", timeout: 30_000 }).catch(() => undefined);
-	await page.waitForSelector('.fr-root[data-screen="ready"]', { timeout: 600_000 });
+	// A retry that stops again offers the retry again and never reaches ready: say why at once instead of waiting it out.
+	await page.waitForSelector('.fr-root[data-screen="ready"], [data-action="setup-retry"]', { timeout: 600_000 });
+	if ((await page.locator('[data-action="setup-retry"]').count()) > 0) {
+		const again = await page.evaluate(() => window.autorag.onboarding.status());
+		check("the retry after fixing the cause did not stop again", false, `stage=${again.stage} error=${again.error}`);
+	}
+	await page.waitForSelector('.fr-root[data-screen="ready"]', { timeout: 30_000 });
 	const ready = await page.evaluate(() => window.autorag.onboarding.status());
 	check("the retry after fixing the cause reaches ready", ready.stage === "ready", JSON.stringify(ready.stage));
 	check("the recovered run carries no error", ready.error === null, String(ready.error));

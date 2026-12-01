@@ -249,19 +249,31 @@ second datasource or model configuration. The sidebar is searchable and grouped:
   `minsync-sync-failed` warning per file it covered; `index-refresh.ts` folds them into one `minsync-batch-skipped` diagnostic with
   `count`, which the banner counts as files left out (`skippedFileCount`) and the next refresh retries.
 - **연결된 앱** — all connections plus a gallery of the datasource templates
-  (librarian v2.11.0 adds Hister browser history and Apple Calendar &
-  Reminders); each configured connection gets its own page with enable,
+  (librarian v2.11.0 added browser history, which Nogon renamed from
+  Hister, and Apple Calendar & Reminders); each configured connection gets its own page with enable,
   desktop-app requirement and download link, per-source AI access, sync,
   polling interval, description, and the template's connector fields.
-  - *Hister* (`datasources.<id>` with `type: "hister"`) searches the pages a
-    Chromium/Firefox browser visited through a running Hister server
+  - *Browser history* (template `nogon`, `datasources.<id>` with `type: "nogon"`) is what a person sees: the name,
+    the summary, the settings group and the status lines are translated (`settingsSources.templates.nogon.*`,
+    `main.datasourceStatus.browserHistory.*`), and neither Hister nor Nogon appears in the interface. A connection id
+    that only restates the source (`browser`, `hister`, `nogon`) is hidden, so it reads as the kind alone; a second
+    connection keeps its name ("브라우저 기록 · work"). A new connection starts as `browser`. The program is named once,
+    in parentheses, in the "program not found" line, because that is the thing to install. The assistants call it
+    browser history and load the same setup skill for `hister`, `nogon` and the translated names. Technically it is
+    *Nogon* (`datasources.<id>` with `type: "nogon"`), which searches the pages a
+    Chromium/Firefox browser visited through a running Nogon server
     (AGPL, separate program; the app only calls its HTTP API). Its detail page
     edits `connector.baseUrl`, `tokenEnv` (never the token), `semantic`, and
     `timeoutMs`; a config write refuses a non-loopback `http:` `baseUrl` when a
     token env is set (mirroring the librarian's client). Status probes the
     server live (`/api/config`, `type:web` count), and "지금 최신화" runs the
-    librarian `HisterSkill` probe. Keyword-only mode pins
-    `connector.semantic: false` like GitHub Gist.
+    librarian `NogonSkill` probe. Keyword-only mode pins
+    `connector.semantic: false` like GitHub Gist. A `config.json` written
+    before the rename (`type: "hister"`, or a bare `hister` key) keeps working:
+    `src/shared/datasource-template.ts` resolves every stored type to its current
+    template, so the connection shows as Nogon, the status probe finds a
+    not-yet-upgraded `hister` program, and the connection's own id is never
+    rewritten.
   - *Apple Calendar & Reminders* (`type: "calendar"`) is the librarian's
     documented zero-code macOS path: a `calendar` entry in `datasources` is not
     a librarian skill but an MCP server the app connects. `calendar-mcp.ts`

@@ -10,6 +10,7 @@ import type {
 	DocumentEditorLoad,
 	DocumentEditorSaveRequest,
 	DocumentEditorSaveResult,
+	PdfAssetRequest,
 } from "../src/shared/document-editor-contract";
 import { DocumentEditorTab } from "../src/renderer/src/components/DocumentEditorTab";
 import { DocumentEditorAiSidebar } from "../src/renderer/src/components/DocumentEditorAiSidebar";
@@ -23,6 +24,7 @@ interface MockEditorHost {
 	readonly saves: DocumentEditorSaveRequest[];
 	readonly aiStarts: Array<{ readonly runId: string; readonly instruction: string; readonly marksCount: number }>;
 	readonly emit: (event: DocumentEditEvent) => void;
+	readonly requestAsset: (id: string, request: PdfAssetRequest) => void;
 	setLoad(next: DocumentEditorLoad): void;
 	setSaveResult(result: DocumentEditorSaveResult): void;
 }
@@ -36,6 +38,7 @@ function createMockHost(initial: DocumentEditorLoad): MockEditorHost {
 		mtimeMs: initial.mtimeMs + 10,
 	};
 	const listeners = new Set<(event: DocumentEditEvent) => void>();
+	const assetListeners = new Set<(id: string, request: PdfAssetRequest) => void>();
 	const saves: DocumentEditorSaveRequest[] = [];
 	const aiStarts: Array<{ readonly runId: string; readonly instruction: string; readonly marksCount: number }> = [];
 
@@ -47,7 +50,19 @@ function createMockHost(initial: DocumentEditorLoad): MockEditorHost {
 		}),
 		pdfApply: vi.fn(async () => ({ ok: true as const, size: 100, modifiedAt: new Date().toISOString(), mtimeMs: initial.mtimeMs + 20, pageCount: 1, snapshotId: "snap-1" })),
 		pdfExtract: vi.fn(async () => ({ outputPath: "/tmp/out.pdf", name: "out.pdf", pageCount: 1 })),
+		pdfSplit: vi.fn(async () => ({ outputs: [{ outputPath: "/tmp/out-p1.pdf", name: "out-p1.pdf", pageCount: 1 }] })),
+		pdfPickMergeFiles: vi.fn(async () => []),
 		pdfRestore: vi.fn(async () => ({ ok: true })),
+		pdfReadMetadata: vi.fn(async () => ({ title: "", author: "", subject: "", keywords: "" })),
+		pdfDecodeImage: vi.fn(async () => ({ mime: "image/png" as const, bytes: new Uint8Array() })),
+		onPdfAssetRequest: (listener) => {
+			assetListeners.add(listener);
+			return () => assetListeners.delete(listener);
+		},
+		pdfAssetReply: vi.fn(async () => undefined),
+		pdfReadFormFields: vi.fn(async () => []),
+		pdfSaveFormFields: vi.fn(async () => ({ ok: true as const, size: 100, modifiedAt: new Date().toISOString(), mtimeMs: initial.mtimeMs + 25, pageCount: 1, snapshotId: "snap-form-1" })),
+		onPdfChanged: () => () => undefined,
 		aiStart: vi.fn(async (runId, request) => {
 			aiStarts.push({ runId, instruction: request.instruction, marksCount: request.marks.length });
 			return { changed: true };
@@ -68,6 +83,9 @@ function createMockHost(initial: DocumentEditorLoad): MockEditorHost {
 		aiStarts,
 		emit: (event) => {
 			for (const listener of listeners) listener(event);
+		},
+		requestAsset: (id: string, request: PdfAssetRequest) => {
+			for (const listener of assetListeners) listener(id, request);
 		},
 		setLoad: (next) => {
 			currentLoad = next;
@@ -364,5 +382,88 @@ describe("DocumentEditorTab UI", () => {
 		});
 		expect(host.aiStarts).toHaveLength(2);
 		expect(sidebarEl.querySelector("[data-document-editor-followup]")).toBeNull();
+	});
+
+	it("enables right-sidebar AI chat composer and markup toggle for PDF tabs", async () => {
+		const pdfLoad: DocumentEditorLoad = {
+			kind: "pdf",
+			surface: "pdf",
+			path: "/tmp/contract.pdf",
+			name: "contract.pdf",
+			ext: "pdf",
+			size: 1024,
+			modifiedAt: "2026-11-27T00:00:00.000Z",
+			mtimeMs: 1000,
+			pageCount: 2,
+			encrypted: false,
+		};
+		const host = createMockHost(pdfLoad);
+		const el = mountEditor(host, "/tmp/contract.pdf");
+
+		await act(async () => {
+			await Promise.resolve();
+		});
+
+		// PDF tab omits the redundant DocumentEditorTab header bar and reuses the exact shared right-sidebar chat UI (.customizer-panel)
+		expect(el.querySelector(".doc-editor__header")).toBeNull();
+		const sidebarEl = el.querySelector<HTMLElement>("[data-document-editor-sidebar]");
+		expect(sidebarEl).not.toBeNull();
+		expect(sidebarEl!.classList.contains("customizer-panel")).toBe(true);
+		expect(sidebarEl!.querySelector(".customizer-panel__empty-logo")).not.toBeNull();
+		expect(sidebarEl!.querySelector(".customizer-composer")).not.toBeNull();
+		expect(sidebarEl!.textContent).toContain("Mark up for AI");
+		const aiInput = sidebarEl!.querySelector<HTMLTextAreaElement>("textarea.customizer-composer__input");
+		expect(aiInput).not.toBeNull();
+
+		const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+		act(() => {
+			nativeSetter.call(aiInput, "Add CONFIDENTIAL watermark and rotate page 2");
+			aiInput!.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+
+		const applyBtn = sidebarEl!.querySelector<HTMLButtonElement>('button[aria-label="Apply"]');
+		expect(applyBtn).not.toBeNull();
+		await act(async () => {
+			applyBtn!.click();
+			await Promise.resolve();
+		});
+
+		expect(host.aiStarts).toHaveLength(1);
+		expect(host.aiStarts[0]!.instruction).toBe("Add CONFIDENTIAL watermark and rotate page 2");
+		expect(sidebarEl!.querySelector(".customizer-turn__user-bubble")?.textContent).toBe("Add CONFIDENTIAL watermark and rotate page 2");
+	});
+
+	it("answers the PDF agent's render requests from the open editor and reports failures back", async () => {
+		const host = createMockHost({
+			kind: "pdf", surface: "pdf", path: "/tmp/contract.pdf", name: "contract.pdf", ext: "pdf",
+			size: 1024, modifiedAt: "2026-11-27T00:00:00.000Z", mtimeMs: 1000, pageCount: 2, encrypted: false,
+		});
+		mountEditor(host, "/tmp/contract.pdf");
+		await act(async () => {
+			await Promise.resolve();
+		});
+		const rendered = new Promise<unknown[]>((resolve) => {
+			(host.bridge.pdfAssetReply as ReturnType<typeof vi.fn>).mockImplementation(async (...args: unknown[]) => resolve(args));
+		});
+		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+			scale: vi.fn(), fillText: vi.fn(), measureText: vi.fn(() => ({ width: 40 })), beginPath: vi.fn(), roundRect: vi.fn(),
+			fill: vi.fn(), stroke: vi.fn(), font: "", fillStyle: "", strokeStyle: "", lineWidth: 1, textAlign: "left", textBaseline: "top",
+		} as unknown as CanvasRenderingContext2D);
+		vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,AAAA");
+		await act(async () => {
+			host.requestAsset("a-1", { kind: "note", text: "확인 필요", widthPt: 180, fontSizePt: 13, noteColor: "pink" });
+		});
+		const [id, reply] = await rendered;
+		expect(id).toBe("a-1");
+		expect(reply).toMatchObject({ ok: true, result: { kind: "png", dataUrl: "data:image/png;base64,AAAA", widthPt: 180 } });
+
+		const failed = new Promise<unknown[]>((resolve) => {
+			(host.bridge.pdfAssetReply as ReturnType<typeof vi.fn>).mockImplementation(async (...args: unknown[]) => resolve(args));
+		});
+		await act(async () => {
+			host.requestAsset("a-2", { kind: "stamp", withDate: false });
+		});
+		expect(await failed).toEqual(["a-2", { ok: false, error: "A stamp needs a preset or a label." }]);
+		vi.restoreAllMocks();
 	});
 });

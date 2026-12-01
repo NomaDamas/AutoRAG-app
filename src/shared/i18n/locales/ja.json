@@ -802,6 +802,11 @@
         "desc": "書類フォルダのファイルが追加・変更されたら、すぐ検索に反映して",
         "task": "すぐ検索に反映して"
       },
+      "summary": {
+        "title": "文書を3行で要約",
+        "desc": "文書ファイルを1つ右クリックすると、3行で要約します",
+        "task": "3行で要約して"
+      },
       "translate": {
         "title": "文書を翻訳",
         "desc": "文書ファイルを右クリックすると、日本語に翻訳したコピーを作ります",
@@ -1270,6 +1275,17 @@
     }
   },
   "main": {
+    "datasourceStatus": {
+      "browserHistory": {
+        "credentialMissing": "{{env}} を設定すると、Dazzi がブラウザ履歴にアクセスできます",
+        "programFound": "ブラウザ履歴のプログラムが {{path}} に見つかりました",
+        "serverAt": "{{url}} のブラウザ履歴サーバー",
+        "programMissing": "ブラウザ履歴のプログラム ({{name}}) が PATH に見つかりません",
+        "authRequired": "ブラウザ履歴には認証が必要です",
+        "empty": "まだ収集されたページがありません",
+        "pages": "{{count}} ページ"
+      }
+    },
     "errors": {
       "config": {
         "pathEmpty": "変更する設定項目が指定されていません。",
@@ -1358,6 +1374,9 @@
       "parsedPending": "解析済み · MinSync への反映待ち",
       "skipped": "更新時にスキップ ({{reason}})",
       "notIndexed": "まだインデックスされていません"
+    },
+    "contentSearch": {
+      "visualImageMatch": "画像の視覚的類似度による検索結果"
     },
     "archive": {
       "corrupt": "圧縮ファイルが破損しています。",
@@ -1457,6 +1476,10 @@
         "local": {
           "label": "このコンピューター(MinSync ローカルサーバー)",
           "description": "Dazzi の起動中、MinSync の埋め込みサーバーをこのコンピューターで実行します。埋め込みのために文書が外部へ送信されることはありません。"
+        },
+        "localMultimodal": {
+          "label": "このコンピューター — マルチモーダル画像+テキスト (EmbeddingGemma 2)",
+          "description": "EmbeddingGemma 2 をローカル実行し、文書と画像ファイル(PNG/JPG/WebP)を同じ意味空間に直接埋め込んで検索します。"
         },
         "dazzi": {
           "label": "Dazzi クラウド",
@@ -1592,8 +1615,6 @@
       "samples": "練習ファイル",
       "sampleName": "週報（例）.txt",
       "sampleBody": "週報（例）\n\n今週の作業: 新機能の QA、顧客インタビュー 3 件\n来週の予定: リリース準備、ドキュメント整理\n課題: なし\n",
-      "glanceLabel": "中身をひと目で確認",
-      "glanceDesc": "選んだテキストファイルのサイズと先頭の数行を表示します。（Dazzi 体験用の例）",
       "photos": "練習写真",
       "gray": "白黒"
     }
@@ -2380,6 +2401,8 @@
       "viaToken": "アクセストークンで接続中です。",
       "viaDevice": "接続済みの端末として接続中です。",
       "accessHint": "オンにすると、同じネットワークの他の端末からアクセスアドレスで入れます。",
+      "keepAwake": "このコンピュータをスリープさせない",
+      "keepAwakeHint": "スリープ中のコンピュータにはリモート端末から接続できません。リモートアクセスがオンの間、Dazzi はアイドル時もこのコンピュータをスリープさせません。画面は消灯することがあります。ノートパソコンの蓋を閉じるとスリープする場合があります。",
       "starting": "リモートアクセスサーバーを起動しています…",
       "connectTitle": "端末を接続",
       "connectHint": "新しい端末のブラウザでアドレスを開き、接続コードを入力してください。",
@@ -2599,6 +2622,7 @@
       "preview": "計画を確認",
       "apply": "適用",
       "dimensionFixed": "モデル: Qwen3 Embedding 0.6B(1024次元)。モデルは変更できません。",
+      "dimensionMultimodal": "モデル: EmbeddingGemma 2(768次元) — 文書と画像(PNG/JPG/WebP)を同じ意味空間に直接埋め込みます。",
       "serverUrl": "サーバーのアドレス",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "サーバーの方式",
@@ -2871,8 +2895,9 @@
       "rss": {
         "summary": "RSS 2.0 / Atom フィードをポーリングしてインデックスします。"
       },
-      "hister": {
-        "summary": "Hister サーバー経由でブラウザの閲覧履歴ページを検索します。"
+      "nogon": {
+        "name": "ブラウザ履歴",
+        "summary": "ブラウザで閲覧したウェブページを検索します。"
       },
       "calendar": {
         "summary": "EventKit MCP 経由で macOS のカレンダー予定とリマインダーをライブ照会します。"
@@ -2903,7 +2928,7 @@
       "mail": "Mail",
       "obsidian": "Obsidian",
       "rss": "RSS / News",
-      "hister": "Hister (ブラウザ閲覧履歴)",
+      "nogon": "ブラウザ履歴",
       "calendar": "Apple カレンダー・リマインダー (EventKit MCP)",
       "spotlight": "Spotlight (mdfind)",
       "aiSessions": "AI セッション"
@@ -2989,7 +3014,7 @@
         "defaultOff": "デフォルト: オフ。",
         "tokenEnv": "トークンそのものではなく、トークンが入った環境変数の名前です。",
         "rcloneConfig": "自分で指定した rclone.conf は読み取り専用でのみ使います。",
-        "histerSemantic": "Hister サーバー側でセマンティック検索が有効である必要があります (autorag setup --sync-hister)。",
+        "nogonSemantic": "ブラウザ履歴でセマンティック検索が有効になっている必要があります。",
         "requireWriteConfirmation": "オンにすると、確認なしで予定やリマインダーを変更しません (--require-write-confirmation)。",
         "mcpExposure": "direct はツールを直接モデルに公開し、codemode はスクリプト経由で呼び出します。",
         "calendarCommand": "空欄にすると npx で mcp-server-apple-events を起動します。",
@@ -3657,22 +3682,26 @@
       "clickHint": "クリックして試してみましょう",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "自分のファイルに聞いてみましょう",
+        "title": "Dazzi に何でも聞いてみましょう",
         "body": "あなたの書類から聞いてみたいことを用意しました。\n送信を押してみてください。",
         "fallbackTitle": "まずは例の質問で試してみましょう",
         "fallbackBody": "ファイルが少なくて専用の質問は作れませんでした。まずはこの例の質問を送るか、聞きたい内容に書き換えて試してみてください。"
       },
       "cite": {
-        "title": "答えには根拠を表示します",
-        "body": "番号を押してみてください。その文がどのファイルから来たのか、右の情報パネルで確認できます。",
+        "title": "答えには根拠が表示されます",
+        "body": "根拠の番号をクリックしてみてください。この文がどのファイルから来たかを、右の情報パネルで確認できます。",
         "waitingTitle": "答えを探しています",
-        "waitingBody": "ファイルの中身を読んでいます。",
-        "noCiteTitle": "答えが出ました",
-        "noCiteBody": "答えはあなたのファイルだけを根拠にしています。"
+        "waitingBody": "ファイルの中身を読んでいます。少しお待ちください。",
+        "noCiteTitle": "Dazzi が見つけた答えです",
+        "noCiteBody": "Dazzi はこのコンピュータにあるファイルを読んで答えを探します。根拠のある答えなら、右のパネルですぐ確認できます。"
       },
       "evidence": {
-        "title": "元のファイルへすぐ移動",
-        "body": "根拠のタイトルを押してみてください。そのファイルがあるフォルダが新しいタブで開きます。"
+        "title": "回答の根拠はここで確認できます",
+        "body": "Dazziはあなたのファイルに書かれている内容だけをもとに答えます。どのファイルのどの文なのか、このパネルですぐに確認できます。"
+      },
+      "anything": {
+        "title": "これからは何でも聞いてください",
+        "body": "ファイルを探したり、要約したり、整理したりしたいときは、いつでも気軽にDazziに聞いてください。"
       }
     },
     "signin": {
@@ -3712,80 +3741,33 @@
     "waitingHint": "少々お待ちください…",
     "rightClickHint": "ファイルを右クリックしてみましょう",
     "automations": {
-      "askText": "{{folder}} に新しい写真が入ったら、白黒にしたコピーを {{gray}} に保存して。元の写真はそのままにして。ファイル変換（filee-cli の grayscale プリセット）を使うコマンドルールで作って。新しいファイルのパスがコマンド引数で渡るように appendFiles をオンにして、白黒フォルダの中のファイルはルールの対象から外し、コピーでもう一度ルールが動かないようにして。",
       "intro": {
-        "title": "自動化は言葉で作ります",
-        "body": "設定画面はありません。AI にやりたいことを伝えるとルールを作ってくれます。「ダウンロードに写真が入ったら、白黒にして白黒フォルダに保存して」とお願いしてみましょう。",
-        "action": "AI にお願いする"
+        "title": "Dazzi の特別な機能を紹介します",
+        "body": "自動化は、決めておいたタイミングが来ると Dazzi がファイルの作業を代わりにしてくれる機能です。"
       },
-      "send": {
-        "title": "送信を押してください",
-        "body": "依頼文を入力しておきました。書き換えても、そのまま送っても構いません。"
+      "add": {
+        "title": "自動化を1つ追加してみましょうか？",
+        "body": "ファイルを右クリックすると動く自動化の一つです。「追加する」をクリックしてください。"
       },
-      "asking": {
-        "title": "AI がルールを作っています",
-        "body": "フォルダを見張って、写真を白黒にして保存するルールを作成中です。承認を求められたら許可してください。"
-      },
-      "rule": {
-        "title": "ルールができました",
-        "body": "自動化の一覧に新しいルールが追加されました。1 行で、見張るフォルダ・いつ動くか・何をするかが分かります。アプリを閉じてもバックグラウンドで見守ります。",
-        "action": "次へ"
-      },
-      "panes": {
-        "title": "実際に確かめてみましょう",
-        "body": "画面を二つに分けて、左にダウンロード、右に練習用の写真フォルダを開きます。写真を左へ移してみてください。",
-        "action": "画面を分ける"
-      },
-      "drag": {
-        "title": "写真をダウンロードにドラッグ",
-        "body": "右の IMG_0001.jpg を、左のダウンロードフォルダへドラッグしてください。Option（Alt）を押しながらドラッグするとコピーになります。置いたらすぐルールが気づきます。"
-      },
-      "result": {
-        "title": "白黒の写真ができました！",
-        "body": "ダウンロードの「白黒」フォルダに白黒のコピーができました。これからダウンロードに写真が入るたびに自動でこうなります。このルールは練習用なので、自由に削除して構いません。"
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "右クリックに自分だけのボタンを",
-        "body": "「中身をひと目で確認」という自動化を今作ってみます。テキストファイルを右クリックすると、サイズと最初の数行をすぐ表示します。",
-        "action": "例を作る"
+      "made": {
+        "title": "自動化が追加されました",
+        "body": "項目をクリックすると、設定の変更や実行履歴の確認ができます。"
       },
       "sample": {
-        "title": "練習ファイルを右クリックしてみましょう",
-        "body": "「練習ファイル」フォルダを開きました。ファイルを右クリックすると、今作ったボタンがメニューに現れます。"
+        "title": "どう動くか見てみましょう",
+        "body": "練習用ファイルを右クリックしてください。"
       },
       "pick": {
-        "title": "ここにあります",
-        "body": "作った右クリック自動化は、対象のファイルを右クリックしたときだけメニューに出ます。クリックして実行してみましょう。"
+        "title": "自動化をクリックしてください",
+        "body": "今追加した自動化の項目です。"
       },
       "result": {
-        "title": "結果がすぐ出ます",
-        "body": "スクリプトが選んだファイルのサイズと最初の数行を読み取りました。AI が要約する自動化も同じ方法で作れます。"
+        "title": "じゃーん！3 行に要約しました",
+        "body": "これから文書を右クリックするたびに使えます。"
       },
-      "more": {
-        "title": "自分の自動化をもっと作る",
-        "body": "設定 › 右クリックメニューで、言葉で自動化を作ったり、項目を隠したり並べ替えたりできます。この例は練習用なので、自由に削除して構いません。",
-        "action": "設定を開く"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "リモートアクセスを試してみますか?",
-        "body": "スマートフォンや別のパソコンのブラウザから、このパソコンの Dazzi をそのまま開けます。ご自身でオンにするまで何も公開されません。",
-        "action": "見てみる"
-      },
-      "toggle": {
-        "title": "オンにするとすぐ使えます",
-        "body": "オンにすると、Dazzi がこのパソコンで小さな Web サーバーを起動します。ご自身でオンにするまで何も公開されません。"
-      },
-      "security": {
-        "title": "信頼できるネットワークでのみ",
-        "body": "接続は暗号化されていない HTTP です。自宅や職場など信頼できるネットワーク、または暗号化されたトンネル経由でのみオンにしてください。"
-      },
-      "connect": {
-        "title": "端末はコードでペアリングします",
-        "body": "オンにすると、下に接続方法が表示されます。新しい端末でアドレスを開き、ここに表示されるペアリングコードを入力すると登録されます。登録した端末は下の一覧で名前の変更や解除ができます。"
+      "chat": {
+        "title": "自分だけの自動化を作れるようになりました",
+        "body": "ファイルの作業を AI に任せたいときは、自動化にしておきましょう。"
       }
     },
     "dragHint": "写真をドラッグしてください"
@@ -3912,7 +3894,153 @@
       "sidebarDesc": "上部のツールバーから署名・テキスト追加、トリミング、回転、並び替え、削除、ページ抽出を実行でき、すべて元に戻せます。",
       "tipSignature": "署名追加: 手書きまたは画像から署名を作成して自由に配置",
       "tipCrop": "トリミング: 残す範囲をドラッグして余白をカット",
-      "tipPages": "ページ管理: 左のサムネイルで順序変更・削除・選択ページの別PDF抽出"
+      "tipPages": "ページ管理: 左のサムネイルで順序変更・削除・選択ページの別PDF抽出",
+      "tipAnnotate": "注釈・墨消し: ハイライト・ペン・図形・黒塗り/白塗り・スタンプ・画像",
+      "tipOrganize": "文書整理: 結合・分割・複製・白紙挿入・透かし・ページ番号・フォーム・プロパティ",
+      "addImage": "画像",
+      "highlight": "ハイライト",
+      "draw": "ペン",
+      "shapes": "図形",
+      "shapeRect": "四角形",
+      "shapeEllipse": "楕円",
+      "shapeLine": "直線",
+      "shapeArrow": "矢印",
+      "redact": "墨消し",
+      "whiteout": "白塗り",
+      "stamp": "スタンプ",
+      "stickyNote": "メモ",
+      "watermark": "透かし",
+      "pageNumbers": "ページ番号",
+      "merge": "結合",
+      "split": "分割",
+      "forms": "フォーム",
+      "properties": "プロパティ",
+      "moreTools": "その他のツール",
+      "duplicatePage": "ページを複製",
+      "insertBlankPage": "白紙ページを挿入",
+      "rotateLeft": "左に90度回転",
+      "mergePickerTitle": "結合するPDFファイルを選択",
+      "mergeAction": "PDFを結合",
+      "mergedApplied": "{{count}}件のPDFを結合しました。",
+      "pageDuplicated": "ページを複製しました。",
+      "blankPageInserted": "白紙ページを挿入しました。",
+      "imageApplied": "画像をPDFに保存しました。",
+      "stampApplied": "スタンプをPDFに保存しました。",
+      "noteApplied": "メモをPDFに保存しました。",
+      "highlightApplied": "ハイライトをPDFに保存しました。",
+      "redactApplied": "墨消しをPDFに適用しました。",
+      "whiteoutApplied": "白塗りをPDFに適用しました。",
+      "shapeApplied": "図形をPDFに保存しました。",
+      "drawApplied": "手書きをPDFに保存しました。",
+      "watermarkApplied": "透かしを適用しました。",
+      "pageNumbersApplied": "ページ番号を適用しました。",
+      "metadataSaved": "PDFプロパティを保存しました。",
+      "formsSaved": "PDFフォームの入力内容を保存しました。",
+      "formsFlattened": "PDFフォームを保存して固定しました。",
+      "splitSuccess": "{{count}}個のPDFファイルに分割しました。",
+      "highlightHint": "ハイライトする範囲をドラッグしてください。",
+      "textBoxHint": "ページ上の任意の位置をクリックまたはドラッグしてテキストボックスを配置します。（⌘Enterで適用）",
+      "textBoxPlaceholder": "テキストを入力…",
+      "textBoxMove": "ドラッグして移動",
+      "textBoxResize": "テキストボックスの幅を調整",
+      "redactHint": "隠す範囲をドラッグすると黒く塗りつぶします。",
+      "whiteoutHint": "消す範囲をドラッグすると白く塗りつぶします。",
+      "drawHint": "ページ上をドラッグして描画します。離すと保存されます。",
+      "shapeHint": "ページ上をドラッグして図形を描きます。",
+      "textColor": "文字色",
+      "textSize": "文字サイズ",
+      "insertToday": "今日の日付",
+      "strokeColor": "色",
+      "strokeWidth": "太さ",
+      "stampApproved": "承認済",
+      "stampConfidential": "社外秘",
+      "stampDraft": "下書き",
+      "stampReviewed": "確認済",
+      "stampUrgent": "至急",
+      "noteBoxHint": "ページ上の任意の位置をクリックまたはドラッグしてメモを貼り、そのまま入力します。（⌘Enterで適用）",
+      "noteBoxPlaceholder": "メモを入力…",
+      "noteColor": "メモの色",
+      "noteColors": {
+        "yellow": "黄",
+        "pink": "ピンク",
+        "blue": "青",
+        "green": "緑"
+      },
+      "watermarkTitle": "透かしを追加",
+      "watermarkText": "透かしテキスト",
+      "originalCopyLabel": "オリジナル",
+      "watermarkPresets": "定型文",
+      "watermarkPresetCopy": "コピー",
+      "watermarkPresetSample": "サンプル",
+      "watermarkPlaceholder": "例: 社外秘、CONFIDENTIAL、下書き",
+      "watermarkOpacity": "不透明度",
+      "watermarkAngle": "角度",
+      "watermarkScale": "サイズ",
+      "watermarkScope": "適用範囲",
+      "scopeAllPages": "すべてのページ",
+      "scopeCurrentPage": "現在のページ",
+      "scopeSelectedPages": "選択した{{count}}ページ",
+      "applyWatermark": "透かしを適用",
+      "pageNumbersTitle": "ページ番号とヘッダー・フッター",
+      "pageNumberPosition": "番号の位置",
+      "posBottomCenter": "下中央",
+      "posBottomRight": "右下",
+      "posBottomLeft": "左下",
+      "posTopCenter": "上中央",
+      "posTopRight": "右上",
+      "posTopLeft": "左上",
+      "pageNumberFormat": "形式",
+      "fmtNumber": "1, 2, 3",
+      "fmtOfTotal": "1 / N",
+      "fmtDash": "- 1 -",
+      "startNumber": "開始番号",
+      "headerText": "ヘッダー（任意・英数字）",
+      "footerText": "フッター（任意・英数字）",
+      "applyPageNumbers": "ページ番号を適用",
+      "splitTitle": "PDFを分割",
+      "splitModeEveryN": "指定ページ数ごとに分割",
+      "splitModeRanges": "ページ範囲で分割",
+      "splitModeSingle": "1ページずつ個別PDFに分割",
+      "splitChunkSize": "1ファイルあたりのページ数",
+      "splitRangesPlaceholder": "例: 1-3, 4-5, 6",
+      "splitRun": "分割を実行",
+      "formsTitle": "PDFフォーム入力",
+      "formsEmpty": "このPDFには入力可能なAcroFormフィールドがありません。テキストや署名ツールで直接記入できます。",
+      "formsFlatten": "保存時にフォームを固定（編集不可）",
+      "formsSave": "フォームを保存",
+      "propertiesTitle": "PDFプロパティ",
+      "propTitle": "タイトル",
+      "propAuthor": "作成者",
+      "propSubject": "サブタイトル",
+      "propKeywords": "キーワード",
+      "propSave": "プロパティを保存",
+      "findPlaceholder": "PDF内のテキストを検索…",
+      "findMatches": "{{current}} / {{total}}",
+      "findNoMatch": "一致なし",
+      "findPrev": "前の候補",
+      "findNext": "次の候補",
+      "aiEmptyTitle": "AIと同時にPDFを編集",
+      "aiEmptyDesc": "ツールバーで直接編集しながら、透かし・ページ番号・墨消し・回転・フォーム入力・プロパティ・分割・結合をAIに同時に任せられます。ページに印を付けて依頼することも可能です。",
+      "aiPlaceholder": "PDFの編集内容を入力…",
+      "signatureShort": "署名",
+      "textShort": "テキスト",
+      "documentTools": "文書",
+      "togglePagesRail": "ページ一覧を表示/非表示",
+      "fitWidth": "幅に合わせる",
+      "prevPage": "前のページ",
+      "nextPage": "次のページ",
+      "redactBlack": "黒塗り",
+      "pickerImageTitle": "Dazziから画像を選択",
+      "pickerPdfTitle": "Dazziから結合するPDFを選択",
+      "pickerSearchPlaceholder": "ファイル名で絞り込み…",
+      "pickerCurrentFolder": "現在のフォルダ",
+      "pickerParentFolder": "上のフォルダ",
+      "pickerEmptyImages": "このフォルダに画像ファイルはありません。",
+      "pickerEmptyPdfs": "このフォルダに結合できるPDFはありません。",
+      "pickerInsert": "挿入",
+      "pickerMergeCount": "{{count}}件を結合",
+      "sectionPages": "ページ構成",
+      "sectionDocument": "文書ツール"
     },
     "footer": {
       "lines": "{{count}}行",

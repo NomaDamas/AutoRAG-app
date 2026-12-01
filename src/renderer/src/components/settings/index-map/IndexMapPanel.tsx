@@ -100,6 +100,11 @@ export interface IndexMapPanelProps {
 	readonly excludePaths: readonly string[];
 	/** True while a change to the scope is being saved. */
 	readonly busy: boolean;
+	/**
+	 * Changes when the page that ran a refresh has the finished result in hand. The map reads again on it, so a refresh
+	 * that began and ended without this window seeing the index activity turn on, or its settle push, still shows its end.
+	 */
+	readonly refreshedKey?: string | number | null;
 	readonly onExclude: (path: string) => void;
 	readonly onInclude: (path: string) => void;
 	/** Drawn above the map, with the map's view of the search folders (Settings → 인덱싱's 검색할 폴더). */
@@ -114,7 +119,7 @@ export interface IndexMapPanelProps {
  * folder's contents as rows. Pointing at a row or a sector dims everything else, so what a 제외 would leave out is the
  * one thing still lit; the row's 제외 (or 다시 포함) is at its right.
  */
-export function IndexMapPanel({ searchPaths, excludePaths, busy, onExclude, onInclude, header, progressHead }: IndexMapPanelProps): ReactElement {
+export function IndexMapPanel({ searchPaths, excludePaths, busy, refreshedKey = null, onExclude, onInclude, header, progressHead }: IndexMapPanelProps): ReactElement {
 	const { t, i18n } = useTranslation();
 	const running = localIndexRunning(useIndexActivity());
 	const { map, error, progress } = useLiveIndexMap({
@@ -122,7 +127,7 @@ export function IndexMapPanel({ searchPaths, excludePaths, busy, onExclude, onIn
 		onRefreshed: (listener) => window.autorag?.fs?.onIndexRefreshed?.(listener) ?? (() => {}),
 		running,
 		// Any change to what the index covers reads the map again at once.
-		revision: JSON.stringify([searchPaths, excludePaths]),
+		revision: JSON.stringify([searchPaths, excludePaths, refreshedKey]),
 	});
 	// What is in view is kept by path: a re-read renumbers nodes, but a path names the same place.
 	const [focusPath, setFocusPath] = useState<string | null>(null);

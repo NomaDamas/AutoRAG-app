@@ -1,21 +1,21 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Highlighter, Loader2, PenLine, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, Highlighter, RotateCcw, X } from "lucide-react";
 import { MAX_INSTRUCTION } from "../../../preview/shared/annotation";
 import type { LocaleKey } from "../../../shared/i18n/core";
-import dazziMarkMono from "../assets/dazzi-mark-mono.png";
-import dazziMarkMonoDark from "../assets/dazzi-mark-mono-dark.png";
 import { cn } from "../lib/cn";
 import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
-import { ArrowUpIcon } from "./icons";
-import { iconButtonClass } from "./primitives/icon-button";
+import {
+	SidebarChatComposer,
+	SidebarChatEmpty,
+	SidebarChatProgress,
+	SidebarChatShell,
+	SidebarReplyBody,
+} from "./SidebarChat";
 
-/** The head's icon buttons, as the AI chat's head (`InspectorChatHead`). */
-const HEAD_BUTTON = cn(iconButtonClass({ size: "size-icon-sm", tone: "text-ink-body" }), "size-28 rounded-6 disabled:cursor-default");
-
-/** The composer's blue round button, as the AI chat's composer. */
-const SEND_BUTTON =
-	"flex size-24 flex-none items-center justify-center rounded-full border-0 bg-accent p-0 text-on-accent cursor-pointer transition-colors duration-(--dur-color) ease-out enabled:hover:bg-accent-hover disabled:cursor-default disabled:opacity-35";
+/** Dock chip styling matching Finder's InspectorChatDock pills. */
+const EDITOR_DOCK_CHIP =
+	"inline-flex max-w-full items-center gap-6 rounded-full border border-divider bg-window py-6 pl-9 pr-10 text-meta leading-[16px] text-ink shadow-[0_2px_5px_rgba(20,20,41,0.07)] cursor-pointer transition-colors hover:bg-hover";
 
 /** Requests the chat suggests for the whole document, and for a selection in it. Sent as they read, at a click. */
 const DOCUMENT_SUGGESTIONS: readonly LocaleKey[] = [
@@ -30,26 +30,16 @@ const SELECTION_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.ai.suggestions.selectionPolite",
 ];
 
-/** What the next instruction is about (marks or a selection): a small outlined card above the words, as the chat's attachments. */
-const CONTEXT_CARD = "inline-flex items-center gap-5 rounded-8 border border-divider bg-window px-8 py-4 text-badge leading-[14px] text-ink-body";
-
 /**
  * Right-sidebar AI Editing Chat for the active Document Editor tab.
- * Receives live marks (pen/box/underline) and text selections drawn on the
- * document editor stage, runs the `document-edit` agent, streams progress and
- * replies, and lets the user undo any AI edit turn in place.
- *
- * It wears the AI chat sidebar's tone (`InspectorChat`): the grey head with one line of title, the dark question
- * bubble, the answer as plain text, and the white composer card with the small blue send button. Its empty state is the
- * settings assistant's welcome (`AppCustomizerPanel`): the faded mark, a title, a line and suggestion cards that send at
- * once. The toolbar's AI 편집 brings the suggestions up again: in the empty chat they rise anew, in a conversation they
- * come up above the composer until one is sent or they are closed.
+ * Reuses the exact same right-sidebar chat shell, empty state, user bubbles,
+ * borderless prose replies, SeedLoader shimmer progress, and floating composer
+ * used in Settings and Finder Inspector chats.
  */
 export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: string }): ReactElement {
 	const { t } = useTranslation();
 	const sidebar = useDocumentEditorSidebar();
 	const [draft, setDraft] = useState("");
-	const endRef = useRef<HTMLDivElement | null>(null);
 	const inputRef = useRef<HTMLTextAreaElement | null>(null);
 	/** The number of turns when AI 편집 brought the suggestions up over a conversation; null while they are not up. */
 	const [followUpAt, setFollowUpAt] = useState<number | null>(null);
@@ -66,24 +56,20 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 	useEffect(() => {
 		if (suggestionRequest === 0) return;
 		inputRef.current?.focus();
-		setFollowUpAt(turnCountRef.current > 0 ? turnCountRef.current : null);
+		if (turnCountRef.current > 0) setFollowUpAt(turnCountRef.current);
 	}, [suggestionRequest]);
 
-	// A new request in the chat, from a suggestion or typed, puts the suggestions away.
 	useEffect(() => {
 		if (followUpAt !== null && turnCount !== followUpAt) setFollowUpAt(null);
 	}, [followUpAt, turnCount]);
 
-	useEffect(() => {
-		endRef.current?.scrollIntoView({ block: "end" });
-	}, [turns.length, running]);
-
-	const fileName = reg?.fileName ?? filePath.split(/[\\/]/).at(-1) ?? filePath;
 	const isPdf = reg?.surface === "pdf";
+	const selecting = reg !== null && reg.marks.length === 0 && reg.selectedText !== "";
+	const suggestions = selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
 
 	const handleSend = (): void => {
 		const trimmed = draft.trim();
-		if (trimmed === "" || running || sidebar === null || isPdf) return;
+		if (trimmed === "" || running || sidebar === null) return;
 		setDraft("");
 		void sidebar.sendInstruction(filePath, trimmed);
 	};
@@ -93,263 +79,219 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 		if (running || sidebar === null || isPdf) return;
 		void sidebar.sendInstruction(filePath, text);
 	};
-	const selecting = reg !== null && reg.marks.length === 0 && reg.selectedText !== "";
-	const suggestions = selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
 
-	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-		if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-			event.preventDefault();
-			handleSend();
-		}
-	};
+	const placeholder = isPdf
+		? t("documentEditor.pdf.aiPlaceholder")
+		: reg?.surface === "package"
+			? t("documentEditor.package.hint")
+			: t("documentEditor.ai.placeholder");
 
-	return (
-		<aside
-			className="doc-editor-sidebar flex min-h-0 flex-1 flex-col bg-subtle-alt text-ink"
-			data-document-editor-sidebar={filePath}
-			aria-label={t("documentEditor.ai.title")}
-		>
-			{/* Head: the title and the file on one line, as the AI chat's head. */}
-			<div className="flex h-35 flex-none items-center gap-4 py-6 pl-12 pr-8">
-				<div className="flex min-w-0 flex-1 items-baseline gap-6 pr-26" title={filePath}>
-					<span className="flex-none text-sm leading-[1.5] text-ink-body">{t("documentEditor.ai.title")}</span>
-					<span className="truncate text-meta text-ink-faint">{fileName}</span>
-				</div>
-				{turns.length > 0 && sidebar !== null ? (
+	const latestTurn = turns.at(-1);
+	const followKey = `${turns.length}:${latestTurn?.status ?? ""}:${latestTurn?.progress ?? ""}:${latestTurn?.draft.length ?? 0}:${latestTurn?.reply.length ?? 0}`;
+
+	const aboveComposer =
+		reg === null ? null : (
+			<div className="flex flex-col gap-8">
+				{!isPdf && followUpAt !== null && turns.length > 0 ? (
+					<div key={suggestionRequest} className="flex flex-none flex-col gap-8 border-t border-divider pt-8" data-document-editor-followup>
+						<div className="flex items-center justify-between gap-8 text-badge font-medium text-ink-muted">
+							<span>{t(selecting ? "documentEditor.ai.followUpSelectionTitle" : "documentEditor.ai.followUpTitle")}</span>
+							<button
+								type="button"
+								className="border-0 bg-transparent p-0 text-badge text-ink-muted cursor-pointer hover:text-ink"
+								onClick={() => setFollowUpAt(null)}
+							>
+								{t("common.close")}
+							</button>
+						</div>
+						<div className="customizer-panel__suggestions max-w-none">
+							{suggestions.map((key, index) => (
+								<button
+									key={key}
+									type="button"
+									className="customizer-suggestion-chip doc-editor-rise"
+									style={{ "--rise-i": index } as CSSProperties}
+									data-action="document-editor-suggestion"
+									disabled={running}
+									onClick={() => sendSuggestion(t(key))}
+								>
+									<span>{t(key)}</span>
+								</button>
+							))}
+						</div>
+					</div>
+				) : null}
+				<div className="flex flex-wrap items-center gap-6">
 					<button
 						type="button"
-						disabled={running}
-						title={t("quickLook.markup.clear")}
-						aria-label={t("quickLook.markup.clear")}
-						className={HEAD_BUTTON}
-						onClick={() => sidebar.clearTurns(filePath)}
-					>
-						<Trash2 size={15} strokeWidth={1.8} />
-					</button>
-				) : null}
-			</div>
-
-			{/* Body */}
-			{isPdf ? (
-				<div className="flex flex-1 flex-col gap-12 overflow-y-auto px-12 py-10 text-sm leading-[1.5] text-ink-body">
-					<div className="flex items-start gap-8">
-						<PenLine size={14} className="mt-3 flex-none text-ink-muted" />
-						<div className="flex flex-col gap-4">
-							<div className="font-medium text-ink">{t("documentEditor.pdf.sidebarTitle")}</div>
-							<p className="m-0 text-meta leading-[1.5] text-ink-muted">{t("documentEditor.pdf.sidebarDesc")}</p>
-						</div>
-					</div>
-					<ul className="m-0 flex list-disc flex-col gap-6 pl-18 text-meta text-ink-muted">
-						<li>{t("documentEditor.pdf.tipSignature")}</li>
-						<li>{t("documentEditor.pdf.tipCrop")}</li>
-						<li>{t("documentEditor.pdf.tipPages")}</li>
-					</ul>
-				</div>
-			) : (
-				<>
-					{/* Chat transcript */}
-					<div className="flex min-h-0 flex-1 flex-col gap-20 overflow-y-auto px-12 py-10">
-						{turns.length === 0 ? (
-							// Keyed by the AI 편집 presses, so each press lets the welcome rise in again.
-							<div key={suggestionRequest} className="customizer-panel__empty flex-1 justify-center" data-document-editor-welcome>
-								<div className="customizer-panel__empty-orb doc-editor-rise" style={{ "--rise-i": 0 } as CSSProperties} aria-hidden="true">
-									<img src={dazziMarkMono} alt="" className="customizer-panel__empty-logo customizer-panel__empty-logo--light" draggable={false} />
-									<img src={dazziMarkMonoDark} alt="" className="customizer-panel__empty-logo customizer-panel__empty-logo--dark" draggable={false} />
-								</div>
-								<h3 className="customizer-panel__empty-title doc-editor-rise" style={{ "--rise-i": 0 } as CSSProperties}>
-									{t(selecting ? "documentEditor.ai.selectionTitle" : "documentEditor.ai.welcomeTitle")}
-								</h3>
-								<p className="customizer-panel__empty-desc doc-editor-rise" style={{ "--rise-i": 0 } as CSSProperties}>
-									{t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")}
-								</p>
-								<div className="customizer-panel__suggestions">
-									{suggestions.map((key, index) => (
-										<button
-											key={key}
-											type="button"
-											className="customizer-suggestion-chip doc-editor-rise"
-											style={{ "--rise-i": index + 1 } as CSSProperties}
-											data-action="document-editor-suggestion"
-											disabled={reg === null}
-											onClick={() => sendSuggestion(t(key))}
-										>
-											<span>{t(key)}</span>
-										</button>
-									))}
-								</div>
-							</div>
-						) : (
-							turns.map((turn) => (
-								<div key={turn.id} className="flex flex-col gap-10">
-									{/* The instruction: the AI chat's dark question bubble, at the right. */}
-									<div className="ml-auto flex max-w-[88%] flex-col items-end gap-4">
-										{turn.marksCount > 0 ? (
-											<span className={CONTEXT_CARD}>
-												<Highlighter size={11} className="text-ink-muted" />
-												{t("documentEditor.ai.marksBadge", { count: turn.marksCount })}
-											</span>
-										) : turn.selectionChars > 0 ? (
-											<span className={CONTEXT_CARD}>{t("documentEditor.ai.selectionBadge", { chars: turn.selectionChars })}</span>
-										) : null}
-										<div className="rounded-[16px] bg-ink-body px-12 py-8 text-sm leading-[1.5] text-window whitespace-pre-wrap break-words">{turn.instruction}</div>
-									</div>
-
-									{/* The reply: plain text, as the AI chat's answer. */}
-									<div
-										className="flex flex-col gap-6 text-sm leading-[1.5] text-ink-body"
-										data-edit-state={turn.status === "done" ? (turn.changed ? "changed" : "unchanged") : turn.status}
-										role="status"
-									>
-										{turn.status === "running" ? (
-											<>
-												<div className="flex items-center gap-6 text-meta text-ink-muted">
-													<Loader2 size={12} className="flex-none animate-spin" />
-													<span>{turn.progress !== "" ? turn.progress : t("documentEditor.ai.working")}</span>
-												</div>
-												{turn.draft !== "" ? <div className="max-h-140 overflow-auto whitespace-pre-wrap">{turn.draft}</div> : null}
-											</>
-										) : turn.status === "done" ? (
-											<>
-												{turn.reply !== "" ? <div className="whitespace-pre-wrap break-words">{turn.reply}</div> : null}
-												<div className="flex items-center gap-8 text-meta text-ink-muted">
-													<span>{turn.changed ? t("documentEditor.ai.changed") : t("documentEditor.ai.unchanged")}</span>
-													{turn.changed && sidebar !== null ? (
-														<button
-															type="button"
-															className="inline-flex h-24 items-center gap-4 rounded-8 border border-divider bg-transparent px-8 text-meta text-ink-body cursor-pointer hover:bg-hover [&_svg]:text-ink-faint"
-															onClick={() => void sidebar.undoTurn(filePath, turn.id)}
-														>
-															<RotateCcw size={11} />
-															{t("documentEditor.ai.undo")}
-														</button>
-													) : null}
-												</div>
-											</>
-										) : turn.status === "error" ? (
-											<div className="text-meta text-error" role="alert">
-												{t("documentEditor.ai.failed", { message: turn.error ?? "" })}
-											</div>
-										) : turn.status === "cancelled" ? (
-											<div className="text-meta text-ink-muted">{t("documentEditor.ai.cancelled")}</div>
-										) : (
-											<div className="text-meta text-ink-muted">{t("documentEditor.ai.undone")}</div>
-										)}
-									</div>
-								</div>
-							))
+						aria-pressed={reg.markupActive}
+						className={cn(
+							EDITOR_DOCK_CHIP,
+							reg.markupActive && "border-accent bg-accent-soft text-accent hover:bg-accent-soft",
 						)}
-						<div ref={endRef} />
-					</div>
+						onClick={() => reg.setMarkupActive(!reg.markupActive)}
+					>
+						<Highlighter size={13} className={reg.markupActive ? "text-accent" : "text-ink-muted"} />
+						<span>{t("documentEditor.toolbar.markupToggle")}</span>
+					</button>
+					{reg.marks.length > 0 ? (
+						<span className="inline-flex items-center gap-5 rounded-full bg-accent-soft px-8 py-4 text-badge font-medium text-accent">
+							<Highlighter size={11} />
+							{t("documentEditor.ai.marksBadge", { count: reg.marks.length })}
+							<button
+								type="button"
+								aria-label={t("quickLook.markup.clear")}
+								className="flex size-14 items-center justify-center rounded-full border-0 bg-transparent p-0 text-accent hover:bg-accent/15"
+								onClick={() => reg.clearMarks()}
+							>
+								<X size={10} />
+							</button>
+						</span>
+					) : null}
+					{reg.marks.length === 0 && reg.selectedText !== "" ? (
+						<span className="inline-flex items-center gap-4 rounded-full bg-accent-soft px-8 py-4 text-badge font-medium text-accent">
+							{t("documentEditor.ai.selectionBadge", { chars: reg.selectedText.length })}
+						</span>
+					) : null}
+				</div>
+			</div>
+		);
 
-					{/* AI 편집 over a conversation: the suggestions come up above the composer. */}
-					{followUpAt !== null && turns.length > 0 ? (
-						<div key={suggestionRequest} className="flex flex-none flex-col gap-8 border-t border-divider px-12 pt-12" data-document-editor-followup>
-							<div className="flex items-center justify-between gap-8 text-badge font-medium text-ink-muted">
-								<span>{t(selecting ? "documentEditor.ai.followUpSelectionTitle" : "documentEditor.ai.followUpTitle")}</span>
-								<button type="button" className="border-0 bg-transparent p-0 text-badge text-ink-muted cursor-pointer hover:text-ink" onClick={() => setFollowUpAt(null)}>
-									{t("common.close")}
+	return (
+		<SidebarChatShell
+			className="doc-editor-sidebar"
+			data-document-editor-sidebar={filePath}
+			aria-label={t("documentEditor.ai.title")}
+			running={running}
+			followKey={followKey}
+			footer={
+				<SidebarChatComposer
+					value={draft}
+					onChange={setDraft}
+					onSend={handleSend}
+					onStop={() => void sidebar?.cancelRun(filePath)}
+					onReset={sidebar !== null ? () => sidebar.clearTurns(filePath) : undefined}
+					showReset={turns.length > 0 && sidebar !== null}
+					running={running}
+					disabled={reg === null}
+					placeholder={placeholder}
+					inputAriaLabel={t("documentEditor.ai.title")}
+					sendLabel={t("documentEditor.ai.send")}
+					stopLabel={t("common.cancel")}
+					resetLabel={t("quickLook.markup.clear")}
+					maxLength={MAX_INSTRUCTION}
+					textareaRef={inputRef}
+					above={aboveComposer}
+				/>
+			}
+		>
+			{turns.length === 0 ? (
+				<div className="flex flex-1 flex-col" data-document-editor-welcome>
+				<SidebarChatEmpty
+					key={suggestionRequest}
+					rise={!isPdf && suggestionRequest > 0}
+					title={
+						isPdf
+							? t("documentEditor.pdf.aiEmptyTitle")
+							: t(selecting ? "documentEditor.ai.selectionTitle" : "documentEditor.ai.welcomeTitle")
+					}
+					description={
+						isPdf
+							? t("documentEditor.pdf.aiEmptyDesc")
+							: t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")
+					}
+				>
+					{!isPdf ? (
+						<div className="customizer-panel__suggestions">
+							{suggestions.map((key, index) => (
+								<button
+									key={key}
+									type="button"
+									className={cn("customizer-suggestion-chip", suggestionRequest > 0 && "doc-editor-rise")}
+									style={suggestionRequest > 0 ? ({ "--rise-i": index + 1 } as CSSProperties) : undefined}
+									data-action="document-editor-suggestion"
+									disabled={running}
+									onClick={() => sendSuggestion(t(key))}
+								>
+									<span>{t(key)}</span>
 								</button>
-							</div>
-							<div className="customizer-panel__suggestions max-w-none">
-								{suggestions.map((key, index) => (
-									<button
-										key={key}
-										type="button"
-										className="customizer-suggestion-chip doc-editor-rise"
-										style={{ "--rise-i": index } as CSSProperties}
-										data-action="document-editor-suggestion"
-										disabled={running}
-										onClick={() => sendSuggestion(t(key))}
-									>
-										<span>{t(key)}</span>
-									</button>
-								))}
-							</div>
+							))}
 						</div>
 					) : null}
-
-					{/* Composer: the AI chat's white card, with what the instruction is about above the words. */}
-					<div className="flex-none px-12 pt-12 pb-12">
-						<div className="flex flex-col gap-10 rounded-12 border border-divider bg-window py-8 pl-11 pr-12 shadow-[0_2px_5px_rgba(20,20,41,0.07)]">
-							{reg !== null && (reg.marks.length > 0 || reg.selectedText !== "") ? (
-								<div className="flex flex-wrap items-center gap-6 pt-2">
-									{reg.marks.length > 0 ? (
-										<span className={CONTEXT_CARD}>
-											<Highlighter size={11} className="text-ink-muted" />
-											{t("documentEditor.ai.marksBadge", { count: reg.marks.length })}
-											<button
-												type="button"
-												aria-label={t("quickLook.markup.clear")}
-												className="flex size-14 items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink-faint hover:bg-hover hover:text-ink"
-												onClick={() => reg.clearMarks()}
-											>
-												<X size={10} />
-											</button>
+				</SidebarChatEmpty>
+				</div>
+			) : (
+				<div className="customizer-panel__turns">
+					{turns.map((turn) => (
+						<div key={turn.id} className="customizer-turn">
+							{/* User bubble — identical dark 16px pill to Finder & Settings right sidebar */}
+							<div className="customizer-turn__user-row">
+								<div className="flex max-w-[82%] flex-col items-end gap-4">
+									{turn.marksCount > 0 ? (
+										<span className="inline-flex items-center gap-4 rounded-full bg-accent-soft px-7 py-2 text-badge font-medium text-accent">
+											<Highlighter size={10} />
+											{t("documentEditor.ai.marksBadge", { count: turn.marksCount })}
+										</span>
+									) : turn.selectionChars > 0 ? (
+										<span className="inline-flex items-center gap-4 rounded-full bg-accent-soft px-7 py-2 text-badge font-medium text-accent">
+											{t("documentEditor.ai.selectionBadge", { chars: turn.selectionChars })}
 										</span>
 									) : null}
-									{reg.marks.length === 0 && reg.selectedText !== "" ? (
-										<span className={CONTEXT_CARD}>{t("documentEditor.ai.selectionBadge", { chars: reg.selectedText.length })}</span>
-									) : null}
-								</div>
-							) : null}
-
-							<div className="flex flex-col gap-6">
-								<textarea
-									ref={inputRef}
-									rows={2}
-									value={draft}
-									maxLength={MAX_INSTRUCTION}
-									disabled={running || reg === null}
-									aria-label={t("documentEditor.ai.title")}
-									placeholder={reg?.surface === "package" ? t("documentEditor.package.hint") : t("documentEditor.ai.placeholder")}
-									className="w-full resize-none border-0 bg-transparent py-4 text-meta leading-[16px] text-ink outline-none placeholder:text-ink-faint"
-									onChange={(event) => setDraft(event.target.value)}
-									onKeyDown={onKeyDown}
-								/>
-								<div className="flex items-center gap-8">
-									{reg !== null ? (
-										<button
-											type="button"
-											aria-pressed={reg.markupActive}
-											className={cn(
-												"inline-flex h-24 items-center gap-4 rounded-6 border-0 px-6 text-meta transition-colors",
-												reg.markupActive ? "bg-selected-nav text-ink" : "bg-transparent text-ink-muted hover:bg-hover hover:text-ink",
-											)}
-											onClick={() => reg.setMarkupActive(!reg.markupActive)}
-										>
-											<Highlighter size={12} />
-											{t("documentEditor.toolbar.markupToggle")}
-										</button>
-									) : null}
-									<span className="flex-1" />
-									{running ? (
-										<button
-											type="button"
-											aria-label={t("common.cancel")}
-											title={t("common.cancel")}
-											className="flex size-24 flex-none items-center justify-center rounded-full border-0 bg-selected-nav p-0 text-ink cursor-pointer"
-											onClick={() => void sidebar?.cancelRun(filePath)}
-										>
-											<span className="size-8 rounded-2 bg-current" aria-hidden="true" />
-										</button>
-									) : (
-										<button
-											type="button"
-											aria-label={t("documentEditor.ai.send")}
-											title={t("documentEditor.ai.send")}
-											disabled={draft.trim() === "" || reg === null}
-											className={SEND_BUTTON}
-											onClick={handleSend}
-										>
-											<ArrowUpIcon size={12} />
-										</button>
-									)}
+									<div className="customizer-turn__user-bubble max-w-full">{turn.instruction}</div>
 								</div>
 							</div>
+
+							{/* Assistant reply — borderless prose + change pill + SeedLoader progress */}
+							<div
+								className="customizer-turn__assistant-row"
+								data-edit-state={turn.status === "done" ? (turn.changed ? "changed" : "unchanged") : turn.status}
+								role="status"
+							>
+								{turn.status === "running" ? (
+									<>
+										{turn.draft !== "" ? <SidebarReplyBody text={turn.draft} /> : null}
+										<SidebarChatProgress text={turn.progress !== "" ? turn.progress : t("documentEditor.ai.working")} />
+									</>
+								) : turn.status === "done" ? (
+									<>
+										{turn.changed ? (
+											<div className="flex w-full flex-wrap items-center justify-between gap-8">
+												<span className="customizer-change-pill">
+													<Check size={14} strokeWidth={1.8} aria-hidden="true" />
+													<span>{t("documentEditor.ai.changed")}</span>
+												</span>
+												{sidebar !== null ? (
+													<button
+														type="button"
+														className="inline-flex h-22 items-center gap-4 rounded-6 border border-divider bg-window px-8 text-badge font-medium text-ink-body transition-colors hover:bg-hover hover:text-ink"
+														onClick={() => void sidebar.undoTurn(filePath, turn.id)}
+													>
+														<RotateCcw size={11} />
+														{t("documentEditor.ai.undo")}
+													</button>
+												) : null}
+											</div>
+										) : turn.reply === "" ? (
+											<p className="m-0 text-meta text-ink-muted">{t("documentEditor.ai.unchanged")}</p>
+										) : null}
+										{turn.reply !== "" ? <SidebarReplyBody text={turn.reply} /> : null}
+									</>
+								) : turn.status === "error" ? (
+									<div className="customizer-turn__error w-full" role="alert">
+										<p className="customizer-turn__error-text break-words [overflow-wrap:anywhere]">
+											{t("documentEditor.ai.failed", { message: turn.error ?? "" })}
+										</p>
+									</div>
+								) : turn.status === "cancelled" ? (
+									<p className="m-0 text-meta text-ink-muted">{t("documentEditor.ai.cancelled")}</p>
+								) : (
+									<p className="m-0 text-meta text-ink-muted">{t("documentEditor.ai.undone")}</p>
+								)}
+							</div>
 						</div>
-					</div>
-				</>
+					))}
+				</div>
 			)}
-		</aside>
+		</SidebarChatShell>
 	);
 }

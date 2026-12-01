@@ -133,6 +133,26 @@ describe("Settings → Remote Access page", () => {
 		expect(container.textContent).not.toContain("Connected Devices");
 	});
 
+	it("offers keep-awake only while remote access is on, shows its state, and saves the choice", async () => {
+		mockRemote.remote.status.mockResolvedValue({ serving: false, origin: null, port: 47833, sessions: 0, devices: [] });
+		await render({ remoteAccess: false });
+		expect(container.querySelector('[role="switch"][aria-label="Keep this computer awake"]')).toBeNull();
+
+		mockRemote.remote.status.mockResolvedValue(activeStatus());
+		mockRemote.settings.set.mockResolvedValue({ ...DEFAULT_SETTINGS, remoteAccess: true, remoteKeepAwake: false });
+		await act(async () => root.unmount());
+		root = createRoot(container);
+		await render({ remoteAccess: true, remoteKeepAwake: true });
+
+		const toggle = container.querySelector('[role="switch"][aria-label="Keep this computer awake"]') as HTMLElement | null;
+		expect(toggle).not.toBeNull();
+		expect(toggle?.getAttribute("aria-checked")).toBe("true");
+		expect(container.textContent).toContain("Remote devices cannot reach a computer that is asleep.");
+
+		await click(toggle);
+		expect(mockRemote.settings.set).toHaveBeenCalledWith({ remoteKeepAwake: false });
+	});
+
 	it("pairs through the chosen route: the QR link follows the route address, one code for every route", async () => {
 		const expiresAt = new Date(Date.now() + 9 * 60_000).toISOString();
 		const status = activeStatus();

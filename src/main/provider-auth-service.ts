@@ -22,7 +22,7 @@ import { ALLOWED_AGENT_APIS, isAllowedAgentApi } from "../shared/model-config";
 import type { ProviderCredentialService } from "./provider-credentials";
 import { registerDazziProvider } from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
-import { readDazziPlanCredential } from "./dazzi-plan-credential";
+import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { t } from "../shared/i18n/core";
 
 /**
@@ -72,6 +72,8 @@ export interface ProviderAuthServiceDeps {
 	readonly fetch?: typeof globalThis.fetch;
 	/** Discovery/probe timeout in ms. */
 	readonly timeoutMs?: number;
+	/** How the hosted plan's model list is re-read from the server; the defaults suit the app, tests tighten them. */
+	readonly dazziCatalog?: Pick<DazziCatalogRefreshOptions, "minIntervalMs" | "timeoutMs" | "now">;
 }
 
 /**
@@ -370,6 +372,9 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 
 	async function list(): Promise<readonly ProviderSummary[]> {
 		const runtime = await runtimePromise;
+		// The plan's list is the server's: read it again (bounded and throttled) before the picker draws it,
+		// so a model added since sign-in shows up. Offline or signed out, the last catalog is listed as is.
+		await refreshDazziCatalog(runtime, agentDir, deps.dazziCatalog);
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);
 		const available = new Set(runtime.getAvailableSnapshot().map((model) => `${model.provider}/${model.id}`));
@@ -734,18 +739,11 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			for (const bridge of ENV_BRIDGES) await injectEnv(bridge.providerId);
 		},
 		syncAutoragCatalog: async () => {
-			// Only with an account key: a signed-out provider must make no network call.
-			const key = await readDazziPlanCredential(agentDir);
-			if (key === null) return;
-			const runtime = await runtimePromise;
-			try {
-				// One provider, with the network on: the librarian provider fetches
-				// `/v1/models` with the plan credential the account sign-in stored
-				// in `auth.json` and persists the snapshot; a failure keeps the old one.
-				await runtime.refresh({ allowNetwork: true, providers: [AUTORAG_PROVIDER_ID], force: true });
-			} catch (error) {
-				console.warn("[providers] could not refresh the AutoRAG catalog:", error);
-			}
+			// Only with an account key (a signed-out provider makes no network call). One provider, with the
+			// network on: the librarian provider fetches `/v1/models` with the plan credential the sign-in
+			// stored in `auth.json` and persists the snapshot; a failure keeps the old one. Sign-in asks even
+			// inside the throttle window.
+			await refreshDazziCatalog(await runtimePromise, agentDir, { ...deps.dazziCatalog, force: true });
 		},
 		dispose: async () => {
 			for (const sessionId of [...sessions.keys()]) await cancel(sessionId);

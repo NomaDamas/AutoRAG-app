@@ -99,6 +99,7 @@ const CONFIG = join(WORK, "config.json");
 const RULES = join(AUTORAG_HOME, "automations.json");
 const USER_DATA = join(WORK, "user-data");
 const CHAT_SESSIONS_DIR = join(USER_DATA, "chat-sessions");
+const SEED_ACTION_ID = "manual-editor-seed";
 
 for (const folder of ["Desktop", "Documents", "Downloads", "Music", "Movies", "Pictures", ".Trash"]) {
 	mkdirSync(join(HOME_DIR, folder), { recursive: true });
@@ -118,7 +119,7 @@ writeFileSync(
 	[
 		"#!/usr/bin/env node",
 		'const c = process.argv[2];',
-		'if (c === "--version" || c === "-V") { console.log("minsync 0.7.6"); process.exit(0); }',
+		'if (c === "--version" || c === "-V") { console.log("minsync 0.7.7"); process.exit(0); }',
 		'if (c === "query") { console.log(JSON.stringify({ results: [] })); process.exit(0); }',
 		'if (c === "check") { console.log(JSON.stringify({ vectorstore_ok: true, embedder_ok: true })); process.exit(0); }',
 		'if (c === "sync") { console.log(JSON.stringify({ files_processed: 0 })); process.exit(0); }',
@@ -208,7 +209,31 @@ const baseConfig =
 writeFileSync(CONFIG, `${JSON.stringify(baseConfig, null, 2)}\n`);
 writeFileSync(
 	join(USER_DATA, "settings", "settings-state.json"),
-	`${JSON.stringify({ settings: { language: "ko", approvalMode: "full" }, permissions: {} }, null, 2)}\n`,
+	`${JSON.stringify(
+		{
+			settings: {
+				language: "ko",
+				approvalMode: "full",
+				// 자동화 추가 opens a card in the assistant now, not a modal: the manual editor is reached through an action that exists.
+				contextMenu: {
+					magicActions: [
+						{
+							id: SEED_ACTION_ID,
+							label: "수동 편집기 시드",
+							enabled: true,
+							selection: "single",
+							targetKind: "file",
+							extensions: ["txt"],
+							execution: { kind: "script", command: "true" },
+						},
+					],
+				},
+			},
+			permissions: {},
+		},
+		null,
+		2,
+	)}\n`,
 );
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -332,11 +357,10 @@ try {
 	await page.locator(".settings-nav-item", { hasText: "우클릭 메뉴" }).click();
 	await page.locator("h1.linear-title", { hasText: "우클릭 메뉴" }).waitFor();
 
-	await page.locator('[data-action="add-magic-action"]').click();
+	await page.locator(`[data-action="edit-magic-${SEED_ACTION_ID}"]`).click();
 	const editor = page.locator('[data-testid="magic-action-editor-modal"]');
 	await editor.waitFor();
 	await editor.locator('[data-testid="magic-editor-label"]').fill("수동 임시폴더 테스트");
-	await editor.locator('[data-testid="magic-editor-kind-script"]').click();
 	await editor.locator('[data-testid="magic-editor-command"]').fill('nonexistent_sandbox_cmd_xyz "$@"');
 	await editor.locator('[data-action="test-magic-editor"]').click();
 
@@ -397,7 +421,7 @@ try {
 
 	const settingsPath = join(USER_DATA, "settings", "settings-state.json");
 	const savedMenuV1 = JSON.parse(readFileSync(settingsPath, "utf8")).settings?.contextMenu ?? { magicActions: [] };
-	const magicV1 = (savedMenuV1.magicActions ?? []).find((a) => a.execution.kind === "script");
+	const magicV1 = (savedMenuV1.magicActions ?? []).find((a) => a.id !== SEED_ACTION_ID && a.execution.kind === "script");
 	check(
 		"Main AI Agent Turn 1 created and saved verified Magic Action directly from AI Search",
 		magicTurn1Settled && magicV1 !== undefined && !magicV1.execution.command.includes("dazzi_broken_main_magic_xyz"),
@@ -416,7 +440,7 @@ try {
 	await shot("04-main-agent-magic-customized");
 
 	const savedMenuV2 = JSON.parse(readFileSync(settingsPath, "utf8")).settings?.contextMenu ?? { magicActions: [] };
-	const magicV2 = (savedMenuV2.magicActions ?? []).find((a) => a.execution.kind === "script");
+	const magicV2 = (savedMenuV2.magicActions ?? []).find((a) => a.id !== SEED_ACTION_ID && a.execution.kind === "script");
 	check(
 		"Main AI Agent Turn 2 customized Magic Action to v2 (.v2.txt) after re-verification",
 		magicTurn2Settled &&
@@ -494,16 +518,15 @@ try {
 	// 3. Main AI Agent (AI Search): Create + Verify (fail->fix->pass) + Customize Automation + REAL TRACE
 	// =========================================================================
 	const sessionFilesBeforeAuto = new Set(existsSync(CHAT_SESSIONS_DIR) ? readdirSync(CHAT_SESSIONS_DIR) : []);
-	await page.locator(".sidebar .sidebar__item", { hasText: "자동화" }).click();
-	await page.waitForSelector('[data-rules-body], [data-daemon]', { timeout: 20_000 });
-	const emptyAddBtn = page.locator("button", { hasText: /자동화 만들기|추가|규칙/ }).first();
-	if ((await emptyAddBtn.count()) > 0) {
-		await emptyAddBtn.click();
-	} else {
-		await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 200 } });
-		await page.waitForSelector('[role="menu"]');
-		await page.locator('[role="menu"] [role="menuitem"]').first().click();
-	}
+	// Automations are the 자동화 side of the AI 에이전트 tab's 채팅 | 자동화 segment (no sidebar row of their own).
+	await page.locator(".sidebar .sidebar__item", { hasText: "AI 에이전트" }).click();
+	await page.waitForSelector("[data-agent-segment]:visible", { timeout: 20_000 });
+	if ((await page.locator("[data-automations-view]:visible").count()) === 0) await page.locator('[data-agent-segment] [role="tab"][data-side="automations"]:visible').click();
+	await page.waitForSelector("[data-rules-body]", { timeout: 20_000 });
+	// With no rules the page is the recommendations (their 추가하기 would write a rule): the menu's 새 규칙 추가 is the way to a draft in the chat.
+	await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 200 } });
+	await page.waitForSelector('[role="menu"]');
+	await page.locator('[role="menu"] [role="menuitem"]').first().click();
 
 	await page.waitForSelector(COMPOSER, { timeout: 20_000 });
 	await page.locator(COMPOSER).click();
@@ -572,7 +595,7 @@ try {
 	);
 
 	// Switch back to Automations tab and screenshot the saved customized rule
-	await page.locator(".tabs .tab").filter({ hasText: "자동화" }).first().click();
+	await page.locator('.tabs .tab:not([data-ai-search="true"])').filter({ hasText: "AI 에이전트" }).first().click();
 	await page.waitForSelector(`[role="row"][data-rule-id="${cssAttr(finalAutoRule?.id ?? "")}"]`, { timeout: 30_000 }).catch(() => undefined);
 	await shot("08-automations-list");
 

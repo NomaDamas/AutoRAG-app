@@ -112,6 +112,11 @@ export interface AppSettings {
 	readonly remotePort: number;
 	/** Own Cloudflare domain for the external tunnel (`remote.example.com`); empty uses an account-less Quick Tunnel. */
 	readonly remoteTunnelHostname: string;
+	/**
+	 * Keep this computer from sleeping while remote access is serving, so a paired device can still reach it
+	 * (a host left running as an always-on machine). On by default; the display may still turn off.
+	 */
+	readonly remoteKeepAwake: boolean;
 	/** User customization of sidebar visibility, ordering, and pinned folders (`settings-state.json`). */
 	readonly sidebar: SidebarSettings;
 	/** User customization of the file right-click context menu and custom Magic Actions (`settings-state.json`). */
@@ -157,6 +162,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	remoteAccess: false,
 	remotePort: 47833,
 	remoteTunnelHostname: "",
+	remoteKeepAwake: true,
 	sidebar: DEFAULT_SIDEBAR_SETTINGS,
 	contextMenu: DEFAULT_CONTEXT_MENU_SETTINGS,
 	shortcuts: DEFAULT_SHORTCUT_SETTINGS,

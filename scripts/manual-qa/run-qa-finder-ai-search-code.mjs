@@ -179,7 +179,7 @@ await page.evaluate(() => document.documentElement.removeAttribute("data-appeara
 await page.waitForTimeout(300);
 
 await quick.locator(".cite").first().click();
-const excerptCode = page.locator('.inspector-half[aria-label="Evidence"] .evidence__block--code');
+const excerptCode = page.locator('.inspector-half[aria-label="Sources"] .evidence__block--code');
 await excerptCode.first().waitFor({ state: "visible" });
 check("evidence excerpt: the json fence has tokens", (await excerptCode.first().locator(".hljs-attr").count()) > 0 && (await excerptCode.first().locator(".hljs-number").count()) === 1);
 check("evidence excerpt: text is exactly the source", (await excerptCode.first().evaluate((el) => el.textContent)) === '{"retries": 3, "name": "dazzi"}');
