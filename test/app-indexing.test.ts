@@ -120,4 +120,20 @@ describe("app indexing", () => {
 		expect(reused.excludePaths).not.toContain(join(root, "late", ".new"));
 		expect(refreshed.excludePaths).toContain(join(root, "late", ".new"));
 	});
+
+	it("tells the librarian its own parse reads large files by path, so they are not held and copied here", async () => {
+		const root = await createTree();
+		const effective = await applyAppIndexing(configFor(root), {});
+
+		expect(effective.parserOptions?.kordoc).toMatchObject({ parseFromPath: true });
+		expect(typeof (effective.parserOptions?.kordoc as { parse?: unknown }).parse).toBe("function");
+	});
+
+	it("keeps sending bytes to a parse function the caller supplied", async () => {
+		const root = await createTree();
+		const parse = async () => ({ success: true as const, markdown: "x" });
+		const effective = await applyAppIndexing({ ...configFor(root), parserOptions: { kordoc: { parse } } }, {});
+
+		expect((effective.parserOptions?.kordoc as { parseFromPath?: boolean }).parseFromPath).toBeUndefined();
+	});
 });

@@ -174,6 +174,12 @@ export interface NativeFinderXattrs {
 }
 
 export interface DazziNativeCore {
+	/**
+	 * True when the walk functions take a per-extension size cap (`extMaxBytes`). An addon built before that
+	 * ignores the extra argument without an error, so a caller that needs the caps checks this and walks in
+	 * TypeScript otherwise.
+	 */
+	readonly SUPPORTS_EXTENSION_LIMITS?: boolean;
 	canHandleExclusionsNatively(exclusions: readonly string[]): boolean;
 	findExclusionBatch(exclusions: readonly string[], paths: readonly string[]): (NativeExclusionMatch | null)[];
 	readonly CompiledExclusions: new (exclusions: readonly string[]) => NativeCompiledExclusions;
@@ -186,6 +192,7 @@ export interface DazziNativeCore {
 		maxEntries: number,
 		datalessPaths: readonly string[] | null,
 		control: NativeWalkControl,
+		extMaxBytes?: Readonly<Record<string, number>> | null,
 	): Promise<NativeFolderScanResult>;
 	measureFolderNative(
 		folder: string,
@@ -195,6 +202,7 @@ export interface DazziNativeCore {
 		maxEntries: number,
 		sampleSize: number,
 		control: NativeWalkControl,
+		extMaxBytes?: Readonly<Record<string, number>> | null,
 	): Promise<NativeFolderStats>;
 	listDirNative(dirPath: string, platform: string): NativeDirListing;
 	scanIndexScopeNative(

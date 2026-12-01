@@ -488,6 +488,24 @@ impl CompiledExclusions {
 // 2. Native Folder Pre-Scan (`onboarding-scan.ts`)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Set for the TypeScript side to check: an addon built before per-extension caps ignores the extra argument
+/// silently, so a caller that needs the caps walks in TypeScript when this is absent.
+#[napi(js_name = "SUPPORTS_EXTENSION_LIMITS")]
+pub const SUPPORTS_EXTENSION_LIMITS: bool = true;
+
+/// Per-extension caps with lower-case keys (the walks compare against `lower_extname`, which is lower-case).
+fn ext_caps(caps: Option<HashMap<String, f64>>) -> HashMap<String, u64> {
+    caps.unwrap_or_default()
+        .into_iter()
+        .map(|(ext, limit)| (ext.to_lowercase(), limit.max(0.0) as u64))
+        .collect()
+}
+
+/// The size cap for one file: its extension's own cap when it has one, else the general cap.
+fn byte_cap(caps: &HashMap<String, u64>, ext: &str, general: u64) -> u64 {
+    caps.get(ext).copied().unwrap_or(general)
+}
+
 #[inline]
 fn lower_extname(name: &str) -> String {
     let bytes = name.as_bytes();
@@ -568,6 +586,7 @@ pub struct ScanFolderTask {
     skip_set: HashSet<String>,
     dataless_set: Option<HashSet<String>>,
     max_bytes: u64,
+    ext_max_bytes: HashMap<String, u64>,
     max_entries: u64,
     shared: Arc<WalkShared>,
 }
@@ -626,7 +645,7 @@ impl Task for ScanFolderTask {
                     continue;
                 };
                 let size = meta.len();
-                if size > self.max_bytes {
+                if size > byte_cap(&self.ext_max_bytes, &ext, self.max_bytes) {
                     continue;
                 }
                 if let Some(ref dl) = self.dataless_set {
@@ -668,6 +687,7 @@ pub fn scan_folder_native(
     max_entries: f64,
     dataless_paths: Option<Vec<String>>,
     control: &WalkControl,
+    ext_max_bytes: Option<HashMap<String, f64>>,
 ) -> AsyncTask<ScanFolderTask> {
     AsyncTask::new(ScanFolderTask {
         root,
@@ -675,6 +695,7 @@ pub fn scan_folder_native(
         skip_set: skip_dir_names.into_iter().collect(),
         dataless_set: dataless_paths.map(|v| v.into_iter().collect()),
         max_bytes: max_source_bytes.max(0.0) as u64,
+        ext_max_bytes: ext_caps(ext_max_bytes),
         max_entries: max_entries.max(0.0) as u64,
         shared: Arc::clone(&control.inner),
     })
@@ -830,6 +851,7 @@ pub struct MeasureFolderTask {
     supported: HashSet<String>,
     skip: HashSet<String>,
     max_bytes: u64,
+    ext_max_bytes: HashMap<String, u64>,
     max_entries: u64,
     sample_cap: usize,
     shared: Arc<WalkShared>,
@@ -939,7 +961,7 @@ impl Task for MeasureFolderTask {
                 if let Some(ms) = mtime_ms(&meta) {
                     bucket.times.push(ms);
                 }
-                if !supported.contains(&ext) || size > self.max_bytes {
+                if !supported.contains(&ext) || size > byte_cap(&self.ext_max_bytes, &ext, self.max_bytes) {
                     continue;
                 }
                 bucket.indexed_files += 1;
@@ -1029,12 +1051,14 @@ pub fn measure_folder_native(
     max_entries: f64,
     sample_size: u32,
     control: &WalkControl,
+    ext_max_bytes: Option<HashMap<String, f64>>,
 ) -> AsyncTask<MeasureFolderTask> {
     AsyncTask::new(MeasureFolderTask {
         folder,
         supported: supported_extensions.into_iter().collect(),
         skip: skip_dir_names.into_iter().collect(),
         max_bytes: max_source_bytes.max(0.0) as u64,
+        ext_max_bytes: ext_caps(ext_max_bytes),
         max_entries: max_entries.max(0.0) as u64,
         sample_cap: sample_size as usize,
         shared: Arc::clone(&control.inner),
@@ -1694,3 +1718,32 @@ pub fn walk_search_native(
     })
 }
 
+
+#[cfg(test)]
+mod extension_cap_tests {
+    use super::*;
+
+    #[test]
+    fn an_extension_cap_replaces_the_general_cap_for_that_format_only() {
+        let caps = ext_caps(Some(HashMap::from([(".PDF".to_string(), 1000.0)])));
+        assert_eq!(byte_cap(&caps, ".pdf", 10), 1000);
+        assert_eq!(byte_cap(&caps, ".txt", 10), 10);
+    }
+
+    #[test]
+    fn no_caps_leave_every_format_on_the_general_cap() {
+        let caps = ext_caps(None);
+        assert_eq!(byte_cap(&caps, ".pdf", 50), 50);
+    }
+
+    #[test]
+    fn a_negative_cap_is_clamped_to_zero_not_wrapped() {
+        let caps = ext_caps(Some(HashMap::from([(".pdf".to_string(), -5.0)])));
+        assert_eq!(byte_cap(&caps, ".pdf", 50), 0);
+    }
+
+    #[test]
+    fn the_walk_compares_against_the_lower_cased_extension() {
+        assert_eq!(lower_extname("Book.PDF"), ".pdf");
+    }
+}

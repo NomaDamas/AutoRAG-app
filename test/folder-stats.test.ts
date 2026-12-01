@@ -294,3 +294,21 @@ describe("folder_survey report", () => {
 		expect(text).toContain("partial");
 	});
 });
+
+describe("measureFolder per-extension caps", () => {
+	it("reads a PDF over the general cap as indexed when the PDF cap allows it", async () => {
+		await put("Books/manual.pdf", "p".repeat(300));
+		await put("Books/notes.txt", "n".repeat(300));
+		const stats = await measureFolder(join(root, "Books"), { ...OPTIONS, maxBytesByExtension: { ".pdf": 1000 } }, LIVE);
+
+		expect(stats).toMatchObject({ totalFiles: 2, indexedFiles: 1, indexedBytes: 300 });
+	});
+
+	it("still leaves a PDF over its own cap out of the index", async () => {
+		await put("Books/manual.pdf", "p".repeat(300));
+		const stats = await measureFolder(join(root, "Books"), { ...OPTIONS, maxBytesByExtension: { ".pdf": 200 } }, LIVE);
+
+		expect(stats).toMatchObject({ totalFiles: 1, indexedFiles: 0 });
+	});
+});
+

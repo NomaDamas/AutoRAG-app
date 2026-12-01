@@ -100,7 +100,7 @@ export function createSmartIndexingService(deps: SmartIndexingServiceDeps): Smar
 	}
 
 	async function execute(runId: string, run: Run, roots: readonly string[], cloud: readonly string[]): Promise<void> {
-		const survey = createFolderSurvey(roots, { supportedExtensions: deps.scanOptions.supportedExtensions, maxSourceBytes: deps.scanOptions.maxSourceBytes });
+		const survey = createFolderSurvey(roots, { supportedExtensions: deps.scanOptions.supportedExtensions, maxSourceBytes: deps.scanOptions.maxSourceBytes, ...(deps.scanOptions.maxBytesByExtension === undefined ? {} : { maxBytesByExtension: deps.scanOptions.maxBytesByExtension }) });
 		const collector = createProposalCollector(roots, survey);
 		let session: AgentSession | null = null;
 		const timer = setTimeout(() => {

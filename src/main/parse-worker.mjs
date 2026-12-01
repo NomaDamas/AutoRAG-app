@@ -12,18 +12,21 @@
  * matches the librarian's own default parse (`plain: true`, the indexing/RAG
  * profile); keep the two in step.
  *
- * Protocol (main -> worker): `{ id, bytes, ocr }`.
+ * Protocol (main -> worker): `{ id, bytes, ocr }`, or `{ id, path, ocr }` to have the worker read the file itself.
  * Reply (worker -> main): `{ id, result }` with the kordoc outcome, or
  * `{ id, thrown }` when kordoc threw. Only `markdown`, `warnings`, and the
  * failure fields cross the thread boundary, never the document tree.
  */
 
+import { readFile } from "node:fs/promises";
 import { parentPort } from "node:worker_threads";
 import { parse } from "kordoc";
 
-parentPort.on("message", async ({ id, bytes, ocr }) => {
+parentPort.on("message", async ({ id, bytes, path, ocr }) => {
 	try {
-		const result = await parse(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), { plain: true, ...(ocr === undefined ? {} : { ocr }) });
+		// A path request carries no bytes: the file is read here, in the worker, so the host never holds or copies it.
+		const input = bytes === undefined ? await readFile(path) : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const result = await parse(input, { plain: true, ...(ocr === undefined ? {} : { ocr }) });
 		parentPort.postMessage({
 			id,
 			result: result.success

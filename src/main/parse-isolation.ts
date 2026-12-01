@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
-import type { KordocParseFn } from "@autorag/librarian";
+import { type KordocParseFn, parseDeadlineMs } from "@autorag/librarian";
 
 /**
  * Runs kordoc's `parse` on a worker thread that the host can kill.
@@ -33,6 +34,8 @@ export type ParseOutcome =
 export interface ParsePoolOptions {
 	readonly workerUrl: URL;
 	readonly timeoutMs: number;
+	/** Extra deadline per MiB above 32 MiB; defaults to the librarian's measured rate. Tests lower it. */
+	readonly deadlineMsPerMiB?: number;
 	readonly maxHeapMb?: number;
 	readonly startupTimeoutMs?: number;
 	readonly idleMs?: number;
@@ -123,7 +126,14 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 		return created;
 	}
 
-	async function run(bytes: Uint8Array, ocr: boolean | "force" | undefined, timeoutMs: number): Promise<ParseOutcome> {
+	/**
+	 * `sourcePath` with empty `bytes` is a path request: the worker reads the file, so the caller never holds it
+	 * and it is not copied across the thread boundary. The deadline stretches with the file's size either way
+	 * (see `parseDeadlineMs`), so a legitimate large parse is not killed at the base budget.
+	 */
+	async function run(bytes: Uint8Array, ocr: boolean | "force" | undefined, sourcePath: string | undefined, baseMs: number): Promise<ParseOutcome> {
+		const byPath = sourcePath !== undefined && bytes.byteLength === 0;
+		const timeoutMs = parseDeadlineMs(baseMs, byPath ? (await stat(sourcePath)).size : bytes.byteLength, options.deadlineMsPerMiB);
 		clearTimeout(idleTimer);
 		if (worker !== null && parsed >= recycleAfter) drop(worker, null);
 		if (worker === null) {
@@ -151,9 +161,13 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 			drop(active, null);
 			reject(new Error(`parsing timed out after ${timeoutMs}ms`));
 		}, timeoutMs);
-		// A copy, so detaching it cannot disturb a pooled Buffer slab the caller still holds.
-		const copy = Uint8Array.from(bytes);
-		active.postMessage({ id, bytes: copy, ocr }, [copy.buffer]);
+		if (byPath) {
+			active.postMessage({ id, path: sourcePath, ocr });
+		} else {
+			// A copy, so detaching it cannot disturb a pooled Buffer slab the caller still holds.
+			const copy = Uint8Array.from(bytes);
+			active.postMessage({ id, bytes: copy, ocr }, [copy.buffer]);
+		}
 		parsed += 1;
 		try {
 			return await promise;
@@ -170,7 +184,7 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 		const ocr = parseOptions.ocr;
 		// A provider function cannot be cloned into a thread; only the app-pinned boolean path is isolated.
 		if (typeof ocr === "function") return options.inProcess(bytes, parseOptions);
-		const answer = queue.then(() => run(bytes, ocr, options.timeoutMs));
+		const answer = queue.then(() => run(bytes, ocr, parseOptions.sourcePath, options.timeoutMs));
 		queue = answer.catch(() => undefined);
 		return answer;
 	};
