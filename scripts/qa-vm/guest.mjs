@@ -1,8 +1,18 @@
-/** SSH, rsync, and readiness probes against a QA VM. Authenticates with the key baked into the golden image. */
+/**
+ * SSH, rsync, and readiness probes against a QA VM. Authenticates with the key baked into the golden image.
+ *
+ * A guest is addressed by an IP string (a VM on this machine) or by
+ * `guestAddress(ip, sidecar)` (a VM on a sidecar Mac, whose NAT address only the
+ * sidecar can reach: connections hop through it with `ProxyCommand`, which keeps
+ * the golden image's key off the hop itself).
+ */
 
 import { spawn } from "node:child_process";
 import { GUEST_USER, KEY_FILE } from "./config.mjs";
+import { remoteRun, shellQuote } from "./ssh.mjs";
 import { sleep } from "./tart.mjs";
+
+export { shellQuote };
 
 const SSH_OPTIONS = [
 	"-i", KEY_FILE,
@@ -16,11 +26,22 @@ const SSH_OPTIONS = [
 	"-o", "ServerAliveCountMax=6",
 ];
 
+/** The same options as a flat string, for an ssh that runs on a sidecar (where the key lives at `~/.autorag-qa/id_ed25519`). */
+const SIDECAR_GUEST_SSH = `ssh -i $HOME/.autorag-qa/id_ed25519 -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10`;
+
 /** Non-interactive ssh shells skip the login profile, so commands put the toolchain on PATH themselves. */
 export const GUEST_ENV = "export PATH=/opt/homebrew/bin:$HOME/bin:$HOME/tools/node/bin:$PATH";
 
-export const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
-const target = (ip) => `${GUEST_USER}@${ip}`;
+/** A VM on this machine is its IP; a VM on a sidecar also names the sidecar to hop through. */
+export const guestAddress = (ip, sidecar = null) => ({ ip, sidecar });
+const address = (value) => (typeof value === "string" ? guestAddress(value) : value);
+const target = (value) => `${GUEST_USER}@${address(value).ip}`;
+
+function sshOptions(value) {
+	const { sidecar } = address(value);
+	if (sidecar === null) return SSH_OPTIONS;
+	return [...SSH_OPTIONS, "-o", `ProxyCommand=ssh -o BatchMode=yes -o ConnectTimeout=10 -W %h:%p ${sidecar.ssh}`];
+}
 
 /**
  * Run a command in the guest. `onData` receives output as it arrives; `input`
@@ -29,7 +50,7 @@ const target = (ip) => `${GUEST_USER}@${ip}`;
  */
 export function sshRun(ip, command, { onData, input, signal } = {}) {
 	return new Promise((resolve, reject) => {
-		const child = spawn("ssh", [...SSH_OPTIONS, target(ip), command], { stdio: ["pipe", "pipe", "pipe"], signal });
+		const child = spawn("ssh", [...sshOptions(ip), target(ip), command], { stdio: ["pipe", "pipe", "pipe"], signal });
 		let output = "";
 		const collect = (chunk) => {
 			const text = String(chunk);
@@ -57,14 +78,14 @@ export async function waitForSsh(ip, timeoutMs = 180_000, { signal } = {}) {
 		if (code === 0) return;
 		// Aborted: the caller is unwinding and checks its own abort reason.
 		if (signal?.aborted) return;
-		if (Date.now() > deadline) throw new Error(`ssh to ${ip} did not come up within ${timeoutMs / 1000}s`);
+		if (Date.now() > deadline) throw new Error(`ssh to ${address(ip).ip} did not come up within ${timeoutMs / 1000}s`);
 		await sleep(2000);
 	}
 }
 
-function rsync(args, { signal } = {}) {
+function rsync(ip, args, { signal } = {}) {
 	return new Promise((resolve, reject) => {
-		const rsh = `ssh ${SSH_OPTIONS.map(shellQuote).join(" ")}`;
+		const rsh = `ssh ${sshOptions(ip).map(shellQuote).join(" ")}`;
 		const child = spawn("rsync", ["-a", "-e", rsh, ...args], { stdio: ["ignore", "inherit", "inherit"], signal });
 		child.once("error", reject);
 		child.once("close", (code) => {
@@ -76,16 +97,31 @@ function rsync(args, { signal } = {}) {
 
 /** Mirror a local directory into the guest (relative paths are under the guest home). */
 export function pushTree(ip, source, destination, { excludes = [], signal } = {}) {
-	return rsync(["--delete", ...excludes.flatMap((pattern) => ["--exclude", pattern]), `${source}/`, `${target(ip)}:${destination}/`], { signal });
+	return rsync(ip, ["--delete", ...excludes.flatMap((pattern) => ["--exclude", pattern]), `${source}/`, `${target(ip)}:${destination}/`], { signal });
+}
+
+/**
+ * Mirror a directory that already sits on the sidecar (a path relative to its
+ * home) into a guest on that sidecar. The copy runs on the sidecar, so the bytes
+ * cross its virtual network, not the link between the two Macs.
+ */
+export async function pushTreeFromSidecar(ip, source, destination, { excludes = [], signal } = {}) {
+	const { sidecar, ip: guestIp } = address(ip);
+	if (sidecar === null) throw new Error("pushTreeFromSidecar needs a sidecar guest");
+	const excluded = excludes.map((pattern) => `--exclude ${shellQuote(pattern)}`).join(" ");
+	const command = `cd "$HOME" && rsync -a --delete ${excluded} -e "${SIDECAR_GUEST_SSH}" ${shellQuote(`${source}/`)} ${shellQuote(`${GUEST_USER}@${guestIp}:${destination}/`)}`;
+	const { code, output, aborted } = await remoteRun(sidecar, command, { signal, onData: (text) => process.stderr.write(text) });
+	if (aborted) throw new Error("interrupted");
+	if (code !== 0) throw new Error(`sidecar rsync exited with ${code}: ${output.trim()}`);
 }
 
 export function pushFile(ip, source, destination) {
-	return rsync([source, `${target(ip)}:${destination}`]);
+	return rsync(ip, [source, `${target(ip)}:${destination}`]);
 }
 
-/** Copy a guest directory's contents to the host. */
+/** Copy a guest directory's contents to this machine. */
 export function pullTree(ip, source, destination) {
-	return rsync([`${target(ip)}:${source}/`, `${destination}/`]);
+	return rsync(ip, [`${target(ip)}:${source}/`, `${destination}/`]);
 }
 
 /**

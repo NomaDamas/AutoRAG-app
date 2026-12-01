@@ -6,19 +6,20 @@
 
 import { relative, resolve } from "node:path";
 
-const COMMANDS = new Set(["setup", "status", "gc", "script"]);
+const COMMANDS = new Set(["setup", "status", "gc", "script", "sidecar-setup"]);
 
 /**
  * `qa script <file> [args...]` runs one agent-written script; everything after
  * the file belongs to that script, so its own flags are never read as qa options.
  * Options for qa itself (`--vm`, `--host`, `--skip-build`) go before the file.
+ * `qa sidecar-setup <name> [--no-image]` prepares a sidecar Mac; the name arrives in `lanes`.
  *
  * @param {string[]} argv Arguments after the script name.
- * @returns {{ command: "run" | "setup" | "status" | "gc" | "script", mode: "auto" | "vm" | "host", skipBuild: boolean, rebuild: boolean, lanes: string[], script: string | null, scriptArgs: string[] }}
+ * @returns {{ command: "run" | "setup" | "status" | "gc" | "script" | "sidecar-setup", mode: "auto" | "vm" | "host", skipBuild: boolean, rebuild: boolean, noSidecar: boolean, noImage: boolean, lanes: string[], script: string | null, scriptArgs: string[] }}
  */
 export function parseArgs(argv) {
 	const rest = [...argv];
-	const options = { command: "run", mode: "auto", skipBuild: false, rebuild: false, lanes: [], script: null, scriptArgs: [] };
+	const options = { command: "run", mode: "auto", skipBuild: false, rebuild: false, noSidecar: false, noImage: false, lanes: [], script: null, scriptArgs: [] };
 	if (rest[0] !== undefined && COMMANDS.has(rest[0])) options.command = rest.shift();
 	while (rest.length > 0) {
 		const arg = rest.shift();
@@ -33,11 +34,81 @@ export function parseArgs(argv) {
 			options.mode = mode;
 		} else if (arg === "--skip-build") options.skipBuild = true;
 		else if (arg === "--rebuild") options.rebuild = true;
+		else if (arg === "--no-sidecar") options.noSidecar = true;
+		else if (arg === "--no-image") options.noImage = true;
 		else if (arg.startsWith("--")) throw new Error(`unknown option ${arg}`);
 		else options.lanes.push(arg);
 	}
 	if (options.command === "script" && options.script === null) throw new Error("usage: qa script [--vm|--host] [--skip-build] <file> [script args...]");
+	if (options.command === "sidecar-setup" && options.lanes.length !== 1) throw new Error("usage: qa sidecar-setup <sidecar name> [--no-image]");
 	return options;
+}
+
+/**
+ * The sidecars declared in `~/.autorag-qa/config.json`:
+ *
+ *   { "sidecars": [{ "name": "air", "ssh": "my-air", "tartHome": "/Volumes/X/tart", "host": true, "maxVms": 2 }] }
+ *
+ * `ssh` is anything `ssh` accepts as a destination (an alias from ~/.ssh/config,
+ * `user@host`). `host` lets a run use that Mac's own desktop once its VM slots
+ * are full, which takes focus on that Mac. A malformed entry fails loudly: a
+ * silently ignored sidecar would only show up as fewer parallel runs.
+ *
+ * @returns {{ name: string, ssh: string, tartHome: string | null, host: boolean, maxVms: number }[]}
+ */
+export function parseSidecars(config) {
+	const entries = config?.sidecars ?? [];
+	if (!Array.isArray(entries)) throw new Error("config.json: sidecars must be an array");
+	const names = new Set();
+	return entries
+		.filter((entry) => entry?.enabled !== false)
+		.map((entry, index) => {
+			const where = `config.json: sidecars[${index}]`;
+			if (entry === null || typeof entry !== "object") throw new Error(`${where} must be an object`);
+			if (typeof entry.name !== "string" || !/^[a-z0-9][a-z0-9-]*$/i.test(entry.name)) throw new Error(`${where}.name must be letters, digits and dashes`);
+			// A destination starting with "-" would be read as an ssh option, and it is also pasted into a ProxyCommand (run by a shell), so only host-name characters are allowed.
+			if (typeof entry.ssh !== "string" || !/^[A-Za-z0-9_.@:%+[\]][A-Za-z0-9_.@:%+[\]-]*$/.test(entry.ssh)) throw new Error(`${where}.ssh must be an ssh destination such as "user@host" or an alias`);
+			if (names.has(entry.name)) throw new Error(`${where}.name "${entry.name}" is declared twice`);
+			names.add(entry.name);
+			const maxVms = entry.maxVms ?? 2;
+			if (!Number.isInteger(maxVms) || maxVms < 0 || maxVms > 2) throw new Error(`${where}.maxVms must be 0, 1 or 2 (macOS runs two VMs per host)`);
+			if (entry.tartHome !== undefined && (typeof entry.tartHome !== "string" || !entry.tartHome.startsWith("/"))) throw new Error(`${where}.tartHome must be an absolute path`);
+			return { name: entry.name, ssh: entry.ssh, tartHome: entry.tartHome ?? null, host: entry.host === true, maxVms };
+		});
+}
+
+/**
+ * Where a run may go, best first:
+ *   1. a VM on this machine,
+ *   2. a VM on each sidecar,
+ *   3. a sidecar's own desktop (`auto` only: `--vm` promises that no real desktop is driven).
+ * `--host` runs on this machine and uses none of them. With every tier busy the
+ * caller falls back to this machine's desktop (`auto`) or exits 2 (`--vm`).
+ *
+ * @param {{ mode: "auto" | "vm" | "host", localVm: boolean, sidecars: ReturnType<typeof parseSidecars> }} input
+ * @returns {({ kind: "local-vm" } | { kind: "sidecar-vm", sidecar: ReturnType<typeof parseSidecars>[number] } | { kind: "sidecar-host", sidecar: ReturnType<typeof parseSidecars>[number] })[]}
+ */
+export function planTiers({ mode, localVm, sidecars }) {
+	if (mode === "host") return [];
+	const tiers = [];
+	if (localVm) tiers.push({ kind: "local-vm" });
+	for (const sidecar of sidecars) if (sidecar.maxVms > 0) tiers.push({ kind: "sidecar-vm", sidecar });
+	if (mode !== "vm") for (const sidecar of sidecars) if (sidecar.host) tiers.push({ kind: "sidecar-host", sidecar });
+	return tiers;
+}
+
+/**
+ * How many more VMs a sidecar can start. Unlike this machine, a sidecar's other
+ * users are invisible to our slot pool, so every running VM that the pool does
+ * not hold counts against the allowance of two.
+ *
+ * @param {{ Name: string, Running: boolean }[]} vms `tart list` entries on the sidecar.
+ * @param {string[]} heldNames VM names held by this machine's slots for that sidecar.
+ */
+export function sidecarCapacity(vms, heldNames, { max }) {
+	const held = new Set(heldNames);
+	const outside = vms.filter((vm) => vm.Running && !held.has(vm.Name)).length;
+	return Math.max(0, max - outside);
 }
 
 /**
@@ -99,6 +170,15 @@ export function orphanVmNames(vms, holders, runPrefix) {
 export const DENSE_EMBEDDING_CACHE_DIR = "models--Qwen--Qwen3-Embedding-0.6B";
 
 /**
+ * Lanes that refresh a real index through the app (not a stub) and so need the host's model cache,
+ * dense weights included: the app refuses to index until the on-device model is cached.
+ */
+export const REAL_INDEX_LANES = ["quick-search", "ai-search-index-notice"];
+
+/** Lanes that really index but only with the sparse encoder, so the dense weights stay out of their guest cache. */
+export const SPARSE_INDEX_LANES = ["index-map", "index-progress-map"];
+
+/**
  * Whether a job indexes for real and so needs the host's shared embedding model
  * cache (`~/.cache/im-not-llm/models`) in the guest. A fresh VM has none, so a real
  * index would download from Hugging Face inside the VM. Only the onboarding lane
@@ -109,7 +189,7 @@ export const DENSE_EMBEDDING_CACHE_DIR = "models--Qwen--Qwen3-Embedding-0.6B";
  */
 export function needsEmbeddingAssets(job) {
 	if (job.kind === "script") return true;
-	return job.lanes.length === 0 || job.lanes.includes("onboarding") || job.lanes.includes("settings-redesign");
+	return job.lanes.length === 0 || job.lanes.includes("onboarding") || job.lanes.includes("settings-redesign") || job.lanes.some((lane) => REAL_INDEX_LANES.includes(lane) || SPARSE_INDEX_LANES.includes(lane));
 }
 
 /**
@@ -122,7 +202,7 @@ export function needsEmbeddingAssets(job) {
  */
 export function needsDenseEmbeddingModel(job) {
 	if (job.kind === "script") return true;
-	return job.lanes.length === 0 || job.lanes.includes("settings-redesign");
+	return job.lanes.length === 0 || job.lanes.includes("settings-redesign") || job.lanes.some((lane) => REAL_INDEX_LANES.includes(lane));
 }
 
 /**

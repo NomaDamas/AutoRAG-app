@@ -183,17 +183,17 @@ describe("AutomationsView list", () => {
 	it("suggests only the recommendations no rule already does", () => {
 		const pdfRule = rule("pdf-notes", { run: [], agent: { profile: "file-organizer", task: "요약" }, include: ["**/*.pdf"], events: ["create"] });
 		render(props({ state: state([pdfRule, failing]) }));
-		expect([...host.querySelectorAll<HTMLElement>("[data-template]")].map((card) => card.dataset.template)).toEqual(["screenshot", "translate"]);
+		expect([...host.querySelectorAll<HTMLElement>("[data-template]")].map((card) => card.dataset.template)).toEqual(["summary", "screenshot", "translate"]);
 		// The right-click one is taken once a right-click automation does its task.
 		const translating = { id: "tr", label: "번역", enabled: true, selection: "single" as const, targetKind: "file" as const, extensions: [], execution: { kind: "agent" as const, mode: "organize" as const, prompt: "한국어로 번역한 사본을 같은 폴더에 만들어 줘" } };
 		render(props({ state: state([pdfRule]), magicActions: [translating] }));
-		expect([...host.querySelectorAll<HTMLElement>("[data-template]")].map((card) => card.dataset.template)).toEqual(["screenshot"]);
+		expect([...host.querySelectorAll<HTMLElement>("[data-template]")].map((card) => card.dataset.template)).toEqual(["summary", "screenshot"]);
 	});
 
 	it("draws the soft glow behind each recommendation only while there are no rules", () => {
 		render(props({ state: state([]) }));
 		const cards = [...host.querySelectorAll<HTMLElement>("[data-template]")];
-		expect(cards.length).toBe(3);
+		expect(cards.length).toBe(4);
 		expect(cards.every((card) => card.parentElement?.hasAttribute("data-ai-glow") === true)).toBe(true);
 		render(props({ state: state([failing]) }));
 		expect(host.querySelector("[data-automation-recommendations] [data-ai-glow]")).toBeNull();
@@ -268,7 +268,7 @@ describe("AutomationsView empty and error states", () => {
 		expect(rows()).toEqual([]);
 		expect([...host.querySelectorAll("h2")].map((title) => title.textContent)).toEqual(["반복하는 파일 작업은 Dazzi에게 맡기세요"]);
 		// Two folder automations and one right-click automation; 검색 바로 최신화 is left to the chat's suggestions.
-		expect([...host.querySelectorAll<HTMLElement>("[data-template]")].map((card) => card.dataset.template)).toEqual(["screenshot", "pdf", "translate"]);
+		expect([...host.querySelectorAll<HTMLElement>("[data-template]")].map((card) => card.dataset.template)).toEqual(["summary", "screenshot", "pdf", "translate"]);
 		expect(host.querySelector('[data-testid="automation-new"]')).toBeNull();
 		expect(host.querySelector('[data-action="automation-composer-open"]')).toBeNull();
 		expect(host.querySelector('[data-action="automation-all-runs"]')).toBeNull();
@@ -459,10 +459,54 @@ describe("AutomationsView a rule's own page (Figma 621:4882)", () => {
 		expect(text(runs[2])).toContain("파일 3개완료");
 		Reflect.deleteProperty(runLogs, "pdf");
 	});
+
+	it("shows the newest five runs and folds the rest behind 더 보기, so 삭제 stays close", async () => {
+		runLogs.pdf = Array.from({ length: 8 }, (_, index) => ({ startedAt: NOW - (index + 1) * 60_000, durationMs: 900, eventCount: 1, exitCode: 0, signal: null, timedOut: false }));
+		render(props({ editing }));
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		const more = (): HTMLElement | null => host.querySelector('[data-action="runs-more"]');
+		expect([...host.querySelectorAll("h2")].map((title) => title.textContent)).toEqual(["설정", "실행 기록 (8)"]);
+		expect(host.querySelectorAll("[data-run]")).toHaveLength(5);
+		expect(text(more())).toBe("3개 더 보기");
+		expect(more()?.getAttribute("aria-expanded")).toBe("false");
+		click(more());
+		expect(host.querySelectorAll("[data-run]")).toHaveLength(8);
+		expect(text(more())).toBe("접기");
+		click(more());
+		expect(host.querySelectorAll("[data-run]")).toHaveLength(5);
+		Reflect.deleteProperty(runLogs, "pdf");
+	});
+
+	it("shows a run's file selected in its folder from its row, not just the folder", async () => {
+		runLogs.pdf = [{ startedAt: NOW - 60_000, durationMs: 900, eventCount: 1, exitCode: 0, signal: null, timedOut: false, files: ["/Users/jeffrey/Downloads/report.pdf"] }];
+		const onRevealFile = vi.fn();
+		const onOpenFolder = vi.fn();
+		render(props({ editing, onRevealFile, onOpenFolder }));
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		click(host.querySelector("button[data-run]"));
+		expect(onRevealFile).toHaveBeenCalledWith("/Users/jeffrey/Downloads/report.pdf");
+		expect(onOpenFolder).not.toHaveBeenCalled();
+		Reflect.deleteProperty(runLogs, "pdf");
+	});
+
+	it("draws no 더 보기 when every run fits", async () => {
+		runLogs.pdf = Array.from({ length: 5 }, (_, index) => ({ startedAt: NOW - (index + 1) * 60_000, durationMs: 900, eventCount: 1, exitCode: 0, signal: null, timedOut: false }));
+		render(props({ editing }));
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		expect(host.querySelectorAll("[data-run]")).toHaveLength(5);
+		expect(host.querySelector('[data-action="runs-more"]')).toBeNull();
+		Reflect.deleteProperty(runLogs, "pdf");
+	});
 });
 
 describe("AutomationsView 전체 기록 (Figma 676:646)", () => {
-	it("lists every rule's runs newest first under the day they ran, and opens a rule from its run", async () => {
+	it("lists every rule's runs newest first under the day they ran, and opens a rule from its name under a run", async () => {
 		const today = new Date(NOW).setHours(0, 0, 0, 0);
 		runLogs["downloads-pdf-summary"] = [{ startedAt: Math.max(today, NOW - 60_000), durationMs: 1000, eventCount: 1, exitCode: 0, signal: null, timedOut: false }];
 		runLogs["hwp-to-pdf"] = [{ startedAt: today - 3_600_000, durationMs: 800, eventCount: 1, exitCode: null, signal: null, timedOut: false, error: "spawn hwp5 ENOENT" }];
@@ -482,7 +526,7 @@ describe("AutomationsView 전체 기록 (Figma 676:646)", () => {
 		expect(runs().map((run) => text(run))).toEqual([expect.stringContaining("downloads-pdf-summary"), expect.stringContaining("hwp-to-pdf")]);
 		// 실패만 보기 is gone: every run shows, with no switch to hide the good ones.
 		expect(page()?.querySelector('[role="switch"]')).toBeNull();
-		click(runs()[1]);
+		click(runs()[1]?.querySelector('[data-action="run-open-automation"]') ?? null);
 		expect(p.onEdit).toHaveBeenCalledWith("hwp-to-pdf");
 		// The rule's page opened from here says so in its path, and 전체 기록 in it goes straight back, not to the main page.
 		const opened = p.state.rules.find((item) => item.id === "hwp-to-pdf") ?? null;

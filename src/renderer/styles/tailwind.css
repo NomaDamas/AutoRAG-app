@@ -176,6 +176,7 @@
 	--color-sel-mute: var(--sel-mute);
 	--color-accent-drop-hover: var(--accent-drop-hover);
 	--color-accent-history-current: var(--accent-history-current);
+	--color-notice-unseen: var(--notice-unseen);
 	--color-accent-soft: var(--accent-soft);
 	--color-accent-chat-mark: var(--accent-chat-mark);
 	--color-accent-chip: var(--accent-chip);

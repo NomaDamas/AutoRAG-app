@@ -112,7 +112,7 @@ const waitFor = async (predicate, label, timeoutMs = 5000) => {
 await page.waitForSelector(".sidebar__item", { timeout: 30_000 });
 await openAiSearch(page);
 const panel = page.locator(AI_PANEL);
-const composer = panel.locator('textarea[aria-label="Ask Dazzi"]');
+const composer = panel.locator('textarea[aria-label="Ask AI"]');
 const ask = async (text, expectedStarts) => {
 	await composer.click();
 	await page.keyboard.type(text);
@@ -130,7 +130,13 @@ const ev = (number, title, excerpt) => ({
 	excerpts: [excerpt],
 	confidence: 0.9,
 });
-const EVIDENCE_HALF = '.inspector-half[aria-label="Evidence"]';
+const EVIDENCE_HALF = '.inspector-half[aria-label="Sources"]';
+// The Sources card heads the source with its file name; the number is the highlighted tab above it.
+const shownSource = async () => {
+	const tab = ((await page.locator(`${EVIDENCE_HALF} .evidence-tab.bg-accent`).first().textContent().catch(() => "")) ?? "").trim();
+	const title = ((await page.locator(`${EVIDENCE_HALF} .preview-title`).first().textContent().catch(() => "")) ?? "").trim();
+	return `${tab}. ${title}`;
+};
 
 // 1. Question, answer (with Quick [1..4] and Deep [1..2]), then a follow-up typed into the same composer.
 await ask("When is the Dazzi v2 launch?", 1);
@@ -191,37 +197,37 @@ check("Evidence panel stays populated when the latest follow-up turn has no cita
 
 // Click [4] in Turn 1 Quick (which only exists in Turn 1 Quick, not Turn 1 Deep)
 await panel.locator(".assistant-prose").nth(0).locator(".cite", { hasText: /^4$/ }).click();
-await waitFor(async () => ((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("4. readme.md"), "Turn 1 Quick [4]");
+await waitFor(async () => (await shownSource()).includes("4. readme.md"), "Turn 1 Quick [4]");
 check(
 	"clicking [4] in Turn 1 Quick opens Turn 1 Quick's 4th evidence",
-	((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("4. readme.md") && (await page.locator(".toast").count()) === 0,
-	await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent(),
+	(await shownSource()).includes("4. readme.md") && (await page.locator(".toast").count()) === 0,
+	await shownSource(),
 );
 
 // Click [1] in Turn 1 Quick vs [1] in Turn 1 Deep (same number, different phase evidence)
 await panel.locator(".assistant-prose").nth(0).locator(".cite", { hasText: /^1$/ }).click();
-await waitFor(async () => ((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("1. launch-plan.md"), "Turn 1 Quick [1]");
+await waitFor(async () => (await shownSource()).includes("1. launch-plan.md"), "Turn 1 Quick [1]");
 check(
 	"clicking [1] in Turn 1 Quick opens launch-plan.md",
-	((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("1. launch-plan.md"),
-	await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent(),
+	(await shownSource()).includes("1. launch-plan.md"),
+	await shownSource(),
 );
 
 await panel.locator(".assistant-prose").nth(1).locator(".cite", { hasText: /^1$/ }).click();
-await waitFor(async () => ((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("1. owner-matrix.md"), "Turn 1 Deep [1]");
+await waitFor(async () => (await shownSource()).includes("1. owner-matrix.md"), "Turn 1 Deep [1]");
 check(
 	"clicking [1] in Turn 1 Deep opens owner-matrix.md",
-	((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("1. owner-matrix.md"),
-	await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent(),
+	(await shownSource()).includes("1. owner-matrix.md"),
+	await shownSource(),
 );
 
 // Click [2] in Turn 2 Quick (where Turn 2 Deep had evidence: [])
 await panel.locator(".assistant-prose").nth(2).locator(".cite", { hasText: /^2$/ }).click();
-await waitFor(async () => ((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("2. org-chart.pdf"), "Turn 2 Quick [2]");
+await waitFor(async () => (await shownSource()).includes("2. org-chart.pdf"), "Turn 2 Quick [2]");
 check(
 	"clicking [2] in Turn 2 Quick (when Turn 2 Deep has empty evidence []) opens org-chart.pdf",
-	((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").includes("2. org-chart.pdf"),
-	await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent(),
+	(await shownSource()).includes("2. org-chart.pdf"),
+	await shownSource(),
 );
 await page.screenshot({ path: join(EVIDENCE, "03-three-turns.png") });
 // 3. Only New chat starts a new chat.

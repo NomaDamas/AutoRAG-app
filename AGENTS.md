@@ -260,6 +260,60 @@ whose it is. Evidence is pulled to `~/.autorag-qa/runs/<vm-name>/evidence/`
 a run, including after a failed lane, Ctrl-C, or `SIGTERM` (the sweep is
 aborted at once and the evidence of lanes already finished is not pulled).
 
+### Sidecar Macs: more slots over ssh
+
+Another Apple Silicon Mac reachable over ssh can lend its own two VM slots, and
+optionally its desktop, so a run that finds this machine's two slots full lands
+there instead of taking focus here. Declare it by hand in `~/.autorag-qa/config.json`:
+
+```json
+{
+  "tartHome": "/Volumes/X/tart",
+  "sidecars": [{ "name": "air", "ssh": "my-air", "tartHome": "/Users/me/.tart", "host": true }]
+}
+```
+
+`ssh` is anything `ssh` accepts as a destination (an alias from `~/.ssh/config`,
+`user@host`, a Tailscale name); it needs key login with no prompt. `host: true`
+opts the sidecar's own desktop in, `maxVms` (0–2, default 2) caps its VMs, and
+`enabled: false` parks an entry. A malformed entry stops the run with the reason.
+
+A run takes the first free place in this order:
+
+| # | Place | Notes |
+| --- | --- | --- |
+| 1–2 | VM on this machine | the existing slot pool |
+| 3–4 | VM on a sidecar | its own pool under `~/.autorag-qa/sidecar-slots/<name>`; also limited by VMs already running on that Mac outside the pool |
+| 5 | The sidecar's own desktop | `auto` mode only, and only with `host: true`. It takes focus on **that** Mac |
+| – | This machine's desktop | the old fallback, after everything above is busy |
+
+`--vm` uses rows 1–4 only (it never drives a desktop, so it has 4 slots with one
+sidecar and exits `2` when they are all busy); `--host` ignores sidecars;
+`--no-sidecar` ignores them for one run. A sidecar that is asleep or unreachable is
+skipped with the reason printed, not waited for. A run on a sidecar looks the same
+as a local one: evidence lands in `~/.autorag-qa/runs/<vm-name>/evidence/`.
+
+How it works: tart runs on the sidecar over ssh, and the guest (reachable only from
+that Mac) is addressed through it with `ProxyCommand`; the golden image's key stays
+on the last hop. The checkout is mirrored to `~/.autorag-qa/stage/<slot>` on the
+sidecar (incremental, so the 2+ GB `node_modules` crosses between the Macs once)
+and copied into the guest from there. The embedding model cache is taken from the
+sidecar's own `~/.cache/im-not-llm/models`, so run the app or `inl serve` there once.
+
+One-time setup per sidecar. The sidecar needs Apple Silicon, `tart`, `rsync`, about
+60 GB free, and (for `host: true`) `bun`, Node 24+, `dupey`, and `ffmpeg`. Then, here:
+
+```sh
+bun run qa sidecar-setup air     # installs the guest key and copies the golden image (tart export/import)
+bun run qa:vm:status             # lists each sidecar: reachable, VMs, slot holders
+```
+
+`sidecar-setup air --no-image` installs only the key. Rebuild the golden image here
+(`qa:vm:setup --rebuild`) and rerun `sidecar-setup` after deleting the old one on the
+sidecar (`tart delete autorag-qa-golden` there) to refresh it. `qa:vm:gc` also removes
+leftover pool VMs on reachable sidecars. A sidecar's slot pool is kept by this
+machine only: two Macs that both list the same sidecar do not see each other's runs.
+
 ### Manual QA by an agent (Playwright scripts)
 
 When asked to manually QA the app, drive the real built app with a Playwright

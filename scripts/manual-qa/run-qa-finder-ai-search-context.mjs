@@ -291,8 +291,8 @@ async function runLanguage(language) {
 	check(`${language}: the provider's raw words stay behind the details toggle`, !alertText.includes("context_length_exceeded"));
 	const labels = await alert.locator("button").allInnerTexts();
 	check(`${language}: New chat leads, Ask narrower follows, no AI fix`, labels.some((label) => label.includes(text.newChat)) && labels.some((label) => label.includes(text.askNarrower)) && !labels.some((label) => label.includes(text.fix)), JSON.stringify(labels));
-	const badge = await alert.locator("[data-notice-icon]").getAttribute("class");
-	check(`${language}: the error is drawn in warning colours`, (badge ?? "").includes("bg-warn-bg"), badge ?? "");
+	const badge = await alert.locator(".notice-badge").getAttribute("data-tone");
+	check(`${language}: the error is drawn in warning colours`, badge === "warning" && (await alert.getAttribute("data-tone")) === "warning", badge ?? "");
 	check(`${language}: the question, then the summary divider, then the error`, await inOrder(".user-msg", '[data-context="compacted"]', '[role="alert"]'));
 	check(`${language}: the earlier turn keeps its divider and note`, (await dividers.count()) === 2 && (await trims.count()) === 1, `${await dividers.count()} dividers, ${await trims.count()} notes`);
 	await shot("04-overflow-error");

@@ -129,7 +129,15 @@
       "reset": "Reset Columns"
     },
     "versionBanner": {
-      "retry": "Check again"
+      "retry": "Check again",
+      "missingTitle": "The duplicate-file checker is missing",
+      "missingHint": "Install dupey with the command below to see version stacks.",
+      "scanFailedTitle": "The duplicate-file check didn't finish",
+      "scanFailedHint": "A large folder can take too long to check. Try again in a moment.",
+      "checkingLine": "Checking for duplicate files again. See the progress at the bottom left.",
+      "taskHeadline": "Rechecking duplicate files",
+      "taskDone": "Duplicate check finished",
+      "taskFailed": "Duplicate check didn't finish"
     },
     "pathBar": {
       "edit": "Go to path",
@@ -637,6 +645,7 @@
       "agentAccess": "AI access",
       "agentProfile": "AI profile",
       "more": "More",
+      "openResult": "View result",
       "menuEdit": "Edit",
       "menuDelete": "Delete",
       "runDone": "Done",
@@ -650,7 +659,8 @@
       "noMatches": "No files match right now",
       "notRun": "Not run yet",
       "runFiles": "Files: {{count}}",
-      "runFilesMore": "{{name}} and {{count}} more"
+      "runFilesMore": "{{name}} and {{count}} more",
+      "runFileMissing": "Can't find this file. It may have been moved or deleted."
     },
     "quickLook": {
       "when": "When",
@@ -661,20 +671,20 @@
       "ranFail": "Ran {{time}} · {{reason}}"
     },
     "confirm": {
-      "title": "Delete the rule “{{title}}”?",
-      "message": "Only the rule is removed; the folder and its files stay as they are.",
+      "title": "Delete the automation “{{title}}”?",
+      "message": "Only the automation is removed; the folder and its files stay as they are.",
       "magicMessage": "It only leaves the right-click menu; your files and folders stay as they are.",
       "action": "Delete"
     },
     "toast": {
-      "deleted": "Deleted the rule “{{title}}”.",
+      "deleted": "Deleted the automation “{{title}}”.",
       "creating": "Creating the automation…",
       "created": "Automation created.",
       "saving": "Saving your changes…",
       "saved": "Changes saved.",
-      "deleting": "Deleting the rule ‘{{title}}’…",
+      "deleting": "Deleting the automation ‘{{title}}’…",
       "undo": "Undo",
-      "restored": "Restored the rule “{{title}}”.",
+      "restored": "Restored the automation “{{title}}”.",
       "addingToMenu": "Adding to the right-click menu…",
       "addedToMenu": "Added ‘{{title}}’ to the right-click menu."
     },
@@ -792,6 +802,11 @@
         "desc": "When files in Documents are added or changed, update search right away",
         "task": "Update search right away"
       },
+      "summary": {
+        "title": "Three-line summary",
+        "desc": "Right-click a document to sum it up in three lines",
+        "task": "Sum it up in three lines"
+      },
       "translate": {
         "title": "Translate a document",
         "desc": "Right-click a document to make a copy translated into English",
@@ -811,7 +826,9 @@
       "failed": "Failed",
       "settings": "Settings",
       "history": "Run history",
-      "task": "Task"
+      "task": "Task",
+      "showMore": "Show {{count}} more",
+      "showLess": "Show less"
     },
     "tabs": {
       "rules": "Automations",
@@ -1258,6 +1275,17 @@
     }
   },
   "main": {
+    "datasourceStatus": {
+      "browserHistory": {
+        "credentialMissing": "Set {{env}} to let Dazzi reach your browser history",
+        "programFound": "Browser history program found at {{path}}",
+        "serverAt": "Browser history server at {{url}}",
+        "programMissing": "The browser history program ({{name}}) was not found on PATH",
+        "authRequired": "Browser history requires authentication",
+        "empty": "No pages captured yet",
+        "pages": "{{count}} pages"
+      }
+    },
     "errors": {
       "config": {
         "pathEmpty": "No setting was named to change.",
@@ -1346,6 +1374,9 @@
       "parsedPending": "Parsed · waiting to sync to MinSync",
       "skipped": "Skipped on refresh ({{reason}})",
       "notIndexed": "Not indexed yet"
+    },
+    "contentSearch": {
+      "visualImageMatch": "Matched by visual image similarity"
     },
     "archive": {
       "corrupt": "The archive is corrupted.",
@@ -1445,6 +1476,10 @@
         "local": {
           "label": "This computer",
           "description": "Analyzes documents on this computer; they are not sent anywhere."
+        },
+        "localMultimodal": {
+          "label": "This computer — Multimodal images + text (EmbeddingGemma 2)",
+          "description": "Runs EmbeddingGemma 2 locally to embed both documents and standalone images (PNG/JPG/WebP) into one shared semantic search space."
         },
         "dazzi": {
           "label": "Dazzi cloud",
@@ -1580,8 +1615,6 @@
       "samples": "Samples",
       "sampleName": "Weekly report (example).txt",
       "sampleBody": "Weekly report (example)\n\nDone this week: QA on the new feature, 3 customer interviews\nNext week: release prep, doc cleanup\nBlockers: none\n",
-      "glanceLabel": "Peek at contents",
-      "glanceDesc": "Shows the size and first lines of the selected text files. (A Dazzi practice example)",
       "photos": "Practice Photos",
       "gray": "Black and White"
     }
@@ -2368,6 +2401,8 @@
       "viaToken": "Connected with the access token.",
       "viaDevice": "This session came in from a connected device.",
       "accessHint": "When on, other devices on the same network can come in at the access address.",
+      "keepAwake": "Keep this computer awake",
+      "keepAwakeHint": "Remote devices cannot reach a computer that is asleep. While Remote Access is on, Dazzi stops this computer from sleeping when idle; the screen can still turn off. Closing a laptop lid can still put it to sleep.",
       "starting": "Starting the remote access server…",
       "connectTitle": "Connect a Device",
       "connectHint": "Open the address in the new device's browser and enter the connection code.",
@@ -2857,8 +2892,9 @@
       "rss": {
         "summary": "Index RSS 2.0 / Atom feeds by polling."
       },
-      "hister": {
-        "summary": "Search visited browser web pages through a Hister server."
+      "nogon": {
+        "name": "Browser history",
+        "summary": "Search the web pages you visited in your browser."
       },
       "calendar": {
         "summary": "Query macOS Calendar events and Reminders live via EventKit MCP."
@@ -2889,7 +2925,7 @@
       "mail": "Mail",
       "obsidian": "Obsidian",
       "rss": "RSS / News",
-      "hister": "Hister (Browser history)",
+      "nogon": "Browser history",
       "calendar": "Apple Calendar & Reminders (EventKit MCP)",
       "spotlight": "Spotlight (mdfind)",
       "aiSessions": "AI sessions"
@@ -2975,7 +3011,7 @@
         "defaultOff": "Default: off.",
         "tokenEnv": "This is the env var name that holds the token, not the token itself.",
         "rcloneConfig": "A rclone.conf you set yourself is used read-only.",
-        "histerSemantic": "Requires semantic search enabled on the Hister server (autorag setup --sync-hister).",
+        "nogonSemantic": "Requires semantic search to be turned on for your browser history.",
         "requireWriteConfirmation": "When on, calendar and reminder writes require confirmation (--require-write-confirmation).",
         "mcpExposure": "direct exposes tools directly to the model; codemode calls them through a script.",
         "calendarCommand": "Leave empty to launch mcp-server-apple-events with npx.",
@@ -3643,22 +3679,26 @@
       "clickHint": "Click it to try",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "Ask about your files",
+        "title": "Ask Dazzi anything",
         "body": "We drafted something to ask from your own documents.\nClick send to try it.",
         "fallbackTitle": "Try a default question",
         "fallbackBody": "There weren't enough files yet to craft a custom question. Try sending this example, or edit it to ask your own."
       },
       "cite": {
         "title": "Answers show their sources",
-        "body": "Click a number to see, in the info pane on the right, which file that sentence came from.",
+        "body": "Click a source number. The info panel on the right shows which file the sentence came from.",
         "waitingTitle": "Finding the answer",
-        "waitingBody": "Reading what's inside your files.",
-        "noCiteTitle": "Here's your answer",
-        "noCiteBody": "Every answer is grounded in your files only."
+        "waitingBody": "Reading what's inside your files. Just a moment.",
+        "noCiteTitle": "Here's what Dazzi found",
+        "noCiteBody": "Dazzi reads the files on this computer to find its answers. When an answer has sources, you can check them in the panel on the right."
       },
       "evidence": {
-        "title": "Jump to the original file",
-        "body": "Click the source title. The folder holding that file opens in a new tab."
+        "title": "Check the sources here",
+        "body": "Dazzi answers only from what's written in your files. This panel shows which sentence in which file each answer came from."
+      },
+      "anything": {
+        "title": "Now ask anything",
+        "body": "Whenever you need to find, summarize, or organize files, just ask Dazzi."
       }
     },
     "signin": {
@@ -3698,80 +3738,33 @@
     "waitingHint": "One moment…",
     "rightClickHint": "Right-click the file",
     "automations": {
-      "askText": "When a new photo lands in {{folder}}, save a black-and-white copy of it in {{gray}}. Leave the original alone. Make it a command rule that uses file conversion (the grayscale preset of filee-cli). Turn on appendFiles so the new file paths arrive as command arguments, and exclude everything inside the black-and-white folder so the copies never trigger the rule again.",
       "intro": {
-        "title": "Automations are made by talking",
-        "body": "There's no settings form. Tell the AI what you want and it builds the rule. Let's ask for: \"when a photo lands in Downloads, make a black-and-white copy in a Black and White folder.\"",
-        "action": "Ask the AI"
+        "title": "Meet one of Dazzi's special features",
+        "body": "Automations let Dazzi take care of file work for you when the moment you set comes."
       },
-      "send": {
-        "title": "Press send",
-        "body": "We wrote the request for you. Edit it if you like, or send it as it is."
+      "add": {
+        "title": "Shall we add one?",
+        "body": "One of the automations that runs when you right-click a file. Click Add."
       },
-      "asking": {
-        "title": "The AI is making the rule",
-        "body": "It's setting up a rule that watches the folder and saves black-and-white copies. If it asks for approval, allow it."
-      },
-      "rule": {
-        "title": "The rule is ready",
-        "body": "A new rule appeared in your automations. One line shows the folder it watches, when it runs, and what it does. It keeps watching in the background even when the app is closed.",
-        "action": "Next"
-      },
-      "panes": {
-        "title": "Now let's see it work",
-        "body": "We'll split the window: Downloads on the left, a practice photos folder on the right. Move the photo to the left and watch.",
-        "action": "Split the window"
-      },
-      "drag": {
-        "title": "Drag the photo into Downloads",
-        "body": "Drag IMG_0001.jpg from the right into the Downloads folder on the left. Hold Option (Alt) while dragging to copy instead of move. The rule notices as soon as it lands."
-      },
-      "result": {
-        "title": "A black-and-white photo appeared!",
-        "body": "A black-and-white copy is now in the Black and White folder inside Downloads. From now on every photo that lands in Downloads gets one. This rule is just for practice, so feel free to delete it."
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "Add your own button to the right-click menu",
-        "body": "Let's make an automation called \"Peek at contents\". Right-click a text file and it shows the size and first lines right away.",
-        "action": "Create the example"
+      "made": {
+        "title": "Automation added",
+        "body": "Click the item to change its settings or see its run history."
       },
       "sample": {
-        "title": "Right-click the practice file",
-        "body": "We opened the Samples folder. Right-click the file and the button you just made shows up in the menu."
+        "title": "Want to see how it works?",
+        "body": "Right-click the practice file."
       },
       "pick": {
-        "title": "There it is",
-        "body": "A right-click automation you make only appears when you right-click a matching file. Click it to run it."
+        "title": "Click the automation",
+        "body": "It's the automation you just added."
       },
       "result": {
-        "title": "The result is right there",
-        "body": "The script read the size and first lines of the selected file. An AI automation that summarizes works the same way."
+        "title": "Ta-da! Summed up in three lines",
+        "body": "You can use it every time you right-click a document."
       },
-      "more": {
-        "title": "Make more of your own",
-        "body": "In Settings › Right-click menu you can create automations by describing them, hide items, and reorder them. This example is for practice, so feel free to delete it.",
-        "action": "Open Settings"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "Want to try Remote Access?",
-        "body": "Open this computer's Dazzi from a browser on your phone or another computer. Nothing is opened until you switch it on yourself.",
-        "action": "Show me"
-      },
-      "toggle": {
-        "title": "Turn it on and it's live",
-        "body": "Turning it on starts a small web server on this computer. Nothing is opened until you switch it on yourself."
-      },
-      "security": {
-        "title": "Trusted networks only",
-        "body": "The connection is unencrypted HTTP. Keep it on only on a network you trust, like home or work, or through an encrypted tunnel."
-      },
-      "connect": {
-        "title": "Devices pair with a code",
-        "body": "Once it's on, connection options appear below. Open the address on the new device and enter the pairing code shown here to register it. Registered devices can be renamed or removed in the list underneath."
+      "chat": {
+        "title": "Now you can make your own automations",
+        "body": "Whenever you want AI to handle file work, set it up as an automation."
       }
     },
     "dragHint": "Drag the photo over"
@@ -3829,8 +3822,21 @@
     "placeholder": "Start writing…",
     "ai": {
       "title": "Edit with AI",
-      "emptyTitle": "Mark up and ask right here",
-      "emptyDesc": "Draw with pen, box, or underline on the document—or select text—then tell AI what to change.",
+      "welcomeTitle": "How should we edit this document?",
+      "welcomeDesc": "Say what to change and AI edits the document right away. You can undo any edit.",
+      "selectionTitle": "How should we change the selection?",
+      "selectionDesc": "Say what to change and AI edits the selected part right away.",
+      "followUpTitle": "Try asking next",
+      "followUpSelectionTitle": "Try asking about the selection",
+      "suggestions": {
+        "spelling": "Fix the spelling and spacing",
+        "concise": "Make the sentences more concise",
+        "summary": "Add a three-line summary at the top",
+        "natural": "Make awkward phrasing sound natural",
+        "selectionShorter": "Make the selection shorter",
+        "selectionTable": "Turn the selection into a table",
+        "selectionPolite": "Rewrite the selection in a polite tone"
+      },
       "selectionBadge": "Selection attached ({{chars}} chars)",
       "marksBadge": "{{count}} marks",
       "placeholder": "Tell AI what to change… (Enter to apply)",
@@ -3885,7 +3891,153 @@
       "sidebarDesc": "Use the toolbar to place signatures or text, crop margins, rotate, reorder, delete, or extract pages. Every edit can be undone.",
       "tipSignature": "Signature: draw or upload an image and place it anywhere on the page",
       "tipCrop": "Crop: drag a rectangle to trim margins on the active page",
-      "tipPages": "Pages: reorder, delete, or check thumbnails to extract into a new PDF"
+      "tipPages": "Pages: reorder, delete, or check thumbnails to extract into a new PDF",
+      "tipAnnotate": "Annotate & redact: highlight, freehand draw, shapes, black/white redaction, stamps, and images",
+      "tipOrganize": "Organize: merge, split, duplicate, blank page, watermark, page numbers, forms, and metadata",
+      "addImage": "Image",
+      "highlight": "Highlight",
+      "draw": "Draw",
+      "shapes": "Shapes",
+      "shapeRect": "Rectangle",
+      "shapeEllipse": "Ellipse",
+      "shapeLine": "Line",
+      "shapeArrow": "Arrow",
+      "redact": "Redact",
+      "whiteout": "Whiteout",
+      "stamp": "Stamp",
+      "stickyNote": "Note",
+      "watermark": "Watermark",
+      "pageNumbers": "Page numbers",
+      "merge": "Merge",
+      "split": "Split",
+      "forms": "Forms",
+      "properties": "Properties",
+      "moreTools": "More tools",
+      "duplicatePage": "Duplicate page",
+      "insertBlankPage": "Insert blank page",
+      "rotateLeft": "Rotate 90° counter-clockwise",
+      "mergePickerTitle": "Choose PDF files to merge",
+      "mergeAction": "Merge PDFs",
+      "mergedApplied": "Merged {{count}} PDF file(s).",
+      "pageDuplicated": "Page duplicated.",
+      "blankPageInserted": "Blank page inserted.",
+      "imageApplied": "Image saved to PDF.",
+      "stampApplied": "Stamp saved to PDF.",
+      "noteApplied": "Note saved to PDF.",
+      "highlightApplied": "Highlight saved to PDF.",
+      "redactApplied": "Redaction applied to PDF.",
+      "whiteoutApplied": "Whiteout applied to PDF.",
+      "shapeApplied": "Shape saved to PDF.",
+      "drawApplied": "Drawing saved to PDF.",
+      "watermarkApplied": "Watermark applied.",
+      "pageNumbersApplied": "Page numbers applied.",
+      "metadataSaved": "PDF properties saved.",
+      "formsSaved": "PDF form values saved.",
+      "formsFlattened": "PDF form saved and flattened.",
+      "splitSuccess": "Split into {{count}} PDF files.",
+      "highlightHint": "Drag over text or an area to highlight.",
+      "textBoxHint": "Click or drag on the page to place a text box. Press ⌘Enter or click outside to apply.",
+      "textBoxPlaceholder": "Type text…",
+      "textBoxMove": "Drag to move",
+      "textBoxResize": "Resize text box width",
+      "redactHint": "Drag to cover sensitive content in solid black.",
+      "whiteoutHint": "Drag to cover an area in solid white.",
+      "drawHint": "Draw freely on the page. Release to save.",
+      "shapeHint": "Drag on the page to draw the selected shape.",
+      "textColor": "Color",
+      "textSize": "Size",
+      "insertToday": "Today's date",
+      "strokeColor": "Color",
+      "strokeWidth": "Width",
+      "stampApproved": "APPROVED",
+      "stampConfidential": "CONFIDENTIAL",
+      "stampDraft": "DRAFT",
+      "stampReviewed": "REVIEWED",
+      "stampUrgent": "URGENT",
+      "noteBoxHint": "Click or drag on the page to place a note, then type right on it. Press ⌘Enter or click outside to apply.",
+      "noteBoxPlaceholder": "Write a note…",
+      "noteColor": "Note color",
+      "noteColors": {
+        "yellow": "Yellow",
+        "pink": "Pink",
+        "blue": "Blue",
+        "green": "Green"
+      },
+      "watermarkTitle": "Add watermark",
+      "watermarkText": "Watermark text",
+      "originalCopyLabel": "original",
+      "watermarkPresets": "Presets",
+      "watermarkPresetCopy": "COPY",
+      "watermarkPresetSample": "SAMPLE",
+      "watermarkPlaceholder": "e.g. CONFIDENTIAL, DRAFT",
+      "watermarkOpacity": "Opacity",
+      "watermarkAngle": "Angle",
+      "watermarkScale": "Scale",
+      "watermarkScope": "Apply to",
+      "scopeAllPages": "All pages",
+      "scopeCurrentPage": "Current page",
+      "scopeSelectedPages": "{{count}} selected pages",
+      "applyWatermark": "Apply watermark",
+      "pageNumbersTitle": "Page numbers & header/footer",
+      "pageNumberPosition": "Position",
+      "posBottomCenter": "Bottom center",
+      "posBottomRight": "Bottom right",
+      "posBottomLeft": "Bottom left",
+      "posTopCenter": "Top center",
+      "posTopRight": "Top right",
+      "posTopLeft": "Top left",
+      "pageNumberFormat": "Format",
+      "fmtNumber": "1, 2, 3",
+      "fmtOfTotal": "1 / N",
+      "fmtDash": "- 1 -",
+      "startNumber": "Start number",
+      "headerText": "Header (optional, Latin/ASCII)",
+      "footerText": "Footer (optional, Latin/ASCII)",
+      "applyPageNumbers": "Apply page numbers",
+      "splitTitle": "Split PDF",
+      "splitModeEveryN": "Split every N pages",
+      "splitModeRanges": "Split by page ranges",
+      "splitModeSingle": "Split every page into its own PDF",
+      "splitChunkSize": "Pages per file",
+      "splitRangesPlaceholder": "e.g. 1-3, 4-5, 6",
+      "splitRun": "Split PDF",
+      "formsTitle": "Fill PDF form",
+      "formsEmpty": "This PDF has no fillable AcroForm fields. You can still use Text and Signature tools to fill it directly.",
+      "formsFlatten": "Flatten form on save (lock fields)",
+      "formsSave": "Save form",
+      "propertiesTitle": "PDF properties",
+      "propTitle": "Title",
+      "propAuthor": "Author",
+      "propSubject": "Subject",
+      "propKeywords": "Keywords",
+      "propSave": "Save properties",
+      "findPlaceholder": "Find text in PDF…",
+      "findMatches": "{{current}} / {{total}}",
+      "findNoMatch": "No matches",
+      "findPrev": "Previous match",
+      "findNext": "Next match",
+      "aiEmptyTitle": "Co-edit PDF with AI",
+      "aiEmptyDesc": "Keep editing with the toolbar while AI adds watermarks, page numbers, redactions, rotations, form fills, metadata, splits, or merges in real time—or mark up the page first.",
+      "aiPlaceholder": "Describe edits to this PDF…",
+      "signatureShort": "Sign",
+      "textShort": "Text",
+      "documentTools": "Document",
+      "togglePagesRail": "Toggle pages sidebar",
+      "fitWidth": "Fit to width",
+      "prevPage": "Previous page",
+      "nextPage": "Next page",
+      "redactBlack": "Blackout",
+      "pickerImageTitle": "Choose image from Dazzi",
+      "pickerPdfTitle": "Choose PDFs to merge",
+      "pickerSearchPlaceholder": "Filter by filename…",
+      "pickerCurrentFolder": "Current folder",
+      "pickerParentFolder": "Parent folder",
+      "pickerEmptyImages": "No image files in this folder.",
+      "pickerEmptyPdfs": "No other PDF files in this folder.",
+      "pickerInsert": "Insert",
+      "pickerMergeCount": "Merge {{count}}",
+      "sectionPages": "Pages",
+      "sectionDocument": "Document"
     },
     "footer": {
       "lines": "{{count}} lines",

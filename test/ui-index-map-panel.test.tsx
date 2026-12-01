@@ -83,6 +83,18 @@ const reactKeyWarnings = (): string[] =>
 	errors.mock.calls.map((call) => call.map(String).join(" ")).filter((text) => /same key|unique "key"|unique key/iu.test(text));
 
 describe("IndexMapPanel", () => {
+	it("reads the index again when the page that ran a refresh says it finished, even if no activity or settle event was seen", async () => {
+		const reads: number[] = [];
+		const before = scopeMap();
+		Reflect.set(window, "autorag", { fs: { indexMap: async () => (reads.push(reads.length), before), onIndexRefreshed: () => () => {} } });
+		await act(async () => root.render(<IndexMapPanel {...props({ refreshedKey: "t1" })} />));
+		const opened = reads.length;
+		await act(async () => root.render(<IndexMapPanel {...props({ refreshedKey: "t1" })} />));
+		expect(reads.length).toBe(opened);
+		await act(async () => root.render(<IndexMapPanel {...props({ refreshedKey: "t2" })} />));
+		expect(reads.length).toBe(opened + 1);
+	});
+
 	it("draws a folded map without React's duplicate-key warning", async () => {
 		const map = foldedMap();
 		// The premise: several parcels under one folder share its path, which is what a path-only key could not tell apart.

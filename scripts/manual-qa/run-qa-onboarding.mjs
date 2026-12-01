@@ -22,7 +22,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeFirstRunFixtures } from "./first-run-fixtures.mjs";
-import { AI_PANEL, finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
+import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
 import { rmRetry } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/onboarding");
@@ -34,6 +34,8 @@ const check = (name, ok, detail = "") => {
 	if (!ok) failures.push(name);
 };
 const info = (message) => console.log(`INFO ${message}`);
+// The visible AI Agent tab (the lane runs in Korean, so its panel's label is not the English one `AI_PANEL` matches).
+const AI_HOST = "[data-ai-tab]:not(.hidden)";
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 // Distinctive facts so the generated tour question (`demo`) and the duplicate
@@ -70,27 +72,41 @@ const screen = (page) => page.evaluate(() => document.querySelector(".fr-root")?
 /** Wait for a coach bubble for `id`; false when it never arrives (an optional step was skipped). */
 const stepArrives = (page, id, timeout = 12_000) =>
 	page.waitForSelector(`.fr-coach[data-step="${id}"]`, { timeout }).then(() => true, () => false);
-/** Per-step assertions on the surface the coach points at. */
+/**
+ * The sunflower cursor is a zero-size marker (`.fr-cursor`, clicks pass through), so Playwright never calls it visible:
+ * wait for it to be attached. It rides on every step (on the spotlight's corner when nothing is to be clicked); only a
+ * click target (the send button, a citation chip) gets the blue ring, so the ring is what says "click here now".
+ */
 const waitCursor = (page, id, timeout = 30_000) =>
-	page.waitForSelector(`.fr-cursor[data-target-step="${id}"]`, { timeout });
+	page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout });
+/** What the cursor stands on, as a person would see it: the viewport point and the control under it. */
+const cursorAim = (page, id) =>
+	page.evaluate((step) => {
+		const cursor = document.querySelector(`.fr-cursor[data-target-step="${step}"]`);
+		if (!(cursor instanceof HTMLElement)) return null;
+		const x = Number.parseFloat(cursor.style.left);
+		const y = Number.parseFloat(cursor.style.top);
+		const under = document.elementFromPoint(x, y);
+		return { x, y, under: under?.closest("button.send, .cite")?.className ?? null };
+	}, id);
 
+/** Per-step assertions on the surface the coach points at. */
 const checkStep = async (page, id) => {
-	if (id === "ask" || id === "cite" || id === "duplicates") {
+	if (id === "ask" || id === "cite") {
 		await waitCursor(page, id);
 		check(`the ${id} step guides with an animated cursor and hides Next`, (await page.locator(`.fr-cursor[data-target-step="${id}"]`).count()) === 1 && (await page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).count()) === 0);
+		const aim = await cursorAim(page, id);
+		check(`the ${id} cursor stands on ${id === "ask" ? "the send button" : "a citation chip"}`, aim !== null && (id === "ask" ? /\bsend\b/u.test(aim.under ?? "") : /\bcite\b/u.test(aim.under ?? "")), JSON.stringify(aim));
 	}
+	if (id === "ask") check("the ask step typed the demo question into the composer", (await page.locator(`${AI_HOST} form.composer textarea`).inputValue()).trim().length > 0);
 	if (id === "cite") check("the cite step points at a citation chip", (await page.locator(".cite").count()) > 0);
-	if (id === "versions") check("the versions step shows the inspector Versions section", (await page.locator('[data-section="versions"]').count()) === 1);
+	if (id === "evidence") check("the evidence step frames the inspector column", (await page.locator(".inspector-column").count()) === 1);
 };
-/** Move past a coach step: click `.fr-cursor`, or click Next on readout steps. */
+/** Move past a coach step: click where the cursor stands, or click Next on readout steps. */
 const advance = async (page, id) => {
-	if (id === "ask" || id === "cite" || id === "duplicates") {
+	if (id === "ask" || id === "cite") {
 		await waitCursor(page, id);
-		const target = await page.evaluate((step) => {
-			const cursor = document.querySelector(`.fr-cursor[data-target-step="${step}"]`);
-			if (!(cursor instanceof HTMLElement)) return null;
-			return { x: Number.parseFloat(cursor.style.left), y: Number.parseFloat(cursor.style.top) };
-		}, id);
+		const target = await cursorAim(page, id);
 		if (target === null || !Number.isFinite(target.x) || !Number.isFinite(target.y)) {
 			throw new Error(`cursor for ${id} has no target coordinates`);
 		}
@@ -141,7 +157,13 @@ try {
 	check("the setup screen never failed", (await page.locator('[data-action="setup-retry"]').count()) === 0, await page.locator(".fr-setup").innerText().catch(() => ""));
 
 	// ready: the run finished on its own, whatever the balance of the default folders.
-	await page.waitForSelector('.fr-root[data-screen="ready"]', { timeout: 600_000 });
+	// A run that stops (the setup screen then offers its retry) will never reach ready: say why at once instead of waiting it out.
+	await page.waitForSelector('.fr-root[data-screen="ready"], [data-action="setup-retry"]', { timeout: 600_000 });
+	if ((await page.locator('[data-action="setup-retry"]').count()) > 0) {
+		const stopped = await page.evaluate(() => window.autorag.onboarding.status());
+		check("the first index finished without stopping", false, `stage=${stopped.stage} progress=${stopped.progress} error=${stopped.error}`);
+	}
+	await page.waitForSelector('.fr-root[data-screen="ready"]', { timeout: 30_000 });
 	check("the ready screen is shown", (await page.locator(".fr-ready").count()) === 1);
 	const status = await page.evaluate(() => window.autorag.onboarding.status());
 	info(`ready in ${status.finishedAt ?? "?"} (started ${status.startedAt ?? "?"}); demo=${status.demo === null ? "none" : "yes"}`);
@@ -163,8 +185,9 @@ try {
 	await page.waitForSelector('.fr-root[data-screen="tour"]', { timeout: 15_000 });
 	check("the reveal hands over to the tour without the welcome cinema", (await page.locator(".fr-cinema").count()) === 0);
 	await page.screenshot({ path: join(EVIDENCE, "05-tour-start.png") });
-	// The window is already split (folder left, AI Search right): no pane-drag step.
-	check("the window is already split into two panes", (await page.locator(".workspace-pane").count()) === 2);
+	// The tour opens on the AI Agent tab alone (one pane, its chat on screen): nothing asks for a pane drag.
+	const layout = await page.evaluate((host) => ({ panes: document.querySelectorAll(".workspace-pane").length, composer: document.querySelectorAll(`${host} form.composer`).length, tabs: [...document.querySelectorAll(".workspace-pane [role=tab]")].map((tab) => tab.textContent?.trim() ?? "") }), AI_HOST);
+	check("the window shows the AI Agent alone in one pane", layout.panes === 1 && layout.composer === 1, JSON.stringify(layout));
 	const walked = [];
 	for (const id of DEMO_STEPS) {
 		if (!(await stepArrives(page, id))) {
@@ -175,20 +198,6 @@ try {
 		await checkStep(page, id);
 		await shot(page, `06-tour-${id}.png`);
 		await advance(page, id);
-	}
-	if (await stepArrives(page, "duplicates")) {
-		walked.push("duplicates");
-		await checkStep(page, "duplicates");
-		await shot(page, "06-tour-duplicates.png");
-		await advance(page, "duplicates");
-		if (await stepArrives(page, "versions")) {
-			walked.push("versions");
-			await checkStep(page, "versions");
-			await shot(page, "06-tour-versions.png");
-			await advance(page, "versions");
-		}
-	} else {
-		info("tour steps duplicates/versions were skipped (no duplicate family)");
 	}
 	info(`tour walked: ${walked.join(" → ")}`);
 	check("the tour never asks for a pane drag", !walked.some((id) => id === "splitBottom" || id === "mergePane"));
