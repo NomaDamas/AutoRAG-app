@@ -2432,7 +2432,15 @@
         "tokenOnce": "This token is shown only now. Copy it somewhere safe.",
         "revoke": "Revoke",
         "copy": "Copy",
-        "copied": "Copied"
+        "copied": "Copied",
+        "qrTitle": "Phone & browser QR pairing",
+        "qrHint": "Scan the QR code with your phone camera to browse this computer right in the mobile browser. Codes expire in 10 minutes and travel only in the URL fragment, never in relay logs.",
+        "qrMake": "Make QR pairing code",
+        "qrRefresh": "New code",
+        "qrCopyLink": "Copy link",
+        "qrExpires": "Expires at {{time}} (one-time)",
+        "piiRiskConsent": "PII redaction is best-effort and cannot guarantee 100% removal. I understand sensitive information may still reach the external AI agent and accept this risk.",
+        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk."
       },
       "deviceNever": "never",
       "deviceRename": "Rename {{name}}",

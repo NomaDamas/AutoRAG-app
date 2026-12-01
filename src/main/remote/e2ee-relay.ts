@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { hostname, platform as osPlatform } from "node:os";
@@ -10,6 +10,7 @@ import {
 	type RelayAgentAccessMode,
 	type RelayAgentTokenCreated,
 	type RelayAgentTokenInfo,
+	type RelayPairingTicket,
 	type RelayPeerInfo,
 	type RemoteRelayConnectOptions,
 	type RemoteRelayStatus,
@@ -38,6 +39,9 @@ import { redactJson } from "./pii-redactor";
 const RPC_TIMEOUT_MS = 30_000;
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 const PING_INTERVAL_MS = 25_000;
+const PAIRING_TTL_MS = 10 * 60 * 1000;
+const PAIRING_MAX_ATTEMPTS = 5;
+const PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 const SESSION_ID_PREFIX = "relay:";
@@ -54,12 +58,30 @@ interface SocketLike {
 	close(): void;
 }
 
+export interface LocalUiProxyRequest {
+	readonly method: string;
+	readonly path: string;
+	readonly headers: Readonly<Record<string, string>>;
+	readonly body: Buffer;
+}
+
+export interface LocalUiProxyResponse {
+	readonly status: number;
+	readonly headers: Record<string, string>;
+	readonly setCookies?: readonly string[];
+	readonly body: Buffer;
+}
+
 export interface E2eeRelayDeps {
 	readonly stateDir: string;
 	/** Runs one `fs` (or other bridge) call locally, as the remote browser dispatcher does. */
 	readonly dispatchRemoteCall: (call: RemoteCall, sessionId: string) => Promise<unknown>;
 	/** The signed-in Dazzi account token, or null. */
 	readonly readAccountToken: () => Promise<string | null>;
+	/** Forwards full browser UI requests (`/`, `/assets/*`, `/remote/*`) to the loopback RemoteHost. */
+	readonly proxyToLocalUi?: (req: LocalUiProxyRequest) => Promise<LocalUiProxyResponse>;
+	/** Mints a real RemoteHost pairing code backed by DeviceStore. */
+	readonly mintUiPairing?: () => Promise<{ readonly code: string; readonly expiresAt: string }>;
 	readonly onStatusChanged?: (status: RemoteRelayStatus) => void;
 	readonly deviceName?: string;
 	readonly platform?: string;
@@ -106,6 +128,7 @@ export interface E2eeRelayService {
 	status(): Promise<RemoteRelayStatus>;
 	connect(options?: RemoteRelayConnectOptions): Promise<RemoteRelayStatus>;
 	disconnect(): Promise<RemoteRelayStatus>;
+	startPairing(): Promise<RelayPairingTicket>;
 	callPeer(peerDeviceId: string, target: string, method: string, args: readonly unknown[]): Promise<unknown>;
 	browsePeer(peerDeviceId: string, path: string): Promise<unknown>;
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
@@ -141,6 +164,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let reconnectTimer: NodeJS.Timeout | null = null;
 	let reconnectDelay = RECONNECT_BASE_MS;
 	let generation = 0;
+	let activePairing: { code: string; url: string; expiresAtMs: number; attempts: number } | null = null;
 	const peers = new Map<string, Omit<RelayPeerInfo, "fingerprint" | "secure">>();
 	const sessions = new Map<string, E2eeSession>();
 	const handshakes = new Map<string, PendingHandshake>();
@@ -184,7 +208,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				idPriv: identity.privateKey,
 				gatewayId: randomBytes(9).toString("base64url"),
 				relayUrl: defaultUrl,
-				enabled: false,
+				enabled: true,
 				agentTokens: [],
 			};
 			await persist(fresh);
@@ -207,6 +231,10 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			gatewayId: state.gatewayId,
 			peers: [...peers.values()].map((peer) => ({ ...peer, fingerprint: fingerprint(peer.idPub), secure: sessions.has(peer.deviceId) })),
 			agentTokens: state.agentTokens.map(({ hash: _hash, ...info }): RelayAgentTokenInfo => info),
+			pairing:
+				activePairing !== null && activePairing.expiresAtMs > Date.now()
+					? { code: activePairing.code, url: activePairing.url, expiresAt: new Date(activePairing.expiresAtMs).toISOString() }
+					: null,
 			mcpEndpoint: `${base}/agent/${state.gatewayId}/mcp`,
 			searchEndpoint: `${base}/agent/${state.gatewayId}/api/search`,
 		};
@@ -503,11 +531,64 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return { jsonrpc: "2.0", id, error: { code: -32601, message: `method not found: ${method}` } };
 	}
 
+	function mintPairingCode(): string {
+		const bytes = randomBytes(8);
+		let raw = "";
+		for (const b of bytes) raw += PAIRING_ALPHABET[b % PAIRING_ALPHABET.length];
+		return `${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+	}
+
+	async function mintStoredToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated> {
+		const current = await load();
+		const token = `dza_${randomBytes(24).toString("base64url")}`;
+		const stored: StoredToken = {
+			id: randomUUID(),
+			label: label?.trim() || mode,
+			mode,
+			createdAt: new Date().toISOString(),
+			prefix: token.slice(0, 8),
+			hash: sha256(token),
+		};
+		await persist({ ...current, agentTokens: [...current.agentTokens, stored] });
+		emit();
+		const { hash: _hash, ...info } = stored;
+		return { ...info, token };
+	}
+
+	async function claimPairing(rawBody: string): Promise<{ status: number; body: unknown }> {
+		if (activePairing === null || activePairing.expiresAtMs <= Date.now()) {
+			activePairing = null;
+			return { status: 401, body: { error: "pairing_expired" } };
+		}
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(rawBody || "{}");
+		} catch {
+			return { status: 400, body: { error: "invalid_json" } };
+		}
+		const submitted = isJsonObject(parsed) ? asString(parsed.code).trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+		const expected = activePairing.code.replace(/[^A-Z0-9]/g, "");
+		const a = Buffer.from(submitted, "utf8");
+		const b = Buffer.from(expected, "utf8");
+		const matched = a.length === b.length && timingSafeEqual(a, b);
+		if (!matched) {
+			activePairing.attempts += 1;
+			if (activePairing.attempts >= PAIRING_MAX_ATTEMPTS) activePairing = null;
+			emit();
+			return { status: 401, body: { error: "invalid_pairing_code" } };
+		}
+		activePairing = null;
+		const label = isJsonObject(parsed) && asString(parsed.label) !== "" ? asString(parsed.label) : "Paired Mobile Browser";
+		const created = await mintStoredToken("full-access", label);
+		return { status: 200, body: { ok: true, token: created.token, id: created.id, deviceName, platform } };
+	}
+
 	async function routeTunnel(request: { method: string; path: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: unknown; mode?: RelayAgentAccessMode }> {
-		const token = authorize(request.headers);
-		if (token === null) return { status: 401, body: { error: "unauthorized" } };
 		const url = new URL(request.path, "http://relay.local");
 		const route = url.pathname.replace(/^\/agent\/[^/]+/, "");
+		if (route === "/api/pair/claim" && request.method === "POST") return claimPairing(request.body);
+		const token = authorize(request.headers);
+		if (token === null) return { status: 401, body: { error: "unauthorized" } };
 		const redact = <T>(value: T): T => (token.mode === "pii-redacted" ? redactJson(value) : value);
 		try {
 			if (route === "/api/status") return { status: 200, body: redact({ ok: true, deviceName, platform, mode: token.mode }), mode: token.mode };
@@ -530,13 +611,42 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 
 	async function onTunnelRequest(message: Record<string, unknown>): Promise<void> {
 		const reqId = asString(message.reqId);
+		const method = asString(message.method).toUpperCase() || "GET";
+		const reqPath = asString(message.path) || "/";
 		const headers: Record<string, string> = {};
 		if (isJsonObject(message.headers)) for (const [key, value] of Object.entries(message.headers)) if (typeof value === "string") headers[key] = value;
+		const bodyBuf = Buffer.from(asString(message.bodyBase64), "base64");
+		const pathname = new URL(reqPath, "http://relay.local").pathname;
+		const isAgentApi = pathname === "/mcp" || pathname.startsWith("/api/") || pathname.startsWith("/agent/");
+
+		if (!isAgentApi && deps.proxyToLocalUi !== undefined) {
+			try {
+				const proxied = await deps.proxyToLocalUi({ method, path: reqPath, headers, body: bodyBuf });
+				send({
+					type: "tunnel_http_res",
+					reqId,
+					status: proxied.status,
+					headers: proxied.headers,
+					...(proxied.setCookies !== undefined && proxied.setCookies.length > 0 ? { setCookies: [...proxied.setCookies] } : {}),
+					bodyBase64: proxied.body.toString("base64"),
+				});
+			} catch (error) {
+				send({
+					type: "tunnel_http_res",
+					reqId,
+					status: 502,
+					headers: { "content-type": "application/json; charset=utf-8" },
+					bodyBase64: Buffer.from(JSON.stringify({ error: describe(error) }), "utf8").toString("base64"),
+				});
+			}
+			return;
+		}
+
 		const reply = await routeTunnel({
-			method: asString(message.method).toUpperCase() || "GET",
-			path: asString(message.path) || "/",
+			method,
+			path: reqPath,
 			headers,
-			body: Buffer.from(asString(message.bodyBase64), "base64").toString("utf8"),
+			body: bodyBuf.toString("utf8"),
 		});
 		const text = reply.body === null ? "" : JSON.stringify(reply.body);
 		const resHeaders: Record<string, string> = { "content-type": "application/json; charset=utf-8" };
@@ -705,7 +815,15 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	return {
 		async start() {
 			const current = await load();
-			if (current.enabled) await openSocket();
+			if (!current.enabled) return;
+			const token = accountToken ?? (await deps.readAccountToken());
+			if (token === null) {
+				connectionState = "off";
+				lastError = "login_required";
+				emit();
+				return;
+			}
+			await openSocket();
 		},
 		async status() {
 			await load();
@@ -713,25 +831,27 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		},
 		connect,
 		disconnect,
+		async startPairing() {
+			const current = await load();
+			const base = current.relayUrl.replace(/\/+$/, "");
+			if (deps.mintUiPairing !== undefined) {
+				const real = await deps.mintUiPairing();
+				const url = `${base}/pair/${encodeURIComponent(current.gatewayId)}?pair=${encodeURIComponent(real.code)}`;
+				activePairing = { code: real.code, url, expiresAtMs: Date.parse(real.expiresAt), attempts: 0 };
+				emit();
+				return { code: real.code, url, expiresAt: real.expiresAt };
+			}
+			const code = mintPairingCode();
+			const expiresAtMs = Date.now() + PAIRING_TTL_MS;
+			const url = `${base}/pair/${encodeURIComponent(current.gatewayId)}#code=${code}`;
+			activePairing = { code, url, expiresAtMs, attempts: 0 };
+			emit();
+			return { code, url, expiresAt: new Date(expiresAtMs).toISOString() };
+		},
 		callPeer,
 		browsePeer: (peerId, path) => (path === "" ? callPeer(peerId, "fs", "locations", []) : callPeer(peerId, "fs", "listDir", [path])),
 		searchPeer: (peerId, query, root) => callPeer(peerId, "fs", "search", root === undefined || root === "" ? [query] : [query, { scope: root }]),
-		async createAgentToken(mode, label) {
-			const current = await load();
-			const token = `dza_${randomBytes(24).toString("base64url")}`;
-			const stored: StoredToken = {
-				id: randomUUID(),
-				label: label?.trim() || mode,
-				mode,
-				createdAt: new Date().toISOString(),
-				prefix: token.slice(0, 8),
-				hash: sha256(token),
-			};
-			await persist({ ...current, agentTokens: [...current.agentTokens, stored] });
-			emit();
-			const { hash: _hash, ...info } = stored;
-			return { ...info, token };
-		},
+		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();
 			const next = current.agentTokens.filter((token) => token.id !== id);

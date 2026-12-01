@@ -101,6 +101,7 @@ function createRemoteRelayBridge(ipcRenderer: IpcRenderer): RemoteRelayBridge {
 		status: () => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.status),
 		connect: (options) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.connect, options),
 		disconnect: () => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.disconnect),
+		startPairing: () => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.startPairing),
 		browsePeer: (peerDeviceId, path) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.browsePeer, peerDeviceId, path),
 		searchPeer: (peerDeviceId, query, root) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.searchPeer, peerDeviceId, query, root),
 		createAgentToken: (mode, label) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.createAgentToken, mode, label),

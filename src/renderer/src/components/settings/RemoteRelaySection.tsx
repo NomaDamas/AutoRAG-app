@@ -16,6 +16,7 @@ import {
 	type RelayPeerInfo,
 	type RemoteRelayStatus,
 } from "../../../../shared/remote-relay-contract";
+import { QrCode } from "./QrCode";
 import { PlainRow, Section, StatusDot } from "./SettingsKit";
 import { SelectField } from "./SelectField";
 import { Switch } from "../primitives/Switch";
@@ -154,6 +155,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 	const [busy, setBusy] = useState(false);
 	const [peerId, setPeerId] = useState<string | null>(null);
 	const [mode, setMode] = useState<RelayAgentAccessMode>("pii-redacted");
+	const [riskAccepted, setRiskAccepted] = useState(false);
 	const [created, setCreated] = useState<RelayAgentTokenCreated | null>(null);
 	const [copied, setCopied] = useState<string | null>(null);
 
@@ -228,17 +230,6 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 					</PlainRow>
 				</div>
 				<div className="settings-remote-card">
-					<div className="settings-remote-field">
-						<span className="settings-remote-detail__name">{t("settingsCore.remote.relay.url")}</span>
-						<input
-							type="url"
-							className="settings-source-desc__input"
-							aria-label={t("settingsCore.remote.relay.url")}
-							value={relayUrl}
-							disabled={status.enabled}
-							onChange={(event) => setRelayUrl(event.currentTarget.value)}
-						/>
-					</div>
 					<p className="settings-remote-sub">
 						<StatusDot tone={tone} /> {stateLabel}
 					</p>
@@ -249,8 +240,54 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 					) : null}
 					{copyRow(t("settingsCore.remote.relay.fingerprint"), status.fingerprint)}
 					{copyRow(t("settingsCore.remote.relay.gatewayId"), status.gatewayId)}
+					<details className="settings-remote-advanced">
+						<summary>{t("settingsCore.remote.advanced")}</summary>
+						<div className="settings-remote-field">
+							<span className="settings-remote-detail__name">{t("settingsCore.remote.relay.url")}</span>
+							<input
+								type="url"
+								className="settings-source-desc__input"
+								aria-label={t("settingsCore.remote.relay.url")}
+								value={relayUrl}
+								disabled={status.enabled}
+								onChange={(event) => setRelayUrl(event.currentTarget.value)}
+							/>
+						</div>
+					</details>
 				</div>
 			</Section>
+
+			{status.enabled ? (
+				<Section anchor="remote-relay-qr" title={t("settingsCore.remote.relay.qrTitle")} description={t("settingsCore.remote.relay.qrHint")}>
+					<div className="settings-remote-card" data-testid="remote-relay-qr">
+						{status.pairing !== null ? (
+							<>
+								<div className="settings-remote-field">
+									<QrCode value={status.pairing.url} size={148} label={t("settingsCore.remote.relay.qrTitle")} />
+									<div className="settings-remote-device-info">
+										<div className="settings-remote-device-name">{status.pairing.code}</div>
+										<p className="settings-remote-sub">
+											{t("settingsCore.remote.relay.qrExpires", { time: new Date(status.pairing.expiresAt).toLocaleTimeString() })}
+										</p>
+										<div className="settings-remote-field">
+											<button type="button" className="linear-btn shrink-0" onClick={() => void copy(status.pairing!.url)}>
+												{copied === status.pairing.url ? t("settingsCore.remote.relay.copied") : t("settingsCore.remote.relay.qrCopyLink")}
+											</button>
+											<button type="button" className="linear-btn shrink-0" disabled={busy} onClick={() => void run(() => bridge.startPairing())}>
+												{t("settingsCore.remote.relay.qrRefresh")}
+											</button>
+										</div>
+									</div>
+								</div>
+							</>
+						) : (
+							<button type="button" className="linear-btn settings-btn-primary shrink-0" disabled={busy} onClick={() => void run(() => bridge.startPairing())}>
+								{t("settingsCore.remote.relay.qrMake")}
+							</button>
+						)}
+					</div>
+				</Section>
+			) : null}
 
 			{status.enabled ? (
 				<Section anchor="remote-relay-peers" title={t("settingsCore.remote.relay.peersTitle")} description={t("settingsCore.remote.relay.peersHint")}>
@@ -291,18 +328,27 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 							aria-label={t("settingsCore.remote.relay.mode")}
 							value={mode}
 							options={modeOptions}
-							onValueChange={(next) => setMode(next === "full-access" ? "full-access" : "pii-redacted")}
+							onValueChange={(next) => {
+								setMode(next === "full-access" ? "full-access" : "pii-redacted");
+								setRiskAccepted(false);
+							}}
 						/>
 						<button
 							type="button"
 							className="linear-btn settings-btn-primary shrink-0"
-							disabled={busy}
+							disabled={busy || !riskAccepted}
 							onClick={() => void run(async () => setCreated(await bridge.createAgentToken(mode)))}
 						>
 							{t("settingsCore.remote.relay.createToken")}
 						</button>
 					</div>
 					<p className="settings-remote-sub">{mode === "pii-redacted" ? t("settingsCore.remote.relay.modePiiHint") : t("settingsCore.remote.relay.modeFullHint")}</p>
+					<label className="settings-remote-field">
+						<input type="checkbox" checked={riskAccepted} onChange={(event) => setRiskAccepted(event.currentTarget.checked)} />
+						<span className="settings-remote-sub">
+							{mode === "pii-redacted" ? t("settingsCore.remote.relay.piiRiskConsent") : t("settingsCore.remote.relay.fullRiskConsent")}
+						</span>
+					</label>
 					{created !== null ? (
 						<div role="status">
 							<p className="settings-remote-sub">{t("settingsCore.remote.relay.tokenOnce")}</p>

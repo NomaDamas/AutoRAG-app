@@ -2432,7 +2432,15 @@
         "tokenOnce": "此令牌仅显示这一次，请复制并妥善保存。",
         "revoke": "撤销",
         "copy": "复制",
-        "copied": "已复制"
+        "copied": "已复制",
+        "qrTitle": "手机与浏览器扫码直连",
+        "qrHint": "用手机相机扫描二维码即可在浏览器中直接访问这台电脑，无需额外配置。配对码 10 分钟后失效，仅保存在 URL 片段中，不会进入中继服务器日志。",
+        "qrMake": "生成二维码配对码",
+        "qrRefresh": "重新生成",
+        "qrCopyLink": "复制链接",
+        "qrExpires": "过期时间：{{time}}（一次性）",
+        "piiRiskConsent": "PII 脱敏属于尽力而为（best-effort）机制，无法保证 100% 清除。我理解敏感信息仍可能发送给外部 AI 代理并愿意承担相关风险。",
+        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。"
       },
       "deviceNever": "从未",
       "deviceRename": "重命名 {{name}}",

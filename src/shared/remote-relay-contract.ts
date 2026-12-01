@@ -8,6 +8,7 @@ export const REMOTE_RELAY_CHANNELS = {
 	status: "remoteRelay:status",
 	connect: "remoteRelay:connect",
 	disconnect: "remoteRelay:disconnect",
+	startPairing: "remoteRelay:startPairing",
 	browsePeer: "remoteRelay:browsePeer",
 	searchPeer: "remoteRelay:searchPeer",
 	createAgentToken: "remoteRelay:createAgentToken",
@@ -48,6 +49,12 @@ export interface RelayAgentTokenCreated extends RelayAgentTokenInfo {
 	readonly token: string;
 }
 
+export interface RelayPairingTicket {
+	readonly code: string;
+	readonly url: string;
+	readonly expiresAt: string;
+}
+
 export interface RemoteRelayStatus {
 	readonly enabled: boolean;
 	readonly state: "off" | "connecting" | "online" | "error";
@@ -59,6 +66,7 @@ export interface RemoteRelayStatus {
 	readonly gatewayId: string;
 	readonly peers: readonly RelayPeerInfo[];
 	readonly agentTokens: readonly RelayAgentTokenInfo[];
+	readonly pairing: RelayPairingTicket | null;
 	/** `<relayUrl>/agent/<gatewayId>/mcp` */
 	readonly mcpEndpoint: string;
 	/** `<relayUrl>/agent/<gatewayId>/api/search` */
@@ -75,6 +83,7 @@ export interface RemoteRelayBridge {
 	status(): Promise<RemoteRelayStatus>;
 	connect(options?: RemoteRelayConnectOptions): Promise<RemoteRelayStatus>;
 	disconnect(): Promise<RemoteRelayStatus>;
+	startPairing(): Promise<RelayPairingTicket>;
 	/** Lists a folder on a peer (`fs.listDir`); an empty path asks for its `fs.locations`. */
 	browsePeer(peerDeviceId: string, path: string): Promise<unknown>;
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;

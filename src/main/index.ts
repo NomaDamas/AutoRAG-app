@@ -1,3 +1,4 @@
+import { request as httpRequest } from "node:http";
 import { homedir } from "node:os";
 import { access, open, stat } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
@@ -1158,7 +1159,7 @@ app.whenReady().then(async () => {
 		remoteHost ??= createRemoteHost({
 			rendererRoot: join(import.meta.dirname, "../renderer"),
 			stateDir: join(app.getPath("userData"), "settings"),
-			host: "0.0.0.0",
+			host: "127.0.0.1",
 			port: async () => (await settingsService.get()).remotePort,
 			icons: iconProvider,
 			workerHost,
@@ -1203,6 +1204,63 @@ app.whenReady().then(async () => {
 	// Dazzi E2EE relay: same-account machines browse each other, and agents reach this one, through the hosted relay.
 	// Its calls run on their own fs-worker clients and only the read-only fs subset the relay service allows.
 	const relayWorkers = new Map<string, ReturnType<typeof workerHost.remoteClient>>();
+	const ensureLoopbackRemotePort = async (): Promise<number> => {
+		const host = ensureRemoteHost();
+		const st = await host.status();
+		if (st.serving && st.port > 0) return st.port;
+		await host.start();
+		const started = await host.status();
+		if (!started.serving || started.port <= 0) throw new Error("local remote UI host is not running");
+		return started.port;
+	};
+	const proxyToLocalUi = async (req: {
+		readonly method: string;
+		readonly path: string;
+		readonly headers: Readonly<Record<string, string>>;
+		readonly body: Buffer;
+	}): Promise<{ status: number; headers: Record<string, string>; setCookies?: readonly string[]; body: Buffer }> => {
+		const port = await ensureLoopbackRemotePort();
+		const fwdHeaders: Record<string, string> = {};
+		for (const [k, v] of Object.entries(req.headers)) {
+			const lower = k.toLowerCase();
+			if (lower === "host" || lower === "connection" || lower === "content-length") continue;
+			fwdHeaders[lower] = v;
+		}
+		if (fwdHeaders["x-forwarded-host"]) fwdHeaders.host = fwdHeaders["x-forwarded-host"];
+		if (req.body.length > 0) fwdHeaders["content-length"] = String(req.body.length);
+		return new Promise((resolve, reject) => {
+			const upstream = httpRequest(
+				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders },
+				(res) => {
+					const chunks: Buffer[] = [];
+					res.on("data", (chunk: Buffer) => chunks.push(chunk));
+					res.on("end", () => {
+						const outHeaders: Record<string, string> = {};
+						let setCookies: string[] | undefined;
+						for (const [key, value] of Object.entries(res.headers)) {
+							if (value === undefined) continue;
+							const lower = key.toLowerCase();
+							if (lower === "set-cookie") {
+								setCookies = Array.isArray(value) ? value : [value];
+								continue;
+							}
+							if (lower === "transfer-encoding" || lower === "connection" || lower === "content-length") continue;
+							outHeaders[lower] = Array.isArray(value) ? value.join(", ") : value;
+						}
+						resolve({
+							status: res.statusCode ?? 502,
+							headers: outHeaders,
+							...(setCookies !== undefined ? { setCookies } : {}),
+							body: Buffer.concat(chunks),
+						});
+					});
+				},
+			);
+			upstream.on("error", reject);
+			if (req.body.length > 0) upstream.write(req.body);
+			upstream.end();
+		});
+	};
 	const remoteRelay = createE2eeRelayService({
 		stateDir: join(app.getPath("userData"), "settings"),
 		dispatchRemoteCall: createRemoteDispatcher({
@@ -1217,11 +1275,22 @@ app.whenReady().then(async () => {
 			targets: {},
 		}),
 		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
-		onStatusChanged: (next) => sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next),
+		proxyToLocalUi,
+		mintUiPairing: async () => {
+			await ensureLoopbackRemotePort();
+			return ensureRemoteHost().startPairing();
+		},
+		onStatusChanged: (next) => {
+			sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next);
+			remoteServing = next.state === "online";
+			syncRemoteKeepAwake();
+			if (next.state === "online") void ensureLoopbackRemotePort().catch(() => undefined);
+		},
 	});
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.status, () => remoteRelay.status());
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.connect, (_event, options?: RemoteRelayConnectOptions) => remoteRelay.connect(options));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.disconnect, () => remoteRelay.disconnect());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.startPairing, () => remoteRelay.startPairing());
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.browsePeer, (_event, peerDeviceId: string, path: string) => remoteRelay.browsePeer(peerDeviceId, path));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
@@ -1235,11 +1304,7 @@ app.whenReady().then(async () => {
 	const settings = await settingsService.get();
 	appliedLaunchAtLogin = settings.launchAtLogin;
 	remoteKeepAwakeSetting = settings.remoteKeepAwake;
-	// A stored choice applies on launch, not only when it changes. A taken port
-	// (another Dazzi on the same profile) must not abort the rest of startup.
-	await applyRemoteAccess(settings.remoteAccess).catch((error: unknown) => {
-		console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
-	});
+	syncRemoteKeepAwake();
 	applyAppearance(settings.appearance);
 	applyLanguage(settings.language);
 	if (settings.dupeyScanIntervalMinutes !== DEFAULT_SCAN_INTERVAL_MINUTES) applyScanInterval(settings.dupeyScanIntervalMinutes);
