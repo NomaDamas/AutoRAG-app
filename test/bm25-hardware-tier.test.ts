@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { AutoRAGAgent, buildAgentOptions, MinSyncClient, type CliConfig, type RetrievalMethod } from "@autorag/librarian";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyAppIndexing, readAppIndexing } from "../src/main/app-indexing";
+import { DEFAULT_LOCAL_EMBEDDING_MODEL } from "../src/main/embedding-daemon";
 import { createIndexingTierProbe, readCurrentIndexingTier } from "../src/main/hardware-probe";
 import { neutralizeSemanticMethods, withSemanticPolicyApplied } from "../src/main/semantic-policy";
 import { evaluateIndexingTier, type HardwareProfile } from "../src/shared/local-embedding-spec";
@@ -44,9 +45,10 @@ describe("AutoRAG-app hardware-aware indexing tiers and BM25 policy", () => {
 		// 16 GB 2-core CPU-only Windows -> bm25-only
 		expect(evaluateIndexingTier(hw({ memoryBytes: 16 * GIB, cores: 2 })).tier).toBe("bm25-only");
 
-		// 16 GB Apple Silicon or 16-32 GB CPU-only (4+ cores) -> sparse+bm25
+		// 16 GB Apple Silicon or 16-32 GB CPU-only (4+ cores), including 15.99 GiB after BIOS reservation -> sparse+bm25
 		expect(evaluateIndexingTier(hw({ platform: "darwin", arch: "arm64", cpuModel: "Apple M3", memoryBytes: 16 * GIB, cores: 8 })).tier).toBe("sparse+bm25");
 		expect(evaluateIndexingTier(hw({ memoryBytes: 16 * GIB, cores: 4 })).tier).toBe("sparse+bm25");
+		expect(evaluateIndexingTier(hw({ memoryBytes: Math.floor(15.99 * GIB), cores: 4 })).tier).toBe("sparse+bm25");
 		expect(evaluateIndexingTier(hw({ memoryBytes: 32 * GIB, cores: 12 })).tier).toBe("sparse+bm25");
 
 		// 24 GB+ Apple Silicon or 16 GB+ PC with >= 8 GB CUDA VRAM -> full
@@ -93,6 +95,23 @@ describe("AutoRAG-app hardware-aware indexing tiers and BM25 policy", () => {
 		expect(midKeyword.minSync?.embedder).toEqual({ id: "none" });
 		expect(midKeyword.minSync?.sparse).toBeUndefined();
 		expect(midKeyword.minSync?.bm25).toEqual({ enabled: true, language: "multilingual" });
+
+		// Even with semantic=true (default), local/omitted embedders are auto-tiered off dense on bm25-only / sparse+bm25
+		const localBase: CliConfig = {
+			searchPaths: [workDir],
+			workspacePath: workDir,
+			memoryPath: join(workDir, "memory.json"),
+			minSync: { enabled: true, autoInstall: true },
+		};
+		const lowAutoLocal = withSemanticPolicyApplied(localBase, true, "bm25-only");
+		expect(lowAutoLocal.minSync?.embedder).toEqual({ id: "none" });
+		expect(lowAutoLocal.minSync?.sparse).toEqual({ id: "none" });
+		const midAutoLocal = withSemanticPolicyApplied(localBase, true, "sparse+bm25");
+		expect(midAutoLocal.minSync?.embedder).toEqual({ id: "none" });
+		expect(midAutoLocal.minSync?.sparse).toBeUndefined();
+
+		// Default local embedding model is EmbeddingGemma 2
+		expect(DEFAULT_LOCAL_EMBEDDING_MODEL).toBe("google/embeddinggemma-2");
 	});
 
 	it("keeps bm25 and sparse methods active when neutralizeSemanticMethods silences vector/hybrid", async () => {

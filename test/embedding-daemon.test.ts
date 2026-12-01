@@ -438,12 +438,12 @@ describe.skipIf(process.platform === "win32")("shared discovery, health version,
 		fixture.env.FAKE_MINSYNC_VERSION = "0.3.1";
 		const first = build(fixture);
 		const started = await first.ensure(DEFAULT_LOCAL_EMBEDDING_MODEL);
-		expect(started).toMatchObject({ state: "running", version: "0.3.1", instance: "Qwen-Qwen3-Embedding-0.6B-dense-test", owned: true });
+		expect(started).toMatchObject({ state: "running", version: "0.3.1", instance: "google-embeddinggemma-2-dense-test", owned: true });
 		if (started.state === "running") spawned.push(started.pid);
 
 		const roots = embeddingServeStateRoots({ home: fixture.home, platform: process.platform, env: fixture.env });
 		expect(roots[0]).toBe(inlServeStateRoot({ home: fixture.home, platform: process.platform, env: fixture.env }));
-		expect(existsSync(join(roots[0]!, "Qwen-Qwen3-Embedding-0.6B-dense-test"))).toBe(true);
+		expect(existsSync(join(roots[0]!, "google-embeddinggemma-2-dense-test"))).toBe(true);
 
 		// A second app instance adopts it via the shared discovery dir without spawning another server.
 		const second = build(fixture);

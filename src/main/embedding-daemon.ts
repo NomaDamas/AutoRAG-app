@@ -17,7 +17,7 @@ import { inlServeStateRoot } from "./inl-paths";
  * the owner file. A server somebody else runs (launchd, a terminal, `inl serve`) is used but never stopped.
  */
 
-export const DEFAULT_LOCAL_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B";
+export const DEFAULT_LOCAL_EMBEDDING_MODEL = "google/embeddinggemma-2";
 export const MULTIMODAL_LOCAL_EMBEDDING_MODEL = "google/embeddinggemma-2";
 export const MULTIMODAL_MODEL_PREFIX = "multimodal:";
 
@@ -57,7 +57,8 @@ export function localEmbeddingModel(raw: Record<string, unknown>): string | null
 	if (!isJsonObject(embedder)) return DEFAULT_LOCAL_EMBEDDING_MODEL;
 	if (typeof embedder.baseUrl === "string" && embedder.baseUrl.length > 0) return null;
 	const id = typeof embedder.id === "string" ? embedder.id : undefined;
-	if (id === undefined) return DEFAULT_LOCAL_EMBEDDING_MODEL;
+	if (id === undefined || id === "auto") return DEFAULT_LOCAL_EMBEDDING_MODEL;
+	if (id === "none") return null;
 	if (id.startsWith("native-multimodal:")) return `${MULTIMODAL_MODEL_PREFIX}${id.slice("native-multimodal:".length)}`;
 	if (id.startsWith("native:")) return id.slice("native:".length);
 	return id.startsWith("openai:") || id.startsWith("tei:") ? null : DEFAULT_LOCAL_EMBEDDING_MODEL;

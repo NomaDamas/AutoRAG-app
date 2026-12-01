@@ -65,17 +65,19 @@ export interface EmbeddingSettingsDeps {
 	readonly cloudEmbeddings: () => Promise<boolean | null>;
 }
 
-/** The default text model is Qwen3-Embedding-0.6B at 1024 dimensions; the multimodal local profile uses EmbeddingGemma 2 at 768 dimensions. */
-const MODEL = "Qwen/Qwen3-Embedding-0.6B";
-const DIMENSION = 1024;
-const LOCAL_ID = `native:${MODEL}`;
+/** The default on-device text model is EmbeddingGemma 2 at 768 dimensions; multimodal uses the same model with image/audio/video towers. */
+const LOCAL_MODEL = "google/embeddinggemma-2";
+const LOCAL_DIMENSION = 768;
+const LOCAL_ID = `native:${LOCAL_MODEL}`;
 const MULTIMODAL_MODEL = "google/embeddinggemma-2";
 const MULTIMODAL_DIMENSION = 768;
 const MULTIMODAL_LOCAL_ID = `native-multimodal:${MULTIMODAL_MODEL}`;
 const MULTIMODAL_PROFILE_ID = "local-multimodal";
 const MULTIMODAL_QUERY_PREFIX = "task: search result | query: ";
 const MULTIMODAL_PASSAGE_PREFIX = "title: none | text: ";
-/** The hosted model the Dazzi cloud serves for the same Qwen3-Embedding-0.6B. */
+/** The hosted model the Dazzi cloud and BYOK endpoints default to (Qwen3-Embedding-0.6B, 1024 dimensions). */
+const REMOTE_MODEL = "Qwen/Qwen3-Embedding-0.6B";
+const REMOTE_DIMENSION = 1024;
 const DAZZI_MODEL = "qwen/qwen3-embedding-0.6b";
 const DAZZI_KEY_ENV = "OPENAI_API_KEY";
 const BYOK_KEY_ENV = "AUTORAG_EMBEDDING_API_KEY";
@@ -101,7 +103,7 @@ const SIDECAR_TEMPLATES: Record<string, true> = { kakao: true, slack: true, tele
  * a server the user runs or pays for.
  */
 export function embeddingProfiles(spec: LocalSpecVerdict = { eligible: true }, cloudEmbeddings: boolean | null = true): readonly EmbeddingProfile[] {
-	const fixed = { model: MODEL, dimension: DIMENSION, queryPrefix: "", passagePrefix: "" } as const;
+	const remoteFixed = { model: REMOTE_MODEL, dimension: REMOTE_DIMENSION, queryPrefix: "", passagePrefix: "" } as const;
 	return [
 		{
 			id: NONE_PROFILE_ID,
@@ -120,9 +122,12 @@ export function embeddingProfiles(spec: LocalSpecVerdict = { eligible: true }, c
 			kind: "local",
 			label: t("main.embedding.profiles.local.label"),
 			description: t("main.embedding.profiles.local.description"),
+			model: LOCAL_MODEL,
+			dimension: LOCAL_DIMENSION,
+			queryPrefix: MULTIMODAL_QUERY_PREFIX,
+			passagePrefix: MULTIMODAL_PASSAGE_PREFIX,
 			baseUrl: null,
 			unavailable: spec.eligible ? null : localSpecMessage(spec, tByName),
-			...fixed,
 		},
 		{
 			id: MULTIMODAL_PROFILE_ID,
@@ -136,8 +141,8 @@ export function embeddingProfiles(spec: LocalSpecVerdict = { eligible: true }, c
 			baseUrl: null,
 			unavailable: spec.eligible ? null : localSpecMessage(spec, tByName),
 		},
-		{ id: "dazzi", kind: "dazzi", label: t("main.embedding.profiles.dazzi.label"), description: t("main.embedding.profiles.dazzi.description"), baseUrl: DEFAULT_ACCOUNT_BASE_URL, unavailable: cloudEmbeddings === false ? t("main.embedding.profiles.dazzi.planRequired") : null, ...fixed },
-		{ id: "byok", kind: "byok", label: t("main.embedding.profiles.byok.label"), description: t("main.embedding.profiles.byok.description"), baseUrl: null, unavailable: null, ...fixed },
+		{ id: "dazzi", kind: "dazzi", label: t("main.embedding.profiles.dazzi.label"), description: t("main.embedding.profiles.dazzi.description"), baseUrl: DEFAULT_ACCOUNT_BASE_URL, unavailable: cloudEmbeddings === false ? t("main.embedding.profiles.dazzi.planRequired") : null, ...remoteFixed },
+		{ id: "byok", kind: "byok", label: t("main.embedding.profiles.byok.label"), description: t("main.embedding.profiles.byok.description"), baseUrl: null, unavailable: null, ...remoteFixed },
 	];
 }
 
@@ -184,19 +189,31 @@ function deriveEmbedder(choice: EmbeddingChoice, accountBaseUrl: string): JsonOb
 	}
 	switch (choice.profile.kind) {
 		case "dazzi":
-			return { id: `openai:${DAZZI_MODEL}`, baseUrl: accountBaseUrl, dimension: DIMENSION, apiKeyEnv: DAZZI_KEY_ENV };
+			return { id: `openai:${DAZZI_MODEL}`, baseUrl: accountBaseUrl, dimension: REMOTE_DIMENSION, apiKeyEnv: DAZZI_KEY_ENV };
 		case "byok": {
 			const server = choice.byok;
-			if (server === undefined) return { id: LOCAL_ID, dimension: DIMENSION };
+			if (server === undefined) {
+				return {
+					id: LOCAL_ID,
+					dimension: LOCAL_DIMENSION,
+					queryPrefix: MULTIMODAL_QUERY_PREFIX,
+					passagePrefix: MULTIMODAL_PASSAGE_PREFIX,
+				};
+			}
 			return {
-				id: `${server.protocol}:${MODEL}`,
+				id: `${server.protocol}:${REMOTE_MODEL}`,
 				baseUrl: normalizeBaseUrl(server.baseUrl),
-				dimension: DIMENSION,
+				dimension: REMOTE_DIMENSION,
 				...(isLoopbackUrl(server.baseUrl) && server.apiKey === undefined ? {} : { apiKeyEnv: BYOK_KEY_ENV }),
 			};
 		}
 		default:
-			return { id: LOCAL_ID, dimension: DIMENSION };
+			return {
+				id: LOCAL_ID,
+				dimension: LOCAL_DIMENSION,
+				queryPrefix: MULTIMODAL_QUERY_PREFIX,
+				passagePrefix: MULTIMODAL_PASSAGE_PREFIX,
+			};
 	}
 }
 
@@ -323,7 +340,7 @@ export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): Emb
 		const server = choice.byok;
 		const protocol = dazzi ? "openai" : (server?.protocol ?? "openai");
 		const root = dazzi ? accountBaseUrl() : normalizeBaseUrl(server?.baseUrl ?? "");
-		const model = dazzi ? DAZZI_MODEL : MODEL;
+		const model = dazzi ? DAZZI_MODEL : REMOTE_MODEL;
 		const url = protocol === "tei" ? `${root}/embed` : `${root}/v1/embeddings`;
 		let response: Response;
 		try {
@@ -346,7 +363,7 @@ export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): Emb
 		}
 		const first = protocol === "tei" ? (Array.isArray(parsed) ? parsed[0] : undefined) : isJsonObject(parsed) && Array.isArray(parsed.data) && isJsonObject(parsed.data[0]) ? parsed.data[0].embedding : undefined;
 		if (!Array.isArray(first) || first.some((value) => typeof value !== "number")) return t("main.embedding.errors.noVector");
-		if (first.length !== DIMENSION) return t("main.embedding.errors.dimensionMismatch", { actual: first.length, expected: DIMENSION });
+		if (first.length !== REMOTE_DIMENSION) return t("main.embedding.errors.dimensionMismatch", { actual: first.length, expected: REMOTE_DIMENSION });
 		return null;
 	};
 

@@ -1,11 +1,12 @@
 import { isJsonObject } from "../shared/settings-contract";
 import {
-	DEFAULT_LOCAL_EMBEDDING_MODEL,
 	localEmbeddingModel,
 	MULTIMODAL_LOCAL_EMBEDDING_MODEL,
 	parseLocalDaemonTarget,
 	type EmbeddingDaemonState,
 } from "./embedding-daemon";
+
+const QWEN3_MODEL_ID = "qwen/qwen3-embedding-0.6b";
 
 /** Qwen3-Embedding embeds a query as `Instruct: {task}\nQuery:{query}` and a document raw (model card). */
 export const QWEN3_QUERY_PREFIX = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:";
@@ -49,7 +50,7 @@ export async function resolveEmbeddingEndpoint(raw: Record<string, unknown>, dep
 		const server = await deps.local(target);
 		if (server.state !== "running") return undefined;
 		const parsed = parseLocalDaemonTarget(target);
-		const isQwen3 = parsed.model.toLowerCase() === DEFAULT_LOCAL_EMBEDDING_MODEL.toLowerCase();
+		const isQwen3 = parsed.model.toLowerCase() === QWEN3_MODEL_ID;
 		const isGemma2 = parsed.model.toLowerCase() === MULTIMODAL_LOCAL_EMBEDDING_MODEL.toLowerCase();
 		const defaultQuery = isQwen3 ? QWEN3_QUERY_PREFIX : isGemma2 ? EMBEDDINGGEMMA2_QUERY_PREFIX : "";
 		const defaultPassage = isGemma2 ? EMBEDDINGGEMMA2_PASSAGE_PREFIX : "";
