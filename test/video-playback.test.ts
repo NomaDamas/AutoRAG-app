@@ -69,6 +69,18 @@ describe("planPlaybackEncode", () => {
 	it("has nothing to play without a video stream", () => {
 		expect(planPlaybackEncode({ durationSeconds: 10, video: null, audioCodec: "mp3" })).toBeNull();
 	});
+
+	it("forces video transcode when native decoding already failed on an 8-bit h264 stream", () => {
+		expect(planPlaybackEncode(parsePlaybackProbe(AVI_H264_AC3), { forceTranscode: true })).toEqual({ video: "transcode", audio: "transcode" });
+		expect(planPlaybackEncode({ durationSeconds: 90, video: { codec: "h264", pixelFormat: "yuv420p" }, audioCodec: null }, { forceTranscode: true })).toEqual({
+			video: "transcode",
+			audio: "none",
+		});
+		expect(planPlaybackEncode({ durationSeconds: 90, video: { codec: "h264", pixelFormat: "yuv420p" }, audioCodec: "aac" }, { forceTranscode: true })).toEqual({
+			video: "transcode",
+			audio: "copy",
+		});
+	});
 });
 
 describe("isVideoPlaybackProgress", () => {
@@ -293,5 +305,19 @@ esac
 		const playback = createVideoPlayback({ dir: cacheDir });
 		await playback.prepare(clip("silent.avi"));
 		expect((await readdir(cacheDir)).some((name) => name.endsWith(".part"))).toBe(false);
+	});
+
+	it("transcodes an oversized h264 mov down to 1080p under a distinct cache key when forceTranscode is set", async () => {
+		const oversized = clip("oversized.mov");
+		execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=2560x1440:rate=10:duration=1", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", oversized]);
+		const cacheDir = join(dir, "cache-force");
+		const playback = createVideoPlayback({ dir: cacheDir });
+		const copied = await playback.prepare(oversized);
+		const transcoded = await playback.prepare(oversized, { forceTranscode: true });
+		expect(copied.kind).toBe("file");
+		expect(transcoded.kind).toBe("file");
+		if (copied.kind !== "file" || transcoded.kind !== "file") return;
+		expect(transcoded.path).not.toBe(copied.path);
+		expect(listing(transcoded.path)).toMatch(/Video: h264[^\n]*1920x1080/);
 	});
 });

@@ -12,6 +12,22 @@ export function needsPlaybackCopy(extension: string): boolean {
 	return Object.hasOwn(PROXIED_EXTENSIONS, extension.toLowerCase());
 }
 
+/** Options passed when preparing a playable MP4 copy of a video. */
+export interface VideoPlaybackOptions {
+	/**
+	 * Re-encode the video stream even when the container holds 8-bit H.264.
+	 * Used when Chromium's native decoder already failed on the original
+	 * bitstream (e.g. VideoToolbox `-12909` on 4K+ / Level 6.1 H.264 MOVs).
+	 */
+	readonly forceTranscode?: boolean;
+}
+
+export function isVideoPlaybackOptions(value: unknown): value is VideoPlaybackOptions {
+	if (typeof value !== "object" || value === null) return false;
+	const { forceTranscode } = value as Record<string, unknown>;
+	return forceTranscode === undefined || typeof forceTranscode === "boolean";
+}
+
 /** What the panel plays for a file: itself, or the MP4 ffmpeg made from it. */
 export type VideoPlaybackPlan = { readonly kind: "native" } | { readonly kind: "file"; readonly path: string };
 
@@ -64,9 +80,12 @@ const COPYABLE_PIXEL_FORMATS: Readonly<Record<string, true>> = { yuv420p: true, 
 const COPYABLE_AUDIO: Readonly<Record<string, true>> = { aac: true, mp3: true };
 
 /** The rewrite for a file, or null when it has no picture to play. */
-export function planPlaybackEncode(probe: PlaybackProbe): PlaybackEncode | null {
+export function planPlaybackEncode(probe: PlaybackProbe, options: VideoPlaybackOptions = {}): PlaybackEncode | null {
 	if (probe.video === null) return null;
-	const video = probe.video.codec === "h264" && probe.video.pixelFormat !== null && Object.hasOwn(COPYABLE_PIXEL_FORMATS, probe.video.pixelFormat) ? "copy" : "transcode";
+	const video =
+		options.forceTranscode !== true && probe.video.codec === "h264" && probe.video.pixelFormat !== null && Object.hasOwn(COPYABLE_PIXEL_FORMATS, probe.video.pixelFormat)
+			? "copy"
+			: "transcode";
 	const audio = probe.audioCodec === null ? "none" : Object.hasOwn(COPYABLE_AUDIO, probe.audioCodec) ? "copy" : "transcode";
 	return { video, audio };
 }

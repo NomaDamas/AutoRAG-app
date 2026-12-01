@@ -209,12 +209,28 @@ function useVideoAudioSidecar(element: HTMLVideoElement | null, path: string, en
 	}, [bridge, element, path, enabled]);
 }
 
+/** HTMLMediaElement MediaError codes that indicate a codec/decoder failure rather than a network or abort error. */
+const MEDIA_ERR_DECODE = 3;
+const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
+
 /**
  * Video with the reference's floating HUD: volume, ±15s and play in the
  * middle, speed, loop, and picture-in-picture on the right, and a scrubber
  * with elapsed and remaining time. Clicking the picture plays or pauses.
  */
-function VideoPlayer({ file, src, withSidecar }: { readonly file: PreviewDocument; readonly src: string; readonly withSidecar: boolean }): ReactElement {
+function VideoPlayer({
+	file,
+	src,
+	withSidecar,
+	startTime,
+	onDecodeFailure,
+}: {
+	readonly file: PreviewDocument;
+	readonly src: string;
+	readonly withSidecar: boolean;
+	readonly startTime?: number | undefined;
+	readonly onDecodeFailure?: ((currentTime: number) => void) | undefined;
+}): ReactElement {
 	const { t } = useTranslation();
 	const [element, setElement] = useState<HTMLVideoElement | null>(null);
 	const [failed, setFailed] = useState(false);
@@ -222,6 +238,19 @@ function VideoPlayer({ file, src, withSidecar }: { readonly file: PreviewDocumen
 	const media = useMedia(element);
 	useArrowSeek(media.skip);
 	useVideoAudioSidecar(element, file.path, withSidecar);
+	useEffect(() => {
+		if (element === null || startTime === undefined || startTime <= 0) return;
+		const apply = (): void => {
+			const target = Number.isFinite(element.duration) && element.duration > 0 ? Math.min(startTime, element.duration) : startTime;
+			element.currentTime = target;
+		};
+		if (element.readyState >= 1) {
+			apply();
+			return;
+		}
+		element.addEventListener("loadedmetadata", apply, { once: true });
+		return () => element.removeEventListener("loadedmetadata", apply);
+	}, [element, src, startTime]);
 	const timer = useRef<number | undefined>(undefined);
 	const wake = useCallback(() => {
 		setIdle(false);
@@ -244,7 +273,14 @@ function VideoPlayer({ file, src, withSidecar }: { readonly file: PreviewDocumen
 				autoPlay
 				playsInline
 				preload="auto"
-				onError={() => setFailed(true)}
+				onError={(event) => {
+					const code = event.currentTarget.error?.code;
+					if (onDecodeFailure !== undefined && (code === MEDIA_ERR_DECODE || code === MEDIA_ERR_SRC_NOT_SUPPORTED)) {
+						onDecodeFailure(event.currentTarget.currentTime);
+						return;
+					}
+					setFailed(true);
+				}}
 			/>
 			<button type="button" className="absolute inset-0 p-0 border-0 bg-transparent cursor-default" aria-label={t("quickLook.player.playPause")} onClick={media.toggle} />
 			{media.playing ? null : (
@@ -322,29 +358,53 @@ function VideoPlayer({ file, src, withSidecar }: { readonly file: PreviewDocumen
  * (no ffmpeg, not a video) the file is played as it is, which fails into the
  * usual "couldn't play" panel.
  */
-function VideoCopyView({ file }: { readonly file: PreviewDocument }): ReactElement {
+function VideoCopyView({
+	file,
+	forceTranscode = false,
+	startTime,
+}: {
+	readonly file: PreviewDocument;
+	readonly forceTranscode?: boolean;
+	readonly startTime?: number | undefined;
+}): ReactElement {
 	const { t } = useTranslation();
 	const { bridge } = useChrome();
 	const [src, setSrc] = useState<string | null>(null);
+	const [failed, setFailed] = useState(false);
 	const [fraction, setFraction] = useState(0);
 	const [noticeShown, setNoticeShown] = useState(false);
 	useEffect(() => {
 		const id = crypto.randomUUID();
 		let cancelled = false;
 		setSrc(null);
+		setFailed(false);
 		setFraction(0);
 		setNoticeShown(false);
 		const notice = window.setTimeout(() => setNoticeShown(true), PREPARING_NOTICE_MS);
 		const unsubscribe = bridge.onVideoPlaybackProgress((progress) => {
 			if (progress.id === id) setFraction(progress.fraction);
 		});
-		bridge.videoPlayback(file.path, id).then(
+		const request = forceTranscode ? bridge.videoPlayback(file.path, id, { forceTranscode: true }) : bridge.videoPlayback(file.path, id);
+		request.then(
 			(plan) => {
-				if (!cancelled) setSrc(plan.kind === "file" ? previewStreamUrl(plan.path) : previewStreamUrl(file.path, file));
+				if (cancelled) return;
+				if (plan.kind === "file") {
+					setSrc(previewStreamUrl(plan.path));
+					return;
+				}
+				if (forceTranscode) {
+					setFailed(true);
+					return;
+				}
+				setSrc(previewStreamUrl(file.path, file));
 			},
 			(caught: unknown) => {
 				if (cancelled) return;
 				if (!(caught instanceof Error)) throw caught;
+				if (forceTranscode) {
+					setFailed(true);
+					return;
+				}
 				setSrc(previewStreamUrl(file.path, file));
 			},
 		);
@@ -354,7 +414,8 @@ function VideoCopyView({ file }: { readonly file: PreviewDocument }): ReactEleme
 			unsubscribe();
 			bridge.cancelVideoPlayback(id);
 		};
-	}, [bridge, file.path, file.modifiedAt, file.size]);
+	}, [bridge, file.path, file.modifiedAt, file.size, forceTranscode]);
+	if (failed) return <FallbackView file={file} note={t("quickLook.player.videoFailed")} />;
 	if (src === null) {
 		return (
 			<div className="ql-video relative flex-1 min-h-0 grid place-items-center bg-ql-media">
@@ -362,12 +423,22 @@ function VideoCopyView({ file }: { readonly file: PreviewDocument }): ReactEleme
 			</div>
 		);
 	}
-	return <VideoPlayer file={file} src={src} withSidecar={false} />;
+	return <VideoPlayer file={file} src={src} withSidecar={false} startTime={startTime} />;
 }
 
 export function VideoView({ file }: { readonly file: PreviewDocument }): ReactElement {
+	const fileKey = `${file.path}\0${file.modifiedAt}\0${file.size}`;
+	const [fallback, setFallback] = useState<{ readonly key: string; readonly startTime: number } | null>(null);
 	if (needsPlaybackCopy(file.ext)) return <VideoCopyView file={file} />;
-	return <VideoPlayer file={file} src={previewStreamUrl(file.path, file)} withSidecar />;
+	if (fallback !== null && fallback.key === fileKey) return <VideoCopyView file={file} forceTranscode startTime={fallback.startTime} />;
+	return (
+		<VideoPlayer
+			file={file}
+			src={previewStreamUrl(file.path, file)}
+			withSidecar
+			onDecodeFailure={(currentTime) => setFallback({ key: fileKey, startTime: currentTime })}
+		/>
+	);
 }
 
 /** Peak heights (px) for the waveform, or null while decoding or when the file is too large. */

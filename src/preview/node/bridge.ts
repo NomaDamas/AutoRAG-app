@@ -102,7 +102,7 @@ export function createQuickLookWindowBridge(ipcRenderer: IpcRenderer, platform: 
 		folderSize: (path): Promise<FolderSize> => ipcRenderer.invoke(PREVIEW_CHANNELS.folderSize, path),
 		audioMetadata: (path): Promise<AudioMetadata> => ipcRenderer.invoke(PREVIEW_CHANNELS.audioMetadata, path),
 		videoAudio: (path): Promise<VideoAudioPlan> => ipcRenderer.invoke(PREVIEW_CHANNELS.videoAudio, path),
-		videoPlayback: (path, id): Promise<VideoPlaybackPlan> => ipcRenderer.invoke(PREVIEW_CHANNELS.videoPlayback, path, id),
+		videoPlayback: (path, id, options): Promise<VideoPlaybackPlan> => ipcRenderer.invoke(PREVIEW_CHANNELS.videoPlayback, path, id, options),
 		cancelVideoPlayback: (id) => ipcRenderer.send(PREVIEW_CHANNELS.videoPlaybackCancel, id),
 		onVideoPlaybackProgress: (listener) =>
 			subscribe(ipcRenderer, PREVIEW_CHANNELS.videoPlaybackProgress, (progress) => {
