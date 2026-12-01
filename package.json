@@ -39,7 +39,7 @@
 		"fflate": "^0.8.3",
 		"hyparquet": "^1.32.0",
 		"hyparquet-compressors": "^1.1.2",
-		"kordoc": "^4.24.21",
+		"kordoc": "^4.25.37",
 		"libarchive-wasm": "1.2.0",
 		"lzma-wasm": "1.0.7",
 		"music-metadata": "^12.3.2",
