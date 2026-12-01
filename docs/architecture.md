@@ -732,6 +732,10 @@ drives one flow against the contract in `src/shared/onboarding-contract.ts`:
    it calls `onboarding.complete()`, persists `{ completed: true }` in
    `<userData>/onboarding/state.json`, and the overlay disappears. No account,
    plan, model, source, or embedding question is ever asked before the first index.
+- **Minimum system memory** — Dazzi requires at least **8 GB of system RAM**.
+  Machines with less than 8 GB of RAM are not officially supported: indexing
+  large PDFs drives peak app working set to ~3.5–4 GB across Electron, parse
+  workers, and MinSync, which can exhaust commit limits on 4 GB-class systems.
 - **Local embedding spec guard** — the built-in local model
   (`native:Qwen/Qwen3-Embedding-0.6B`) only runs on a capable machine:
   Apple silicon with a Pro, Max or Ultra chip and at least 32 GB of unified
