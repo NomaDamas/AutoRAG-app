@@ -406,4 +406,26 @@ describe("InteractionDock send card", () => {
 		expect(host.textContent).toContain('your own mailbox (Himalaya account "gmail")');
 		expect(host.textContent).not.toMatch(/needs "to"/);
 	});
+
+	it("reads like a mail: the channel, recipients and subject are a labelled list above the body, and the body is its own block", () => {
+		render(sendRequest());
+		const draft = host.querySelector("[data-send-draft]");
+		expect(draft).not.toBeNull();
+		const terms = [...(draft?.querySelectorAll("dl > dt") ?? [])].map((term) => term.textContent?.trim());
+		expect(terms).toEqual([t("interaction.send.channel"), t("interaction.send.to"), t("interaction.send.subject")]);
+		const values = [...(draft?.querySelectorAll("dl > dd") ?? [])].map((value) => value.textContent ?? "");
+		expect(values[1]).toBe("minji@example.com, kim@example.com");
+		expect(values[2]).toBe("Q3 numbers");
+		const body = draft?.querySelector("[data-send-body]");
+		expect(body?.textContent).toBe("Attached.\n두 번째 줄");
+		expect(draft?.querySelector("dl")?.contains(body ?? null)).toBe(false);
+	});
+
+	it("keeps every way out on one row, the two answers on its end with Send last", () => {
+		render(sendRequest());
+		const actions = host.querySelector("[data-send-actions]");
+		expect(actions).not.toBeNull();
+		const labels = [...(actions?.querySelectorAll("button") ?? [])].map((button) => button.textContent?.trim());
+		expect(labels).toEqual([t("interaction.send.tellInstead"), t("interaction.stop"), t("interaction.send.dontSend"), t("interaction.send.send")]);
+	});
 });

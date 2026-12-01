@@ -79,6 +79,13 @@ const DOCK_CARD =
 const BUTTON = "inline-flex h-28 items-center justify-center gap-4 rounded-6 px-10 text-meta font-medium leading-[16px] cursor-pointer transition-opacity duration-(--dur-color) ease-out";
 const PRIMARY_BUTTON = `${BUTTON} flex-none border-0 bg-accent text-on-accent enabled:hover:opacity-80 disabled:cursor-default disabled:opacity-50`;
 const SECONDARY_BUTTON = `${BUTTON} border border-border bg-window text-ink-body enabled:hover:opacity-80`;
+/** The send card's two answers: taller than the dock's other buttons, so the one that cannot be undone is easy to hit and to read. */
+const DECISION_BUTTON =
+	"inline-flex h-32 min-w-[88px] items-center justify-center rounded-6 px-16 text-[13px] font-medium leading-[16px] cursor-pointer transition-opacity duration-(--dur-color) ease-out hover:opacity-80";
+const DECISION_PRIMARY = `${DECISION_BUTTON} border-0 bg-accent text-on-accent`;
+const DECISION_SECONDARY = `${DECISION_BUTTON} border border-border bg-window text-ink-body`;
+/** A clear keyboard focus: a 2px ring set off from the control, so it never doubles the control's own border. */
+const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 /** 건너뛰기 and 중단: muted text, no box. */
 const LINK_BUTTON =
 	"inline-flex h-28 flex-none items-center border-0 bg-transparent p-0 text-meta font-medium leading-[16px] text-ink-muted whitespace-nowrap cursor-pointer hover:text-ink";
@@ -389,22 +396,32 @@ function SendCard({ request, onStop }: { readonly request: SendRequest; readonly
 				sub={<p className="m-0 text-[11px] leading-[16px] text-ink-muted">{t("interaction.send.irreversible")}</p>}
 			/>
 
-			<div className="flex flex-col gap-6 rounded-6 bg-code px-12 py-10" data-send-draft>
-				<div className="text-[11px] leading-[16px] text-ink-muted">
-					<span className="font-medium">{t("interaction.send.channel")}</span> {request.channel}
-					{request.destination === undefined ? null : <span> · {request.destination}</span>}
-				</div>
-				{hasTo ? (
-					<div className="text-[12px] leading-[17px] text-ink">
-						<span className="font-medium text-ink-muted">{t("interaction.send.to")}</span> {request.to?.join(", ")}
-					</div>
-				) : null}
-				{hasSubject ? (
-					<div className="text-[12px] leading-[17px] text-ink">
-						<span className="font-medium text-ink-muted">{t("interaction.send.subject")}</span> {request.subject}
-					</div>
-				) : null}
-				<pre className="m-0 max-h-[260px] select-text overflow-auto whitespace-pre-wrap break-words font-sans text-[12px] leading-[18px] text-ink">{request.text}</pre>
+			<div className="overflow-hidden rounded-8 bg-code" data-send-draft>
+				<dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-12 gap-y-4 border-b border-divider px-12 py-12 select-text">
+					<dt className="text-[11px] leading-[20px] text-ink-muted">{t("interaction.send.channel")}</dt>
+					<dd className="m-0 text-[11px] leading-[20px] text-ink-muted">
+						{request.channel}
+						{request.destination === undefined ? null : <span> · {request.destination}</span>}
+					</dd>
+					{hasTo ? (
+						<>
+							<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.to")}</dt>
+							<dd className="m-0 text-[13px] leading-[20px] text-ink">{request.to?.join(", ")}</dd>
+						</>
+					) : null}
+					{hasSubject ? (
+						<>
+							<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.subject")}</dt>
+							<dd className="m-0 text-[13px] font-medium leading-[20px] text-ink">{request.subject}</dd>
+						</>
+					) : null}
+				</dl>
+				<pre
+					className="m-0 max-h-[260px] select-text overflow-auto whitespace-pre-wrap break-words px-12 py-12 font-sans text-[13px] leading-[20px] text-ink"
+					data-send-body
+				>
+					{request.text}
+				</pre>
 			</div>
 
 			{telling ? (
@@ -432,21 +449,21 @@ function SendCard({ request, onStop }: { readonly request: SendRequest; readonly
 					</div>
 				</div>
 			) : (
-				<div className="flex flex-col gap-8">
-					<div className="flex items-center gap-8">
-						<button type="button" autoFocus className={`${SECONDARY_BUTTON} min-w-0 flex-1`} onClick={() => answerRequest(request.id, sendAnswer("deny"))}>
-							{t("interaction.send.dontSend")}
-						</button>
-						<button type="button" className={`${PRIMARY_BUTTON} min-w-0 flex-1`} onClick={() => answerRequest(request.id, sendAnswer("send"))}>
-							{t("interaction.send.send")}
-						</button>
-					</div>
-					<div className="flex items-center justify-center gap-16">
-						<button type="button" className={`${LINK_BUTTON} justify-center px-6`} onClick={() => setTelling(true)}>
+				<div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-8" data-send-actions>
+					<div className="flex items-center gap-16">
+						<button type="button" className={`${LINK_BUTTON} ${FOCUS_RING}`} onClick={() => setTelling(true)}>
 							{t("interaction.send.tellInstead")}
 						</button>
-						<button type="button" className={LINK_BUTTON} onClick={onStop}>
+						<button type="button" className={`${LINK_BUTTON} ${FOCUS_RING}`} onClick={onStop}>
 							{t("interaction.stop")}
+						</button>
+					</div>
+					<div className="ml-auto flex items-center gap-8">
+						<button type="button" autoFocus className={`${DECISION_SECONDARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("deny"))}>
+							{t("interaction.send.dontSend")}
+						</button>
+						<button type="button" className={`${DECISION_PRIMARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("send"))}>
+							{t("interaction.send.send")}
 						</button>
 					</div>
 				</div>
