@@ -448,11 +448,15 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 					</button>
 				) : null}
 
-				{/* Right-sidebar AI chat button */}
+				{/* Right-sidebar AI chat button: opens the chat and brings its suggested requests up, so it always answers. */}
 				{loaded !== null && loaded.kind !== "pdf" && sidebar !== null ? (
 					<button
 						type="button"
-						onClick={() => sidebar.openRightSidebar()}
+						data-action="document-editor-ai"
+						onClick={() => {
+							sidebar.openRightSidebar();
+							sidebar.requestSuggestions(filePath);
+						}}
 						className="inline-flex h-26 items-center gap-5 rounded-6 border border-accent bg-accent px-10 text-meta font-medium text-on-accent hover:opacity-90"
 					>
 						<Sparkles size={13} />

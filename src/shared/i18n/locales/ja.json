@@ -3843,8 +3843,21 @@
     "placeholder": "内容を入力してください…",
     "ai": {
       "title": "AIと一緒に編集",
-      "emptyTitle": "マークしてそのまま依頼",
-      "emptyDesc": "ペン・枠・下線で印を付けるかテキストを選択し、ここで変更内容を伝えるとすぐに反映されます。",
+      "welcomeTitle": "この文書をどう直しましょうか？",
+      "welcomeDesc": "直したい内容を伝えると、AIがすぐに文書を修正します。修正はいつでも元に戻せます。",
+      "selectionTitle": "選択した部分をどう変えましょうか？",
+      "selectionDesc": "伝えると、AIが選択した部分をすぐに直します。",
+      "followUpTitle": "続けてこんなふうに頼んでみてください",
+      "followUpSelectionTitle": "選択した部分にこんなふうに頼んでみてください",
+      "suggestions": {
+        "spelling": "誤字と表記を直して",
+        "concise": "文章をもっと簡潔にまとめて",
+        "summary": "冒頭に3行の要約を入れて",
+        "natural": "不自然な表現を自然に直して",
+        "selectionShorter": "選択した部分をもっと短くして",
+        "selectionTable": "選択した部分を表にまとめて",
+        "selectionPolite": "選択した部分を丁寧語に直して"
+      },
       "selectionBadge": "選択範囲を含む（{{chars}}文字）",
       "marksBadge": "マーク {{count}}件",
       "placeholder": "AIに変更内容を指示してください…（Enterで適用）",

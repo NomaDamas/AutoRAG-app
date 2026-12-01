@@ -3843,8 +3843,21 @@
     "placeholder": "开始输入内容…",
     "ai": {
       "title": "与 AI 一起编辑",
-      "emptyTitle": "批注后直接对话修改",
-      "emptyDesc": "在文档上用画笔、方框、下划线标记或选中文字，然后在这里输入修改要求即可直接应用。",
+      "welcomeTitle": "要怎样修改这份文档？",
+      "welcomeDesc": "说出要改的内容，AI 会立即修改文档。任何修改都可以随时撤销。",
+      "selectionTitle": "要怎样修改选中的部分？",
+      "selectionDesc": "说出要求，AI 会立即修改选中的部分。",
+      "followUpTitle": "可以接着这样提问",
+      "followUpSelectionTitle": "可以对选中的部分这样提问",
+      "suggestions": {
+        "spelling": "修正错别字和空格",
+        "concise": "把句子改得更简洁",
+        "summary": "在开头加上三行摘要",
+        "natural": "把别扭的表达改得更自然",
+        "selectionShorter": "把选中的部分改短一些",
+        "selectionTable": "把选中的部分整理成表格",
+        "selectionPolite": "把选中的部分改成敬语"
+      },
       "selectionBadge": "已附带选区（{{chars}} 字符）",
       "marksBadge": "{{count}} 处标记",
       "placeholder": "告诉 AI 需要修改什么…（按 Enter 应用）",

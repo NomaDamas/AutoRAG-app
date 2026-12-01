@@ -3843,8 +3843,21 @@
     "placeholder": "내용을 입력하세요…",
     "ai": {
       "title": "AI와 함께 편집",
-      "emptyTitle": "표시하고 바로 요청하세요",
-      "emptyDesc": "문서에 펜·네모·밑줄로 표시하거나 텍스트를 선택한 뒤 여기서 수정할 내용을 입력하면 바로 반영됩니다.",
+      "welcomeTitle": "문서를 어떻게 고쳐 볼까요?",
+      "welcomeDesc": "고칠 내용을 말하면 AI가 문서를 바로 수정합니다. 수정한 내용은 언제든 되돌릴 수 있습니다.",
+      "selectionTitle": "선택한 부분을 어떻게 바꿀까요?",
+      "selectionDesc": "말하면 AI가 선택한 부분을 바로 고칩니다.",
+      "followUpTitle": "이렇게 이어서 요청해 보세요",
+      "followUpSelectionTitle": "선택한 부분에 이렇게 요청해 보세요",
+      "suggestions": {
+        "spelling": "맞춤법과 띄어쓰기를 고쳐 줘",
+        "concise": "문장을 더 간결하게 다듬어 줘",
+        "summary": "맨 위에 세 줄 요약을 넣어 줘",
+        "natural": "어색한 표현을 자연스럽게 바꿔 줘",
+        "selectionShorter": "선택한 부분을 더 짧게 줄여 줘",
+        "selectionTable": "선택한 부분을 표로 정리해 줘",
+        "selectionPolite": "선택한 부분을 존댓말로 바꿔 줘"
+      },
       "selectionBadge": "선택 영역 포함 ({{chars}}자)",
       "marksBadge": "표시 {{count}}개",
       "placeholder": "AI에게 수정할 내용을 알려주세요… (Enter로 실행)",

@@ -3843,8 +3843,21 @@
     "placeholder": "Start writing…",
     "ai": {
       "title": "Edit with AI",
-      "emptyTitle": "Mark up and ask right here",
-      "emptyDesc": "Draw with pen, box, or underline on the document—or select text—then tell AI what to change.",
+      "welcomeTitle": "How should we edit this document?",
+      "welcomeDesc": "Say what to change and AI edits the document right away. You can undo any edit.",
+      "selectionTitle": "How should we change the selection?",
+      "selectionDesc": "Say what to change and AI edits the selected part right away.",
+      "followUpTitle": "Try asking next",
+      "followUpSelectionTitle": "Try asking about the selection",
+      "suggestions": {
+        "spelling": "Fix the spelling and spacing",
+        "concise": "Make the sentences more concise",
+        "summary": "Add a three-line summary at the top",
+        "natural": "Make awkward phrasing sound natural",
+        "selectionShorter": "Make the selection shorter",
+        "selectionTable": "Turn the selection into a table",
+        "selectionPolite": "Rewrite the selection in a polite tone"
+      },
       "selectionBadge": "Selection attached ({{chars}} chars)",
       "marksBadge": "{{count}} marks",
       "placeholder": "Tell AI what to change… (Enter to apply)",
