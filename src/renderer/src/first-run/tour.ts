@@ -27,11 +27,11 @@ export function canStartEarly(status: SetupStatus | null): boolean {
 	return status !== null && status.demo !== null && status.stage === "indexing";
 }
 
-/** One thing, shown well: ask about your own files, get an answer, open what it rests on. */
-export type TourStepId = "ask" | "cite" | "evidence";
+/** One thing, shown well: ask about your own files, get an answer, see what it rests on, then the chat bar is yours. */
+export type TourStepId = "ask" | "cite" | "evidence" | "anything";
 
-/** Steps that only make sense once the demo question produced a cited answer. */
-const CITED_STEPS: Readonly<Partial<Record<TourStepId, true>>> = { evidence: true };
+/** Steps that only make sense once the demo question produced a cited answer (an uncited answer ends the tour at `cite`). */
+const CITED_STEPS: Readonly<Partial<Record<TourStepId, true>>> = { evidence: true, anything: true };
 
 /** Steps where the user acts on the real Finder controls rather than pressing a Next button. */
 export const ACTION_REQUIRED_STEPS: Readonly<Partial<Record<TourStepId, true>>> = {
@@ -46,7 +46,7 @@ export const ACTION_REQUIRED_STEPS: Readonly<Partial<Record<TourStepId, true>>> 
  * for later, where the person meets a stacked row.
  */
 export function tourSteps(input: { readonly demo: boolean }): readonly TourStepId[] {
-	return input.demo ? ["ask", "cite", "evidence"] : [];
+	return input.demo ? ["ask", "cite", "evidence", "anything"] : [];
 }
 
 /** The step after `current`; an answer without citations skips the citation steps. Null ends the tour. */
@@ -107,6 +107,8 @@ export type BubbleSide = "left" | "right" | "above" | "below" | "center";
 /** Gap between the anchor and the bubble, and the margin the bubble keeps from the window edge. */
 const GAP = 16;
 const MARGIN = 14;
+/** How far a right-middle card keeps from the window's right edge. */
+const RIGHT_INSET = 28;
 
 /**
  * Where a coach bubble of `size` goes next to `anchor`: beside it on the side
@@ -117,10 +119,14 @@ export function placeBubble(
 	anchor: Rect | null,
 	viewport: { readonly width: number; readonly height: number },
 	size: { readonly width: number; readonly height: number },
-	prefer?: "bottom-right" | "below",
+	prefer?: "bottom-right" | "below" | "right-middle",
 ): { readonly left: number; readonly top: number; readonly side: BubbleSide } {
 	const clampX = (x: number): number => Math.min(Math.max(x, MARGIN), Math.max(MARGIN, viewport.width - size.width - MARGIN));
 	const clampY = (y: number): number => Math.min(Math.max(y, MARGIN), Math.max(MARGIN, viewport.height - size.height - MARGIN));
+	// A card that waits (an answer being written) sits at the window's right middle, whatever it frames.
+	if (prefer === "right-middle") {
+		return { left: clampX(viewport.width - size.width - RIGHT_INSET), top: clampY((viewport.height - size.height) / 2), side: "center" };
+	}
 	if (prefer === "bottom-right" && anchor !== null) {
 		return {
 			left: clampX(anchor.left + anchor.width - size.width - 18),
