@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ExternalLink, FileCode2, FileText, Loader2, PanelRight, Save } from "lucide-react";
+import { Check, ExternalLink, FileCode2, FileText, Loader2, Save } from "lucide-react";
 import type { AnnotationMark } from "../../../preview/shared/annotation";
 import type { PreviewDocument, QuickLookWindowBridge } from "../../../preview/shared/contract";
 import { ChromeProvider, type QuickLookChrome } from "../../../preview/ui/chrome";
@@ -438,9 +438,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								sidebar.openRightSidebar();
 								sidebar.requestSuggestions(filePath);
 							}}
-							className="inline-flex h-26 items-center gap-5 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover hover:text-ink"
+							className="inline-flex h-26 items-center rounded-6 border-0 bg-accent px-10 text-meta font-medium text-on-accent transition-colors duration-(--dur-color) ease-out hover:bg-accent-hover"
 						>
-							<PanelRight size={14} strokeWidth={1.65} />
 							{t("documentEditor.toolbar.aiToggle")}
 						</button>
 					) : null}

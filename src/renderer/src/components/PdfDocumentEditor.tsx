@@ -1475,10 +1475,11 @@ export function PdfDocumentEditor({
 					title={t("documentEditor.pdf.addSignature")}
 					aria-label={t("documentEditor.pdf.addSignature")}
 					data-pdf-action="signature"
-					className={iconToolBtn(sigModalOpen)}
+					className={labeledToolBtn(sigModalOpen)}
 					onClick={() => setSigModalOpen(true)}
 				>
 					<PenLine size={15} strokeWidth={1.65} />
+					<span>{t("documentEditor.pdf.signatureShort")}</span>
 				</button>
 				<button
 					type="button"
@@ -1487,10 +1488,11 @@ export function PdfDocumentEditor({
 					title={t("documentEditor.pdf.addText")}
 					aria-label={t("documentEditor.pdf.addText")}
 					data-pdf-tool="text"
-					className={iconToolBtn(tool === "text")}
+					className={labeledToolBtn(tool === "text")}
 					onClick={() => activateTool("text")}
 				>
 					<Type size={15} strokeWidth={1.65} />
+					<span>{t("documentEditor.pdf.textShort")}</span>
 				</button>
 				<button
 					type="button"
@@ -1498,7 +1500,7 @@ export function PdfDocumentEditor({
 					title={t("documentEditor.pdf.addImage")}
 					aria-label={t("documentEditor.pdf.addImage")}
 					data-pdf-action="insert-image"
-					className={iconToolBtn(pickerMode?.kind === "image")}
+					className={labeledToolBtn(pickerMode?.kind === "image")}
 					onClick={() => {
 						setStampMenuOpen(false);
 						setMoreMenuOpen(false);
@@ -1506,6 +1508,7 @@ export function PdfDocumentEditor({
 					}}
 				>
 					<ImageIcon size={15} strokeWidth={1.65} />
+					<span>{t("documentEditor.pdf.addImage")}</span>
 				</button>
 
 				<span className="mx-4 h-16 w-px flex-none bg-divider" aria-hidden="true" />
@@ -1634,15 +1637,14 @@ export function PdfDocumentEditor({
 						disabled={busy || payload.encrypted}
 						aria-expanded={moreMenuOpen}
 						data-pdf-more-tools="true"
-						title={t("documentEditor.pdf.documentTools")}
-						aria-label={t("documentEditor.pdf.documentTools")}
-						className={cn(iconToolBtn(moreMenuOpen), "w-auto gap-2 px-6")}
+						className={labeledToolBtn(moreMenuOpen)}
 						onClick={() => {
 							setStampMenuOpen(false);
 							setMoreMenuOpen((open) => !open);
 						}}
 					>
 						<Layers size={15} strokeWidth={1.65} />
+						<span>{t("documentEditor.pdf.documentTools")}</span>
 						<ChevronDown size={12} className="text-ink-muted" />
 					</button>
 					{moreMenuOpen ? (
@@ -1714,6 +1716,57 @@ export function PdfDocumentEditor({
 								{t("documentEditor.pdf.rotateLeft")}
 							</button>
 
+							<div className="my-4 h-px bg-divider" />
+							<div className="px-8 py-4 text-badge font-medium text-ink-muted">{t("documentEditor.pdf.sectionDocument")}</div>
+
+							<button
+								type="button"
+								data-pdf-action="watermark"
+								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
+								onClick={() => {
+									setMoreMenuOpen(false);
+									setWatermarkOpen(true);
+								}}
+							>
+								<Droplets size={14} strokeWidth={1.65} className="text-ink-muted" />
+								{t("documentEditor.pdf.watermark")}
+							</button>
+							<button
+								type="button"
+								data-pdf-action="page-numbers"
+								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
+								onClick={() => {
+									setMoreMenuOpen(false);
+									setPageNumbersOpen(true);
+								}}
+							>
+								<Hash size={14} strokeWidth={1.65} className="text-ink-muted" />
+								{t("documentEditor.pdf.pageNumbers")}
+							</button>
+							<button
+								type="button"
+								data-pdf-action="forms"
+								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
+								onClick={() => {
+									setMoreMenuOpen(false);
+									setFormsOpen(true);
+								}}
+							>
+								<FileSliders size={14} strokeWidth={1.65} className="text-ink-muted" />
+								{t("documentEditor.pdf.forms")}
+							</button>
+							<button
+								type="button"
+								data-pdf-action="properties"
+								className="flex h-28 items-center gap-8 rounded-6 border-0 bg-transparent px-8 text-left text-meta text-ink hover:bg-hover"
+								onClick={() => {
+									setMoreMenuOpen(false);
+									setPropertiesOpen(true);
+								}}
+							>
+								<Info size={14} strokeWidth={1.65} className="text-ink-muted" />
+								{t("documentEditor.pdf.properties")}
+							</button>
 						</div>
 					) : null}
 				</div>

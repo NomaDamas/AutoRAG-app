@@ -271,8 +271,8 @@ describe("PdfDocumentEditor live AI co-editing sync", () => {
 });
 
 describe("PdfDocumentEditor UI (Acrobat tools)", () => {
-	it("places the thumbnail rail on the left, never renders native file inputs, and exposes the Acrobat tools + in-app Dazzi file picker", async () => {
-		const { applied, splits } = await mountEditor();
+	it("places the thumbnail rail on the left, never renders native file inputs, and exposes all Acrobat tools + in-app Dazzi file picker", async () => {
+		const { applied, splits, savedForms } = await mountEditor();
 
 		// 0. The thumbnail rail at the left (unified with Quick Look), with no toggle, & zero OS native file inputs
 		expect(container!.querySelector('[data-pdf-thumbnail-rail="left"]')).not.toBeNull();
@@ -343,6 +343,18 @@ describe("PdfDocumentEditor UI (Acrobat tools)", () => {
 		await act(async () => (pdfPicker!.querySelector('button[data-dazzi-picker-confirm="true"]') as HTMLButtonElement).click());
 		expect(applied.at(-1)?.operations[0]).toEqual({ kind: "mergePdfs", sourcePaths: ["/tmp/extra.pdf"] });
 
+		// 4. Watermark modal
+		await openMore();
+		await act(async () => (container!.querySelector('button[data-pdf-action="watermark"]') as HTMLButtonElement).click());
+		await act(async () => (container!.querySelector('button[data-pdf-watermark-apply="true"]') as HTMLButtonElement).click());
+		expect(applied.at(-1)?.operations[0]?.kind).toBe("addWatermark");
+
+		// 5. Page numbers modal
+		await openMore();
+		await act(async () => (container!.querySelector('button[data-pdf-action="page-numbers"]') as HTMLButtonElement).click());
+		await act(async () => (container!.querySelector('button[data-pdf-page-numbers-apply="true"]') as HTMLButtonElement).click());
+		expect(applied.at(-1)?.operations[0]?.kind).toBe("addPageNumbers");
+
 		// 6. Split modal
 		await openMore();
 		await act(async () => (container!.querySelector('button[data-pdf-action="split"]') as HTMLButtonElement).click());
@@ -350,12 +362,27 @@ describe("PdfDocumentEditor UI (Acrobat tools)", () => {
 		expect(splits).toHaveLength(1);
 		expect(splits[0]?.mode).toBe("everyN");
 
-		// 7. The 페이지 menu offers page tools only: no watermark, page numbers, properties or forms.
+		// 7. Properties modal
 		await openMore();
-		for (const action of ["watermark", "page-numbers", "properties", "forms"]) {
-			expect(container!.querySelector(`button[data-pdf-action="${action}"]`)).toBeNull();
-		}
+		await act(async () => (container!.querySelector('button[data-pdf-action="properties"]') as HTMLButtonElement).click());
+		await act(async () => {
+			await Promise.resolve();
+		});
+		await act(async () => (container!.querySelector('button[data-pdf-prop-save="true"]') as HTMLButtonElement).click());
+		expect(applied.at(-1)?.operations[0]?.kind).toBe("setMetadata");
 
+		// 8. Forms modal
+		await openMore();
+		await act(async () => (container!.querySelector('button[data-pdf-action="forms"]') as HTMLButtonElement).click());
+		await act(async () => {
+			await Promise.resolve();
+		});
+		const flattenCheck = container!.querySelector('input[data-pdf-form-flatten="true"]') as HTMLInputElement;
+		expect(flattenCheck).not.toBeNull();
+		await act(async () => flattenCheck.click());
+		await act(async () => (container!.querySelector('button[data-pdf-form-save="true"]') as HTMLButtonElement).click());
+		expect(savedForms).toHaveLength(1);
+		expect(savedForms[0]?.flatten).toBe(true);
 	});
 
 	it("supports Cmd/Ctrl+Z keyboard undo and renders exact Find-in-PDF highlight boxes on canvas", async () => {
@@ -604,17 +631,57 @@ describe("PDF memo and image insertion", () => {
 	});
 });
 
-describe("PDF stamps and the agent's watermarks follow the app language", () => {
+describe("PDF stamps, watermarks and page numbers follow the app language", () => {
+	const openMore = async (): Promise<void> => {
+		await act(async () => (container!.querySelector('button[data-pdf-more-tools="true"]') as HTMLButtonElement).click());
+	};
+	const setInput = async (input: HTMLInputElement, value: string): Promise<void> => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+		await act(async () => {
+			setter.call(input, value);
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	};
+
 	it.each([
-		["ko", "승인됨"],
-		["ja", "承認済"],
-		["zh", "已批准"],
-		["en", "APPROVED"],
-	] as const)("uses %s wording in the stamp menu", async (language, approved) => {
+		["ko", "대외비", ["대외비", "초안", "사본", "샘플"], "승인됨"],
+		["ja", "社外秘", ["社外秘", "下書き", "コピー", "サンプル"], "承認済"],
+		["zh", "机密", ["机密", "草稿", "副本", "样本"], "已批准"],
+		["en", "CONFIDENTIAL", ["CONFIDENTIAL", "DRAFT", "COPY", "SAMPLE"], "APPROVED"],
+	] as const)("uses %s wording for the watermark default, its presets, and the stamp menu", async (language, defaultText, presets, approved) => {
 		await setAppLanguage(language);
-		await mountEditor();
+		const { applied } = await mountEditor();
 		await act(async () => (container!.querySelector('button[data-pdf-stamp-menu="true"]') as HTMLButtonElement).click());
 		expect(container!.querySelector('button[data-pdf-preset-stamp="approved"]')?.textContent).toContain(approved);
+		await act(async () => (container!.querySelector('button[data-pdf-stamp-menu="true"]') as HTMLButtonElement).click());
+
+		await openMore();
+		await act(async () => (container!.querySelector('button[data-pdf-action="watermark"]') as HTMLButtonElement).click());
+		const input = container!.querySelector<HTMLInputElement>('input[data-pdf-watermark-input="true"]')!;
+		expect(input.value).toBe(defaultText);
+		const chips = [...container!.querySelectorAll<HTMLButtonElement>("button[data-pdf-watermark-preset]")];
+		expect(chips.map((chip) => chip.textContent)).toEqual([...presets]);
+		await act(async () => chips[2]!.click());
+		expect(input.value).toBe(presets[2]);
+		await act(async () => (container!.querySelector('button[data-pdf-watermark-apply="true"]') as HTMLButtonElement).click());
+		expect(applied.at(-1)?.operations[0]?.kind).toBe("addWatermark");
+	});
+
+	it("draws a Korean page-number header as a rendered line, and keeps a Latin footer on the standard font", async () => {
+		await setAppLanguage("ko");
+		const { applied } = await mountEditor();
+		await openMore();
+		await act(async () => (container!.querySelector('button[data-pdf-action="page-numbers"]') as HTMLButtonElement).click());
+		await setInput(container!.querySelector<HTMLInputElement>('input[data-pdf-page-numbers-header="true"]')!, "대외비 — 2026 사업계획");
+		await setInput(container!.querySelector<HTMLInputElement>('input[data-pdf-page-numbers-footer="true"]')!, "Dazzi Inc.");
+		await act(async () => (container!.querySelector('button[data-pdf-page-numbers-apply="true"]') as HTMLButtonElement).click());
+		const op = applied.at(-1)?.operations[0];
+		expect(op?.kind).toBe("addPageNumbers");
+		if (op?.kind !== "addPageNumbers") return;
+		expect(op.headerText).toBe("대외비 — 2026 사업계획");
+		expect(op.headerImage?.pngDataUrl).toBe(MOCK_PNG);
+		expect(op.headerImage!.widthPt).toBeGreaterThan(0);
+		expect(op.footerImage).toBeUndefined();
 	});
 
 	it("renders the agent's preset stamps and watermarks in the current app language", async () => {
