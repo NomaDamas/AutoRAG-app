@@ -98,11 +98,15 @@
 		background: var(--bg-hover-row);
 	}
 
+	/* The selected row wears the AI chat history's current-chat tint (AiSearchPanel `.history-item.current`). */
 	.qs__row[aria-selected="true"] {
-		background: var(--accent-soft);
+		background: var(--accent-history-current);
 	}
 
-	.qs__row[data-focus="true"] {
+	/* A lone selected row is marked by its tint alone (Figma 710:6785); the focus ring only tells the focused row apart
+	   when several rows are selected, or when the focused row is not one of them. */
+	.qs__list:has(.qs__row[aria-selected="true"]:not([data-focus="true"])) .qs__row[data-focus="true"],
+	.qs__row[data-focus="true"]:not([aria-selected="true"]) {
 		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 
@@ -144,8 +148,6 @@
 		justify-content: center;
 		width: 22px;
 		height: 22px;
-		border-radius: var(--radius-6);
-		background: var(--accent-soft);
 		color: var(--accent);
 	}
 
