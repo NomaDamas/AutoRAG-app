@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { applyBundledTools } from "./bundled-tools";
 import { inlModelCacheRoot } from "./inl-paths";
-import { createModelDownloadService, localModelPresent, nativeQwen3Spec } from "./model-download";
+import { createModelDownloadService, localModelPresent, nativeEmbeddingGemma2Spec } from "./model-download";
 import { MODEL_DOWNLOAD_CHANNELS } from "../shared/model-download-contract";
 import { TOOL_VERSIONS_CHANNELS } from "../shared/tool-versions-contract";
 import toolPins from "../shared/tool-pins.json";
@@ -854,7 +854,7 @@ app.whenReady().then(async () => {
 	// the whole app, so a download started in one place shows its progress everywhere.
 	const modelDownload = createModelDownloadService({
 		cacheRoot: inlModelCacheRoot({ platform: process.platform, home: homedir(), env: process.env }),
-		spec: nativeQwen3Spec(),
+		spec: nativeEmbeddingGemma2Spec(),
 		onChange: (status) => {
 			sendToAllWindows(MODEL_DOWNLOAD_CHANNELS.changed, status);
 			// The server refused to start while the weights were missing; bring it up the moment they are here.
