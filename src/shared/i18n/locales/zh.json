@@ -1439,21 +1439,21 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "不使用(仅关键词搜索)",
-          "description": "不对文档做嵌入,只使用关键词搜索。无需下载模型或等待嵌入,语义搜索和混合搜索会关闭。"
+          "label": "仅关键词搜索",
+          "description": "不分析含义,只搜索词语匹配的文档。"
         },
         "local": {
-          "label": "本机(MinSync 本地服务器)",
-          "description": "Dazzi 运行期间,在本机运行 MinSync 嵌入服务器。嵌入时不会将文档发送到外部。"
+          "label": "本机",
+          "description": "在本机上分析,文档不会发送到外部。"
         },
         "dazzi": {
           "label": "Dazzi 云",
-          "description": "使用 Dazzi 账户的托管嵌入服务。需要登录,文档内容会发送到 Dazzi 的服务器。",
+          "description": "需要登录 Dazzi 账户,文档将发送到 Dazzi 的服务器。",
           "planRequired": "仅 Pro 及以上套餐(Pro、Max)可用。"
         },
         "byok": {
-          "label": "我自己的服务器(兼容 OpenAI / TEI)",
-          "description": "使用您自己运营或订阅的嵌入服务器。输入服务器地址和 API 密钥;若服务器不在本机,文档内容会发送到该服务器。"
+          "label": "我的服务器",
+          "description": "需要服务器地址和 API 密钥,文档将发送到该服务器。"
         }
       },
       "errors": {
@@ -2578,15 +2578,15 @@
     "embedding": {
       "title": "文档理解",
       "hint": "分析文档含义。选择本机时,嵌入时不会将文档发送到外部。",
-      "body": "选择分析文档含义的嵌入模型在哪里运行。模型固定为 Qwen3 Embedding 0.6B,任何会将文档内容发送到本机之外的选择都需要您同意。",
-      "dimension": "{{count}} 维",
+      "body": "选择分析文档含义的方式和处理位置。",
+      "change": "更改",
+      "reindexNote": "更改后将重新分析所有已连接的文档。",
+      "remoteNote": "应用即表示同意将文档内容发送到本机之外。更改后将重新分析所有已连接的文档。",
       "applied": "已应用。",
       "notApplied": "未应用。",
       "written": "记录了 config {{count}} 个条目",
       "rebuild": "重新索引 {{count}} 个源",
-      "preview": "查看计划",
       "apply": "应用",
-      "dimensionFixed": "模型:Qwen3 Embedding 0.6B(1024 维)。无法更改模型。",
       "serverUrl": "服务器地址",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "服务器类型",
@@ -2595,8 +2595,6 @@
       "apiKey": "API 密钥",
       "apiKeyPlaceholder": "留空则使用已保存的密钥",
       "apiKeyHint": "密钥保存在本机的安全钥匙串中,不会写入配置文件。",
-      "consentRemote": "我同意将文档内容发送到本机之外的服务器",
-      "signInNote": "Dazzi 云需要登录 Dazzi 账户。请先在账户设置中登录。",
       "apiKeyHintPc": "密钥保存在这台电脑的安全凭据存储中，不会写入配置文件。"
     },
     "language": {
@@ -3249,13 +3247,13 @@
     }
   },
   "localSpec": {
-    "blocked": "这台电脑未达到本地嵌入的最低配置要求。{{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "不支持基础款 {{chip}} 芯片。需要 Pro、Max 或 Ultra 芯片(例如 M2 Pro)以及至少 {{minMemoryGb}}GB 统一内存。",
-      "appleMemory": "统一内存为 {{memoryGb}}GB,至少需要 {{minMemoryGb}}GB。",
+      "appleMemory": "需要至少 {{minMemoryGb}}GB 统一内存。(当前 {{memoryGb}}GB)",
       "appleSiliconRequired": "需要 Apple 芯片(Pro、Max 或 Ultra 芯片,统一内存至少 {{minMemoryGb}}GB)。",
       "noCudaGpu": "未找到显存至少 {{minVramGb}}GB 且支持 CUDA 的 NVIDIA 显卡。",
-      "gpuVram": "{{gpu}} 的显存为 {{vramGb}}GB,至少需要 {{minVramGb}}GB。",
+      "gpuVram": "需要至少 {{minVramGb}}GB 显存。(当前 {{vramGb}}GB)",
       "unsupportedPlatform": "此操作系统不支持本地嵌入。",
       "hardwareUnreadable": "无法读取这台电脑的硬件配置。"
     }

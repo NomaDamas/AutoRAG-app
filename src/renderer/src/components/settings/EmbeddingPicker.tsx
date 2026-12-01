@@ -2,27 +2,23 @@
  * Settings → AI 모델 → 문서 이해 모델.
  *
  * Drives the global corpus embedder through the embedding bridge:
- * `embeddingGet` reads the current profile and each source's adoption,
- * `embeddingPlan` dry-runs a profile change (no writes, no reindex) so the
- * screen can show how each source follows it before committing, and `embeddingApply`
- * writes the shared config and reports the rebuilds/reindex results.
+ * `embeddingGet` reads the current profile and `embeddingApply` writes the shared config and reports the
+ * rebuilds/reindex results. The row shows the current choice with a 변경 button that opens the modal (it is a
+ * modal, not a dropdown, so there is no chevron). In the modal each choice is one name and one sentence; a choice
+ * that sends documents off this computer says so in its sentence, and applying it is the consent (the note under
+ * the list says so), so there is no separate checkbox.
  */
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown } from "lucide-react";
-import type { EmbeddingChangeRequest, EmbeddingChangeResult, EmbeddingSettingsSnapshot, EmbeddingSourceStatus } from "../../../../shared/settings-contract";
+import type { EmbeddingChangeRequest, EmbeddingChangeResult, EmbeddingSettingsSnapshot } from "../../../../shared/settings-contract";
 import { platformKey } from "../../lib/platform-copy";
 import { localModelNeeded, useModelDownload } from "../../state/model-download";
 import { ModelDownloadPanel, type Translate } from "../ModelDownloadPanel";
-import { ModalActions, ModalShell, Note, Row, StatusDot } from "./SettingsKit";
+import { ModalActions, ModalShell, Note, Row } from "./SettingsKit";
 import { SelectField } from "./SelectField";
 
 const settings = window.autorag.settings;
-
-function adoptionTone(adoption: EmbeddingSourceStatus["adoption"]): "ok" | "off" {
-	return adoption === "not-configured" || adoption === "not-applicable" ? "off" : "ok";
-}
 
 interface ByokFields {
 	readonly baseUrl: string;
@@ -56,9 +52,7 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 	const [error, setError] = useState<string | null>(null);
 	const [open, setOpen] = useState(false);
 	const [profileId, setProfileId] = useState<string>("");
-	const [planned, setPlanned] = useState<EmbeddingSettingsSnapshot | null>(null);
 	const [result, setResult] = useState<EmbeddingChangeResult | null>(null);
-	const [consent, setConsent] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [byok, setByok] = useState<ByokFields>({ baseUrl: "", protocol: "openai", apiKey: "" });
 	const modelDownload = useModelDownload();
@@ -85,9 +79,7 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 	function openModal(): void {
 		setOpen(true);
 		setProfileId(current ?? profiles[0]?.id ?? "");
-		setPlanned(null);
 		setResult(null);
-		setConsent(false);
 		setError(null);
 		const stored = state?.current.embedder;
 		// Opening on the user's own server shows its address, never a key.
@@ -96,21 +88,9 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 		}
 	}
 
-	async function preview(): Promise<void> {
-		const request = buildRequest(profileId, byok, consent);
-		setBusy(true);
-		setError(null);
-		try {
-			setPlanned(await settings.embeddingPlan(request));
-		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : String(cause));
-		} finally {
-			setBusy(false);
-		}
-	}
-
 	async function apply(): Promise<void> {
-		const request = buildRequest(profileId, byok, consent);
+		// Applying a choice that sends documents off this computer is the consent; the note above the buttons says so.
+		const request = buildRequest(profileId, byok, sendsOffComputer(profileId, byok));
 		setBusy(true);
 		setError(null);
 		try {
@@ -128,24 +108,25 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 		}
 	}
 
-	const previewSources = planned?.sources ?? [];
-	const needsConsent = sendsOffComputer(profileId, byok);
+	const sendsOff = sendsOffComputer(profileId, byok);
 	const needsModel = localModelNeeded(profileId, modelDownload.status);
-	const applyBlocked = busy || profileId.length === 0 || result?.applied === true || (needsConsent && !consent) || (profileId === "byok" && byok.baseUrl.trim().length === 0) || needsModel;
+	const applyBlocked = busy || profileId.length === 0 || result?.applied === true || (profileId === "byok" && byok.baseUrl.trim().length === 0) || needsModel;
 
 	return (
 		<>
 			<Row name={name ?? t("settingsCore.embedding.title")} hint={hint ?? t("settingsCore.embedding.hint")}>
-				<button type="button" className="settings-trigger" onClick={openModal} aria-haspopup="dialog">
-					<span className={`settings-trigger-label${currentLabel === null ? " is-muted" : ""}`}>{currentLabel ?? t("settingsCore.ai.pickModel")}</span>
-					<ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-				</button>
+				<span className="embedding-current">
+					<span className={`embedding-current-label${currentLabel === null ? " is-muted" : ""}`} data-testid="embedding-current">{currentLabel ?? t("settingsCore.ai.pickModel")}</span>
+					<button type="button" className="linear-btn" onClick={openModal} aria-haspopup="dialog" data-action="embedding-change">
+						{t("settingsCore.embedding.change")}
+					</button>
+				</span>
 			</Row>
 			{open ? (
 				<ModalShell onClose={() => setOpen(false)}>
 					<h2>{t("settingsCore.embedding.title")}</h2>
 					<p>{t("settingsCore.embedding.body")}</p>
-					<div className="settings-list">
+					<div className="settings-list embedding-list">
 						{profiles.map((profile) => (
 							<label key={profile.id} className="settings-list-row" style={{ cursor: "pointer" }}>
 								<input
@@ -160,57 +141,34 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 											return;
 										}
 										setProfileId(profile.id);
-										setPlanned(null);
 										setResult(null);
 										setError(null);
-										setConsent(false);
 									}}
 									style={{ width: "auto", margin: 0 }}
 								/>
 								<span className="settings-list-body" style={profile.unavailable === null ? undefined : { opacity: 0.6 }}>
 									<span className="settings-list-title">{profile.label}</span>
-									<span className="settings-list-meta">{profile.description}{profile.dimension > 0 ? ` · ${t("settingsCore.embedding.dimension", { count: profile.dimension })}` : ""}</span>
+									<span className="settings-list-meta">{profile.description}</span>
 									{profile.unavailable === null ? null : <span className="settings-list-meta" data-role="embedding-unavailable" style={{ color: "var(--error, #d33)", whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }}>{profile.unavailable}</span>}
 								</span>
 							</label>
 						))}
 					</div>
-					{profileId !== "none" && profileId.length > 0 ? <Note>{t("settingsCore.embedding.dimensionFixed")}</Note> : null}
 					{profileId === "local" ? (
 						<ModelDownloadPanel status={modelDownload.status} t={t as unknown as Translate} onStart={modelDownload.start} onCancel={modelDownload.cancel} />
 					) : null}
-					{profileId === "dazzi" ? <Note>{t("settingsCore.embedding.signInNote")}</Note> : null}
 					{profileId === "byok" ? (
 						<>
-							<label>{t("settingsCore.embedding.serverUrl")}<input name="embedding-server-url" value={byok.baseUrl} placeholder={t("settingsCore.embedding.serverUrlPlaceholder")} onChange={(event) => { setByok((prev) => ({ ...prev, baseUrl: event.target.value })); setPlanned(null); }} /></label>
+							<label>{t("settingsCore.embedding.serverUrl")}<input name="embedding-server-url" value={byok.baseUrl} placeholder={t("settingsCore.embedding.serverUrlPlaceholder")} onChange={(event) => setByok((prev) => ({ ...prev, baseUrl: event.target.value }))} /></label>
 							<label>{t("settingsCore.embedding.serverType")}
-								<SelectField name="embedding-server-type" data-testid="embedding-server-type" value={byok.protocol} options={[{ value: "openai", label: t("settingsCore.embedding.typeOpenai") }, { value: "tei", label: t("settingsCore.embedding.typeTei") }]} onValueChange={(value) => { setByok((prev) => ({ ...prev, protocol: value === "tei" ? "tei" : "openai" })); setPlanned(null); }} />
+								<SelectField name="embedding-server-type" data-testid="embedding-server-type" value={byok.protocol} options={[{ value: "openai", label: t("settingsCore.embedding.typeOpenai") }, { value: "tei", label: t("settingsCore.embedding.typeTei") }]} onValueChange={(value) => setByok((prev) => ({ ...prev, protocol: value === "tei" ? "tei" : "openai" }))} />
 							</label>
 							<label>{t("settingsCore.embedding.apiKey")}<input name="embedding-api-key" type="password" autoComplete="off" value={byok.apiKey} placeholder={t("settingsCore.embedding.apiKeyPlaceholder")} onChange={(event) => setByok((prev) => ({ ...prev, apiKey: event.target.value }))} /></label>
 							<Note>{t(platformKey("settingsCore.embedding.apiKeyHint"))}</Note>
 						</>
 					) : null}
-					{needsConsent ? (
-						<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-							<input type="checkbox" name="embedding-consent-remote" checked={consent} onChange={(event) => setConsent(event.target.checked)} style={{ width: "auto", margin: 0 }} />
-							{t("settingsCore.embedding.consentRemote")}
-						</label>
-					) : null}
-					{previewSources.length > 0 ? (
-						<div className="settings-list" style={{ marginTop: 12 }}>
-							{previewSources.map((source) => (
-								<div className="settings-list-row" key={source.id}>
-									<span className="settings-list-body">
-										<span className="settings-list-title">{source.id}</span>
-										<span className="settings-list-meta">{source.reason}{source.action !== null ? ` · ${source.action}` : ""}</span>
-									</span>
-									<span className="settings-status">
-										<StatusDot tone={adoptionTone(source.adoption)} />
-										{source.adoption}
-									</span>
-								</div>
-							))}
-						</div>
+					{profileId.length > 0 ? (
+						<p className="embedding-note" data-testid="embedding-note">{t(sendsOff ? "settingsCore.embedding.remoteNote" : "settingsCore.embedding.reindexNote")}</p>
 					) : null}
 					{result !== null ? (
 						<div className="settings-note" style={{ marginTop: 12 }}>
@@ -223,7 +181,6 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 					{error !== null ? <p className="settings-modal-error">{error}</p> : null}
 					<ModalActions>
 						<button type="button" className="linear-btn" onClick={() => setOpen(false)} disabled={busy}>{t("common.close")}</button>
-						<button type="button" className="linear-btn" onClick={() => void preview()} disabled={busy || profileId.length === 0}>{t("settingsCore.embedding.preview")}</button>
 						<button type="button" className="linear-btn settings-btn-primary" onClick={() => void apply()} disabled={applyBlocked}>{t("settingsCore.embedding.apply")}</button>
 					</ModalActions>
 				</ModalShell>
