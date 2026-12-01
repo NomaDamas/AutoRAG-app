@@ -152,6 +152,8 @@
   --accent-wash: #DBEAFE;
   --accent-drop-hover: rgba(10,100,216,0.07);
   --accent-history-current: rgba(10,100,216,0.08);
+  /* A notice that is new since the panel was last opened (알림 센터). */
+  --notice-unseen: rgba(10,100,216,0.06);
   --accent-soft: rgba(10,100,216,0.12);
   --accent-chat-mark: rgba(10,100,216,0.14);
   --accent-chip: rgba(10,100,216,0.16);
@@ -570,6 +572,7 @@ html[data-appearance="dark"] {
     --accent-wash: rgba(10,132,255,0.22);
     --accent-drop-hover: rgba(10,132,255,0.14);
     --accent-history-current: rgba(10,132,255,0.16);
+    --notice-unseen: rgba(10,132,255,0.12);
     --accent-soft: rgba(10,132,255,0.2);
     --accent-chat-mark: rgba(10,132,255,0.22);
     --accent-chip: rgba(10,132,255,0.24);

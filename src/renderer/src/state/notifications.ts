@@ -8,6 +8,11 @@
  * "해결 필요" are not stored here: they are the live problems the app already tracks (the index, a connection that
  * needs attention), read where the panel is drawn. Only the person's 숨기기 for one of them is kept, by its id and a
  * signature, so the same problem stays hidden and a different one shows again.
+ *
+ * The bell's red dot means "something new since the panel was last opened": opening the panel puts it out, without
+ * hiding or dismissing anything. A live problem counts as seen by the same id and signature, so a different problem
+ * lights the dot again. While the panel is open, what had not been seen before it opened (or arrived while it is open)
+ * is drawn on a tint so it can be told apart.
  */
 
 import { useSyncExternalStore } from "react";
@@ -35,7 +40,17 @@ export interface NotificationState {
 	readonly hidden: Readonly<Record<string, string>>;
 	/** The newest notice the person has seen in the open panel (epoch ms); a newer one lights the bell's dot. */
 	readonly seenAt: number;
+	/** Active problems the person has seen in the open panel: id → the signature it had then. */
+	readonly seenActive: Readonly<Record<string, string>>;
+	/** `seenAt` as it was when the panel last opened: past notices newer than this are new to this look. Not stored. */
+	readonly freshSince: number;
 	readonly open: boolean;
+}
+
+const EMPTY: NotificationState = { past: [], hidden: {}, seenAt: 0, seenActive: {}, freshSince: 0, open: false };
+
+function record(value: unknown): Readonly<Record<string, string>> {
+	return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, string>) : {};
 }
 
 const STORE_KEY = "dazzi.notifications.v1";
@@ -44,24 +59,24 @@ export const MAX_PAST = 30;
 function load(): NotificationState {
 	try {
 		const raw = localStorage.getItem(STORE_KEY);
-		if (raw === null) return { past: [], hidden: {}, seenAt: 0, open: false };
+		if (raw === null) return EMPTY;
 		const parsed = JSON.parse(raw) as Partial<NotificationState>;
 		const past = Array.isArray(parsed.past) ? parsed.past.filter((entry): entry is PastNotice => typeof entry?.id === "string" && typeof entry.title === "string").slice(0, MAX_PAST) : [];
-		const hidden = parsed.hidden !== null && typeof parsed.hidden === "object" ? parsed.hidden : {};
-		return { past, hidden, seenAt: typeof parsed.seenAt === "number" ? parsed.seenAt : 0, open: false };
+		const seenAt = typeof parsed.seenAt === "number" ? parsed.seenAt : 0;
+		return { past, hidden: record(parsed.hidden), seenAt, seenActive: record(parsed.seenActive), freshSince: seenAt, open: false };
 	} catch {
-		return { past: [], hidden: {}, seenAt: 0, open: false };
+		return EMPTY;
 	}
 }
 
-let state: NotificationState = typeof localStorage === "undefined" ? { past: [], hidden: {}, seenAt: 0, open: false } : load();
+let state: NotificationState = typeof localStorage === "undefined" ? EMPTY : load();
 const retries = new Map<string, NoticeRetry>();
 const listeners = new Set<() => void>();
 
 function publish(next: NotificationState): void {
 	state = next;
 	try {
-		localStorage.setItem(STORE_KEY, JSON.stringify({ past: state.past, hidden: state.hidden, seenAt: state.seenAt }));
+		localStorage.setItem(STORE_KEY, JSON.stringify({ past: state.past, hidden: state.hidden, seenAt: state.seenAt, seenActive: state.seenActive }));
 	} catch {
 		// Storage can be full or blocked; the panel keeps working for this window.
 	}
@@ -120,9 +135,29 @@ export function isActiveHidden(hidden: NotificationState["hidden"], id: string, 
 	return hidden[id] === signature;
 }
 
+/** Opening the panel is seeing it: the past notices count as seen (the dot goes out), and the ones that were new stay tinted until it closes. */
 export function setNotificationCenterOpen(open: boolean): void {
 	if (open === state.open) return;
-	publish({ ...state, open, seenAt: open ? Math.max(state.seenAt, state.past[0]?.at ?? 0) : state.seenAt });
+	if (open) publish({ ...state, open, freshSince: state.seenAt, seenAt: Math.max(state.seenAt, state.past[0]?.at ?? 0) });
+	else publish({ ...state, open });
+}
+
+/** The live problems the open panel shows count as seen, each by the signature it has now. */
+export function markActiveSeen(items: readonly { readonly id: string; readonly signature: string }[]): void {
+	const unseen = items.filter((item) => state.seenActive[item.id] !== item.signature);
+	if (unseen.length === 0) return;
+	const seenActive = { ...state.seenActive };
+	for (const item of unseen) seenActive[item.id] = item.signature;
+	publish({ ...state, seenActive });
+}
+
+export function isActiveUnseen(seenActive: NotificationState["seenActive"], id: string, signature: string): boolean {
+	return seenActive[id] !== signature;
+}
+
+/** A past notice the open panel shows as new: it came after the person last looked. */
+export function isPastFresh(current: NotificationState, entry: PastNotice): boolean {
+	return current.open && entry.at > current.freshSince;
 }
 
 export function hasUnseenNotice(current: NotificationState): boolean {
@@ -146,6 +181,6 @@ export function noticeAge(at: number, now: number = Date.now()): string {
 
 export function resetNotificationsForTests(): void {
 	retries.clear();
-	state = { past: [], hidden: {}, seenAt: 0, open: false };
+	state = EMPTY;
 	for (const listener of listeners) listener();
 }
