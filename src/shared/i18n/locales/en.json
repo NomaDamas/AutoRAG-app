@@ -129,7 +129,15 @@
       "reset": "Reset Columns"
     },
     "versionBanner": {
-      "retry": "Check again"
+      "retry": "Check again",
+      "missingTitle": "The duplicate-file checker is missing",
+      "missingHint": "Install dupey with the command below to see version stacks.",
+      "scanFailedTitle": "The duplicate-file check didn't finish",
+      "scanFailedHint": "A large folder can take too long to check. Try again in a moment.",
+      "checkingLine": "Checking for duplicate files again. See the progress at the bottom left.",
+      "taskHeadline": "Rechecking duplicate files",
+      "taskDone": "Duplicate check finished",
+      "taskFailed": "Duplicate check didn't finish"
     },
     "pathBar": {
       "edit": "Go to path",
@@ -637,6 +645,7 @@
       "agentAccess": "AI access",
       "agentProfile": "AI profile",
       "more": "More",
+      "openResult": "View result",
       "menuEdit": "Edit",
       "menuDelete": "Delete",
       "runDone": "Done",
@@ -650,7 +659,8 @@
       "noMatches": "No files match right now",
       "notRun": "Not run yet",
       "runFiles": "Files: {{count}}",
-      "runFilesMore": "{{name}} and {{count}} more"
+      "runFilesMore": "{{name}} and {{count}} more",
+      "runFileMissing": "Can't find this file. It may have been moved or deleted."
     },
     "quickLook": {
       "when": "When",
@@ -661,20 +671,20 @@
       "ranFail": "Ran {{time}} · {{reason}}"
     },
     "confirm": {
-      "title": "Delete the rule “{{title}}”?",
-      "message": "Only the rule is removed; the folder and its files stay as they are.",
+      "title": "Delete the automation “{{title}}”?",
+      "message": "Only the automation is removed; the folder and its files stay as they are.",
       "magicMessage": "It only leaves the right-click menu; your files and folders stay as they are.",
       "action": "Delete"
     },
     "toast": {
-      "deleted": "Deleted the rule “{{title}}”.",
+      "deleted": "Deleted the automation “{{title}}”.",
       "creating": "Creating the automation…",
       "created": "Automation created.",
       "saving": "Saving your changes…",
       "saved": "Changes saved.",
-      "deleting": "Deleting the rule ‘{{title}}’…",
+      "deleting": "Deleting the automation ‘{{title}}’…",
       "undo": "Undo",
-      "restored": "Restored the rule “{{title}}”.",
+      "restored": "Restored the automation “{{title}}”.",
       "addingToMenu": "Adding to the right-click menu…",
       "addedToMenu": "Added ‘{{title}}’ to the right-click menu."
     },
@@ -816,7 +826,9 @@
       "failed": "Failed",
       "settings": "Settings",
       "history": "Run history",
-      "task": "Task"
+      "task": "Task",
+      "showMore": "Show {{count}} more",
+      "showLess": "Show less"
     },
     "tabs": {
       "rules": "Automations",
@@ -3813,8 +3825,21 @@
     "placeholder": "Start writing…",
     "ai": {
       "title": "Edit with AI",
-      "emptyTitle": "Mark up and ask right here",
-      "emptyDesc": "Draw with pen, box, or underline on the document—or select text—then tell AI what to change.",
+      "welcomeTitle": "How should we edit this document?",
+      "welcomeDesc": "Say what to change and AI edits the document right away. You can undo any edit.",
+      "selectionTitle": "How should we change the selection?",
+      "selectionDesc": "Say what to change and AI edits the selected part right away.",
+      "followUpTitle": "Try asking next",
+      "followUpSelectionTitle": "Try asking about the selection",
+      "suggestions": {
+        "spelling": "Fix the spelling and spacing",
+        "concise": "Make the sentences more concise",
+        "summary": "Add a three-line summary at the top",
+        "natural": "Make awkward phrasing sound natural",
+        "selectionShorter": "Make the selection shorter",
+        "selectionTable": "Turn the selection into a table",
+        "selectionPolite": "Rewrite the selection in a polite tone"
+      },
       "selectionBadge": "Selection attached ({{chars}} chars)",
       "marksBadge": "{{count}} marks",
       "placeholder": "Tell AI what to change… (Enter to apply)",

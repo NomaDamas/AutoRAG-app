@@ -38,8 +38,13 @@ export interface DocumentEditorSidebarValue {
 	clearTurns(filePath: string): void;
 	sendInstruction(filePath: string, instruction: string): Promise<void>;
 	cancelRun(filePath: string): Promise<void>;
+	/** Puts the document back as it was before this request; the request stays in the chat, marked as undone. */
 	undoTurn(filePath: string, runId: string): Promise<void>;
 	openRightSidebar(): void;
+	/** Asks this file's chat to bring its suggested requests up and take the caret (the toolbar's AI 편집). */
+	requestSuggestions(filePath: string): void;
+	/** How many times `requestSuggestions` ran for this file; 0 before the first. */
+	suggestionRequest(filePath: string): number;
 }
 
 const DocumentEditorSidebarContext = createContext<DocumentEditorSidebarValue | null>(null);
@@ -57,6 +62,7 @@ export function DocumentEditorSidebarProvider({
 }): ReactElement {
 	const [tabs, setTabs] = useState<ReadonlyMap<string, DocumentEditorTabRegistration>>(() => new Map());
 	const [turnsByFile, setTurnsByFile] = useState<ReadonlyMap<string, readonly EditorAiTurn[]>>(() => new Map());
+	const [suggestionsByFile, setSuggestionsByFile] = useState<ReadonlyMap<string, number>>(() => new Map());
 	const tabsRef = useRef(tabs);
 	tabsRef.current = tabs;
 	const openSidebarRef = useRef(onOpenRightSidebar);
@@ -229,6 +235,12 @@ export function DocumentEditorSidebarProvider({
 		}
 	}, []);
 
+	const requestSuggestions = useCallback((filePath: string) => {
+		setSuggestionsByFile((current) => new Map(current).set(filePath, (current.get(filePath) ?? 0) + 1));
+	}, []);
+
+	const suggestionRequest = useCallback((filePath: string): number => suggestionsByFile.get(filePath) ?? 0, [suggestionsByFile]);
+
 	const value = useMemo<DocumentEditorSidebarValue>(
 		() => ({
 			registerTab,
@@ -241,8 +253,10 @@ export function DocumentEditorSidebarProvider({
 			cancelRun,
 			undoTurn,
 			openRightSidebar,
+			requestSuggestions,
+			suggestionRequest,
 		}),
-		[registerTab, unregisterTab, getTab, turnsFor, isRunning, clearTurns, sendInstruction, cancelRun, undoTurn, openRightSidebar],
+		[registerTab, unregisterTab, getTab, turnsFor, isRunning, clearTurns, sendInstruction, cancelRun, undoTurn, openRightSidebar, requestSuggestions, suggestionRequest],
 	);
 
 	return <DocumentEditorSidebarContext value={value}>{children}</DocumentEditorSidebarContext>;

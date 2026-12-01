@@ -330,6 +330,60 @@ describe("DocumentEditorTab UI", () => {
 		expect(el.querySelector('[data-edit-state="undone"]')).not.toBeNull();
 	});
 
+	it("sends a suggested request at a click, and AI Edit brings the suggestions back over a conversation", async () => {
+		const mdLoad: DocumentEditorLoad = {
+			kind: "text",
+			surface: "wysiwyg",
+			wysiwygFormat: "markdown",
+			path: "/tmp/plan.md",
+			name: "plan.md",
+			ext: "md",
+			text: "# Plan\n\nDate: Nov 15",
+			encoding: "UTF-8",
+			ending: "LF",
+			size: 20,
+			modifiedAt: "2026-11-24T00:00:00.000Z",
+			mtimeMs: 1000,
+			truncated: false,
+		};
+		const host = createMockHost(mdLoad);
+		const el = mountEditor(host, "/tmp/plan.md");
+		await act(async () => {
+			await Promise.resolve();
+		});
+		const sidebarEl = el.querySelector<HTMLElement>("[data-document-editor-sidebar]")!;
+
+		// The empty chat: the welcome with its suggestions; one click sends it as written.
+		expect(sidebarEl.querySelector("[data-document-editor-welcome]")?.textContent).toContain("How should we edit this document?");
+		const suggestion = sidebarEl.querySelector<HTMLButtonElement>('[data-action="document-editor-suggestion"]')!;
+		expect(suggestion.textContent).toBe("Fix the spelling and spacing");
+		await act(async () => {
+			suggestion.click();
+			await Promise.resolve();
+		});
+		expect(host.aiStarts.map((start) => start.instruction)).toEqual(["Fix the spelling and spacing"]);
+		act(() => {
+			host.emit({ type: "done", runId: host.aiStarts[0]!.runId, path: "/tmp/plan.md", changed: false, reply: "Nothing to fix." });
+		});
+		expect(sidebarEl.querySelector("[data-document-editor-welcome]")).toBeNull();
+		expect(sidebarEl.querySelector("[data-document-editor-followup]")).toBeNull();
+
+		// Over a conversation, the toolbar's AI Edit brings them up above the composer and gives it the caret.
+		const aiButton = el.querySelector<HTMLButtonElement>('[data-action="document-editor-ai"]')!;
+		act(() => aiButton.click());
+		const followUp = sidebarEl.querySelector<HTMLElement>("[data-document-editor-followup]");
+		expect(followUp?.textContent).toContain("Try asking next");
+		expect(document.activeElement).toBe(sidebarEl.querySelector("textarea"));
+
+		// Sending one puts them away again.
+		await act(async () => {
+			followUp!.querySelector<HTMLButtonElement>('[data-action="document-editor-suggestion"]')!.click();
+			await Promise.resolve();
+		});
+		expect(host.aiStarts).toHaveLength(2);
+		expect(sidebarEl.querySelector("[data-document-editor-followup]")).toBeNull();
+	});
+
 	it("enables right-sidebar AI chat composer and markup toggle for PDF tabs", async () => {
 		const pdfLoad: DocumentEditorLoad = {
 			kind: "pdf",
