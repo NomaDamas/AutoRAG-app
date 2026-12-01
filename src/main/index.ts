@@ -1707,8 +1707,8 @@ app.whenReady().then(async () => {
 	// The quick-search launcher: a system-wide shortcut summons it over any app (Settings → General).
 	const launcher: QuickSearchWindow = createQuickSearchWindow({
 		preload: join(import.meta.dirname, "../preload/quick-search.mjs"),
-		appearance: currentAppearance,
-		language: currentLanguage,
+		appearance: () => currentAppearance,
+		language: () => currentLanguage,
 		loadPage: (window) => loadRendererPage(window, "quick-search.html"),
 		revealInApp: (path) => osRequests.push({ action: "reveal", paths: [path] }),
 		// Same checks as `dazzi --ask`: a blank, oversized, or NUL-carrying question queues nothing.

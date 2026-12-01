@@ -16,19 +16,31 @@ const electron = vi.hoisted(() => {
 		destroyed = false;
 		hides = 0;
 		minimizes = 0;
+		moveTops = 0;
+		alwaysOnTopCalls: Array<{ flag: boolean; level?: string }> = [];
+		visibleOnAllWorkspacesCalls = 0;
+		readonly options: Record<string, unknown>;
 		readonly webContents = Object.assign(new Emitter(), { setWindowOpenHandler: () => undefined, send: () => undefined, focus: () => undefined });
-		constructor() {
+		constructor(options: Record<string, unknown> = {}) {
 			super();
+			this.options = options;
 			FakeWindow.all.push(this);
 		}
-		setAlwaysOnTop() {}
+		setAlwaysOnTop(flag: boolean, level?: string) {
+			this.alwaysOnTopCalls.push({ flag, ...(level === undefined ? {} : { level }) });
+		}
 		getNativeWindowHandle() {
 			return Buffer.alloc(8);
 		}
 		setVibrancy() {}
-		setVisibleOnAllWorkspaces() {}
+		setVisibleOnAllWorkspaces() {
+			this.visibleOnAllWorkspacesCalls += 1;
+		}
 		setWindowButtonVisibility() {}
 		setBounds() {}
+		moveTop() {
+			this.moveTops += 1;
+		}
 		isDestroyed() {
 			return this.destroyed;
 		}
@@ -245,5 +257,123 @@ describe("quick-search launcher preview", () => {
 		} finally {
 			if (platform !== undefined) Object.defineProperty(process, "platform", platform);
 		}
+	});
+});
+
+describe("quick-search launcher on Windows", () => {
+	const withPlatform = (value: NodeJS.Platform, run: () => void): void => {
+		const original = Object.getOwnPropertyDescriptor(process, "platform");
+		Object.defineProperty(process, "platform", { value });
+		try {
+			run();
+		} finally {
+			if (original !== undefined) Object.defineProperty(process, "platform", original);
+		}
+	};
+
+	it("cancels a pending blur-dismiss timer when re-summoned after minimize+hide", () => {
+		vi.useFakeTimers();
+		try {
+			withPlatform("win32", () => {
+				const { window, controller } = launcher();
+				window.visible = false;
+				controller.toggle();
+				expect(window.isVisible()).toBe(true);
+
+				// On Windows, minimize() triggers a blur right before hide().
+				const origMinimize = window.minimize.bind(window);
+				window.minimize = () => {
+					origMinimize();
+					electron.BrowserWindow.focused = null;
+					window.emit("blur");
+				};
+				electron.ipcMain.emit(QUICK_SEARCH_CHANNELS.hide, { sender: window.webContents }, "restore");
+				expect(window.isVisible()).toBe(false);
+
+				// Re-summon before the 80ms blur timer fires; simulate Windows delaying foreground focus.
+				controller.toggle();
+				electron.BrowserWindow.focused = null;
+				vi.advanceTimersByTime(100);
+				expect(window.isVisible()).toBe(true);
+				controller.destroy();
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("re-asserts screen-saver alwaysOnTop and moveTop on Windows re-summon and skips macOS-only setVisibleOnAllWorkspaces", () => {
+		withPlatform("win32", () => {
+			const { window, controller } = launcher();
+			window.visible = false;
+			expect(window.visibleOnAllWorkspacesCalls).toBe(0);
+
+			controller.toggle();
+			expect(window.moveTops).toBeGreaterThanOrEqual(1);
+			const topCallsBeforeHide = window.alwaysOnTopCalls.length;
+
+			electron.ipcMain.emit(QUICK_SEARCH_CHANNELS.hide, { sender: window.webContents }, "restore");
+			expect(window.minimized).toBe(true);
+
+			controller.toggle();
+			expect(window.minimized).toBe(false);
+			expect(window.alwaysOnTopCalls.length).toBeGreaterThan(topCallsBeforeHide);
+			expect(window.alwaysOnTopCalls.at(-1)).toEqual({ flag: true, level: "screen-saver" });
+			expect(window.moveTops).toBeGreaterThanOrEqual(2);
+			controller.destroy();
+		});
+	});
+
+	it("closes the Quick Look preview when dismissed by blur so Windows never orphans the owned panel", () => {
+		vi.useFakeTimers();
+		try {
+			withPlatform("win32", () => {
+				let previewHides = 0;
+				const { window, controller } = launcher(() => {
+					previewHides += 1;
+				});
+				window.visible = false;
+				controller.toggle();
+				// Advance past any summon grace window, then blur to another app.
+				vi.advanceTimersByTime(300);
+				electron.BrowserWindow.focused = null;
+				window.emit("blur");
+				vi.advanceTimersByTime(100);
+				expect(window.isVisible()).toBe(false);
+				expect(previewHides).toBe(1);
+				controller.destroy();
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("registers material IPC and assigns window before loadPage so synchronous preload reads never race", () => {
+		withPlatform("win32", () => {
+			electron.BrowserWindow.all.length = 0;
+			let observedMaterial: unknown = null;
+			const controller = createQuickSearchWindow({
+				preload: "preload.js",
+				appearance: "dark",
+				language: "ko",
+				loadPage: (win) => {
+					const event: { sender: unknown; returnValue?: unknown } = { sender: win.webContents };
+					electron.ipcMain.emit(QUICK_SEARCH_CHANNELS.material, event);
+					observedMaterial = event.returnValue;
+				},
+				revealInApp: async () => undefined,
+				ask: () => undefined,
+				attach: async () => undefined,
+				status: () => ({ registered: true, error: null }),
+				setRecording: () => undefined,
+				attachPreview: () => null,
+				hidePreview: () => undefined,
+				lazy: false,
+			});
+			expect(observedMaterial).toBe("solid");
+			// Background color follows the app appearance setting ("dark"), not nativeTheme (light in mock).
+			expect(electron.BrowserWindow.all[0]?.options.backgroundColor).toBe("#1E1E20");
+			controller.destroy();
+		});
 	});
 });
