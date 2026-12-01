@@ -1470,12 +1470,12 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "使わない(キーワード検索のみ)",
-          "description": "文書を埋め込まず、キーワード検索のみを使います。モデルのダウンロードや埋め込みの時間は不要で、意味検索とハイブリッド検索はオフになります。"
+          "label": "キーワード検索のみ",
+          "description": "意味を分析せず、単語が一致する文書のみを検索します。"
         },
         "local": {
-          "label": "このコンピューター(MinSync ローカルサーバー)",
-          "description": "Dazzi の起動中、MinSync の埋め込みサーバーをこのコンピューターで実行します。埋め込みのために文書が外部へ送信されることはありません。"
+          "label": "このコンピューター",
+          "description": "このコンピューターで分析し、文書は外部に送信されません。"
         },
         "localMultimodal": {
           "label": "このコンピューター — マルチモーダル画像+テキスト (EmbeddingGemma 2)",
@@ -1483,12 +1483,12 @@
         },
         "dazzi": {
           "label": "Dazzi クラウド",
-          "description": "Dazzi アカウントでホスト型の埋め込みを使います。サインインが必要で、文書の内容は Dazzi のサーバーに送信されます。",
+          "description": "Dazzi アカウントへのサインインが必要で、文書は Dazzi のサーバーに送信されます。",
           "planRequired": "Pro 以上のプラン(Pro、Max)で利用できます。"
         },
         "byok": {
-          "label": "自分のサーバー(OpenAI / TEI 互換)",
-          "description": "自分で運用または契約している埋め込みサーバーを使います。アドレスと API キーを入力します。サーバーがこのコンピューターの外にある場合、文書の内容がそのサーバーに送信されます。"
+          "label": "自分のサーバー",
+          "description": "サーバーのアドレスと API キーが必要で、文書はそのサーバーに送信されます。"
         }
       },
       "errors": {
@@ -2613,16 +2613,15 @@
     "embedding": {
       "title": "文書理解",
       "hint": "文書の意味を分析します。このコンピューターを選ぶと、埋め込みのために文書が外部へ送信されることはありません。",
-      "body": "文書の意味を分析する埋め込みモデルをどこで実行するかを選びます。モデルは Qwen3 Embedding 0.6B に固定されており、文書の内容がコンピューターの外に出る選択には同意が必要です。",
-      "dimension": "{{count}} 次元",
+      "body": "文書の意味を分析する方法と処理する場所を選択します。",
+      "change": "変更",
+      "reindexNote": "変更すると、接続されたすべての文書を再分析します。",
+      "remoteNote": "適用すると、文書の内容を外部に送信することに同意したものとみなします。変更すると、接続されたすべての文書を再分析します。",
       "applied": "適用しました。",
       "notApplied": "適用されませんでした。",
       "written": "config {{count}} 件の項目を記録",
       "rebuild": "{{count}} 個のソースを再インデックス",
-      "preview": "計画を確認",
       "apply": "適用",
-      "dimensionFixed": "モデル: Qwen3 Embedding 0.6B(1024次元)。モデルは変更できません。",
-      "dimensionMultimodal": "モデル: EmbeddingGemma 2(768次元) — 文書と画像(PNG/JPG/WebP)を同じ意味空間に直接埋め込みます。",
       "serverUrl": "サーバーのアドレス",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "サーバーの方式",
@@ -2631,8 +2630,6 @@
       "apiKey": "API キー",
       "apiKeyPlaceholder": "空のままにすると保存済みのキーを使います",
       "apiKeyHint": "キーはこの Mac の安全なキーチェーンに保存され、設定ファイルには書き込まれません。",
-      "consentRemote": "文書の内容がこのコンピューターの外のサーバーに送信されることに同意します",
-      "signInNote": "Dazzi クラウドには Dazzi アカウントへのサインインが必要です。先にアカウント設定でサインインしてください。",
       "apiKeyHintPc": "キーはこのPCの安全な資格情報ストアに保存され、設定ファイルには書き込まれません。"
     },
     "language": {
@@ -3286,13 +3283,13 @@
     }
   },
   "localSpec": {
-    "blocked": "このコンピューターはローカル埋め込みの最小要件を満たしていません。{{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "{{chip}} の標準チップは非対応です。Pro・Max・Ultra チップ(例: M2 Pro)と {{minMemoryGb}}GB 以上のユニファイドメモリが必要です。",
-      "appleMemory": "ユニファイドメモリは {{memoryGb}}GB です。{{minMemoryGb}}GB 以上が必要です。",
+      "appleMemory": "{{minMemoryGb}}GB 以上のユニファイドメモリが必要です。(現在 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple シリコン(Pro・Max・Ultra チップ、ユニファイドメモリ {{minMemoryGb}}GB 以上)が必要です。",
       "noCudaGpu": "VRAM {{minVramGb}}GB 以上の CUDA 対応 NVIDIA GPU が見つかりませんでした。",
-      "gpuVram": "{{gpu}} の VRAM は {{vramGb}}GB です。{{minVramGb}}GB 以上が必要です。",
+      "gpuVram": "{{minVramGb}}GB 以上のグラフィックスメモリが必要です。(現在 {{vramGb}}GB)",
       "unsupportedPlatform": "この OS ではローカル埋め込みに対応していません。",
       "hardwareUnreadable": "このコンピューターのスペックを確認できませんでした。"
     }

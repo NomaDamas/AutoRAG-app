@@ -1470,12 +1470,12 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "Off (keyword search only)",
-          "description": "Documents are not embedded; only keyword search is used. No model download or embedding time, and semantic and hybrid search are off."
+          "label": "Keyword search only",
+          "description": "Finds only documents whose words match, without analyzing meaning."
         },
         "local": {
-          "label": "This computer (MinSync local server)",
-          "description": "Dazzi runs the MinSync embedding server on this computer while it is open, so documents are not sent anywhere for embedding."
+          "label": "This computer",
+          "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
           "label": "This computer — Multimodal images + text (EmbeddingGemma 2)",
@@ -1483,12 +1483,12 @@
         },
         "dazzi": {
           "label": "Dazzi cloud",
-          "description": "Uses the hosted embedding with your Dazzi account. Requires sign-in, and document text is sent to Dazzi's servers.",
+          "description": "Requires a Dazzi account sign-in; documents are sent to Dazzi's servers.",
           "planRequired": "Available on Pro and above (Pro, Max)."
         },
         "byok": {
-          "label": "My own server (OpenAI / TEI compatible)",
-          "description": "Uses an embedding server you run or pay for. Enter its address and API key; if it is off this computer, document text is sent to it."
+          "label": "My own server",
+          "description": "Requires a server address and API key; documents are sent to that server."
         }
       },
       "errors": {
@@ -2613,16 +2613,15 @@
     "embedding": {
       "title": "Document Understanding",
       "hint": "Analyzes the meaning of documents. If you pick this computer, documents are not sent anywhere for embedding.",
-      "body": "Choose where the embedding model that analyzes document meaning runs. The model is fixed to Qwen3 Embedding 0.6B, and any choice that sends document text off this computer needs your consent.",
-      "dimension": "{{count}}d",
+      "body": "Choose how document meaning is analyzed and where it is processed.",
+      "change": "Change",
+      "reindexNote": "Changing this reanalyzes all connected documents.",
+      "remoteNote": "Applying this counts as consent to sending document content off this computer. Changing this reanalyzes all connected documents.",
       "applied": "Applied.",
       "notApplied": "Not applied.",
       "written": "config {{count}} entries recorded",
       "rebuild": "{{count}} sources reindexed",
-      "preview": "Review Plan",
       "apply": "Apply",
-      "dimensionFixed": "Model: Qwen3 Embedding 0.6B (1024 dimensions). The model cannot be changed.",
-      "dimensionMultimodal": "Model: EmbeddingGemma 2 (768 dimensions) — embeds documents and images (PNG/JPG/WebP) into one shared semantic space.",
       "serverUrl": "Server address",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "Server type",
@@ -2631,8 +2630,6 @@
       "apiKey": "API key",
       "apiKeyPlaceholder": "Leave empty to use the stored key",
       "apiKeyHint": "The key is stored in this Mac's secure keychain and never written to the config file.",
-      "consentRemote": "I agree that document text is sent to a server off this computer",
-      "signInNote": "The Dazzi cloud needs a Dazzi account sign-in. Sign in from the account settings first.",
       "apiKeyHintPc": "The key is stored in this PC's secure credential store and never written to the config file."
     },
     "language": {
@@ -3286,13 +3283,13 @@
     }
   },
   "localSpec": {
-    "blocked": "This computer doesn't meet the minimum spec for local embedding. {{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "The base {{chip}} chip isn't supported. You need a Pro, Max or Ultra chip (for example M2 Pro) with at least {{minMemoryGb}} GB of unified memory.",
-      "appleMemory": "It has {{memoryGb}} GB of unified memory; at least {{minMemoryGb}} GB is required.",
+      "appleMemory": "Requires at least {{minMemoryGb}} GB of unified memory. (Currently {{memoryGb}} GB)",
       "appleSiliconRequired": "You need Apple silicon (a Pro, Max or Ultra chip with at least {{minMemoryGb}} GB of unified memory).",
       "noCudaGpu": "No CUDA-capable NVIDIA GPU with at least {{minVramGb}} GB of VRAM was found.",
-      "gpuVram": "{{gpu}} has {{vramGb}} GB of VRAM; at least {{minVramGb}} GB is required.",
+      "gpuVram": "Requires at least {{minVramGb}} GB of graphics memory. (Currently {{vramGb}} GB)",
       "unsupportedPlatform": "Local embedding isn't supported on this operating system.",
       "hardwareUnreadable": "Couldn't read this computer's hardware."
     }

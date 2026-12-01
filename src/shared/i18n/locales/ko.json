@@ -1470,12 +1470,12 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "사용 안 함 (키워드 검색만)",
-          "description": "문서를 임베딩하지 않고 키워드 검색만 사용합니다. 모델 내려받기와 임베딩 시간이 들지 않으며, 의미·하이브리드 검색은 꺼집니다."
+          "label": "키워드 검색만",
+          "description": "의미 분석 없이 단어가 일치하는 문서만 검색합니다."
         },
         "local": {
-          "label": "이 컴퓨터 (MinSync 로컬 서버)",
-          "description": "Dazzi가 켜져 있는 동안 MinSync 임베딩 서버를 이 컴퓨터에서 직접 실행합니다. 임베딩을 위해 문서를 외부로 보내지 않습니다."
+          "label": "이 컴퓨터",
+          "description": "이 컴퓨터에서 분석하며, 문서는 외부로 전송되지 않습니다."
         },
         "localMultimodal": {
           "label": "이 컴퓨터 — 멀티모달 이미지+텍스트 (EmbeddingGemma 2)",
@@ -1483,12 +1483,12 @@
         },
         "dazzi": {
           "label": "Dazzi 클라우드",
-          "description": "Dazzi 계정으로 호스팅 임베딩을 사용합니다. 로그인이 필요하고, 문서 내용이 Dazzi 서버로 전송됩니다.",
+          "description": "Dazzi 계정 로그인이 필요하며, 문서는 Dazzi 서버로 전송됩니다.",
           "planRequired": "Pro 이상 요금제(Pro, Max)에서만 사용할 수 있습니다."
         },
         "byok": {
-          "label": "내 서버 (OpenAI / TEI 호환)",
-          "description": "직접 운영하거나 구독 중인 임베딩 서버를 사용합니다. 서버 주소와 API 키만 입력하며, 서버가 컴퓨터 밖에 있으면 문서 내용이 그 서버로 전송됩니다."
+          "label": "내 서버",
+          "description": "서버 주소와 API 키가 필요하며, 문서는 해당 서버로 전송됩니다."
         }
       },
       "errors": {
@@ -2613,16 +2613,15 @@
     "embedding": {
       "title": "문서 이해",
       "hint": "문서의 의미를 분석합니다. 이 컴퓨터를 선택하면 임베딩을 위해 문서를 외부로 보내지 않습니다.",
-      "body": "문서의 의미를 분석하는 임베딩 모델이 어디에서 실행될지 선택합니다. 모델은 Qwen3 Embedding 0.6B로 고정되어 있고, 문서 내용이 컴퓨터 밖으로 나가는 선택지는 동의가 필요합니다.",
-      "dimension": "{{count}}차원",
+      "body": "문서의 의미를 분석할 방식과 처리 위치를 선택합니다.",
+      "change": "변경",
+      "reindexNote": "변경 시 연결된 문서 전체를 다시 분석합니다.",
+      "remoteNote": "적용 시 문서 내용의 외부 전송에 동의한 것으로 간주합니다. 변경 시 연결된 문서 전체를 다시 분석합니다.",
       "applied": "적용했습니다.",
       "notApplied": "적용되지 않았습니다.",
       "written": "config {{count}}개 항목 기록",
       "rebuild": "{{count}}개 소스 다시 인덱싱",
-      "preview": "계획 확인",
       "apply": "적용",
-      "dimensionFixed": "모델: Qwen3 Embedding 0.6B (1024차원). 모델은 바꿀 수 없습니다.",
-      "dimensionMultimodal": "모델: EmbeddingGemma 2 (768차원) — 문서와 이미지(PNG/JPG/WebP)를 같은 의미 공간으로 직접 임베딩합니다.",
       "serverUrl": "서버 주소",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "서버 방식",
@@ -2631,8 +2630,6 @@
       "apiKey": "API 키",
       "apiKeyPlaceholder": "비워 두면 저장된 키를 사용합니다",
       "apiKeyHint": "키는 이 Mac의 보안 키체인에 저장되며 설정 파일에는 기록되지 않습니다.",
-      "consentRemote": "문서 내용이 이 컴퓨터 밖의 서버로 전송되는 것에 동의합니다",
-      "signInNote": "Dazzi 클라우드는 Dazzi 계정 로그인이 필요합니다. 계정 설정에서 먼저 로그인하세요.",
       "apiKeyHintPc": "키는 이 PC의 안전한 자격 증명 저장소에 보관되며 설정 파일에는 기록되지 않습니다."
     },
     "language": {
@@ -3286,13 +3283,13 @@
     }
   },
   "localSpec": {
-    "blocked": "이 컴퓨터는 최소 사양을 충족하지 못해 로컬 임베딩을 사용할 수 없습니다. {{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "{{chip}} 기본 칩은 지원하지 않습니다. Pro·Max·Ultra 칩(예: M2 Pro)과 통합 메모리 {{minMemoryGb}}GB 이상이 필요합니다.",
-      "appleMemory": "통합 메모리가 {{memoryGb}}GB입니다. {{minMemoryGb}}GB 이상이 필요합니다.",
+      "appleMemory": "{{minMemoryGb}}GB 이상의 통합 메모리가 필요합니다. (현재 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple 실리콘(Pro·Max·Ultra 칩, 통합 메모리 {{minMemoryGb}}GB 이상)이 필요합니다.",
       "noCudaGpu": "CUDA를 지원하는 NVIDIA GPU(VRAM {{minVramGb}}GB 이상)를 찾지 못했습니다.",
-      "gpuVram": "{{gpu}}의 VRAM이 {{vramGb}}GB입니다. {{minVramGb}}GB 이상이 필요합니다.",
+      "gpuVram": "{{minVramGb}}GB 이상의 그래픽 메모리가 필요합니다. (현재 {{vramGb}}GB)",
       "unsupportedPlatform": "이 운영체제에서는 로컬 임베딩을 지원하지 않습니다.",
       "hardwareUnreadable": "이 컴퓨터의 사양을 확인하지 못했습니다."
     }

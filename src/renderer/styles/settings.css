@@ -777,9 +777,10 @@
 	white-space: nowrap;
 }
 
+/* The 자동화 list's dot size (`--size-dot`), so a status reads the same everywhere. */
 .settings-view .settings-dot {
-	width: 7px;
-	height: 7px;
+	width: var(--size-dot);
+	height: var(--size-dot);
 	flex: none;
 	border-radius: var(--radius-full);
 	background: var(--text-faint);
@@ -904,6 +905,18 @@
 	color: var(--accent-text);
 }
 
+/* A connected app's 최신화: the count at the right edge, like the rows above it, and 지금 최신화 under it. */
+.settings-view .settings-source-refresh {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--space-2);
+}
+
+.settings-view .settings-source-refresh .settings-btn-quiet {
+	padding-right: 0;
+}
+
 .settings-view .settings-btn-quiet:hover {
 	background: transparent;
 	text-decoration: underline;
@@ -990,6 +1003,41 @@
 
 .settings-view .settings-trigger-label.is-muted {
 	color: var(--text-muted);
+}
+
+/* 문서 이해: the current choice as text with a 변경 button, since it opens a modal rather than a dropdown. */
+.settings-view .embedding-current {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.settings-view .embedding-current-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-primary);
+	font-size: 13px;
+}
+
+.settings-view .embedding-current-label.is-muted {
+	color: var(--text-muted);
+}
+
+/* Each choice's sentence is short enough to show whole. */
+.settings-view .embedding-list .settings-list-meta {
+	white-space: normal;
+	overflow: visible;
+	text-overflow: clip;
+}
+
+.settings-view .embedding-note {
+	margin: 10px 0 0;
+	color: var(--text-muted);
+	font-size: var(--font-size-meta);
+	line-height: 16px;
 }
 
 .settings-view .settings-icon-btn {
@@ -4761,7 +4809,7 @@
 }
 
 .settings-view .ai-service-row + .ai-service-row {
-	border-top: 1px solid var(--border);
+	border-top: 1px solid var(--border-divider);
 }
 
 .settings-view .ai-service-name {
