@@ -15,7 +15,8 @@ import { cn } from "../lib/cn";
 import { formatModified } from "../state/format";
 import { basename, dirname } from "../state/paths";
 import { VERSION_TAG_KEYS, type VersionRelation } from "../state/version-family";
-import { CloseIcon, ExpandIcon, FileIcon, HistoryIcon, SparklesIcon } from "./icons";
+import { ArrowRightIcon, CloseIcon, ExpandIcon, FileIcon, HistoryIcon, SparklesIcon } from "./icons";
+import { hunkPlace, type DocDiffRow, type WordSegment } from "../state/word-diff";
 
 export interface InspectorFamilyMember {
 	readonly path: string;
@@ -337,9 +338,7 @@ export function VersionHistorySection({
 										"z-10 size-7 rounded-full border transition-colors duration-(--dur-color)",
 										isCurrent
 											? "border-accent bg-accent ring-2 ring-accent/20"
-											: item.isLatest
-												? "border-accent bg-window"
-												: "border-border-strong bg-window",
+											: "border-border-strong bg-window",
 									)}
 								/>
 								{isLast ? null : (
@@ -355,7 +354,7 @@ export function VersionHistorySection({
 								className={cn(
 									"ver-row min-w-0 flex-1 rounded-10 border px-9 py-7 transition-[background,border-color] duration-(--dur-color)",
 									isCurrent
-										? "border-accent/35 bg-window shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+										? "border-divider bg-window shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
 										: "border-transparent bg-transparent hover:border-divider hover:bg-window/70",
 								)}
 							>
@@ -403,6 +402,7 @@ export function VersionHistorySection({
 						versions.find((v) => v.path === detailVersion.previousPath)?.name ??
 						(detailVersion.previousPath ? basename(detailVersion.previousPath) : "")
 					}
+					previousMtimeMs={versions.find((v) => v.path === detailVersion.previousPath)?.mtimeMs ?? null}
 					diff={detailVersion.diff}
 					aiSummary={aiSummaries[aiSummaryKey(detailVersion, language)] ?? aiSummaryCache.get(aiSummaryKey(detailVersion, language)) ?? null}
 					onClose={() => setDetailVersion(null)}
@@ -510,33 +510,6 @@ function VersionDeltaSummary({
 			className="mt-6 flex flex-col gap-4 border-t border-divider/70 pt-5"
 			data-diff-status="changed"
 		>
-			<div className="flex items-center justify-between gap-4">
-				<div className="flex items-center gap-4">
-					{summary.addedCount > 0 ? (
-						<span className="inline-flex items-center rounded-5 bg-ok-bg px-5 py-1 text-[10px] font-semibold leading-[12px] text-ok-text">
-							{t("inspector.versionHistory.addedLines", { count: summary.addedCount })}
-						</span>
-					) : null}
-					{summary.removedCount > 0 ? (
-						<span className="inline-flex items-center rounded-5 bg-danger-bg px-5 py-1 text-[10px] font-semibold leading-[12px] text-danger-text">
-							{t("inspector.versionHistory.removedLines", { count: summary.removedCount })}
-						</span>
-					) : null}
-				</div>
-				{onOpenDetail !== undefined ? (
-					<button
-						type="button"
-						data-action="version-diff-detail"
-						className="inline-flex flex-none cursor-pointer items-center gap-3 rounded-5 border-0 bg-transparent px-4 py-1 text-[10.5px] font-medium leading-[13px] text-accent-text transition-colors duration-(--dur-color) hover:bg-accent-soft"
-						onClick={onOpenDetail}
-						title={previousName ? t("inspector.versionHistory.vsPrevious", { name: previousName }) : undefined}
-					>
-						<ExpandIcon size={10} />
-						{t("inspector.versionHistory.viewDetail")}
-					</button>
-				) : null}
-			</div>
-
 			{aiSummary !== null ? (
 				<p
 					className="m-0 flex items-start gap-4 text-[11px] leading-[15.5px] text-ink-body"
@@ -571,6 +544,21 @@ function VersionDeltaSummary({
 					) : null}
 				</>
 			)}
+
+			<div className="flex items-center justify-end gap-4">
+				{onOpenDetail !== undefined ? (
+					<button
+						type="button"
+						data-action="version-diff-detail"
+						className="inline-flex h-20 flex-none cursor-pointer items-center gap-3 rounded-5 border border-border bg-window px-6 text-[10.5px] font-medium leading-[13px] text-ink-body transition-colors duration-(--dur-color) hover:bg-hover hover:text-ink"
+						onClick={onOpenDetail}
+						title={previousName ? t("inspector.versionHistory.vsPrevious", { name: previousName }) : undefined}
+					>
+						<ExpandIcon size={10} />
+						{t("inspector.versionHistory.viewDetail")}
+					</button>
+				) : null}
+			</div>
 		</div>
 	);
 }
@@ -583,6 +571,7 @@ function VersionDeltaSummary({
 function VersionDiffModal({
 	version,
 	previousName,
+	previousMtimeMs,
 	diff,
 	aiSummary,
 	onClose,
@@ -590,6 +579,7 @@ function VersionDiffModal({
 }: {
 	readonly version: FsVersionHistoryEntry;
 	readonly previousName: string;
+	readonly previousMtimeMs: number | null;
 	readonly diff: FsDocumentVersionDiff;
 	readonly aiSummary: string | null;
 	readonly onClose: () => void;
@@ -619,8 +609,8 @@ function VersionDiffModal({
 		>
 			<div
 				className={cn(
-					"flex max-h-[84vh] w-full flex-col overflow-hidden rounded-12 border border-border bg-window shadow-menu animate-[rise_var(--dur-menu)_var(--ease-out)] transition-[max-width] duration-(--dur-color)",
-					viewMode === "split" ? "max-w-[1040px]" : "max-w-[740px]",
+					"flex max-h-[84vh] w-full flex-col overflow-hidden rounded-12 border border-border bg-window shadow-menu animate-[rise_var(--dur-menu)_var(--ease-out)]",
+					"max-w-[720px]",
 				)}
 				role="dialog"
 				aria-modal="true"
@@ -628,30 +618,39 @@ function VersionDiffModal({
 				data-diff-view-mode={viewMode}
 			>
 				{/* Header */}
-				<div className="flex flex-none items-center justify-between gap-12 border-b border-divider bg-subtle px-16 py-12">
-					<div className="flex min-w-0 flex-1 flex-col gap-3">
-						<div className="flex items-center gap-6">
-							<VersionBadge relation={version.isLatest ? "latest" : version.relation} />
-							<span className="truncate text-[13px] font-semibold text-ink">{version.name}</span>
-						</div>
-						<div className="flex items-center gap-6 text-badge text-ink-muted">
-							<span className="truncate">{t("inspector.versionHistory.vsPrevious", { name: previousName })}</span>
-							<span className="text-border-strong" aria-hidden="true">·</span>
-							{diff.summary.addedCount > 0 ? (
-								<span className="font-semibold text-ok-text">
-									{t("inspector.versionHistory.addedLines", { count: diff.summary.addedCount })}
+				<div className="flex flex-none flex-col gap-10 border-b border-divider bg-subtle px-16 pt-12 pb-10">
+					<div className="flex items-start gap-8">
+						<div className="flex min-w-0 flex-1 items-center gap-10" data-diff-compare="true">
+							<div className="flex min-w-0 flex-col gap-2">
+								<span className="text-[10.5px] leading-[13px] text-ink-faint">
+									{t("inspector.versionHistory.previousLabel")}
+									{previousMtimeMs !== null ? ` · ${formatShortDate(previousMtimeMs)}` : ""}
 								</span>
-							) : null}
-							{diff.summary.removedCount > 0 ? (
-								<span className="font-semibold text-danger-text">
-									{t("inspector.versionHistory.removedLines", { count: diff.summary.removedCount })}
+								<span className="truncate text-[12.5px] leading-[18px] text-ink-muted" title={previousName}>{previousName}</span>
+							</div>
+							<ArrowRightIcon size={14} className="mt-12 flex-none text-ink-faint" />
+							<div className="flex min-w-0 flex-col gap-2">
+								<span className="text-[10.5px] leading-[13px] text-ink-faint">
+									{t("inspector.versionHistory.currentLabel")} · {formatShortDate(version.mtimeMs)}
 								</span>
-							) : null}
+								<span className="flex min-w-0 items-center gap-6">
+									<span className="truncate text-[13px] font-semibold leading-[18px] text-ink" title={version.name}>{version.name}</span>
+									<VersionBadge relation={version.isLatest ? "latest" : version.relation} />
+								</span>
+							</div>
 						</div>
+						<button
+							type="button"
+							aria-label={t("inspector.versionHistory.close")}
+							className="-mt-2 -mr-6 flex size-26 flex-none cursor-pointer items-center justify-center rounded-7 border-0 bg-transparent text-ink-muted transition-colors duration-(--dur-color) hover:bg-hover hover:text-ink"
+							onClick={onClose}
+						>
+							<CloseIcon size={12} />
+						</button>
 					</div>
-					<div className="flex flex-none items-center gap-6">
+					<div className="flex items-center justify-between gap-6">
 						<div
-							className="inline-flex items-center rounded-8 border border-border bg-window p-2"
+							className="inline-flex h-24 items-center rounded-6 bg-segment-track p-2"
 							role="group"
 							aria-label={t("inspector.versionHistory.viewModeGroup")}
 						>
@@ -660,10 +659,8 @@ function VersionDiffModal({
 								data-action="diff-mode-unified"
 								aria-pressed={viewMode === "unified"}
 								className={cn(
-									"h-22 cursor-pointer rounded-6 border-0 px-8 text-[11px] font-medium transition-colors duration-(--dur-color)",
-									viewMode === "unified"
-										? "bg-accent-soft text-accent-text"
-										: "bg-transparent text-ink-muted hover:text-ink",
+									"h-20 cursor-pointer rounded-4 border-0 px-10 text-meta font-medium transition-colors duration-(--dur-color)",
+									viewMode === "unified" ? "bg-segment-thumb text-ink shadow-xs" : "bg-transparent text-ink-muted hover:text-ink",
 								)}
 								onClick={() => setViewMode("unified")}
 							>
@@ -674,10 +671,8 @@ function VersionDiffModal({
 								data-action="diff-mode-split"
 								aria-pressed={viewMode === "split"}
 								className={cn(
-									"h-22 cursor-pointer rounded-6 border-0 px-8 text-[11px] font-medium transition-colors duration-(--dur-color)",
-									viewMode === "split"
-										? "bg-accent-soft text-accent-text"
-										: "bg-transparent text-ink-muted hover:text-ink",
+									"h-20 cursor-pointer rounded-4 border-0 px-10 text-meta font-medium transition-colors duration-(--dur-color)",
+									viewMode === "split" ? "bg-segment-thumb text-ink shadow-xs" : "bg-transparent text-ink-muted hover:text-ink",
 								)}
 								onClick={() => setViewMode("split")}
 							>
@@ -691,14 +686,6 @@ function VersionDiffModal({
 						>
 							<FileIcon size={12} />
 							{t("inspector.versionHistory.openFile")}
-						</button>
-						<button
-							type="button"
-							aria-label={t("inspector.versionHistory.close")}
-							className="flex size-26 cursor-pointer items-center justify-center rounded-7 border-0 bg-transparent text-ink-muted transition-colors duration-(--dur-color) hover:bg-hover hover:text-ink"
-							onClick={onClose}
-						>
-							<CloseIcon size={12} />
 						</button>
 					</div>
 				</div>
@@ -715,23 +702,17 @@ function VersionDiffModal({
 				{viewMode === "split" ? (
 					<div className="grid flex-none grid-cols-2 border-b border-divider bg-subtle/80 text-[11px] font-medium text-ink-muted">
 						<div className="flex items-center gap-6 border-r border-divider px-12 py-6">
-							<span className="rounded-4 bg-danger-bg px-5 py-1 text-[10px] font-semibold text-danger-text">
-								{t("inspector.versionHistory.previousLabel")}
-							</span>
-							<span className="truncate text-ink-body">{previousName}</span>
+							<span className="truncate">{t("inspector.versionHistory.previousLabel")}</span>
 						</div>
 						<div className="flex items-center gap-6 px-12 py-6">
-							<span className="rounded-4 bg-ok-bg px-5 py-1 text-[10px] font-semibold text-ok-text">
-								{t("inspector.versionHistory.currentLabel")}
-							</span>
-							<span className="truncate text-ink">{version.name}</span>
+							<span className="truncate">{t("inspector.versionHistory.currentLabel")}</span>
 						</div>
 					</div>
 				) : null}
 
 				{/* Diff hunks */}
 				<div className="flex-1 overflow-auto bg-window p-12">
-					<div className="flex flex-col gap-10">
+					<div className="flex flex-col gap-14 [&>*+*]:border-t [&>*+*]:border-divider/70 [&>*+*]:pt-14">
 						{diff.hunks.map((hunk, hunkIdx) =>
 							viewMode === "split" ? (
 								<SplitDiffHunkCard
@@ -757,46 +738,70 @@ function VersionDiffModal({
 	);
 }
 
-function UnifiedDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): ReactElement {
+function DiffWords({ segments, side }: { readonly segments: readonly WordSegment[]; readonly side: "both" | "previous" | "current" }): ReactElement {
 	return (
-		<div className="overflow-hidden rounded-8 border border-divider">
-			<div className="flex items-center justify-between border-b border-divider bg-subtle px-10 py-4 font-mono text-[10.5px] text-ink-faint">
-				<span>
-					@@ -{hunk.previousStart},{hunk.previousCount} +{hunk.currentStart},{hunk.currentCount} @@
-				</span>
-			</div>
-			<div className="flex flex-col font-mono text-[12px] leading-[19px]">
-				{hunk.lines.map((line, lineIdx) => (
-					<div
-						key={lineIdx}
-						data-diff-line={line.kind}
-						className={cn(
-							"flex items-stretch px-8 py-1",
-							line.kind === "added" && "bg-ok-bg-soft text-ink",
-							line.kind === "removed" && "bg-danger-bg-soft text-ink-body",
-							line.kind === "context" && "bg-window text-ink-muted",
-						)}
-					>
-						<span className="w-32 flex-none select-none pr-6 text-right text-[10.5px] text-ink-faint">
-							{line.previousLine ?? ""}
-						</span>
-						<span className="w-32 flex-none select-none pr-8 text-right text-[10.5px] text-ink-faint">
-							{line.currentLine ?? ""}
-						</span>
-						<span
-							className={cn(
-								"w-14 flex-none select-none font-bold",
-								line.kind === "added" && "text-ok-text",
-								line.kind === "removed" && "text-danger-text",
-								line.kind === "context" && "text-ink-faint",
-							)}
-						>
-							{line.kind === "added" ? "+" : line.kind === "removed" ? "−" : " "}
-						</span>
-						<span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-							{line.text.length > 0 ? line.text : " "}
-						</span>
-					</div>
+		<>
+			{segments.map((seg, i) => {
+				if (seg.kind === "same") {
+					// The space parted a removed word from the one that replaced it; one side alone does not need it.
+					const parting = segments[i - 1]?.kind === "removed" && segments[i + 1]?.kind === "added";
+					return parting && side !== "both" ? null : <span key={i}>{seg.text}</span>;
+				}
+				if (seg.kind === "removed") {
+					return side === "current" ? null : (
+						<del key={i} data-diff-word="removed" className={cn("rounded-3 bg-danger-bg px-2 text-danger-text", side === "previous" ? "no-underline" : "line-through decoration-danger-text/60")}>
+							{seg.text}
+						</del>
+					);
+				}
+				return side === "previous" ? null : (
+					<ins key={i} data-diff-word="added" className="rounded-3 bg-ql-evidence-mark px-2 font-medium text-ink no-underline">
+						{seg.text}
+					</ins>
+				);
+			})}
+		</>
+	);
+}
+
+/** One line of the document view; `side` picks what a changed line shows (both edits, or one version's words). */
+function DocDiffLine({ row, side }: { readonly row: DocDiffRow | null; readonly side: "both" | "previous" | "current" }): ReactElement {
+	if (row === null) return <div data-diff-line="empty" className="min-h-[22px] px-14 py-2" />;
+	const kind = row.kind;
+	return (
+		<div
+			data-diff-line={kind}
+			className={cn(
+				"whitespace-pre-wrap border-l-2 px-12 py-2 [overflow-wrap:anywhere]",
+				kind === "context" && "border-transparent text-ink-muted",
+				kind === "changed" && "border-transparent text-ink",
+				kind === "added" && "border-ql-evidence-mark-ring bg-ql-evidence-mark/45 text-ink",
+				kind === "removed" && "border-danger-text/60 bg-danger-bg-soft text-ink-muted",
+				kind === "removed" && side !== "previous" && "line-through decoration-danger-text/50",
+			)}
+		>
+			{row.kind === "changed" ? <DiffWords segments={row.segments} side={side} /> : row.text.length > 0 ? row.text : " "}
+		</div>
+	);
+}
+
+function DiffPlaceTitle({ title }: { readonly title: string | null }): ReactElement | null {
+	if (title === null) return null;
+	return (
+		<div className="truncate px-14 pb-4 text-[11px] font-semibold leading-[15px] text-ink-faint" data-diff-place="true">
+			{title}
+		</div>
+	);
+}
+
+function UnifiedDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): ReactElement {
+	const place = useMemo(() => hunkPlace(hunk), [hunk]);
+	return (
+		<div>
+			<DiffPlaceTitle title={place.title} />
+			<div className="flex flex-col text-[13px] leading-[21px]">
+				{place.rows.map((row, rowIdx) => (
+					<DocDiffLine key={rowIdx} row={row} side="both" />
 				))}
 			</div>
 		</div>
@@ -804,69 +809,18 @@ function UnifiedDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): Re
 }
 
 function SplitDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): ReactElement {
-	const rows = useMemo(() => buildSplitDiffRows(hunk.lines), [hunk.lines]);
+	const place = useMemo(() => hunkPlace(hunk), [hunk]);
 	return (
-		<div className="overflow-hidden rounded-8 border border-divider" data-diff-split-hunk="true">
-			<div className="flex items-center justify-between border-b border-divider bg-subtle px-10 py-4 font-mono text-[10.5px] text-ink-faint">
-				<span>
-					@@ -{hunk.previousStart},{hunk.previousCount} +{hunk.currentStart},{hunk.currentCount} @@
-				</span>
-			</div>
-			<div className="flex flex-col font-mono text-[12px] leading-[19px]">
-				{rows.map((row, rowIdx) => (
+		<div data-diff-split-hunk="true">
+			<DiffPlaceTitle title={place.title} />
+			<div className="flex flex-col text-[13px] leading-[21px]">
+				{place.rows.map((row, rowIdx) => (
 					<div key={rowIdx} className="grid grid-cols-2" data-diff-split-row="true">
-						{/* Left: previous version */}
-						<div
-							data-diff-side="previous"
-							data-diff-line={row.left?.kind ?? "empty"}
-							className={cn(
-								"flex min-w-0 items-stretch border-r border-divider px-8 py-1",
-								row.left === null && "bg-subtle/40",
-								row.left?.kind === "removed" && "bg-danger-bg-soft text-ink-body",
-								row.left?.kind === "context" && "bg-window text-ink-muted",
-							)}
-						>
-							<span className="w-30 flex-none select-none pr-6 text-right text-[10.5px] text-ink-faint">
-								{row.left?.previousLine ?? ""}
-							</span>
-							<span
-								className={cn(
-									"w-12 flex-none select-none font-bold",
-									row.left?.kind === "removed" ? "text-danger-text" : "text-ink-faint",
-								)}
-							>
-								{row.left?.kind === "removed" ? "−" : " "}
-							</span>
-							<span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-								{row.left !== null && row.left.text.length > 0 ? row.left.text : " "}
-							</span>
+						<div data-diff-side="previous" className="min-w-0 border-r border-divider">
+							<DocDiffLine row={row.kind === "added" ? null : row} side="previous" />
 						</div>
-
-						{/* Right: current version */}
-						<div
-							data-diff-side="current"
-							data-diff-line={row.right?.kind ?? "empty"}
-							className={cn(
-								"flex min-w-0 items-stretch px-8 py-1",
-								row.right === null && "bg-subtle/40",
-								row.right?.kind === "added" && "bg-ok-bg-soft text-ink",
-								row.right?.kind === "context" && "bg-window text-ink-muted",
-							)}
-						>
-							<span className="w-30 flex-none select-none pr-6 text-right text-[10.5px] text-ink-faint">
-								{row.right?.currentLine ?? ""}
-							</span>
-							<span
-								className={cn(
-									"w-12 flex-none select-none font-bold",
-									row.right?.kind === "added" ? "text-ok-text" : "text-ink-faint",
-								)}
-							>
-								{row.right?.kind === "added" ? "+" : " "}
-							</span>
-							<span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-								{row.right !== null && row.right.text.length > 0 ? row.right.text : " "}
-							</span>
+						<div data-diff-side="current" className="min-w-0">
+							<DocDiffLine row={row.kind === "removed" ? null : row} side="current" />
 						</div>
 					</div>
 				))}
