@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type {
 	FsDocumentVersionDiff,
-	FsVersionDiffHunk,
 	FsVersionDiffLine,
 	FsVersionDiffSummaryRequest,
 	FsVersionDiffSummaryResult,
@@ -17,6 +16,8 @@ import { basename, dirname } from "../state/paths";
 import { VERSION_TAG_KEYS, type VersionRelation } from "../state/version-family";
 import { ArrowRightIcon, CloseIcon, ExpandIcon, FileIcon, HistoryIcon, SparklesIcon } from "./icons";
 import { hunkPlace, type DocDiffRow, type WordSegment } from "../state/word-diff";
+
+type HunkPlace = ReturnType<typeof hunkPlace>;
 
 export interface InspectorFamilyMember {
 	readonly path: string;
@@ -587,6 +588,12 @@ function VersionDiffModal({
 }): ReactElement {
 	const { t } = useTranslation();
 	const [viewMode, setViewMode] = useState<VersionDiffViewMode>("unified");
+	// Hunks read as text; one where only markup changed is left out, unless that is every hunk.
+	const places = useMemo(() => {
+		const all = diff.hunks.map((hunk, idx) => ({ key: `${hunk.previousStart}-${hunk.currentStart}-${idx}`, place: hunkPlace(hunk) }));
+		const changed = all.filter(({ place }) => place.changed);
+		return changed.length > 0 ? changed : all;
+	}, [diff.hunks]);
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent): void => {
@@ -713,18 +720,8 @@ function VersionDiffModal({
 				{/* Diff hunks */}
 				<div className="flex-1 overflow-auto bg-window p-12">
 					<div className="flex flex-col gap-14 [&>*+*]:border-t [&>*+*]:border-divider/70 [&>*+*]:pt-14">
-						{diff.hunks.map((hunk, hunkIdx) =>
-							viewMode === "split" ? (
-								<SplitDiffHunkCard
-									key={`${hunk.previousStart}-${hunk.currentStart}-${hunkIdx}`}
-									hunk={hunk}
-								/>
-							) : (
-								<UnifiedDiffHunkCard
-									key={`${hunk.previousStart}-${hunk.currentStart}-${hunkIdx}`}
-									hunk={hunk}
-								/>
-							),
+						{places.map(({ key, place }) =>
+							viewMode === "split" ? <SplitDiffHunkCard key={key} place={place} /> : <UnifiedDiffHunkCard key={key} place={place} />,
 						)}
 					</div>
 					{diff.truncated ? (
@@ -794,8 +791,7 @@ function DiffPlaceTitle({ title }: { readonly title: string | null }): ReactElem
 	);
 }
 
-function UnifiedDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): ReactElement {
-	const place = useMemo(() => hunkPlace(hunk), [hunk]);
+function UnifiedDiffHunkCard({ place }: { readonly place: HunkPlace }): ReactElement {
 	return (
 		<div>
 			<DiffPlaceTitle title={place.title} />
@@ -808,8 +804,7 @@ function UnifiedDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): Re
 	);
 }
 
-function SplitDiffHunkCard({ hunk }: { readonly hunk: FsVersionDiffHunk }): ReactElement {
-	const place = useMemo(() => hunkPlace(hunk), [hunk]);
+function SplitDiffHunkCard({ place }: { readonly place: HunkPlace }): ReactElement {
 	return (
 		<div data-diff-split-hunk="true">
 			<DiffPlaceTitle title={place.title} />

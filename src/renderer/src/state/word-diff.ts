@@ -110,15 +110,58 @@ export function looksLikeHeading(text: string): boolean {
 	return !/(?:[.!?。！？…:;,]|다)$/.test(line);
 }
 
+const ENTITIES: Readonly<Record<string, string>> = { nbsp: " ", lt: "<", gt: ">", amp: "&", quot: '"', "#39": "'" };
+
+/**
+ * A line of the stored (converted) text as a reader sees it: HTML tags, Markdown marks (`#`, `**`, `` ` ``, link and
+ * image syntax, table pipes and rules) and stray single jamo left by conversion ("ㅂ") are taken out. A line that is
+ * only markup becomes "".
+ */
+export function readableLine(text: string): string {
+	let s = text
+		.replace(/<br\s*\/?>/gi, " ")
+		.replace(/<\/?[a-z][^>]*>/gi, " ")
+		.replace(/&(nbsp|lt|gt|amp|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? " ");
+	if (/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(s)) return "";
+	s = s
+		.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+		.replace(/(\*\*|__)(.+?)\1/g, "$2")
+		.replace(/`([^`]*)`/g, "$1")
+		.replace(/(^|\s)(#{1,6}|>)(?=\s|$)/g, "$1")
+		.replace(/(^|\s)[ㄱ-ㆎ](?=\s|$)/g, "$1");
+	if (s.includes("|")) s = s.split("|").map((cell) => cell.trim()).filter((cell) => cell.length > 0).join(" · ");
+	return s.replace(/\s+/g, " ").trim();
+}
+
+/** The hunk's lines as readable text, dropping the ones that were only markup. */
+function readableLines(lines: readonly FsVersionDiffLine[]): FsVersionDiffLine[] {
+	const out: FsVersionDiffLine[] = [];
+	for (const line of lines) {
+		const text = readableLine(line.text);
+		if (text.length > 0) out.push({ ...line, text });
+	}
+	return out;
+}
+
+/** A changed row whose words are all the same (only markup differed) is unchanged text. */
+function settle(row: DocDiffRow): DocDiffRow {
+	if (row.kind !== "changed" || row.segments.some((seg) => seg.kind !== "same")) return row;
+	return { kind: "context", text: row.segments.map((seg) => seg.text).join("") };
+}
+
 /**
  * Where in the document a hunk is: its first unchanged line when that line is a heading (the section the change sits
  * in), else null — a document without headings shows its changes with no label, the line above staying plain text.
+ * `changed` is false when, read as text, nothing in the hunk changed (a markup-only edit), so the view can skip it.
  */
-export function hunkPlace(hunk: FsVersionDiffHunk): { readonly title: string | null; readonly rows: readonly DocDiffRow[] } {
-	const rows = docDiffRows(hunk.lines);
+export function hunkPlace(hunk: FsVersionDiffHunk): { readonly title: string | null; readonly rows: readonly DocDiffRow[]; readonly changed: boolean } {
+	const firstRaw = hunk.lines.find((line) => readableLine(line.text).length > 0);
+	const rows = docDiffRows(readableLines(hunk.lines)).map(settle);
+	const changed = rows.some((row) => row.kind !== "context");
 	const first = rows[0];
-	if (first?.kind === "context" && looksLikeHeading(first.text) && rows.length > 1) {
-		return { title: first.text.trim().replace(/^#{1,6}\s+/, ""), rows: rows.slice(1) };
+	if (first?.kind === "context" && firstRaw?.kind === "context" && (looksLikeHeading(firstRaw.text) || looksLikeHeading(first.text)) && rows.length > 1) {
+		return { title: first.text, rows: rows.slice(1), changed };
 	}
-	return { title: null, rows };
+	return { title: null, rows, changed };
 }

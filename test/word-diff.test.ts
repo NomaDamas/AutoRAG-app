@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docDiffRows, hunkPlace, looksLikeHeading, wordDiff } from "../src/renderer/src/state/word-diff";
+import { docDiffRows, hunkPlace, looksLikeHeading, readableLine, wordDiff } from "../src/renderer/src/state/word-diff";
 import type { FsVersionDiffHunk, FsVersionDiffLine } from "../src/shared/fs-contract";
 
 const context = (text: string): FsVersionDiffLine => ({ kind: "context", text, previousLine: 1, currentLine: 1 });
@@ -49,5 +49,25 @@ describe("hunkPlace", () => {
 		expect(looksLikeHeading("5. 인력 계획")).toBe(true);
 		expect(looksLikeHeading("채용 비용은 예산안에 반영한다.")).toBe(false);
 		expect(looksLikeHeading("전년보다 늘었다")).toBe(false);
+	});
+});
+
+describe("readableLine", () => {
+	it("takes HTML tags, Markdown marks and stray jamo out of a converted line", () => {
+		expect(readableLine('<tr><th colspan="3">팝업용종이<br>ㅂ</th></tr>')).toBe("팝업용종이");
+		expect(readableLine("</table>")).toBe("");
+		expect(readableLine("## ㅂ ### 암 체어")).toBe("암 체어");
+		expect(readableLine("**굵게** 쓴 `코드`와 [링크](https://example.com)")).toBe("굵게 쓴 코드와 링크");
+		expect(readableLine("| 이름 | 수량 |")).toBe("이름 · 수량");
+		expect(readableLine("|---|:---:|")).toBe("");
+	});
+
+	it("skips a hunk where only markup changed, and drops lines that were only markup", () => {
+		const markupOnly = hunkPlace(hunk([context("# 팝업용종이 <table>"), removed("<tr><td></td></tr>"), added("<tr><td colspan=\"2\"></td></tr>")]));
+		expect(markupOnly.changed).toBe(false);
+		const real = hunkPlace(hunk([context("# 암 체어"), removed("ㅂ 그로피우스가생각한"), added("그로피우스가 생각한"), added("</table>")]));
+		expect(real.title).toBe("암 체어");
+		expect(real.changed).toBe(true);
+		expect(real.rows).toHaveLength(1);
 	});
 });
