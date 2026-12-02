@@ -90,6 +90,8 @@ interface Served {
 	readonly pid: number;
 	readonly version: string | null;
 	readonly instance: string | null;
+	/** The towers a multimodal server serves, when it reports them. */
+	readonly modalities?: readonly string[];
 }
 
 export type EmbeddingDaemonState =
@@ -151,6 +153,11 @@ export interface EmbeddingDaemonOptions {
 	 * downloaded first, with progress (`model-download.ts`). Left out, every model counts as present.
 	 */
 	readonly modelPresent?: (model: string) => boolean;
+	/**
+	 * Absolute path of an `ffmpeg` (with its `ffprobe` beside it), when the machine has one. The multimodal server then
+	 * also serves audio and video, which it decodes with it; without one it serves text and images only.
+	 */
+	readonly ffmpeg?: string;
 }
 
 export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): EmbeddingDaemon {
@@ -199,6 +206,7 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 						version?: string;
 						instance?: string;
 						build?: { version?: string };
+						modalities?: unknown;
 					};
 					// `inl` reports the engine kind; a health body without it is a dense embedder (the inl default).
 					const kind = typeof health.kind === "string" ? health.kind : "dense";
@@ -211,7 +219,18 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 								? health.build.version
 								: null;
 					const reportedInstance = typeof health.instance === "string" && health.instance.length > 0 ? health.instance : instance;
-					return { baseUrl, port, dimension: health.dimension, pid: health.pid, version, instance: reportedInstance };
+					const modalities = Array.isArray(health.modalities)
+						? health.modalities.filter((entry): entry is string => typeof entry === "string")
+						: undefined;
+					return {
+						baseUrl,
+						port,
+						dimension: health.dimension,
+						pid: health.pid,
+						version,
+						instance: reportedInstance,
+						...(modalities === undefined ? {} : { modalities }),
+					};
 				} catch {
 					// nothing listens there any more
 				}
@@ -271,13 +290,26 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 		return (await recordedOwner())?.pid === pid;
 	};
 
+	/** Whether the multimodal server for `model` should serve audio and video (there is an ffmpeg) but does not. */
+	const lacksMediaTowers = (model: string, served: Served): boolean => {
+		if (options.ffmpeg === undefined || parseLocalDaemonTarget(model).kind !== "multimodal") return false;
+		return served.modalities !== undefined && !(served.modalities.includes("audio") && served.modalities.includes("video"));
+	};
+
 	const start = async (model: string, preferredPort?: number): Promise<EmbeddingDaemonState> => {
 		if (owned !== undefined && owned.model !== model) await stopOwned();
-		const found = await probe(model);
+		let found = await probe(model);
 		if (found !== undefined) {
 			const isOwned = await isOwnedPid(found.pid);
 			if (owned?.pid !== found.pid && isOwned) recordOwner(found.pid, model);
-			return { state: "running", ...found, owned: isOwned, started: false };
+			// A server this app started before ffmpeg was there serves no audio or video: start it again with them.
+			// A server somebody else runs is used as it is.
+			if (isOwned && lacksMediaTowers(model, found)) {
+				await stopOwned();
+				found = undefined;
+			} else {
+				return { state: "running", ...found, owned: isOwned, started: false };
+			}
 		}
 		// A server of another model from an earlier run is no use now and would hold ~2.8 GB.
 		if (owned === undefined) await stopOwned();
@@ -290,7 +322,7 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 		const portArgs = preferredPort !== undefined ? ["--port", String(preferredPort)] : [];
 		const inlArgs =
 			target.kind === "multimodal"
-				? ["serve", "--multimodal", "--modalities", "text,image", "--idle-timeout", "0", ...portArgs, "--model", target.model]
+				? ["serve", "--multimodal", "--modalities", options.ffmpeg === undefined ? "text,image" : "text,image,video,audio", "--idle-timeout", "0", ...portArgs, "--model", target.model]
 				: ["serve", "--idle-timeout", "0", ...portArgs, "--model", target.model];
 		const minsyncArgs =
 			target.kind === "multimodal"
@@ -303,7 +335,7 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 
 		for (const [index, launcher] of launchers.entries()) {
 			const child = spawn(launcher.command, launcher.args, {
-				env: { ...options.env },
+				env: { ...options.env, ...(options.ffmpeg === undefined ? {} : { INL_FFMPEG: options.ffmpeg }) },
 				cwd: options.home,
 				windowsHide: true,
 				stdio: ["ignore", "ignore", "pipe"],

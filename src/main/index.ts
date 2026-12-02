@@ -131,6 +131,7 @@ import {
 	restartEmbeddingDaemon,
 	stopEmbeddingDaemon,
 } from "./embedding-daemon";
+import { findFfmpeg } from "./ffmpeg";
 import { migrateLegacyEmbedding } from "./embedding-migration";
 import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
@@ -554,11 +555,16 @@ app.whenReady().then(async () => {
 	// while it is open and stops on quit (preferring `inl`, else the bundled MinSync, same crates and root). It
 	// never starts before the model is downloaded (`modelDownload`), because the daemon would fetch the 1.2 GB
 	// itself without any way to show progress.
+	// Audio and video search needs ffmpeg and ffprobe. Settle on one pair now (the PATH just got Homebrew's directories
+	// added), and tell every child (the embedding server, MinSync, the librarian) so they all use the same one.
+	const ffmpeg = findFfmpeg({ env: process.env, platform: process.platform });
+	if (ffmpeg !== undefined) process.env.INL_FFMPEG = ffmpeg;
 	configureEmbeddingDaemon({
 		env: process.env,
 		home: homedir(),
 		ownerFile: join(app.getPath("userData"), "embedding-daemon.json"),
 		modelPresent: localModelPresent({ home: homedir(), env: process.env }),
+		...(ffmpeg === undefined ? {} : { ffmpeg }),
 	});
 	await ensureAutoRAGConfig();
 	const devLabel = resolveDevLabel();

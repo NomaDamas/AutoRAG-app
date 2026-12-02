@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { CliConfig } from "@autorag/librarian/core";
 import type { IndexingMode, IndexingTier } from "../shared/local-embedding-spec";
 import { DEFAULT_CODE_FOLDER_NAMES, isJsonObject } from "../shared/settings-contract";
+import { findFfmpeg } from "./ffmpeg";
 import { embedderKind, learnedBatchSize } from "./embedding-batch";
 import { DEFAULT_FILE_TIMEOUT_MS, kordocDefaultParse, withFileTimeout } from "./file-timeout";
 import { readCurrentIndexingTier } from "./hardware-probe";
@@ -169,6 +170,8 @@ export interface ApplyAppIndexingOptions {
 	readonly configPath?: string;
 	/** Optional pre-resolved indexing tier override (primarily for tests). */
 	readonly indexingTier?: IndexingTier;
+	/** The `ffmpeg` audio and video search needs, if the machine has one (default: look for it). Tests inject it. */
+	readonly ffmpeg?: () => string | undefined;
 }
 
 /**
@@ -217,9 +220,16 @@ export async function applyAppIndexing(
 		isJsonObject(visualParseRaw) && visualParseRaw.enabled !== false && (visualParseRaw.extractor !== undefined || visualParseRaw.ocr !== undefined);
 	const autoIncludeImages =
 		(config.parserOptions as Record<string, unknown> | undefined)?.images === undefined && (multimodalEmbedder || visualParseEnabled);
+	// Standalone audio and video are indexed as time windows only with the multimodal embedder, which the machine is
+	// judged able to run (the settings page offers it only then), and with an ffmpeg to cut them.
+	const autoIncludeMedia =
+		(config.parserOptions as Record<string, unknown> | undefined)?.media === undefined &&
+		multimodalEmbedder &&
+		(options.ffmpeg ?? (() => findFfmpeg({ env: process.env, platform: process.platform })))() !== undefined;
 	const parserOptions = {
 		...config.parserOptions,
 		...(autoIncludeImages ? { images: true } : {}),
+		...(autoIncludeMedia ? { media: true } : {}),
 		kordoc: { ...kordoc, parse },
 	};
 	const withExcludes = jikji === undefined ? { ...config, excludePaths, parserOptions } : { ...config, excludePaths, parserOptions, jikji };

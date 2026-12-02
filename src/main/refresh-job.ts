@@ -9,6 +9,7 @@ import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly } from "@
 import { homedir } from "node:os";
 import { applyBundledTools } from "./bundled-tools";
 import { configureEmbeddingDaemon, stopEmbeddingDaemon } from "./embedding-daemon";
+import { findFfmpeg } from "./ffmpeg";
 import { createDataSourceStatusService } from "./datasource-status";
 import { refreshAutoragIndex } from "./index-refresh";
 import { createJobWatchdog, type JobWatchdog, latestModification, progressFiles } from "./job-watchdog";
@@ -20,7 +21,9 @@ import { runScheduledRefresh, schedulePaths } from "./refresh-schedule";
 applyBundledTools({ resourcesPath: process.resourcesPath, env: process.env, augmentUserPaths: true });
 // The job embeds through the same local server as the app: it uses the one the app runs, or starts its own and
 // stops it when the run ends. It keeps no owner file, so it never takes over a server a crashed app left behind.
-configureEmbeddingDaemon({ env: process.env, home: homedir() });
+const ffmpeg = findFfmpeg({ env: process.env, platform: process.platform });
+if (ffmpeg !== undefined) process.env.INL_FFMPEG = ffmpeg;
+configureEmbeddingDaemon({ env: process.env, home: homedir(), ...(ffmpeg === undefined ? {} : { ffmpeg }) });
 
 async function main(): Promise<number> {
 	const env = process.env;

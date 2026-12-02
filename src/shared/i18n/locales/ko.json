@@ -1478,8 +1478,9 @@
           "description": "이 컴퓨터에서 분석하며, 문서는 외부로 전송되지 않습니다."
         },
         "localMultimodal": {
-          "label": "이 컴퓨터 — 멀티모달 이미지+텍스트 (EmbeddingGemma 2)",
-          "description": "EmbeddingGemma 2를 로컬에서 실행해 문서와 이미지 파일(PNG/JPG/WebP)을 같은 의미 공간으로 직접 임베딩해 검색합니다."
+          "label": "이 컴퓨터 — 멀티모달 이미지·오디오·비디오+텍스트 (EmbeddingGemma 2)",
+          "description": "EmbeddingGemma 2를 로컬에서 실행해 문서, 이미지 파일(PNG/JPG/WebP), 오디오·비디오 파일(시간 구간별 검색)을 같은 의미 공간으로 직접 임베딩해 검색합니다.",
+          "needsFfmpeg": "오디오와 비디오는 ffmpeg가 필요한데 찾을 수 없습니다. 설치(예: `brew install ffmpeg`)한 뒤 Dazzi를 다시 시작하세요. 이미지와 텍스트는 ffmpeg 없이도 동작합니다."
         },
         "dazzi": {
           "label": "Dazzi 클라우드",

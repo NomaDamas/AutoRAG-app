@@ -437,6 +437,8 @@ export interface EmbeddingProfile {
 	readonly baseUrl: string | null;
 	/** Why this machine cannot use the profile (already translated), or null when it can. */
 	readonly unavailable: string | null;
+	/** Something to know before choosing the profile (already translated); absent when there is nothing to say. */
+	readonly note?: string | null;
 }
 
 /** How one configured datasource adopts the selected global embedding profile. */

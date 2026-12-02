@@ -1478,8 +1478,9 @@
           "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
-          "label": "This computer — Multimodal images + text (EmbeddingGemma 2)",
-          "description": "Runs EmbeddingGemma 2 locally to embed both documents and standalone images (PNG/JPG/WebP) into one shared semantic search space."
+          "label": "This computer — Multimodal: images, audio, video + text (EmbeddingGemma 2)",
+          "description": "Runs EmbeddingGemma 2 locally to embed documents, standalone images (PNG/JPG/WebP), and audio and video files (searched by time range) into one shared semantic search space.",
+          "needsFfmpeg": "Audio and video need ffmpeg, which was not found. Install it (for example `brew install ffmpeg`) and restart Dazzi; images and text work without it."
         },
         "dazzi": {
           "label": "Dazzi cloud",

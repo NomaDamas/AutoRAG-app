@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { readRawConfigObject, resolveConfigPath } from "@autorag/librarian/core";
+import { findFfmpeg } from "./ffmpeg";
 import type { AutoRagConfigService } from "./autorag-config-service";
 import type { DataSourceStatusService } from "./datasource-status";
 import type { EmbeddingSettingsService } from "./settings-service";
@@ -63,6 +64,8 @@ export interface EmbeddingSettingsDeps {
 	 * server confirmed the plan (the sign-in check reports that), `false` for Free and Air.
 	 */
 	readonly cloudEmbeddings: () => Promise<boolean | null>;
+	/** Whether an `ffmpeg` (with `ffprobe`) is installed: audio and video search needs it. Default: look for one. */
+	readonly ffmpeg?: () => boolean;
 }
 
 /** The default on-device text model is EmbeddingGemma 2 at 768 dimensions; multimodal uses the same model with image/audio/video towers. */
@@ -102,7 +105,7 @@ const SIDECAR_TEMPLATES: Record<string, true> = { kakao: true, slack: true, tele
  * differs is where it runs: nowhere (keyword-only), on this computer through MinSync, in the Dazzi cloud, or on
  * a server the user runs or pays for.
  */
-export function embeddingProfiles(spec: LocalSpecVerdict = { eligible: true }, cloudEmbeddings: boolean | null = true): readonly EmbeddingProfile[] {
+export function embeddingProfiles(spec: LocalSpecVerdict = { eligible: true }, cloudEmbeddings: boolean | null = true, ffmpegFound = true): readonly EmbeddingProfile[] {
 	const remoteFixed = { model: REMOTE_MODEL, dimension: REMOTE_DIMENSION, queryPrefix: "", passagePrefix: "" } as const;
 	return [
 		{
@@ -140,14 +143,16 @@ export function embeddingProfiles(spec: LocalSpecVerdict = { eligible: true }, c
 			passagePrefix: MULTIMODAL_PASSAGE_PREFIX,
 			baseUrl: null,
 			unavailable: spec.eligible ? null : localSpecMessage(spec, tByName),
+			// Audio and video are searched only where there is an ffmpeg; images and text work without one.
+			note: ffmpegFound ? null : t("main.embedding.profiles.localMultimodal.needsFfmpeg"),
 		},
 		{ id: "dazzi", kind: "dazzi", label: t("main.embedding.profiles.dazzi.label"), description: t("main.embedding.profiles.dazzi.description"), baseUrl: DEFAULT_ACCOUNT_BASE_URL, unavailable: cloudEmbeddings === false ? t("main.embedding.profiles.dazzi.planRequired") : null, ...remoteFixed },
 		{ id: "byok", kind: "byok", label: t("main.embedding.profiles.byok.label"), description: t("main.embedding.profiles.byok.description"), baseUrl: null, unavailable: null, ...remoteFixed },
 	];
 }
 
-function findProfile(profileId: string, spec?: LocalSpecVerdict, cloudEmbeddings?: boolean | null): EmbeddingProfile | undefined {
-	return embeddingProfiles(spec, cloudEmbeddings).find((profile) => profile.id === profileId);
+function findProfile(profileId: string, spec?: LocalSpecVerdict, cloudEmbeddings?: boolean | null, ffmpegFound?: boolean): EmbeddingProfile | undefined {
+	return embeddingProfiles(spec, cloudEmbeddings, ffmpegFound).find((profile) => profile.id === profileId);
 }
 
 function isLoopbackUrl(value: string): boolean {
@@ -303,6 +308,7 @@ function semanticSwitchPath(path: string): string[] {
 
 export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): EmbeddingSettingsService {
 	const doFetch = deps.fetchImpl ?? fetch;
+	const ffmpegFound = (): boolean => (deps.ffmpeg ?? (() => findFfmpeg({ env: deps.env, platform: process.platform }) !== undefined))();
 
 	const configPath = (): string => resolveConfigPath({ flags: {}, env: deps.env, cwd: deps.cwd }).configPath;
 	const accountBaseUrl = (): string => {
@@ -311,7 +317,7 @@ export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): Emb
 	};
 
 	const resolveChoice = async (request: EmbeddingChangeRequest): Promise<{ choice: EmbeddingChoice } | { error: string }> => {
-		const profile = findProfile(request.profileId, await deps.localSpec(), await deps.cloudEmbeddings());
+		const profile = findProfile(request.profileId, await deps.localSpec(), await deps.cloudEmbeddings(), ffmpegFound());
 		if (profile === undefined) return { error: t("main.embedding.errors.unknownProfile", { id: request.profileId }) };
 		// The spec guard: a machine below the minimum never gets the on-device model, however the request arrived.
 		if (profile.unavailable !== null) return { error: profile.unavailable };
@@ -393,7 +399,7 @@ export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): Emb
 			configExists: existsSync(path),
 			error,
 			current: { profileId: choice.profile.id, embedder: choice.profile.kind === "none" ? asJsonObject(readEmbedder(deps.env, deps.cwd)) : deriveEmbedder(choice, accountBaseUrl()) },
-			profiles: embeddingProfiles(await deps.localSpec(), await deps.cloudEmbeddings()),
+			profiles: embeddingProfiles(await deps.localSpec(), await deps.cloudEmbeddings(), ffmpegFound()),
 			sources: [],
 		};
 		const sources = await deps.dataSources.list();
@@ -411,7 +417,7 @@ export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): Emb
 				configExists: existsSync(path),
 				error: null,
 				current: { profileId, embedder: asJsonObject(embedder) },
-				profiles: embeddingProfiles(await deps.localSpec(), await deps.cloudEmbeddings()),
+				profiles: embeddingProfiles(await deps.localSpec(), await deps.cloudEmbeddings(), ffmpegFound()),
 				sources: [],
 			};
 			const sources = await deps.dataSources.list();
@@ -428,7 +434,7 @@ export function createEmbeddingSettingsService(deps: EmbeddingSettingsDeps): Emb
 					configExists: existsSync(configPath()),
 					error: resolved.error,
 					current: { profileId: currentProfileId(embedder, readSemantic(deps.env, deps.cwd), accountBaseUrl()), embedder: asJsonObject(embedder) },
-					profiles: embeddingProfiles(await deps.localSpec(), await deps.cloudEmbeddings()),
+					profiles: embeddingProfiles(await deps.localSpec(), await deps.cloudEmbeddings(), ffmpegFound()),
 					sources: [],
 				};
 			}
