@@ -524,4 +524,14 @@ describe.skipIf(process.platform === "win32")("shared discovery, health version,
 		}
 		await stopEmbeddingDaemon();
 	});
+
+	it("returns null from localEmbeddingModel for non-full hardware tiers so GPU-less machines never require or start a dense CPU daemon", () => {
+		expect(localEmbeddingModel({}, "bm25-only")).toBeNull();
+		expect(localEmbeddingModel({}, "sparse+bm25")).toBeNull();
+		expect(localEmbeddingModel({ minSync: { embedder: { id: "auto" } } }, "sparse+bm25")).toBeNull();
+		expect(localEmbeddingModel({ appIndexing: { indexingMode: "bm25-only" } })).toBeNull();
+		expect(localEmbeddingModel({ appIndexing: { indexingMode: "sparse+bm25" } })).toBeNull();
+		expect(localEmbeddingModel({ appIndexing: { indexingMode: "full" } }, "bm25-only")).toBe(DEFAULT_LOCAL_EMBEDDING_MODEL);
+		expect(localEmbeddingModel({}, "full")).toBe(DEFAULT_LOCAL_EMBEDDING_MODEL);
+	});
 });
