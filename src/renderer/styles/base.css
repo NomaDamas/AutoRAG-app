@@ -22,6 +22,8 @@ body {
 }
 
 html {
+	overflow: hidden;
+	overscroll-behavior: none;
 	color-scheme: light;
 }
 
@@ -40,6 +42,7 @@ body {
 	font-size: var(--font-size-body);
 	line-height: var(--leading-body);
 	overflow: hidden;
+	overscroll-behavior: none;
 	-webkit-font-smoothing: antialiased;
 }
 

@@ -3200,6 +3200,7 @@
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
+	overflow: hidden;
 	/* The right-sidebar chat sits on the window's own colour, the same as the column's head above it. */
 	background: var(--bg-window);
 }
@@ -3237,6 +3238,8 @@
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
+	overscroll-behavior: none;
+	overflow-anchor: none;
 	padding: var(--space-10) var(--space-12);
 }
 
@@ -3490,6 +3493,7 @@
 /* Figma 367:8883: the inspector chat's composer, floating on the panel's stage colour. */
 .customizer-panel__foot {
 	display: flex;
+	flex: none;
 	flex-direction: column;
 	gap: var(--space-8);
 	padding: var(--space-8) var(--space-12) var(--space-10);
