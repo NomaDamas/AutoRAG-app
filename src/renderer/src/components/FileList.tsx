@@ -177,7 +177,7 @@ export function FileList({
 				{nodes}
 			</div>
 			{rowCount === 0 ? (
-				<ListEmpty text={emptyText} searching={searching} />
+				<ListEmpty text={emptyText} />
 			) : null}
 		</div>
 	);

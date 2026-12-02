@@ -44,7 +44,6 @@ const GRID_CLASS =
 export function IconGrid({
 	sections,
 	listRef,
-	searching,
 	emptyText,
 	selectedKeys,
 	focusedZone,
@@ -245,7 +244,7 @@ export function IconGrid({
 				)}
 			</div>
 			{rows.length === 0 ? (
-				<ListEmpty text={emptyText} searching={searching} />
+				<ListEmpty text={emptyText} />
 			) : null}
 			{marquee.rect === null ? null : (
 				<div
