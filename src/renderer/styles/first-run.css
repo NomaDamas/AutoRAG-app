@@ -840,16 +840,16 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-reveal-glyph {
 	display: inline-block;
-	/* Drawn over the reveal's bright light: warm ink with a white halo. */
-	color: #2a2318;
+	/* Drawn over the reveal's bright light: white, with a tight shadow for the edge and a wide soft one for depth. */
+	color: #fff;
 	font-size: 26px;
 	line-height: 1.1;
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	transform-origin: 50% 100%;
 	text-shadow:
-		0 0 12px rgba(255, 255, 255, 0.9),
-		0 0 28px rgba(255, 250, 236, 0.7);
+		0 1px 2px rgba(0, 0, 0, 0.35),
+		0 4px 14px rgba(0, 0, 0, 0.28);
 	opacity: 0;
 	user-select: none;
 }
