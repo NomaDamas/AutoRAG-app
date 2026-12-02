@@ -988,7 +988,8 @@ export function App(): ReactElement {
 				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)" }}
 				inert={firstRunCovered}
 			>
-				<div className="min-w-0 min-h-0 overflow-hidden" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
+				{/* `overflow-clip`, not `hidden`: a column that is still sliding open must not scroll sideways to show what gets focus inside it. */}
+				<div className="min-w-0 min-h-0 overflow-clip" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
 						groups={finder?.navGroups ?? []}
 						activePath={aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null)}
 						settingsActive={path === SETTINGS_PATH}

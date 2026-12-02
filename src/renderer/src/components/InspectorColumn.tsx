@@ -35,7 +35,8 @@ export function InspectorColumn({
 	// The body stays drawn while the column slides shut, so it is not an empty column that leaves.
 	const drawn = useLingering(visible, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	return (
-		<div className="min-w-0 min-h-0 overflow-hidden" inert={!visible} aria-hidden={!visible}>
+		// `overflow-clip`, not `hidden`: a column that is still sliding open must not scroll sideways to show what gets focus inside it.
+		<div className="min-w-0 min-h-0 overflow-clip" inert={!visible} aria-hidden={!visible}>
 			<div className={cn("inspector-column flex h-full flex-col border-l border-border", surface === "window" ? "bg-window" : "bg-subtle")} style={{ width }}>
 				<div className="inspector-head flex flex-none items-center gap-8 h-toolbar bg-window px-12 [-webkit-app-region:drag]">
 					<button
