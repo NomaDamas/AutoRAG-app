@@ -14,11 +14,14 @@ import { createIndexStatusService } from "../main/index-status";
 import { createDefaultSearchRelevanceGate } from "../main/search-relevance-gate";
 import { createDefaultSourceSearch } from "../main/source-search";
 import { launchTiedToParent } from "../main/tied-launch";
+import { aliasWindowsPathKey } from "../shared/worker-env-path";
 import type { LibrarianThreadData } from "./librarian-contract";
 import { serveLibrarian } from "./librarian-serve";
 import { adaptNodePort } from "./thread-port";
 
 if (parentPort === null) throw new Error("librarian-thread must run as a worker thread");
+// This thread's `process.env` is a copy; on Windows `PATH` is `Path` there, and the librarian reads `env.PATH`.
+aliasWindowsPathKey(process.env);
 const { userDataDir } = workerData as LibrarianThreadData;
 
 serveLibrarian(adaptNodePort(parentPort), {
