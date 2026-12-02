@@ -1754,13 +1754,14 @@ export function useFinderController(
 	);
 
 	/**
-	 * Copy or move rows into `destDir`. A transfer that would be a no-op (the
-	 * rows already live there, or the destination sits inside a dragged folder)
-	 * resolves without touching the filesystem.
+	 * Copy or move rows into `destDir`. A transfer that would be a no-op (a move
+	 * into the rows' own folder, or a folder into itself/its descendant)
+	 * resolves without touching the filesystem; copying into the rows' own
+	 * folder duplicates them Finder-style.
 	 */
 	const transferInto = useLatestCallback(
-		(paths: readonly string[], destDir: string, op: "copy" | "move", duplicate: boolean = false): void => {
-			const plan = planTransfer({ paths, destDir, op, duplicate });
+		(paths: readonly string[], destDir: string, op: "copy" | "move"): void => {
+			const plan = planTransfer({ paths, destDir, op });
 			if (plan === null) {
 				return;
 			}
@@ -1847,7 +1848,7 @@ export function useFinderController(
 	const transferDropped = useLatestCallback(
 		(paths: readonly string[], destDir: string, copy: boolean) => {
 			if (destDir === "" || isVirtualListing(destDir) || isVirtualTabPath(destDir)) return;
-			transferInto(paths, destDir, copy ? "copy" : "move", copy);
+			transferInto(paths, destDir, copy ? "copy" : "move");
 		});
 
 	/** A drop on another tab: show that tab, then move/copy the rows into its folder. */

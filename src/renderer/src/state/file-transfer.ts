@@ -1,11 +1,12 @@
 /**
- * Where an in-app row drag lands, and what it does there.
+ * Where an in-app row drag or clipboard transfer lands, and what it does there.
  *
  * Finder semantics: dragging a row onto a folder (or a tab, or anywhere else in
- * a listing) moves it there and ⌥ copies instead. A drop that would do nothing
+ * a listing) moves it there and ⌥ copies instead. A move that would do nothing
  * — the row is already in the target folder, or the target sits inside the
- * dragged folder — is refused here so no filesystem call is made; an ⌥-drop
- * into the rows' own folder duplicates them, as Finder does.
+ * dragged folder — is refused here so no filesystem call is made; copying into
+ * the rows' own folder (⌘C/⌘V, context-menu Paste, or ⌥-drop) duplicates them
+ * Finder-style ("name copy").
  */
 
 import { dirname } from "./paths";
@@ -45,25 +46,22 @@ export function isSameOrInside(candidate: string, ancestor: string): boolean {
 
 /**
  * The paths a transfer should actually touch, or null when it would be a
- * no-op: an empty drag, rows already in the destination folder, or a folder
- * dropped onto itself or one of its descendants. `duplicate` lets a copy into
- * the rows' own folder through (Finder's ⌥-drag in place); a paste there stays
- * a no-op.
+ * no-op: an empty transfer, rows already in the destination folder for a move,
+ * or a folder transferred into itself or one of its descendants. Copying into
+ * the rows' own folder is allowed and duplicates them Finder-style.
  */
 export function planTransfer(input: {
 	readonly paths: readonly string[];
 	readonly destDir: string;
 	readonly op: "copy" | "move";
-	readonly duplicate?: boolean;
 }): TransferPlan | null {
 	if (input.destDir === "") return null;
-	const inPlace = input.op === "copy" && input.duplicate === true;
 	const seen = new Set<string>();
 	const paths: string[] = [];
 	for (const path of input.paths) {
 		if (path === "" || seen.has(path)) continue;
 		if (isSameOrInside(input.destDir, path)) continue;
-		if (!inPlace && dirname(path) === input.destDir) continue;
+		if (input.op === "move" && dirname(path) === input.destDir) continue;
 		seen.add(path);
 		paths.push(path);
 	}

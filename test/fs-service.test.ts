@@ -464,6 +464,31 @@ describe("copy", () => {
 		expect(await readFile(join(destDir, "a copy 2.txt"), "utf8")).toBe("payload");
 	});
 
+	it("copies a file into its own folder the same way duplicate does, with undo support", async () => {
+		// Given a file in a folder
+		const filePath = join(root, "doc.txt");
+		await writeFile(filePath, "v1");
+		const service = createFsService(makeDeps(root).deps);
+
+		// When copying it into the same folder twice
+		const first = await service.copy([filePath], root);
+		const second = await service.copy([filePath], root);
+
+		// Then "doc copy.txt" and "doc copy 2.txt" land next to the intact original
+		expect(first).toEqual({ ok: [filePath], failed: [] });
+		expect(second).toEqual({ ok: [filePath], failed: [] });
+		expect(await readFile(join(root, "doc copy.txt"), "utf8")).toBe("v1");
+		expect(await readFile(join(root, "doc copy 2.txt"), "utf8")).toBe("v1");
+		expect(await readFile(filePath, "utf8")).toBe("v1");
+
+		// And undoing removes the newest copy while keeping the earlier copy and original
+		const undone = await service.undo();
+		expect(undone).toEqual({ ok: true, empty: false, failed: [], operation: "copy" });
+		await expect(readFile(join(root, "doc copy 2.txt"), "utf8")).rejects.toThrow();
+		expect(await readFile(join(root, "doc copy.txt"), "utf8")).toBe("v1");
+		expect(await readFile(filePath, "utf8")).toBe("v1");
+	});
+
 	it("uses ' copy' for the first collision", async () => {
 		// Given a destination holding only the original name
 		const srcDir = join(root, "src1");
