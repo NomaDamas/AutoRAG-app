@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { IndexingTier } from "../shared/local-embedding-spec";
 import { isJsonObject } from "../shared/settings-contract";
+import { readCurrentIndexingTier } from "./hardware-probe";
 import { inlServeStateRoot } from "./inl-paths";
 
 /**
@@ -51,8 +53,11 @@ const STOP_TIMEOUT_MS = 15_000;
  * Multimodal embedders (`native-multimodal:<model>`) return `"multimodal:<model>"` so the daemon probes and
  * launches `inl serve --multimodal` / `minsync serve --multimodal` without colliding with dense daemons.
  */
-export function localEmbeddingModel(raw: Record<string, unknown>): string | null {
+export function localEmbeddingModel(raw: Record<string, unknown>, tier?: IndexingTier): string | null {
 	if (isJsonObject(raw.appIndexing) && raw.appIndexing.semanticSearch === false) return null;
+	const indexingMode = isJsonObject(raw.appIndexing) && typeof raw.appIndexing.indexingMode === "string" ? raw.appIndexing.indexingMode : "auto";
+	if (indexingMode === "bm25-only" || indexingMode === "sparse+bm25") return null;
+	if (indexingMode === "auto" && tier !== undefined && tier !== "full") return null;
 	const embedder = isJsonObject(raw.minSync) ? raw.minSync.embedder : undefined;
 	if (!isJsonObject(embedder)) return DEFAULT_LOCAL_EMBEDDING_MODEL;
 	if (typeof embedder.baseUrl === "string" && embedder.baseUrl.length > 0) return null;
@@ -399,8 +404,12 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
  * started it) once the config no longer wants one, because keyword-only mode or an endpoint took over.
  * Returns the server state, or undefined when no local model is wanted.
  */
-export async function followConfig(daemon: EmbeddingDaemon, raw: Record<string, unknown>): Promise<EmbeddingDaemonState | undefined> {
-	const model = localEmbeddingModel(raw);
+export async function followConfig(
+	daemon: EmbeddingDaemon,
+	raw: Record<string, unknown>,
+	tier?: IndexingTier,
+): Promise<EmbeddingDaemonState | undefined> {
+	const model = localEmbeddingModel(raw, tier);
 	if (model === null) {
 		await daemon.stop();
 		return undefined;
@@ -427,8 +436,8 @@ export function configureEmbeddingDaemon(options: EmbeddingDaemonOptions): void 
  * downloaded: nothing can embed until they are. Anything else (a remote embedder, keyword-only mode, a server
  * that failed for another reason) is false, because only a missing download is the user's to fix in the app.
  */
-export function localModelMissing(raw: Record<string, unknown>): boolean {
-	const model = localEmbeddingModel(raw);
+export function localModelMissing(raw: Record<string, unknown>, tier?: IndexingTier): boolean {
+	const model = localEmbeddingModel(raw, tier);
 	return shared !== undefined && model !== null && modelCheck?.(model) === false;
 }
 
@@ -436,9 +445,11 @@ export function localModelMissing(raw: Record<string, unknown>): boolean {
  * Call before anything that embeds. Makes the server match the raw config (see {@link followConfig}) and
  * never throws: a server that cannot start is logged once and semantic work degrades as it already does.
  */
-export async function ensureEmbeddingForConfig(raw: Record<string, unknown>): Promise<void> {
+export async function ensureEmbeddingForConfig(raw: Record<string, unknown>, tier?: IndexingTier): Promise<void> {
 	if (shared === undefined) return;
-	const state = await followConfig(shared, raw);
+	const indexingMode = isJsonObject(raw.appIndexing) && typeof raw.appIndexing.indexingMode === "string" ? raw.appIndexing.indexingMode : "auto";
+	const effectiveTier = tier ?? (indexingMode === "auto" ? (await readCurrentIndexingTier()).tier : undefined);
+	const state = await followConfig(shared, raw, effectiveTier);
 	if (state?.state !== "unavailable") {
 		reportedProblem = undefined;
 		return;

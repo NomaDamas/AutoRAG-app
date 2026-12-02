@@ -6,6 +6,7 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { readDazziPlanCredential } from "./dazzi-plan-credential";
 import type { ConfigRefreshDiagnostic, ConfigRefreshResult } from "../shared/settings-contract";
 import { APP_INDEXING_CAPABILITIES, applyAppIndexing, readAppIndexing } from "./app-indexing";
+import { readCurrentIndexingTier } from "./hardware-probe";
 import { preflightEmbedder } from "./embedder-preflight";
 import {
 	embedderKind,
@@ -101,11 +102,13 @@ async function runRefresh(
 	const configPath = resolveConfigPath(input).configPath;
 	const raw = existsSync(configPath) ? readRawConfigObject(configPath) : {};
 	// Keyword-only mode still runs MinSync: as a sparse-only index (`withSemanticPolicyApplied`), it needs no dense model.
-	const semantic = readAppIndexing(raw).semanticSearch;
+	const appIndexing = readAppIndexing(raw);
+	const semantic = appIndexing.semanticSearch;
+	const effectiveTier = appIndexing.indexingMode === "auto" ? (await readCurrentIndexingTier()).tier : appIndexing.indexingMode;
 	const selected = requested as readonly RefreshMethod[];
 	// MinSync would download the missing dense weights itself, with no progress and no way to stop it: the app's own
-	// download comes first. A sparse-only index uses only the bundled SPLADE model, so keyword-only mode never waits.
-	if (semantic && selected.includes("minsync") && localModelMissing(raw)) {
+	// download comes first. A sparse-only or bm25-only tier needs no dense model, so never block or spawn one.
+	if (semantic && selected.includes("minsync") && localModelMissing(raw, effectiveTier)) {
 		const message = t("main.refresh.modelMissing");
 		return {
 			ok: false,
@@ -119,7 +122,7 @@ async function runRefresh(
 		};
 	}
 	// Everything that embeds during this run (MinSync, mailcrawl, the chat sidecars) finds the local server by its state files.
-	if (semantic) await ensureEmbeddingForConfig(raw);
+	if (semantic) await ensureEmbeddingForConfig(raw, effectiveTier);
 	// Windows: discrawl/slacrawl cannot find the messenger apps' data without a config at their default path.
 	if (selected.includes("datasources")) {
 		await ensureMessengerConfigsFor(raw.datasources, { platform: process.platform, env: deps.env, home: deps.env.USERPROFILE ?? deps.env.HOME ?? "" });
