@@ -1478,8 +1478,8 @@
           "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
-          "label": "This computer — Multimodal images + text (EmbeddingGemma 2)",
-          "description": "Runs EmbeddingGemma 2 locally to embed both documents and standalone images (PNG/JPG/WebP) into one shared semantic search space."
+          "label": "This computer — documents and images",
+          "description": "Analyzes documents and photos (PNG, JPG, WebP) together on this computer, so photos can be found by what's in them too. Nothing is sent outside. (Uses EmbeddingGemma 2)"
         },
         "dazzi": {
           "label": "Dazzi cloud",
@@ -2520,19 +2520,19 @@
       "jevSllm": "None",
       "rerankModel": "Search result ordering",
       "rerankHint": "Puts the documents most relevant to the question at the top.",
-      "visualParseModel": "Advanced visual parsing (VLM)",
-      "visualParseHint": "Keeps base mirrors intact; parses pages routed as charts, diagrams, or complex tables with a VLM into a supplementary mirror.",
-      "visualParseOcrModel": "OCR model",
-      "visualParseOcrHint": "Reads scanned pages, handwriting, or text missed by the base parser. Shows local OCR engines plus official provider OCR APIs (Mistral OCR, Nemotron Parse, Upstage Document Parse, GLM-OCR).",
+      "visualParseModel": "Read charts and tables",
+      "visualParseHint": "AI takes a second look at pages with charts, diagrams, or complex tables so their content can be found accurately. The original results stay as they are.",
+      "visualParseOcrModel": "Read text in scans",
+      "visualParseOcrHint": "Recognizes text on pages where it can't be read directly, such as scanned documents, handwriting, or photographed pages.",
       "visualParseOcrAuto": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "Local PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "Local Tesseract",
       "visualParseOcr": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "Run now",
       "visualParseRunningBtn": "Running…",
-      "visualParseRunning": "Running advanced visual parsing (VLM/OCR)…",
-      "visualParseDone": "Advanced visual parsing finished ({{written}} file(s) updated).",
-      "visualParseFailed": "Advanced visual parsing failed.",
+      "visualParseRunning": "Reading charts, tables, and scans…",
+      "visualParseDone": "Finished reading charts, tables, and scans ({{written}} file(s) updated).",
+      "visualParseFailed": "Couldn't read charts, tables, and scans.",
       "subDocUnderstanding": "Document Understanding",
       "selectRole": "Select {{label}}",
       "login": {
@@ -3288,7 +3288,7 @@
       "appleMemory": "Requires at least {{minMemoryGb}} GB of unified memory. (Currently {{memoryGb}} GB)",
       "appleSiliconRequired": "You need Apple silicon (a Pro, Max or Ultra chip with at least {{minMemoryGb}} GB of unified memory).",
       "noCudaGpu": "No CUDA-capable NVIDIA GPU with at least {{minVramGb}} GB of VRAM was found.",
-      "gpuVram": "Requires at least {{minVramGb}} GB of graphics memory. (Currently {{vramGb}} GB)",
+      "gpuVram": "Needs a computer with at least {{minVramGb}} GB of graphics memory. This one has {{vramGb}} GB.",
       "unsupportedPlatform": "Local embedding isn't supported on this operating system.",
       "hardwareUnreadable": "Couldn't read this computer's hardware."
     }

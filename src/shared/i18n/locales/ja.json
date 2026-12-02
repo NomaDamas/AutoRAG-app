@@ -1478,8 +1478,8 @@
           "description": "このコンピューターで分析し、文書は外部に送信されません。"
         },
         "localMultimodal": {
-          "label": "このコンピューター — マルチモーダル画像+テキスト (EmbeddingGemma 2)",
-          "description": "EmbeddingGemma 2 をローカル実行し、文書と画像ファイル(PNG/JPG/WebP)を同じ意味空間に直接埋め込んで検索します。"
+          "label": "このコンピューター — 文書と画像をまとめて",
+          "description": "このコンピューターで文書と写真（PNG・JPG・WebP）をまとめて分析し、写真も内容で探せるようにします。文書が外部に送信されることはありません。(EmbeddingGemma 2 を使用)"
         },
         "dazzi": {
           "label": "Dazzi クラウド",
@@ -2520,19 +2520,19 @@
       "jevSllm": "設定しない",
       "rerankModel": "検索結果の並べ替え",
       "rerankHint": "質問に最も関連する文書を一番上に表示します。",
-      "visualParseModel": "高度な視覚パース (VLM)",
-      "visualParseHint": "基本パースを維持したまま、判定モデルが図表・複雑な表と分類したページを VLM で補助ミラーに追加パースします。",
-      "visualParseOcrModel": "OCR モデル",
-      "visualParseOcrHint": "スキャン・手書き・基本パーサーで欠落したテキストを読み取ります。ローカル OCR と接続済みプロバイダーの公式 OCR API（Mistral OCR、Nemotron Parse、Upstage Document Parse、GLM-OCR）のみ表示されます。",
+      "visualParseModel": "グラフ・表の読み取り",
+      "visualParseHint": "グラフ・図・複雑な表があるページを AI がもう一度読み取り、内容を正確に探せるようにします。元の分析結果はそのまま残ります。",
+      "visualParseOcrModel": "スキャン文書の文字の読み取り",
+      "visualParseOcrHint": "スキャンした文書、手書き、写真に撮ったページなど、文字をそのまま読めないページから文字を認識します。",
       "visualParseOcrAuto": "自動 (ローカル PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "ローカル PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "ローカル Tesseract",
       "visualParseOcr": "自動 (ローカル PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "今すぐ実行",
       "visualParseRunningBtn": "実行中…",
-      "visualParseRunning": "高度な視覚パース (VLM/OCR) を実行しています…",
-      "visualParseDone": "高度な視覚パースが完了しました ({{written}} 件のファイルを更新)。",
-      "visualParseFailed": "高度な視覚パースに失敗しました。",
+      "visualParseRunning": "グラフ・表とスキャン文書を読み取っています…",
+      "visualParseDone": "グラフ・表とスキャン文書の読み取りが完了しました ({{written}} 件のファイルを更新)。",
+      "visualParseFailed": "グラフ・表とスキャン文書を読み取れませんでした。",
       "subDocUnderstanding": "文書の理解",
       "selectRole": "{{label}} を選択",
       "login": {
@@ -3288,7 +3288,7 @@
       "appleMemory": "{{minMemoryGb}}GB 以上のユニファイドメモリが必要です。(現在 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple シリコン(Pro・Max・Ultra チップ、ユニファイドメモリ {{minMemoryGb}}GB 以上)が必要です。",
       "noCudaGpu": "VRAM {{minVramGb}}GB 以上の CUDA 対応 NVIDIA GPU が見つかりませんでした。",
-      "gpuVram": "{{minVramGb}}GB 以上のグラフィックスメモリが必要です。(現在 {{vramGb}}GB)",
+      "gpuVram": "グラフィックスメモリが {{minVramGb}}GB 以上のコンピューターで使えます。このコンピューターは {{vramGb}}GB です。",
       "unsupportedPlatform": "この OS ではローカル埋め込みに対応していません。",
       "hardwareUnreadable": "このコンピューターのスペックを確認できませんでした。"
     }

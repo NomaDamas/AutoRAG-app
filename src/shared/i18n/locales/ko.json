@@ -1478,8 +1478,8 @@
           "description": "이 컴퓨터에서 분석하며, 문서는 외부로 전송되지 않습니다."
         },
         "localMultimodal": {
-          "label": "이 컴퓨터 — 멀티모달 이미지+텍스트 (EmbeddingGemma 2)",
-          "description": "EmbeddingGemma 2를 로컬에서 실행해 문서와 이미지 파일(PNG/JPG/WebP)을 같은 의미 공간으로 직접 임베딩해 검색합니다."
+          "label": "이 컴퓨터 — 문서와 이미지 함께",
+          "description": "이 컴퓨터에서 문서와 사진(PNG·JPG·WebP)을 함께 분석해, 사진도 내용으로 찾을 수 있습니다. 문서는 외부로 전송되지 않습니다. (EmbeddingGemma 2 사용)"
         },
         "dazzi": {
           "label": "Dazzi 클라우드",
@@ -2520,19 +2520,19 @@
       "jevSllm": "설정 안 함",
       "rerankModel": "검색 결과 정렬",
       "rerankHint": "질문과 가장 관련 있는 문서를 맨 위에 표시합니다.",
-      "visualParseModel": "고급 시각 파싱 (VLM)",
-      "visualParseHint": "기본 파싱을 유지한 채, 판별 모델이 차트·도표·복잡한 표로 분류한 페이지를 VLM으로 별도 미러본에 추가 파싱합니다.",
-      "visualParseOcrModel": "고급 OCR 모델",
-      "visualParseOcrHint": "스캔본·손글씨·기본 파서가 놓친 텍스트 페이지를 인식합니다. 로컬 OCR과 연결된 공식 OCR API(Mistral OCR, Nemotron Parse, Upstage Document Parse, GLM-OCR)만 표시됩니다.",
+      "visualParseModel": "차트·표 읽기",
+      "visualParseHint": "차트, 도표, 복잡한 표가 있는 페이지를 AI가 한 번 더 읽어 내용을 정확히 찾을 수 있게 합니다. 원래 분석 결과는 그대로 유지됩니다.",
+      "visualParseOcrModel": "스캔 문서 글자 읽기",
+      "visualParseOcrHint": "스캔한 문서, 손글씨, 사진으로 찍은 페이지처럼 글자를 바로 읽을 수 없는 페이지에서 글자를 인식합니다.",
       "visualParseOcrAuto": "자동 (로컬 PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "로컬 PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "로컬 Tesseract",
       "visualParseOcr": "자동 (로컬 PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "지금 실행",
       "visualParseRunningBtn": "실행 중…",
-      "visualParseRunning": "고급 시각 파싱(VLM/OCR)을 실행하고 있습니다…",
-      "visualParseDone": "고급 시각 파싱이 완료되었습니다 ({{written}}개 파일 업데이트).",
-      "visualParseFailed": "고급 시각 파싱에 실패했습니다.",
+      "visualParseRunning": "차트·표와 스캔 문서를 읽고 있습니다…",
+      "visualParseDone": "차트·표와 스캔 문서를 다 읽었습니다 ({{written}}개 파일 업데이트).",
+      "visualParseFailed": "차트·표와 스캔 문서를 읽지 못했습니다.",
       "subDocUnderstanding": "문서 이해",
       "selectRole": "{{label}} 선택",
       "login": {
@@ -3288,7 +3288,7 @@
       "appleMemory": "{{minMemoryGb}}GB 이상의 통합 메모리가 필요합니다. (현재 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple 실리콘(Pro·Max·Ultra 칩, 통합 메모리 {{minMemoryGb}}GB 이상)이 필요합니다.",
       "noCudaGpu": "CUDA를 지원하는 NVIDIA GPU(VRAM {{minVramGb}}GB 이상)를 찾지 못했습니다.",
-      "gpuVram": "{{minVramGb}}GB 이상의 그래픽 메모리가 필요합니다. (현재 {{vramGb}}GB)",
+      "gpuVram": "그래픽 메모리가 {{minVramGb}}GB 이상인 컴퓨터에서 쓸 수 있습니다. 이 컴퓨터는 {{vramGb}}GB입니다.",
       "unsupportedPlatform": "이 운영체제에서는 로컬 임베딩을 지원하지 않습니다.",
       "hardwareUnreadable": "이 컴퓨터의 사양을 확인하지 못했습니다."
     }

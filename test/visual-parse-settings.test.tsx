@@ -253,8 +253,8 @@ describe("visual parse settings integration (unified Jev decision model)", () =>
 
 		await render([openrouter], {});
 		expect(host.textContent).toContain("Decision model (Jev)");
-		expect(host.textContent).toContain("Advanced visual parsing (VLM)");
-		expect(host.textContent).toContain("OCR model");
+		expect(host.textContent).toContain("Read charts and tables");
+		expect(host.textContent).toContain("Read text in scans");
 		expect(host.querySelector('[data-action="run-visualParse"]')).toBeNull();
 
 		bridge.configRefresh.mockResolvedValue({ ok: true, written: 3 });
