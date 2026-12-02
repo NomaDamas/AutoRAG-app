@@ -3780,6 +3780,13 @@
     "rowName": "Full Disk Access"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "Another program is using this file, so the change couldn't be saved. Close the program that has it open, then try again.",
+      "noPermission": "You don't have permission to change this file, so it couldn't be saved. Check that it isn't read-only.",
+      "notFound": "The file can't be found. Check whether it was moved or deleted.",
+      "diskFull": "There isn't enough disk space to save. Free up some space, then try again.",
+      "unknown": "The change couldn't be applied. Try again in a moment."
+    },
     "unsupportedFile": "{{name}} cannot be edited directly in Dazzi.",
     "loading": "Loading document…",
     "loadFailed": "Couldn't open the document: {{message}}",

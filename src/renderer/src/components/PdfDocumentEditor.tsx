@@ -57,6 +57,7 @@ import {
 } from "../../../shared/document-editor-contract";
 import { cn } from "../lib/cn";
 import { canvasCharEdges, findPageTextMatches, type PdfSearchHit } from "../lib/pdf-search";
+import { editErrorMessage } from "../lib/edit-error";
 import { loadLocalImageAsPngDataUrl } from "../lib/pdf-image-load";
 import { ensurePdfWorker } from "../lib/pdf-worker";
 import { DazziFilePickerModal } from "./DazziFilePickerModal";
@@ -755,7 +756,7 @@ export function PdfDocumentEditor({
 				if (successNote) setStatusMsg(successNote);
 				return true;
 			} catch (error: unknown) {
-				setStatusMsg(error instanceof Error ? error.message : String(error));
+				setStatusMsg(editErrorMessage(error));
 				return false;
 			} finally {
 				setBusy(false);
@@ -793,7 +794,7 @@ export function PdfDocumentEditor({
 					setStatusMsg(t(direction === "undo" ? "documentEditor.pdf.undone" : "documentEditor.pdf.redone"));
 				}
 			} catch (error: unknown) {
-				setStatusMsg(error instanceof Error ? error.message : String(error));
+				setStatusMsg(editErrorMessage(error));
 			} finally {
 				setBusy(false);
 			}
@@ -1035,7 +1036,7 @@ export function PdfDocumentEditor({
 			setExtractedFile({ path: res.outputPath, name: res.name });
 			setStatusMsg(t("documentEditor.pdf.extracted", { name: res.name, count: res.pageCount }));
 		} catch (error: unknown) {
-			setStatusMsg(error instanceof Error ? error.message : String(error));
+			setStatusMsg(editErrorMessage(error));
 		} finally {
 			setBusy(false);
 		}
@@ -1111,7 +1112,7 @@ export function PdfDocumentEditor({
 					beginStampPlacement("image", loaded.dataUrl, loaded.aspect);
 				}
 			} catch (error: unknown) {
-				setStatusMsg(error instanceof Error ? error.message : String(error));
+				setStatusMsg(editErrorMessage(error));
 			}
 		},
 		[applyOps, beginStampPlacement, pickerMode, savedSigs, t],
@@ -2978,7 +2979,7 @@ export function PdfDocumentEditor({
 							setStatusMsg(t("documentEditor.pdf.splitSuccess", { count: res.outputs.length }));
 							setSplitOpen(false);
 						} catch (error: unknown) {
-							setStatusMsg(error instanceof Error ? error.message : String(error));
+							setStatusMsg(editErrorMessage(error));
 						} finally {
 							setBusy(false);
 						}
@@ -3026,7 +3027,7 @@ export function PdfDocumentEditor({
 							setStatusMsg(flatten ? t("documentEditor.pdf.formsFlattened") : t("documentEditor.pdf.formsSaved"));
 							setFormsOpen(false);
 						} catch (error: unknown) {
-							setStatusMsg(error instanceof Error ? error.message : String(error));
+							setStatusMsg(editErrorMessage(error));
 						} finally {
 							setBusy(false);
 						}

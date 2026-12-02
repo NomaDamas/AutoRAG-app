@@ -3780,6 +3780,13 @@
     "rowName": "完全磁盘访问权限"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "其他程序正在使用此文件，无法保存更改。请关闭打开该文件的程序后重试。",
+      "noPermission": "没有修改此文件的权限，无法保存。请确认文件不是只读的。",
+      "notFound": "找不到该文件。请确认它是否已被移动或删除。",
+      "diskFull": "磁盘空间不足，无法保存。请释放空间后重试。",
+      "unknown": "无法应用更改。请稍后重试。"
+    },
     "unsupportedFile": "{{name}} 无法在 Dazzi 中直接编辑。",
     "loading": "正在加载文档…",
     "loadFailed": "无法打开文档：{{message}}",

@@ -15,6 +15,7 @@ import { hostPlatform } from "../lib/shortcuts";
 import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
 import { EditorMarkupOverlay } from "./EditorMarkupOverlay";
 import { WysiwygDocumentEditor } from "./WysiwygDocumentEditor";
+import { editErrorMessage } from "../lib/edit-error";
 
 const PdfDocumentEditor = lazy(() => import("./PdfDocumentEditor").then((m) => ({ default: m.PdfDocumentEditor })));
 
@@ -230,7 +231,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				return true;
 			} catch (error: unknown) {
 				setSaveState("error");
-				setSaveError(error instanceof Error ? error.message : String(error));
+				setSaveError(editErrorMessage(error));
 				return false;
 			} finally {
 				savingRef.current = false;
@@ -475,7 +476,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			) : null}
 			{saveError !== null ? (
 				<div className="flex flex-none items-center justify-between gap-8 border-b border-divider bg-error-soft px-14 py-6 text-meta text-error" role="alert">
-					<span>{t("documentEditor.saveFailed", { message: saveError })}</span>
+					<span>{saveError}</span>
 				</div>
 			) : null}
 
