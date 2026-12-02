@@ -3763,8 +3763,6 @@
     },
     "signin": {
       "title": "Get started with {{app}}",
-      "lead": "Your plan and usage are tied to your account. Your files and search index are stored on this Mac.",
-      "leadPc": "Your plan and usage are tied to your account. Your files and search index are stored on this PC.",
       "busy": "Signing in in your browser…",
       "busyNote": "You'll return here automatically once authentication finishes.",
       "cancel": "Cancel",
@@ -3783,13 +3781,13 @@
       "signedIn": "You're signed in",
       "otherAccount": "Sign in with another account",
       "offline": "Can't reach the server, so this is the last information we confirmed.",
-      "agreeLead": "By continuing, you agree to Dazzi's:",
+      "agreeLead": "By continuing, you agree to Dazzi's",
       "agreeTerms": "Terms of Service",
       "agreePrivacy": "Privacy Policy",
       "agreeUse": "Acceptable Use",
       "google": "Continue with Google",
       "github": "Continue with GitHub",
-      "later": "Maybe later",
+      "later": "Continue as guest",
       "continue": "Get started"
     }
   },

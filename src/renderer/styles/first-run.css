@@ -1521,14 +1521,14 @@ html[data-appearance="dark"] .fr-reveal-base {
 	pointer-events: auto;
 }
 
+/* Figma 743:13935: a borderless white card, 316px of content, blocks 24px apart. */
 .fr-signin-sheet {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	width: min(380px, calc(100vw - 64px));
-	padding: 30px 30px 18px;
-	border: 1px solid var(--fr-card-border);
-	border-radius: 22px;
+	width: min(376px, calc(100vw - 64px));
+	padding: 32px 30px;
+	border-radius: 24px;
 	background: var(--bg-window);
 	box-shadow: var(--fr-shadow);
 	text-align: center;
@@ -1552,19 +1552,13 @@ html[data-appearance="dark"] .fr-reveal-base {
 .fr-signin-mark .fr-logo--sm {
 	width: 64px;
 	height: 64px;
-	margin-bottom: 14px;
+	margin-bottom: 16px;
 }
 
 .fr-title--sheet {
-	font-size: 22px;
-}
-
-.fr-signin-lead {
-	margin: 8px 0 0;
-	font-size: 13px;
-	line-height: 1.5;
-	color: var(--fr-muted);
-	text-wrap: pretty;
+	font-size: 28px;
+	line-height: 32px;
+	letter-spacing: -0.98px;
 }
 
 .fr-signin-form {
@@ -1572,16 +1566,38 @@ html[data-appearance="dark"] .fr-reveal-base {
 	flex-direction: column;
 	gap: 8px;
 	width: 100%;
-	margin-top: 20px;
+	margin-top: 24px;
 }
 
 .fr-signin-form .fr-signin-form {
+	gap: 12px;
 	margin-top: 0;
+}
+
+.fr-signin-form .fr-signin-form .fr-field {
+	margin: 0;
 }
 
 .fr-signin-sheet .fr-btn--brand {
 	flex: none;
 	width: 100%;
+	gap: 10px;
+	border-color: var(--border);
+	font-size: 13px;
+	font-weight: 400;
+}
+
+/* The email and code buttons are flat, 38px, and fade only their own fill when they cannot be pressed. */
+.fr-signin-sheet .fr-btn--primary.fr-btn--wide {
+	flex: none;
+	height: 38px;
+	box-shadow: none;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.fr-signin-sheet .fr-btn--primary.fr-btn--wide:disabled {
+	opacity: 0.4;
 }
 
 .fr-btn--wide {
@@ -1592,9 +1608,11 @@ html[data-appearance="dark"] .fr-reveal-base {
 .fr-divider {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	margin: 6px 0;
+	gap: 19px;
+	margin: 8px 0;
 	font-size: 12px;
+	font-weight: 500;
+	line-height: 16px;
 	color: var(--fr-muted);
 }
 
@@ -1603,32 +1621,36 @@ html[data-appearance="dark"] .fr-reveal-base {
 	content: "";
 	flex: 1;
 	height: 1px;
-	background: var(--border);
+	background: var(--border-divider);
 }
 
 .fr-field {
 	display: flex;
 	flex-direction: column;
-	gap: 5px;
+	gap: 4px;
 	text-align: left;
 	font-size: 12px;
-	font-weight: 600;
-	color: var(--fr-muted);
+	line-height: 16px;
+	color: var(--fr-ink);
 }
 
 .fr-input {
-	height: 40px;
-	padding: 0 12px;
+	height: 36px;
+	padding: 0 10px;
 	border: 1px solid var(--border);
 	border-radius: 10px;
-	background: var(--bg-input);
+	background: var(--bg-window);
 	font: inherit;
-	font-size: 14px;
+	font-size: 12px;
 	font-weight: 400;
 	color: var(--fr-ink);
 	outline: none;
 	transition: border-color 150ms ease, box-shadow 150ms ease;
 	-webkit-app-region: no-drag;
+}
+
+.fr-input::placeholder {
+	color: var(--fr-muted);
 }
 
 .fr-input:focus {
@@ -1660,15 +1682,38 @@ html[data-appearance="dark"] .fr-reveal-base {
 }
 
 .fr-signin-legal {
-	margin: 8px 0 0;
-	font-size: 11.5px;
-	line-height: 1.6;
+	margin-top: 24px;
+	font-size: 10.5px;
+	line-height: 15.75px;
 	color: var(--fr-muted);
+}
+
+.fr-signin-legal p {
+	margin: 0;
+}
+
+.fr-signin-legal-links {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	flex-wrap: wrap;
+	column-gap: 8px;
+}
+
+/* A short vertical rule between the three policies. */
+.fr-signin-legal-rule {
+	width: 1px;
+	height: 10px;
+	background: var(--border);
 }
 
 .fr-link--inline {
 	padding: 0;
 	font-size: inherit;
+	line-height: inherit;
+}
+
+.fr-link--inline:hover {
 	text-decoration: underline;
 	text-underline-offset: 2px;
 }
@@ -1691,7 +1736,7 @@ html[data-appearance="dark"] .fr-reveal-base {
 	align-items: center;
 	gap: 16px;
 	width: 100%;
-	margin-top: 8px;
+	margin-top: 24px;
 }
 
 .fr-signin-busy .fr-waiting {
@@ -1714,7 +1759,12 @@ html[data-appearance="dark"] .fr-reveal-base {
 }
 
 .fr-signin-later {
-	margin-top: 14px;
+	margin-top: 16px;
+	padding: 0;
+	line-height: 21px;
+	color: var(--text-body);
+	text-decoration: underline;
+	text-underline-offset: 2px;
 }
 
 .fr-signin-done {

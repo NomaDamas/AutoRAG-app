@@ -202,7 +202,7 @@ export function FirstRun({
 				</div>
 			) : null}
 			{screen === "tour" ? <Tour host={host} demo={status?.demo ?? null} platform={platform} skipCinema={cinemaSkipped} onEnd={() => setScreen("signin")} /> : null}
-			{screen === "signin" ? <SignInSheet platform={platform} onFinish={finish} /> : null}
+			{screen === "signin" ? <SignInSheet onFinish={finish} /> : null}
 			{screen === "tour" || screen === "signin" ? <BackgroundReading status={status} /> : null}
 		</div>
 	);
@@ -915,7 +915,7 @@ function openLegal(baseUrl: string | undefined, route: AccountLegalRoute): void 
 }
 
 /** The end of the first run: Google, GitHub, or an in-app email code, or "나중에 할게요". No plan choice here; plans live in Settings. */
-function SignInSheet({ platform, onFinish }: { readonly platform: string; readonly onFinish: () => void }): ReactElement {
+function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElement {
 	const { t } = useTranslation();
 	const [account, setAccount] = useState<AccountStatus | null>(null);
 	const [email, setEmail] = useState("");
@@ -1001,7 +1001,6 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 		setResendIn(0);
 	};
 	const visibleError = error ?? account?.error ?? null;
-	const lead = platform === "darwin" ? t("firstRun.signin.lead") : t("firstRun.signin.leadPc");
 
 	return (
 		<div className="fr-sheet-scrim">
@@ -1031,7 +1030,6 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 						<div className="fr-signin-head">
 							<Logo className="fr-logo--sm" />
 							<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.title", { app: APP_NAME })}</h2>
-							<p className="fr-signin-lead">{lead}</p>
 						</div>
 						{signingIn ? (
 							<div className="fr-signin-busy">
@@ -1104,20 +1102,6 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 										{busy ? t("firstRun.signin.sendingCode") : t("firstRun.signin.continueEmail")}
 									</button>
 								</form>
-								<p className="fr-signin-legal">
-									{t("firstRun.signin.agreeLead")}{" "}
-									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "terms")}>
-										{t("firstRun.signin.agreeTerms")}
-									</button>
-									{" · "}
-									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "privacy")}>
-										{t("firstRun.signin.agreePrivacy")}
-									</button>
-									{" · "}
-									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "acceptableUse")}>
-										{t("firstRun.signin.agreeUse")}
-									</button>
-								</p>
 							</div>
 						)}
 						{visibleError !== null ? (
@@ -1129,6 +1113,24 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 							<button type="button" className="fr-link fr-signin-later" data-action="signin-later" onClick={onFinish}>
 								{t("firstRun.signin.later")}
 							</button>
+						)}
+						{signingIn || sentTo !== null ? null : (
+							<div className="fr-signin-legal">
+								<p>{t("firstRun.signin.agreeLead")}</p>
+								<p className="fr-signin-legal-links">
+									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "terms")}>
+										{t("firstRun.signin.agreeTerms")}
+									</button>
+									<span className="fr-signin-legal-rule" aria-hidden="true" />
+									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "privacy")}>
+										{t("firstRun.signin.agreePrivacy")}
+									</button>
+									<span className="fr-signin-legal-rule" aria-hidden="true" />
+									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "acceptableUse")}>
+										{t("firstRun.signin.agreeUse")}
+									</button>
+								</p>
+							</div>
 						)}
 					</>
 				)}
