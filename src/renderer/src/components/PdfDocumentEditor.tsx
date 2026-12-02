@@ -1492,7 +1492,7 @@ export function PdfDocumentEditor({
 								: null;
 
 	return (
-		<div className="doc-editor__pdf flex min-h-0 flex-1 flex-col bg-ql-sunk text-ink" data-pdf-editor="true">
+		<div className="doc-editor__pdf flex min-h-0 flex-1 flex-col bg-window text-ink" data-pdf-editor="true">
 			{/* Single-row native macOS PDF toolbar (zero border-soup, zero 2-row wrapping) */}
 			<div
 				className="flex h-40 flex-none items-center gap-2 border-b border-divider bg-chrome px-12"
@@ -2743,7 +2743,7 @@ export function PdfDocumentEditor({
 					{railOpen ? (
 						<aside
 							data-pdf-thumbnail-rail="left"
-							className="order-first flex w-[144px] flex-none flex-col border-r border-divider bg-chrome/75"
+							className="order-first flex w-[144px] flex-none flex-col border-r border-divider bg-window"
 							aria-label={t("documentEditor.pdf.pages")}
 						>
 							{/* Contextual page action strip */}
