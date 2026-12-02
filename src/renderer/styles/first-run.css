@@ -1937,3 +1937,199 @@ html[data-appearance="dark"] .compose-box.fr-lap-glow {
 		display: none;
 	}
 }
+
+/*
+ * The first index finished while the person was already in the app (FirstIndexDone.tsx,
+ * design-mockups/brand-completion-moments.html ①): one card where toasts go, a step bigger than a toast,
+ * with the sunflower popping in, a glint across its sunglasses, and a few seeds drifting off. It stays until closed.
+ */
+.fr-index-done {
+	position: absolute;
+	left: 50%;
+	bottom: 24px;
+	z-index: 31;
+	display: grid;
+	grid-template-columns: 44px 1fr;
+	column-gap: 12px;
+	row-gap: 12px;
+	width: min(360px, calc(100% - 32px));
+	padding: 16px;
+	border: 0.5px solid var(--border);
+	border-radius: 14px;
+	background: var(--bg-window);
+	box-shadow: var(--shadow-notice);
+	transform: translateX(-50%);
+	animation: fr-index-done-in 460ms cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+}
+
+@keyframes fr-index-done-in {
+	from {
+		opacity: 0;
+		transform: translate(-50%, 18px) scale(0.96);
+	}
+}
+
+.fr-index-done-flower {
+	position: relative;
+	width: 44px;
+	height: 44px;
+}
+
+.fr-index-done-sun {
+	position: relative;
+	display: block;
+	width: 44px;
+	height: 44px;
+	animation: fr-index-done-pop 720ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.fr-index-done-sun img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.22));
+}
+
+/* The glint: a light band masked by the mark itself, so it only crosses the flower. */
+.fr-index-done-sun::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.95) 50%, transparent 62%) no-repeat;
+	background-size: 260% 100%;
+	background-position: 130% 0;
+	-webkit-mask: var(--fr-mark-url) center / contain no-repeat;
+	mask: var(--fr-mark-url) center / contain no-repeat;
+	opacity: 0;
+	animation: fr-index-done-glint 900ms ease-in-out 620ms both;
+}
+
+.fr-index-done-halo {
+	position: absolute;
+	inset: -40%;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(255, 196, 46, 0.45) 0%, transparent 62%);
+	opacity: 0;
+	pointer-events: none;
+	animation: fr-index-done-halo 1600ms ease-out 180ms both;
+}
+
+.fr-index-done-seeds {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.fr-index-done-seeds i {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 5px;
+	height: 7px;
+	border-radius: 50% 50% 45% 45%;
+	background: #ffc83d;
+	opacity: 0;
+	animation: fr-index-done-seed 1100ms ease-out both;
+}
+
+.fr-index-done-seeds i:nth-child(1) { --x: -26px; --y: -30px; animation-delay: 300ms; }
+.fr-index-done-seeds i:nth-child(2) { --x: 24px; --y: -34px; animation-delay: 360ms; }
+.fr-index-done-seeds i:nth-child(3) { --x: -34px; --y: 4px; animation-delay: 420ms; }
+.fr-index-done-seeds i:nth-child(4) { --x: 32px; --y: 2px; animation-delay: 380ms; }
+.fr-index-done-seeds i:nth-child(5) { --x: 4px; --y: -42px; animation-delay: 460ms; }
+
+@keyframes fr-index-done-pop {
+	0% {
+		opacity: 0;
+		transform: scale(0.2) rotate(-40deg);
+	}
+	60% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1) rotate(0);
+	}
+}
+
+@keyframes fr-index-done-glint {
+	0% {
+		opacity: 1;
+		background-position: 130% 0;
+	}
+	100% {
+		opacity: 1;
+		background-position: -30% 0;
+	}
+}
+
+@keyframes fr-index-done-halo {
+	0% {
+		opacity: 0;
+		transform: scale(0.4);
+	}
+	35% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.25);
+	}
+}
+
+@keyframes fr-index-done-seed {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.4);
+	}
+	25% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(30deg);
+	}
+}
+
+.fr-index-done-copy {
+	min-width: 0;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.fr-index-done-copy strong {
+	display: block;
+	color: var(--text-primary);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 20px;
+}
+
+.fr-index-done-copy p {
+	margin: 2px 0 0;
+	color: var(--text-muted);
+	font-size: 12px;
+	line-height: 18px;
+}
+
+.fr-index-done-actions {
+	grid-column: 1 / -1;
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fr-index-done,
+	.fr-index-done-sun,
+	.fr-index-done-sun::after,
+	.fr-index-done-halo {
+		animation-duration: 1ms;
+		animation-delay: 0ms;
+	}
+
+	.fr-index-done-seeds {
+		display: none;
+	}
+}

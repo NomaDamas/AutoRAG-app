@@ -3721,6 +3721,12 @@
       "counts": "Reading your files in the background · {{processed}} of {{total}}",
       "reading": "Reading your files in the background"
     },
+    "indexDone": {
+      "title": "All your files are read",
+      "body": "Read {{files}} files. Now you can ask anything about them.",
+      "bodyNoCount": "Now you can ask anything about your files.",
+      "ask": "Ask"
+    },
     "cinema": {
       "title": "Welcome to {{name}}",
       "subtitleMac": "the AI Finder",

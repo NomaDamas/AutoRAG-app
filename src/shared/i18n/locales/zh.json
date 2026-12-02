@@ -3721,6 +3721,12 @@
       "counts": "正在后台读取文件 · {{processed}} / {{total}} 个",
       "reading": "正在后台读取文件"
     },
+    "indexDone": {
+      "title": "已读取全部文件",
+      "body": "已读取 {{files}} 个文件。现在可以就你的文件提出任何问题。",
+      "bodyNoCount": "现在可以就你的文件提出任何问题。",
+      "ask": "提问"
+    },
     "cinema": {
       "title": "欢迎来到 {{name}}",
       "subtitleMac": "你的 AI 访达",

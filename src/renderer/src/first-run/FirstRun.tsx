@@ -20,6 +20,7 @@ import dazziMark from "../assets/dazzi-mark.png";
 import { CheckIcon, CloudFolderIcon, DesktopFolderIcon, DocumentsFolderIcon, DownloadsFolderIcon, DriveFolderIcon } from "../components/icons";
 import { cn } from "../lib/cn";
 import { hostPlatform } from "../lib/shortcuts";
+import { indexedFileCount } from "./FirstIndexDone";
 import { MineGame } from "./MineGame";
 import { Reveal, cancelPrewarm, prewarmReveal } from "./reveal";
 import { CoachCard, CoachMarker } from "./coach";
@@ -54,14 +55,6 @@ type DeskMode = "cover" | "rise" | null;
 function setDeskMode(mode: DeskMode): void {
 	if (mode === null) delete document.documentElement.dataset.firstRun;
 	else document.documentElement.dataset.firstRun = mode;
-}
-
-/**
- * The files the first index covers: the folders' own files minus what smart indexing left out. `processedFiles` also counts
- * every file the scan looked at and skipped (the left-out folders' included), so it overstates what can be searched.
- */
-function indexedFileCount(status: SetupStatus | null): number {
-	return status === null ? 0 : status.totalFiles > 0 ? status.totalFiles : status.processedFiles;
 }
 
 function isTextTarget(target: EventTarget | null): boolean {
