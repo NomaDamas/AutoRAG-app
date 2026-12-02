@@ -41,10 +41,15 @@ describe("planTransfer", () => {
 		});
 	});
 
-	it("drops rows already in the destination folder", () => {
+	it("drops rows already in the destination folder for moves, but keeps them for copies", () => {
 		expect(planTransfer({ paths: ["/a/b/x.txt"], destDir: "/a/b", op: "move" })).toBeNull();
-		expect(planTransfer({ paths: ["/a/x.txt", "/a/b/y.txt"], destDir: "/a/b", op: "copy" })).toEqual({
+		expect(planTransfer({ paths: ["/a/x.txt", "/a/b/y.txt"], destDir: "/a/b", op: "move" })).toEqual({
 			paths: ["/a/x.txt"],
+			destDir: "/a/b",
+			op: "move",
+		});
+		expect(planTransfer({ paths: ["/a/x.txt", "/a/b/y.txt"], destDir: "/a/b", op: "copy" })).toEqual({
+			paths: ["/a/x.txt", "/a/b/y.txt"],
 			destDir: "/a/b",
 			op: "copy",
 		});
@@ -62,18 +67,22 @@ describe("planTransfer", () => {
 		expect(planTransfer({ paths: ["/a/x.txt"], destDir: "", op: "move" })).toBeNull();
 	});
 
-	it("lets an ⌥-drop duplicate rows into their own folder, but never a paste or a move", () => {
-		expect(planTransfer({ paths: ["/a/x.txt"], destDir: "/a", op: "copy", duplicate: true })).toEqual({
+	it("allows copying files or folders into their own folder (paste or ⌥-drop duplicates in place), but never moving", () => {
+		expect(planTransfer({ paths: ["/a/x.txt"], destDir: "/a", op: "copy" })).toEqual({
 			paths: ["/a/x.txt"],
 			destDir: "/a",
 			op: "copy",
 		});
-		expect(planTransfer({ paths: ["/a/x.txt"], destDir: "/a", op: "copy" })).toBeNull();
-		expect(planTransfer({ paths: ["/a/x.txt"], destDir: "/a", op: "move", duplicate: true })).toBeNull();
+		expect(planTransfer({ paths: ["/a/b"], destDir: "/a", op: "copy" })).toEqual({
+			paths: ["/a/b"],
+			destDir: "/a",
+			op: "copy",
+		});
+		expect(planTransfer({ paths: ["/a/x.txt"], destDir: "/a", op: "move" })).toBeNull();
 	});
 
-	it("never copies a folder into itself, even as a duplicate", () => {
-		expect(planTransfer({ paths: ["/a/b"], destDir: "/a/b", op: "copy", duplicate: true })).toBeNull();
-		expect(planTransfer({ paths: ["/a/b"], destDir: "/a/b/c", op: "copy", duplicate: true })).toBeNull();
+	it("never copies a folder into itself or its descendant", () => {
+		expect(planTransfer({ paths: ["/a/b"], destDir: "/a/b", op: "copy" })).toBeNull();
+		expect(planTransfer({ paths: ["/a/b"], destDir: "/a/b/c", op: "copy" })).toBeNull();
 	});
 });

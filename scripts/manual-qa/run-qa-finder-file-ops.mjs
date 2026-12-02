@@ -6,7 +6,8 @@
  * (through the real IPC + filesystem, asserted on disk, not just in the UI):
  *
  *   1. ⌘C then ⌘V in another folder copies the row;
- *   2. ⌘V in the row's own folder is a no-op (no " copy" sibling);
+ *   2. ⌘V in the row's own folder duplicates it Finder-style ("copy-me copy.txt",
+ *      then "copy-me copy 2.txt"), while ⌥⌘V (move) in its own folder is a no-op;
  *   3. ⌘X then ⌘V in another folder moves the row;
  *   4. dragging a row onto a folder row moves it there, with a visible drop
  *      highlight while the drag hovers the folder;
@@ -39,7 +40,7 @@ import { finderWindow, launchFinder, openAiSearch } from "./launch-finder.mjs";
 import { chord, cssAttr } from ".\/platform.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const EVIDENCE = join(ROOT, ".omo", "evidence", "ai-finder-app", "qa-file-ops");
+const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo", "evidence", "ai-finder-app", "qa-file-ops");
 mkdirSync(EVIDENCE, { recursive: true });
 
 const FINDER_DRAG_TYPE = "application/x-autorag-finder-entries";
@@ -168,10 +169,32 @@ try {
 	await page.locator("nav.pathbar .path-seg", { hasText: "qa-file-ops" }).first().click();
 	await atTitle(page, "qa-file-ops");
 	await page.keyboard.press(chord("v"));
-	await page.waitForTimeout(800);
+	const sameFolderCopy1 = join(top, "copy-me copy.txt");
+	const sameFolderCopy1Deadline = Date.now() + 10_000;
+	while (!existsSync(sameFolderCopy1) && Date.now() < sameFolderCopy1Deadline) await page.waitForTimeout(100);
 	check(
-		"⌘V in the row's own folder writes nothing",
-		!listNames(top).some((name) => name.startsWith("copy-me copy")),
+		"⌘V in the row's own folder duplicates it as '<name> copy'",
+		existsSync(sameFolderCopy1) && readFileSync(sameFolderCopy1, "utf8") === "copy fixture\n",
+		`root=${listNames(top)}`,
+	);
+	await page.keyboard.press(chord("v"));
+	const sameFolderCopy2 = join(top, "copy-me copy 2.txt");
+	const sameFolderCopy2Deadline = Date.now() + 10_000;
+	while (!existsSync(sameFolderCopy2) && Date.now() < sameFolderCopy2Deadline) await page.waitForTimeout(100);
+	await waitForRow(page, sameFolderCopy2);
+	check(
+		"a second ⌘V in the same folder creates '<name> copy 2'",
+		existsSync(sameFolderCopy2) && readFileSync(sameFolderCopy2, "utf8") === "copy fixture\n",
+		`root=${listNames(top)}`,
+	);
+	await page.screenshot({ path: join(EVIDENCE, "1b-same-folder-paste.png") });
+	// Move-paste (⌥⌘V) in the same folder stays a no-op.
+	const namesBeforeSameMove = listNames(top);
+	await page.keyboard.press(chord("Alt", "v"));
+	await page.waitForTimeout(600);
+	check(
+		"⌥⌘V (move) in the row's own folder writes nothing",
+		JSON.stringify(listNames(top)) === JSON.stringify(namesBeforeSameMove),
 		`root=${listNames(top)}`,
 	);
 
@@ -410,8 +433,7 @@ try {
 		`before=${afterUndo} after=${snapshot()}`,
 	);
 	/* --------------------------------------- 12. ⌘V/⌘Z while typing stay text */
-	const count = () => listNames(top).length + listNames(dirA).length + listNames(dirB).length + listNames(sub).length;
-	const before = count();
+	const beforeTyping = snapshot();
 	const sideSearch = page.locator(".side-search input");
 	await sideSearch.click();
 	await page.keyboard.type("copy");
@@ -423,8 +445,8 @@ try {
 	await page.keyboard.press("Escape");
 	check(
 		"⌘C/⌘V/⌘Z in the sidebar search field never touch the filesystem",
-		count() === before && !listNames(top).some((name) => name.startsWith("copy-me copy")),
-		`entries=${count()} (was ${before})`,
+		snapshot() === beforeTyping,
+		`before=${beforeTyping} after=${snapshot()}`,
 	);
 } catch (error) {
 	check("run completed", false, String(error).slice(0, 500));
