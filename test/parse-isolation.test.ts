@@ -63,6 +63,25 @@ describe("createParsePool", () => {
 		for (const name of ["a", "b", "c", "d"]) expect(await parsing.parse(text(name), { ocr: false })).toEqual({ success: true, markdown: `parsed ${name}` });
 	});
 
+	it("pins the worker's native add-ons once, however many workers come and go", async () => {
+		let pinned = 0;
+		const parsing = pool({ recycleAfter: 2, pinAddons: () => (pinned += 1, []) });
+
+		for (const name of ["a", "b", "c", "d", "e"]) await parsing.parse(text(name), { ocr: false });
+
+		expect(pinned).toBe(1);
+	});
+
+	it("parses on when pinning throws", async () => {
+		const parsing = pool({
+			pinAddons: () => {
+				throw new Error("no add-on");
+			},
+		});
+
+		expect(await parsing.parse(text("x"), { ocr: false })).toEqual({ success: true, markdown: "parsed x" });
+	});
+
 	it("hands an OCR provider function to the in-process parser, which cannot cross a thread", async () => {
 		const parsing = pool({ inProcess: async () => ({ success: true, markdown: "in process" }) });
 
