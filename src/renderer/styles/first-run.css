@@ -1556,9 +1556,18 @@ html[data-appearance="dark"] .fr-reveal-base {
 }
 
 .fr-title--sheet {
-	font-size: 28px;
-	line-height: 32px;
-	letter-spacing: -0.98px;
+	font-size: 22px;
+	line-height: 28px;
+	letter-spacing: -0.4px;
+}
+
+/* The code screen: the note sits as close under the title as on the done screen, with room before the field. */
+.fr-signin-sheet[data-state="code"] .fr-signin-form {
+	margin-top: 6px;
+}
+
+.fr-signin-sheet[data-state="code"] .fr-signin-note {
+	margin-bottom: 12px;
 }
 
 .fr-signin-form {
@@ -1645,7 +1654,7 @@ html[data-appearance="dark"] .fr-reveal-base {
 	font-weight: 400;
 	color: var(--fr-ink);
 	outline: none;
-	transition: border-color 150ms ease, box-shadow 150ms ease;
+	transition: border-color 150ms ease;
 	-webkit-app-region: no-drag;
 }
 
@@ -1655,7 +1664,6 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-input:focus {
 	border-color: var(--accent);
-	box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .fr-input--code {
@@ -1683,8 +1691,8 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-signin-legal {
 	margin-top: 24px;
-	font-size: 10.5px;
-	line-height: 15.75px;
+	font-size: 10px;
+	line-height: 15px;
 	color: var(--fr-muted);
 }
 
@@ -1723,39 +1731,80 @@ html[data-appearance="dark"] .fr-reveal-base {
 	cursor: default;
 }
 
+.fr-signin-form .fr-signin-error {
+	margin: 0;
+}
+
 .fr-signin-error {
 	margin: 12px 0 0;
-	font-size: 12.5px;
+	font-size: 12px;
 	line-height: 1.5;
 	color: var(--danger-text);
 }
 
+/* Waiting for the browser (Figma 743:13998): the spinner, two lines, and a small 취소. */
 .fr-signin-busy {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 16px;
+	gap: 24px;
 	width: 100%;
-	margin-top: 24px;
 }
 
-.fr-signin-busy .fr-waiting {
-	align-items: flex-start;
-	text-align: left;
+.fr-signin-spinner {
+	width: 34px;
+	height: 34px;
+	margin: 13px 0 -5px;
+	color: var(--accent);
+	animation: spin 900ms linear infinite;
 }
 
-.fr-signin-busy .fr-waiting .fr-dot {
-	flex: none;
-	margin-top: 6px;
-}
-
-.fr-signin-busy strong,
-.fr-signin-busy small {
-	display: block;
+.fr-signin-busy-words {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
 }
 
 .fr-signin-busy strong {
+	font-size: 17px;
+	line-height: 22px;
 	color: var(--fr-ink);
+}
+
+.fr-signin-busy small {
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--fr-muted);
+}
+
+.fr-signin-cancel {
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--bg-window);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 19px;
+	color: var(--text-body);
+	cursor: pointer;
+	-webkit-app-region: no-drag;
+}
+
+.fr-signin-cancel:hover {
+	background: var(--bg-hover-strong);
+}
+
+.fr-signin-offline {
+	white-space: pre-line;
+}
+
+.fr-signin-offline svg {
+	display: inline-block;
+	margin-right: 6px;
+	vertical-align: -2px;
 }
 
 .fr-signin-later {

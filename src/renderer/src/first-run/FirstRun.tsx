@@ -1017,7 +1017,16 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 						</div>
 						<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.signedIn")}</h2>
 						{account?.account?.email ? <p className="fr-signin-email">{account.account.email}</p> : null}
-						{account?.offline === true ? <p className="fr-signin-note">{t("firstRun.signin.offline")}</p> : null}
+						{account?.offline === true ? (
+							<p className="fr-signin-note fr-signin-offline">
+								<svg width={14} height={14} viewBox="0 0 14 14" aria-hidden="true">
+									<circle cx="7" cy="7" r="7" fill="var(--notice-warn-badge)" />
+									<rect x="6.1" y="3.2" width="1.8" height="5" rx="0.9" fill="#fff" />
+									<circle cx="7" cy="10.4" r="1.1" fill="#fff" />
+								</svg>
+								{t("firstRun.signin.offline")}
+							</p>
+						) : null}
 						<button type="button" className="fr-btn fr-btn--primary fr-btn--wide" data-action="signin-continue" autoFocus onClick={onFinish}>
 							{t("firstRun.signin.continue")}
 						</button>
@@ -1027,20 +1036,23 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 					</div>
 				) : (
 					<>
-						<div className="fr-signin-head">
-							<Logo className="fr-logo--sm" />
-							<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.title", { app: APP_NAME })}</h2>
-						</div>
+						{signingIn ? null : (
+							<div className="fr-signin-head">
+								<Logo className="fr-logo--sm" />
+								<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.title", { app: APP_NAME })}</h2>
+							</div>
+						)}
 						{signingIn ? (
 							<div className="fr-signin-busy">
-								<p className="fr-waiting">
-									<span className="fr-dot" />
-									<span>
-										<strong>{t("firstRun.signin.busy")}</strong>
-										<small>{t("firstRun.signin.busyNote")}</small>
-									</span>
+								{/* A true circle centred in its box, so turning it does not wobble. */}
+								<svg className="fr-signin-spinner" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+									<circle cx="17" cy="17" r="12.87" pathLength="100" stroke="currentColor" strokeWidth="3.75" strokeLinecap="round" strokeDasharray="79.4 20.6" />
+								</svg>
+								<p className="fr-signin-busy-words" role="status">
+									<strong>{t("firstRun.signin.busy")}</strong>
+									<small>{t("firstRun.signin.busyNote")}</small>
 								</p>
-								<button type="button" className="fr-btn fr-btn--secondary fr-btn--wide" onClick={() => void account$.cancelSignIn().then(setAccount)}>
+								<button type="button" className="fr-signin-cancel" onClick={() => void account$.cancelSignIn().then(setAccount)}>
 									{t("firstRun.signin.cancel")}
 								</button>
 							</div>
@@ -1065,6 +1077,11 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 								<button type="submit" className="fr-btn fr-btn--primary fr-btn--wide" disabled={busy || code.length !== OTP_LENGTH}>
 									{busy ? t("firstRun.signin.verifyingCode") : t("firstRun.signin.verifyCode")}
 								</button>
+								{visibleError !== null ? (
+									<p className="fr-signin-error" role="alert">
+										{visibleError}
+									</p>
+								) : null}
 								<p className="fr-signin-links">
 									<button type="button" className="fr-link" disabled={busy || resendIn > 0} onClick={() => void requestCode(sentTo)}>
 										{resendIn > 0 ? t("firstRun.signin.resendIn", { seconds: resendIn }) : t("firstRun.signin.resendCode")}
@@ -1104,7 +1121,7 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 								</form>
 							</div>
 						)}
-						{visibleError !== null ? (
+						{visibleError !== null && (signingIn || sentTo === null) ? (
 							<p className="fr-signin-error" role="alert">
 								{visibleError}
 							</p>
