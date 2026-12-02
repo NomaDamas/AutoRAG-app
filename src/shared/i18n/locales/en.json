@@ -3977,6 +3977,7 @@
       "scopeAllPages": "All pages",
       "scopeCurrentPage": "Current page",
       "scopeSelectedPages": "{{count}} selected pages",
+      "watermarkDone": "Done",
       "applyWatermark": "Apply watermark",
       "pageNumbersTitle": "Page numbers & header/footer",
       "pageNumberPosition": "Position",

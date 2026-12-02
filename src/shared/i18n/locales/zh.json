@@ -3977,6 +3977,7 @@
       "scopeAllPages": "全部页面",
       "scopeCurrentPage": "当前页",
       "scopeSelectedPages": "所选 {{count}} 页",
+      "watermarkDone": "完成",
       "applyWatermark": "应用水印",
       "pageNumbersTitle": "页码与页眉页脚",
       "pageNumberPosition": "页码位置",

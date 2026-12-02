@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import {
@@ -544,6 +544,15 @@ export function PdfDocumentEditor({
 	const [stampMenuOpen, setStampMenuOpen] = useState(false);
 	const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 	const [watermarkOpen, setWatermarkOpen] = useState(false);
+	/** A watermark placed from the dialog and not yet written: previewed on the page while its sliders are adjusted. */
+	const [watermarkDraft, setWatermarkDraft] = useState<{
+		readonly text: string;
+		readonly color: string;
+		readonly pageIndices: readonly number[] | undefined;
+		readonly opacity: number;
+		readonly angle: number;
+		readonly scale: number;
+	} | null>(null);
 	const [pageNumbersOpen, setPageNumbersOpen] = useState(false);
 	const [splitOpen, setSplitOpen] = useState(false);
 	const [formsOpen, setFormsOpen] = useState(false);
@@ -792,6 +801,27 @@ export function PdfDocumentEditor({
 		[busy, editorApi, onPayloadChange, payload, redoStack, t, undoStack],
 	);
 	const undoLast = useCallback(() => restoreStep("undo"), [restoreStep]);
+	const watermarkPreviewUrl = useMemo(
+		() => (watermarkDraft === null ? null : renderWatermarkPng(watermarkDraft.text, watermarkDraft.color, watermarkDraft.angle)),
+		[watermarkDraft?.text, watermarkDraft?.color, watermarkDraft?.angle],
+	);
+	const commitWatermark = useCallback(async () => {
+		if (watermarkDraft === null || watermarkPreviewUrl === null) return;
+		const ok = await applyOps(
+			[
+				{
+					kind: "addWatermark",
+					pngDataUrl: watermarkPreviewUrl,
+					opacity: watermarkDraft.opacity,
+					scale: watermarkDraft.scale,
+					...(watermarkDraft.pageIndices === undefined ? {} : { pageIndices: [...watermarkDraft.pageIndices] }),
+				},
+			],
+			t("documentEditor.pdf.watermarkApplied"),
+		);
+		if (ok) setWatermarkDraft(null);
+	}, [applyOps, t, watermarkDraft, watermarkPreviewUrl]);
+
 	const redoLast = useCallback(() => restoreStep("redo"), [restoreStep]);
 
 	const numPages = pdf?.numPages ?? payload.pageCount;
@@ -2280,6 +2310,24 @@ export function PdfDocumentEditor({
 										})
 									: null}
 
+								{/* The watermark being placed: drawn as it will be written (centred, fitted in a scale × scale box). */}
+								{watermarkDraft !== null &&
+								watermarkPreviewUrl !== null &&
+								(watermarkDraft.pageIndices === undefined || watermarkDraft.pageIndices.includes(activePage)) ? (
+									<div data-pdf-watermark-preview="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+										<img
+											src={watermarkPreviewUrl}
+											alt=""
+											className="object-contain"
+											style={{
+												width: `${watermarkDraft.scale * 100}%`,
+												height: `${watermarkDraft.scale * 100}%`,
+												opacity: watermarkDraft.opacity,
+											}}
+										/>
+									</div>
+								) : null}
+
 								{/* Keynote / PowerPoint-style Text Box drag preview */}
 								{textBoxDraft !== null && textBoxDraft.pageIndex === activePage ? (
 									<div
@@ -2582,6 +2630,61 @@ export function PdfDocumentEditor({
 							</div>
 						</div>
 
+						{/* The watermark being placed: its sliders and 완료, above the zoom pill. */}
+						{watermarkDraft !== null ? (
+							<div
+								data-pdf-watermark-adjust="true"
+								className="pointer-events-auto absolute bottom-52 left-1/2 z-20 flex w-max -translate-x-1/2 items-center gap-16 whitespace-nowrap rounded-11 border border-border bg-window py-8 pr-8 pl-14 text-meta text-ink-body shadow-ql-float"
+							>
+								{(
+									[
+										["opacity", "documentEditor.pdf.watermarkOpacity", 0.08, 0.7, 0.02, (v: number) => `${Math.round(v * 100)}%`],
+										["angle", "documentEditor.pdf.watermarkAngle", -60, 60, 5, (v: number) => `${v}°`],
+										["scale", "documentEditor.pdf.watermarkScale", 0.25, 0.9, 0.05, (v: number) => `${Math.round(v * 100)}%`],
+									] as const
+								).map(([key, labelKey, min, max, step, format]) => (
+									<label key={key} className="flex flex-col gap-2">
+										<span className="flex items-center justify-between gap-8">
+											<span className="text-ink-muted">{t(labelKey)}</span>
+											<span className="tabular-nums text-ink">{format(watermarkDraft[key])}</span>
+										</span>
+										<input
+											type="range"
+											data-pdf-watermark-slider={key}
+											className="w-96"
+											min={min}
+											max={max}
+											step={step}
+											value={watermarkDraft[key]}
+											onChange={(e) => {
+												const value = Number(e.target.value);
+												setWatermarkDraft((draft) => (draft === null ? draft : { ...draft, [key]: value }));
+											}}
+										/>
+									</label>
+								))}
+								<span className="h-16 w-px bg-divider" aria-hidden="true" />
+								<div className="flex items-center gap-6">
+									<button
+										type="button"
+										className="h-26 rounded-6 border border-border bg-window px-10 text-meta text-ink hover:bg-hover"
+										onClick={() => setWatermarkDraft(null)}
+									>
+										{t("common.cancel")}
+									</button>
+									<button
+										type="button"
+										disabled={busy}
+										data-pdf-watermark-commit="true"
+										className="h-26 rounded-6 border-0 bg-accent px-12 text-meta font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-40"
+										onClick={() => void commitWatermark()}
+									>
+										{t("documentEditor.pdf.watermarkDone")}
+									</button>
+								</div>
+							</div>
+						) : null}
+
 						{/* Floating translucent Zoom & Page HUD pill (matches Quick Look PagedView) */}
 						<div className="pointer-events-auto absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-11 bg-ql-panel px-6 py-3 text-[12px] tabular-nums shadow-ql-float [backdrop-filter:var(--backdrop-ql-float)]">
 							<button
@@ -2818,27 +2921,17 @@ export function PdfDocumentEditor({
 				<WatermarkModal
 					selectedCount={selectedPages.size}
 					onClose={() => setWatermarkOpen(false)}
-					onApply={async ({ text, color, opacity, angle, scale: wmScale, scope }) => {
-						const pngDataUrl = renderWatermarkPng(text, color, angle);
+					onApply={async ({ text, color, scope }) => {
 						const pageIndices =
 							scope === "current"
 								? [activePage]
 								: scope === "selected" && selectedPages.size > 0
 									? [...selectedPages].sort((a, b) => a - b)
 									: undefined;
-						const ok = await applyOps(
-							[
-								{
-									kind: "addWatermark",
-									pngDataUrl,
-									opacity,
-									scale: wmScale,
-									...(pageIndices === undefined ? {} : { pageIndices }),
-								},
-							],
-							t("documentEditor.pdf.watermarkApplied"),
-						);
-						if (ok) setWatermarkOpen(false);
+						// Placed, not written: the page shows it and the bar below the canvas adjusts it until 완료.
+						setWatermarkDraft({ text, color, pageIndices, opacity: 0.22, angle: -35, scale: 0.65 });
+						if (pageIndices !== undefined && !pageIndices.includes(activePage)) goToPage(pageIndices[0]!);
+						setWatermarkOpen(false);
 					}}
 				/>
 			) : null}

@@ -3977,6 +3977,7 @@
       "scopeAllPages": "すべてのページ",
       "scopeCurrentPage": "現在のページ",
       "scopeSelectedPages": "選択した{{count}}ページ",
+      "watermarkDone": "完了",
       "applyWatermark": "透かしを適用",
       "pageNumbersTitle": "ページ番号とヘッダー・フッター",
       "pageNumberPosition": "番号の位置",

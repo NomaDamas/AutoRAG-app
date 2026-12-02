@@ -3977,6 +3977,7 @@
       "scopeAllPages": "전체 페이지",
       "scopeCurrentPage": "현재 페이지",
       "scopeSelectedPages": "선택 {{count}}페이지",
+      "watermarkDone": "완료",
       "applyWatermark": "워터마크 적용",
       "pageNumbersTitle": "페이지 번호 및 머리글·바닥글",
       "pageNumberPosition": "번호 위치",

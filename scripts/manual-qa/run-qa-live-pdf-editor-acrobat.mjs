@@ -492,6 +492,7 @@ try {
 	await openMore();
 	await pdfEditor.locator('button[data-pdf-action="watermark"]').click();
 	await main.locator('button[data-pdf-watermark-apply="true"]').click();
+	await pdfEditor.locator('button[data-pdf-watermark-commit="true"]').click();
 	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("워터마크를 적용했습니다"), 10_000);
 	check("Watermark applied across pages", true);
 
