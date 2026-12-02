@@ -2040,65 +2040,57 @@
 	cursor: default;
 }
 
-.settings-view .magic-editor .magic-editor-test-btn {
+/* The test and what it left sit at the left of the actions, apart from 취소 and 저장. */
+.settings-view .magic-editor .magic-editor-test {
 	margin-right: auto;
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-6);
-}
-
-.settings-view .magic-editor-verify-result {
-	margin-top: var(--space-12);
-	padding: var(--space-10) var(--space-12);
-	border-radius: var(--radius-8);
-	border: 1px solid var(--border);
-	background: var(--surface-muted);
-	font-size: var(--font-size-meta);
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-6);
-}
-
-.settings-view .magic-editor-verify-result.is-ok {
-	border-color: var(--ok-dot);
-}
-
-.settings-view .magic-editor-verify-result.is-fail {
-	border-color: var(--danger-text);
-}
-
-.settings-view .magic-editor-verify-head {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: var(--space-8);
-	font-weight: var(--weight-medium);
+	min-width: 0;
 }
 
-.settings-view .magic-editor-verify-result.is-ok .magic-editor-verify-head {
+.settings-view .magic-editor .magic-editor-test-btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-6);
+}
+
+.settings-view .magic-editor .magic-editor-test-btn.is-open {
+	background: var(--bg-chrome);
+}
+
+.settings-view .magic-editor .magic-editor-test-ok {
 	color: var(--ok-dot);
 }
 
-.settings-view .magic-editor-verify-result.is-fail .magic-editor-verify-head {
+.settings-view .magic-editor .magic-editor-test-fail {
 	color: var(--danger-text);
 }
 
-.settings-view .magic-editor-verify-pre {
-	margin: 0;
-	padding: var(--space-6) var(--space-8);
-	border-radius: var(--radius-6);
-	background: var(--window);
-	font-family: var(--font-mono);
-	font-size: var(--font-size-badge);
-	white-space: pre-wrap;
-	word-break: break-word;
-	max-height: 120px;
-	overflow: auto;
+/* A test that wrote files names them in one line: the sample folder is gone, so there is nothing to open. */
+.settings-view .magic-editor .magic-editor-test-files {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-secondary);
+	font-size: var(--font-size-meta);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.settings-view .magic-editor-verify-diff {
-	font-size: var(--font-size-badge);
-	color: var(--text-muted);
+/* A test's text answer, or why it failed, in the result dialog's grey (one step darker than the 할 일 box). */
+.settings-view .magic-editor-verify-result {
+	margin-top: var(--space-12);
+	padding: var(--space-12);
+	border-radius: var(--radius-8);
+	background: var(--bg-code);
+	color: var(--text-primary);
+	font-size: var(--font-size-meta);
+	line-height: 1.6;
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 160px;
+	overflow: auto;
 }
 
 /* MCP 서버 추가/수정 in the same dialog: the card holds labelled monospace lines instead of one prompt. */
