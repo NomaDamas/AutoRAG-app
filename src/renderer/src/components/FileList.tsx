@@ -12,6 +12,7 @@ import { LIST_OVERSCAN } from "../state/virtual";
 import type { VersionFamilyError } from "../state/version-family";
 import { useDisclosureMotion } from "../hooks/useDisclosureMotion";
 import { useScrollWindow } from "../hooks/useScrollWindow";
+import { ListEmpty } from "./ListEmpty";
 import { VersionFamilyBanner } from "./VersionFamilyBanner";
 
 /** Every row and header after the folder row while its block moves: the whole tail travels as one. */
@@ -176,7 +177,7 @@ export function FileList({
 				{nodes}
 			</div>
 			{rowCount === 0 ? (
-				<div className="list__empty py-40 px-12 text-ink-muted text-body text-center">{emptyText}</div>
+				<ListEmpty text={emptyText} searching={searching} />
 			) : null}
 		</div>
 	);
