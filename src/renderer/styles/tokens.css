@@ -433,6 +433,13 @@
    * the disclosure triangle turns over the same time. useDisclosureMotion reads both values. */
   --dur-disclosure: 220ms;
   --ease-disclosure: var(--ease-pane);
+  /* A tab opening or closing in its strip: it grows in from nothing while its neighbours give up the room, and
+   * shrinks away the same way. 0.25s with ease-in-ease-out is AppKit's default animation timing, chosen to sit
+   * close to Finder's tab bar; Finder's own curve was not measured. The curve must stay symmetric: a tab closed
+   * while it is still opening turns around where it is (closeHeadStart, state/tab-strip-motion.ts). TabStrip
+   * reads --dur-tab. */
+  --dur-tab: 250ms;
+  --ease-tab: cubic-bezier(0.42, 0, 0.58, 1);
   --dur-color: 150ms;
   --dur-color-slow: 200ms;
   --dur-knob: 200ms;

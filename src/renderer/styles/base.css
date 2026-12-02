@@ -255,6 +255,38 @@ small {
 	}
 }
 
+/* Tab strip — a new tab grows in from zero width, as in Finder's tab bar: its neighbours shrink over the same
+ * time because every tab shares the strip by flex-grow. The end state is the tab's own (no `to`), and its
+ * content stays cut off at its edges while it is still narrower than its padding. */
+@keyframes tabOpen {
+	from {
+		flex-grow: 0;
+		padding-inline: 0;
+		border-inline-width: 0;
+		opacity: 0;
+		overflow: hidden;
+	}
+	to {
+		overflow: hidden;
+	}
+}
+
+/* A tab that has left its strip shrinks away: `tabOpen` run backwards from the tab's own box, so the neighbours
+ * take the room back over the same time. The animation holds its last frame (`forwards` in `--animate-tab-close`)
+ * until TabStrip takes the element out. */
+@keyframes tabClose {
+	from {
+		overflow: hidden;
+	}
+	to {
+		flex-grow: 0;
+		padding-inline: 0;
+		border-inline-width: 0;
+		opacity: 0;
+		overflow: hidden;
+	}
+}
+
 @keyframes dropIn {
 	from {
 		opacity: 0;
@@ -482,6 +514,17 @@ html:not([data-platform="darwin"]) .inspector-body {
 	}
 
 	@keyframes paneIn {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	/* A new tab takes its place at once and only fades in. A closed tab is gone at once: TabStrip keeps no closing
+	 * segment under reduced motion, so `tabClose` never runs here. */
+	@keyframes tabOpen {
 		from {
 			opacity: 0;
 		}
