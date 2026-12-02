@@ -291,10 +291,10 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 		[unregisterTab, filePath],
 	);
 
-	// Cmd/Ctrl+S immediate save inside this tab.
+	// Cmd/Ctrl+S immediate save inside this tab. With Alt held it is another chord (the sidebar's, by default) and passes on.
 	const onRootKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLDivElement>) => {
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+			if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s") {
 				event.preventDefault();
 				event.stopPropagation();
 				void saveNow(false);

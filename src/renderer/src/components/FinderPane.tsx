@@ -54,6 +54,9 @@ export interface PaneShell {
 	update(change: (workspace: Workspace) => Workspace): void;
 	onFocusSearch(): void;
 	onFocusComposer(): void;
+	/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector. */
+	onToggleSidebar(): void;
+	onToggleInspector(): void;
 	onToast(message: string): void;
 	/** Attach to / send a query in the focused AI Search tab once it is visible. */
 	deliverToAi(request: AiDeliveryRequest): void;
@@ -97,6 +100,8 @@ export const FinderPane = memo(function FinderPane({
 		quickLook: shell.quickLook,
 		onFocusSearch: shell.onFocusSearch,
 		onFocusComposer: shell.onFocusComposer,
+		onToggleSidebar: shell.onToggleSidebar,
+		onToggleInspector: shell.onToggleInspector,
 		onToast: shell.onToast,
 	});
 	// The whole search (⌘F): the document index and every datasource answer next to the filename list, one group each.
