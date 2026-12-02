@@ -132,6 +132,18 @@ interface PatchableTool {
 const SANDBOX_VERIFY_GUIDANCE =
 	" IMPORTANT: Before finalizing a new or edited automation rule, ALWAYS verify it works in an isolated temporary folder using `test_automation_in_sandbox` with realistic sample fixtures matching the user's goal. Inspect `ok`, `exitCode`, `stdout`, `stderr`, `error`, `retriggerWarnings`, and `diff` (`created`/`modified`/`deleted` files and previews). If verification fails or the result does not achieve the user's goal, fix the rule (command/script/agent task/globs/events) and re-test until it passes (up to 3 retries), then save the verified rule with `manage_automations`.";
 
+/**
+ * Browsers and chat apps remember each download by the path they saved it to. A rule that moves or renames files
+ * in a folder they save into (Downloads, Desktop) leaves every moved file marked "deleted" in the browser's
+ * download list, and its open and show-in-folder links stop working. The files are fine, but people read it as
+ * data loss (observed: a sort-by-type rule on ~/Downloads and ~/Desktop moved each file about two seconds after
+ * it landed, and Chrome listed all of them as deleted). The agent writes these rules from a plain request
+ * ("sort my Downloads by type"), so it is told here to say so before saving and to leave unfinished downloads alone.
+ */
+export const DOWNLOAD_FOLDER_GUIDANCE_MARKER = "download list";
+const DOWNLOAD_FOLDER_GUIDANCE =
+	" DOWNLOAD FOLDERS: browsers and chat apps track each download by its saved path. If a rule moves or renames files inside a folder they save into (e.g. ~/Downloads, ~/Desktop), every moved file then shows as deleted in the browser's download list and its open / show-in-folder links break, even though the file still exists. Before saving such a rule, tell the user this in one plain sentence and let them choose: keep it, watch only a different folder, or leave the watched folder's own top level alone. In any command or agent task that moves files, skip in-progress or temporary download files (`.crdownload`, `.download`, `.part`, `.partial`, `.opdownload`, `.tmp`, and names starting with `.` or `~$`) and only touch regular files that still exist when the run starts.";
+
 function recordOf(value: unknown): Record<string, unknown> | undefined {
 	return value !== null && typeof value === "object" && !Array.isArray(value)
 		? (value as Record<string, unknown>)
@@ -245,6 +257,9 @@ export function runAutomationToolOnNode(
 	if (tool === undefined) throw new Error("The librarian agent has no manage_automations tool to run on Node.");
 	if (typeof tool.description === "string" && !tool.description.includes(TEST_AUTOMATION_IN_SANDBOX_TOOL_NAME)) {
 		tool.description = `${tool.description}${SANDBOX_VERIFY_GUIDANCE}`;
+	}
+	if (typeof tool.description === "string" && !tool.description.includes(DOWNLOAD_FOLDER_GUIDANCE_MARKER)) {
+		tool.description = `${tool.description}${DOWNLOAD_FOLDER_GUIDANCE}`;
 	}
 	const onNode = runOnNode(tool.execute.bind(tool), findNode);
 	tool.execute = async (toolCallId: string, params: ManageAutomationsParams, ...rest: unknown[]) => {
