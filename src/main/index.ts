@@ -1,10 +1,11 @@
+import { request as httpRequest } from "node:http";
 import { homedir } from "node:os";
 import { access, open, stat } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { applyBundledTools } from "./bundled-tools";
 import { inlModelCacheRoot } from "./inl-paths";
-import { createModelDownloadService, localModelPresent, nativeQwen3Spec } from "./model-download";
+import { createModelDownloadService, localModelPresent, nativeEmbeddingGemma2Spec } from "./model-download";
 import { MODEL_DOWNLOAD_CHANNELS } from "../shared/model-download-contract";
 import { TOOL_VERSIONS_CHANNELS } from "../shared/tool-versions-contract";
 import toolPins from "../shared/tool-pins.json";
@@ -107,6 +108,9 @@ import { createFsWorkerHost, registerFsWorkerIpc, type FsWorkerHost } from "./fs
 import { createRemoteHost, type RemoteHost } from "./remote/host";
 import { createRemoteKeepAwake } from "./remote/keep-awake";
 import { REMOTE_CHANNELS, type RemoteAccessStatus } from "../shared/remote-contract";
+import { REMOTE_RELAY_CHANNELS, type RelayAgentAccessMode, type RemoteRelayConnectOptions } from "../shared/remote-relay-contract";
+import { createE2eeRelayService } from "./remote/e2ee-relay";
+import { createRemoteDispatcher } from "./remote/registry";
 import { SEARCH_CHANNELS } from "../shared/search-contract";
 import { ACCOUNT_CHANNELS, AUTORAG_PROVIDER_ID } from "../shared/account-contract";
 import { ANALYTICS_CHANNELS } from "../shared/analytics-contract";
@@ -850,7 +854,7 @@ app.whenReady().then(async () => {
 	// the whole app, so a download started in one place shows its progress everywhere.
 	const modelDownload = createModelDownloadService({
 		cacheRoot: inlModelCacheRoot({ platform: process.platform, home: homedir(), env: process.env }),
-		spec: nativeQwen3Spec(),
+		spec: nativeEmbeddingGemma2Spec(),
 		onChange: (status) => {
 			sendToAllWindows(MODEL_DOWNLOAD_CHANNELS.changed, status);
 			// The server refused to start while the weights were missing; bring it up the moment they are here.
@@ -1155,7 +1159,7 @@ app.whenReady().then(async () => {
 		remoteHost ??= createRemoteHost({
 			rendererRoot: join(import.meta.dirname, "../renderer"),
 			stateDir: join(app.getPath("userData"), "settings"),
-			host: "0.0.0.0",
+			host: "127.0.0.1",
 			port: async () => (await settingsService.get()).remotePort,
 			icons: iconProvider,
 			workerHost,
@@ -1197,18 +1201,110 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_CHANNELS.startTunnel, () => ensureRemoteHost().startTunnel());
 	ipcMain.handle(REMOTE_CHANNELS.stopTunnel, () => ensureRemoteHost().stopTunnel());
 	ipcMain.handle(REMOTE_CHANNELS.loginTunnel, () => ensureRemoteHost().loginTunnel());
+	// Dazzi E2EE relay: same-account machines browse each other, and agents reach this one, through the hosted relay.
+	// Its calls run on their own fs-worker clients and only the read-only fs subset the relay service allows.
+	const relayWorkers = new Map<string, ReturnType<typeof workerHost.remoteClient>>();
+	const ensureLoopbackRemotePort = async (): Promise<number> => {
+		const host = ensureRemoteHost();
+		const st = await host.status();
+		if (st.serving && st.port > 0) return st.port;
+		await host.start();
+		const started = await host.status();
+		if (!started.serving || started.port <= 0) throw new Error("local remote UI host is not running");
+		return started.port;
+	};
+	const proxyToLocalUi = async (req: {
+		readonly method: string;
+		readonly path: string;
+		readonly headers: Readonly<Record<string, string>>;
+		readonly body: Buffer;
+	}): Promise<{ status: number; headers: Record<string, string>; setCookies?: readonly string[]; body: Buffer }> => {
+		const port = await ensureLoopbackRemotePort();
+		const fwdHeaders: Record<string, string> = {};
+		for (const [k, v] of Object.entries(req.headers)) {
+			const lower = k.toLowerCase();
+			if (lower === "host" || lower === "connection" || lower === "content-length") continue;
+			fwdHeaders[lower] = v;
+		}
+		if (fwdHeaders["x-forwarded-host"]) fwdHeaders.host = fwdHeaders["x-forwarded-host"];
+		if (req.body.length > 0) fwdHeaders["content-length"] = String(req.body.length);
+		return new Promise((resolve, reject) => {
+			const upstream = httpRequest(
+				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders },
+				(res) => {
+					const chunks: Buffer[] = [];
+					res.on("data", (chunk: Buffer) => chunks.push(chunk));
+					res.on("end", () => {
+						const outHeaders: Record<string, string> = {};
+						let setCookies: string[] | undefined;
+						for (const [key, value] of Object.entries(res.headers)) {
+							if (value === undefined) continue;
+							const lower = key.toLowerCase();
+							if (lower === "set-cookie") {
+								setCookies = Array.isArray(value) ? value : [value];
+								continue;
+							}
+							if (lower === "transfer-encoding" || lower === "connection" || lower === "content-length") continue;
+							outHeaders[lower] = Array.isArray(value) ? value.join(", ") : value;
+						}
+						resolve({
+							status: res.statusCode ?? 502,
+							headers: outHeaders,
+							...(setCookies !== undefined ? { setCookies } : {}),
+							body: Buffer.concat(chunks),
+						});
+					});
+				},
+			);
+			upstream.on("error", reject);
+			if (req.body.length > 0) upstream.write(req.body);
+			upstream.end();
+		});
+	};
+	const remoteRelay = createE2eeRelayService({
+		stateDir: join(app.getPath("userData"), "settings"),
+		dispatchRemoteCall: createRemoteDispatcher({
+			workerFor: (sessionId) => {
+				let entry = relayWorkers.get(sessionId);
+				if (entry === undefined) {
+					entry = workerHost.remoteClient();
+					relayWorkers.set(sessionId, entry);
+				}
+				return entry.client;
+			},
+			targets: {},
+		}),
+		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
+		proxyToLocalUi,
+		mintUiPairing: async () => {
+			await ensureLoopbackRemotePort();
+			return ensureRemoteHost().startPairing();
+		},
+		onStatusChanged: (next) => {
+			sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next);
+			remoteServing = next.state === "online";
+			syncRemoteKeepAwake();
+			if (next.state === "online") void ensureLoopbackRemotePort().catch(() => undefined);
+		},
+	});
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.status, () => remoteRelay.status());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.connect, (_event, options?: RemoteRelayConnectOptions) => remoteRelay.connect(options));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.disconnect, () => remoteRelay.disconnect());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.startPairing, () => remoteRelay.startPairing());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.browsePeer, (_event, peerDeviceId: string, path: string) => remoteRelay.browsePeer(peerDeviceId, path));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
+	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
 	app.once("will-quit", () => {
+		void remoteRelay.stop();
 		void remoteHost?.stop();
 		remoteKeepAwake.release();
 	});
 	const settings = await settingsService.get();
 	appliedLaunchAtLogin = settings.launchAtLogin;
 	remoteKeepAwakeSetting = settings.remoteKeepAwake;
-	// A stored choice applies on launch, not only when it changes. A taken port
-	// (another Dazzi on the same profile) must not abort the rest of startup.
-	await applyRemoteAccess(settings.remoteAccess).catch((error: unknown) => {
-		console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
-	});
+	syncRemoteKeepAwake();
 	applyAppearance(settings.appearance);
 	applyLanguage(settings.language);
 	if (settings.dupeyScanIntervalMinutes !== DEFAULT_SCAN_INTERVAL_MINUTES) applyScanInterval(settings.dupeyScanIntervalMinutes);
@@ -1611,8 +1707,8 @@ app.whenReady().then(async () => {
 	// The quick-search launcher: a system-wide shortcut summons it over any app (Settings → General).
 	const launcher: QuickSearchWindow = createQuickSearchWindow({
 		preload: join(import.meta.dirname, "../preload/quick-search.mjs"),
-		appearance: currentAppearance,
-		language: currentLanguage,
+		appearance: () => currentAppearance,
+		language: () => currentLanguage,
 		loadPage: (window) => loadRendererPage(window, "quick-search.html"),
 		revealInApp: (path) => osRequests.push({ action: "reveal", paths: [path] }),
 		// Same checks as `dazzi --ask`: a blank, oversized, or NUL-carrying question queues nothing.

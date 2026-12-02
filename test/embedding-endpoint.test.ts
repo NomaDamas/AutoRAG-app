@@ -3,24 +3,26 @@ import {
 	createEndpointEmbedder,
 	datasourceEmbeddingFor,
 	discrawlRuntimeFor,
+	EMBEDDINGGEMMA2_PASSAGE_PREFIX,
+	EMBEDDINGGEMMA2_QUERY_PREFIX,
 	QWEN3_QUERY_PREFIX,
 	resolveEmbeddingEndpoint,
 	type EmbeddingEndpoint,
 } from "../src/main/embedding-endpoint";
 
-const DAEMON = { state: "running", baseUrl: "http://127.0.0.1:50000", port: 50000, dimension: 1024, pid: 1, version: "0.3.4", instance: "Qwen-Qwen3-Embedding-0.6B-test", owned: true, started: false } as const;
+const DAEMON = { state: "running", baseUrl: "http://127.0.0.1:50000", port: 50000, dimension: 768, pid: 1, version: "0.3.4", instance: "google-embeddinggemma-2-test", owned: true, started: false } as const;
 const local = async () => DAEMON;
 
 describe("resolveEmbeddingEndpoint", () => {
-	it("is the local server for the default model, with Qwen3's query instruction", async () => {
+	it("is the local server for the default model (EmbeddingGemma 2), with Gemma retrieval prefixes", async () => {
 		expect(await resolveEmbeddingEndpoint({}, { local })).toEqual({
 			backend: "daemon",
 			protocol: "openai",
 			baseUrl: "http://127.0.0.1:50000",
-			model: "Qwen/Qwen3-Embedding-0.6B",
-			dimension: 1024,
-			queryPrefix: QWEN3_QUERY_PREFIX,
-			passagePrefix: "",
+			model: "google/embeddinggemma-2",
+			dimension: 768,
+			queryPrefix: EMBEDDINGGEMMA2_QUERY_PREFIX,
+			passagePrefix: EMBEDDINGGEMMA2_PASSAGE_PREFIX,
 		});
 	});
 

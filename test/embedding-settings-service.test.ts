@@ -144,11 +144,12 @@ describe("createEmbeddingSettingsService", () => {
 			["byok", "byok"],
 		]);
 		expect(profiles.filter((profile) => profile.kind !== "none").map((profile) => profile.dimension)).toEqual([
-			QWEN3_DIMENSION,
+			768,
 			768,
 			QWEN3_DIMENSION,
 			QWEN3_DIMENSION,
 		]);
+		expect(profiles.find((profile) => profile.id === "local")?.model).toBe("google/embeddinggemma-2");
 		expect(profiles.find((profile) => profile.id === "local-multimodal")?.model).toBe("google/embeddinggemma-2");
 		expect(profiles.find((profile) => profile.id === "byok")?.model).toBe("Qwen/Qwen3-Embedding-0.6B");
 	});
@@ -201,7 +202,7 @@ describe("createEmbeddingSettingsService", () => {
 
 		expect(result).toMatchObject({ ok: true, applied: true });
 		const config = await readConfig(fixture);
-		expect(config.minSync).toMatchObject({ embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: QWEN3_DIMENSION } });
+		expect(config.minSync).toMatchObject({ embedder: { id: "native:google/embeddinggemma-2", dimension: 768 } });
 		expect(config.customSection).toEqual({ keep: true });
 		expect(mailConnector(config)?.env).toBeUndefined();
 		expect(fixture.synced.sort()).toEqual(["mail", "vault"]);
@@ -354,7 +355,7 @@ describe("createEmbeddingSettingsService", () => {
 
 		expect(local.ok).toBe(true);
 		expect(credentials.stored).toEqual({});
-		expect((await readConfig(fixture)).minSync).toMatchObject({ embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B" } });
+		expect((await readConfig(fixture)).minSync).toMatchObject({ embedder: { id: "native:google/embeddinggemma-2", dimension: 768 } });
 		expect(((await readConfig(fixture)).minSync as { embedder: Record<string, unknown> }).embedder.baseUrl).toBeUndefined();
 	});
 

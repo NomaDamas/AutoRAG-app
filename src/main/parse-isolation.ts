@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { KordocParseFn } from "@autorag/librarian";
+import { pinWorkerAddons } from "./addon-pin";
 
 /**
  * Runs kordoc's `parse` on a worker thread that the host can kill.
@@ -15,6 +16,9 @@ import type { KordocParseFn } from "@autorag/librarian";
  * What it does not contain: a native crash (segfault) inside the worker still
  * takes the process down, because a worker is a thread. kordoc's OCR engines are
  * the native parts, and the app keeps OCR off.
+ *
+ * Killing a worker has a native cost of its own, which `pinWorkerAddons` pays
+ * for: the canvas add-on's own threads outlive the worker that loaded it.
  */
 
 export const PARSE_HEAP_LIMIT_MB = 2048;
@@ -39,6 +43,8 @@ export interface ParsePoolOptions {
 	readonly recycleAfter?: number;
 	/** Handles what cannot cross a thread boundary (an OCR provider function). */
 	readonly inProcess: KordocParseFn;
+	/** Keeps the worker's native add-ons loaded for the life of the process; see `pinWorkerAddons`. */
+	readonly pinAddons?: (workerUrl: URL) => readonly string[];
 }
 
 /** How many parses ended without an answer; read and reset by the caller after a refresh. */
@@ -80,6 +86,18 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 	let idleTimer: NodeJS.Timeout | undefined;
 	let queue: Promise<unknown> = Promise.resolve();
 	let failures: ParseFailureCounts = { timedOut: 0, crashed: 0 };
+	let pinned = false;
+
+	/** Once, from the first worker's start: later workers reuse the library the host already holds. */
+	function pinOnce(): void {
+		if (pinned) return;
+		pinned = true;
+		try {
+			(options.pinAddons ?? pinWorkerAddons)(options.workerUrl);
+		} catch (error) {
+			console.error("[parse-isolation] could not pin the parse worker's native add-ons", error);
+		}
+	}
 
 	/** The worker is gone or must go; whoever waits on it hears why. */
 	function drop(target: Worker, reason: Error | null): void {
@@ -129,6 +147,8 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 		if (worker === null) {
 			parsed = 0;
 			worker = spawn();
+			// After the spawn, so the worker boots on its own thread while this one loads the add-on.
+			pinOnce();
 		}
 		const active = worker;
 		const startup = Promise.withResolvers<never>();
