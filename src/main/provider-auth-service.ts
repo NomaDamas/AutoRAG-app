@@ -20,7 +20,15 @@ import type {
 import { isJsonObject } from "../shared/settings-contract";
 import { ALLOWED_AGENT_APIS, isAllowedAgentApi } from "../shared/model-config";
 import type { ProviderCredentialService } from "./provider-credentials";
-import { registerDazziProvider } from "@autorag/librarian";
+import {
+	OPENROUTER_PROVIDER_ID,
+	refreshOpenRouterCatalog,
+	registerDazziProvider,
+	registerOpenRouterDynamicCatalog,
+	registerUpstageProvider,
+	UPSTAGE_API_KEY_ENV,
+	UPSTAGE_PROVIDER_ID,
+} from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
 import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { t } from "../shared/i18n/core";
@@ -153,16 +161,16 @@ const ENV_BRIDGES: ReadonlyArray<{ readonly providerId: string; readonly envName
 	{ providerId: "vercel-ai-gateway", envName: "AI_GATEWAY_API_KEY" },
 	{ providerId: "mistral", envName: "MISTRAL_API_KEY" },
 	{ providerId: "nvidia", envName: "NVIDIA_API_KEY" },
+	{ providerId: UPSTAGE_PROVIDER_ID, envName: UPSTAGE_API_KEY_ENV },
 	{ providerId: "zai", envName: "ZAI_API_KEY" },
 ];
 
-/** Dedicated non-LLM API providers surfaced in Settings (e.g. Upstage Document Parse) via encrypted credentials. */
 const CREDENTIAL_ONLY_PROVIDERS: ReadonlyArray<{
 	readonly id: string;
 	readonly name: string;
 	readonly baseUrl: string;
 	readonly apiKeyEnv: string;
-}> = [{ id: "upstage", name: "Upstage", baseUrl: "https://api.upstage.ai", apiKeyEnv: "UPSTAGE_API_KEY" }];
+}> = [];
 
 function authKinds(provider: Provider): ProviderAuthKind[] {
 	const kinds: ProviderAuthKind[] = [];
@@ -267,6 +275,8 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 	// for `/login`, the provider list, and its persisted model catalog.
 	const runtimePromise = ModelRuntime.create({ authPath, modelsPath, allowModelNetwork: false }).then(async (created) => {
 		await registerDazziProvider(created, deps.env);
+		await registerOpenRouterDynamicCatalog(created);
+		await registerUpstageProvider(created, deps.env);
 		return created;
 	});
 	/** Process env values this service injected, keyed by env name. */
@@ -375,6 +385,12 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		// The plan's list is the server's: read it again (bounded and throttled) before the picker draws it,
 		// so a model added since sign-in shows up. Offline or signed out, the last catalog is listed as is.
 		await refreshDazziCatalog(runtime, agentDir, deps.dazziCatalog);
+		if (
+			runtime.getProviderAuthStatus(OPENROUTER_PROVIDER_ID).source === "stored" ||
+			Boolean(deps.env.OPENROUTER_API_KEY)
+		) {
+			await refreshOpenRouterCatalog(runtime);
+		}
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);
 		const available = new Set(runtime.getAvailableSnapshot().map((model) => `${model.provider}/${model.id}`));
@@ -395,7 +411,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			}
 			const apiKeyEnv =
 				kind === "runtime"
-					? (findEnvKeys(provider.id)?.[0] ?? null)
+					? (findEnvKeys(provider.id)?.[0] ?? ENV_BRIDGES.find((entry) => entry.providerId === provider.id)?.envName ?? null)
 					: configValueEnvName(typeof custom?.apiKey === "string" ? custom.apiKey : undefined) ?? providerEnvName(provider.id);
 			return {
 				id: provider.id,
@@ -509,6 +525,9 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		}
 		await (await runtimePromise).logout(providerId);
 		releaseEnv(providerId);
+		if (providerId === UPSTAGE_PROVIDER_ID) {
+			await deps.credentials.remove(UPSTAGE_API_KEY_ENV).catch(() => undefined);
+		}
 	}
 
 	async function fetchJson(target: string, headers: Record<string, string>): Promise<unknown> {

@@ -25,8 +25,8 @@ import { defaultEnvName, errorText } from "./configSupport";
 const settings = window.autorag.settings;
 
 /** Providers that store only an API key env var and have no interactive Pi /login. */
-const CREDENTIAL_ONLY_ENVS = new Set(["TYPESAFE_API_KEY", "UPSTAGE_API_KEY"]);
-const CREDENTIAL_ONLY_PROVIDERS = new Set(["typesafe", "upstage"]);
+const CREDENTIAL_ONLY_ENVS = new Set(["TYPESAFE_API_KEY"]);
+const CREDENTIAL_ONLY_PROVIDERS = new Set(["typesafe"]);
 
 interface LoginState {
 	readonly sessionId: string;
