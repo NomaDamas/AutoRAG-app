@@ -3202,7 +3202,7 @@
 	min-width: 0;
 	min-height: 0;
 	/* The right-sidebar chat sits on the window's own colour, the same as the column's head above it. */
-	background: var(--bg-window);
+	background: var(--bg-subtle); /* the right column's one grey, as the file inspector */
 }
 
 .customizer-panel[hidden] {

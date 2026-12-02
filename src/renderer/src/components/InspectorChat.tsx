@@ -854,7 +854,7 @@ export function InspectorChatHead({
 	const [historyOpen, setHistoryOpen] = useState(false);
 	const headButton = cn(iconButtonClass({ size: "size-icon-sm", tone: "text-ink-body" }), "size-28 rounded-6 disabled:cursor-default");
 	return (
-		<div className="relative flex h-35 flex-none items-center gap-4 bg-subtle-alt py-6 pl-12 pr-8">
+		<div className="relative flex h-35 flex-none items-center gap-4 bg-subtle py-6 pl-12 pr-8">
 			{/* At least 30px before the buttons (Figma 328:3802): a wider sidebar shows more of the title, and once it is whole the gap grows. */}
 			<div className="flex min-w-0 flex-1 pr-26">
 				<button
