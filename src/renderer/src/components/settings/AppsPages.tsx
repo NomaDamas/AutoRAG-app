@@ -769,7 +769,7 @@ export function SourceDetailPage({
 			{row?.install.state === "unsupported" && type === "kakao" ? <Note>{t("settingsSources.sourceDetail.kakaoOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "whatsapp" ? <Note>{t("settingsSources.sourceDetail.whatsappOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "spotlight" ? <Note>{t("settingsSources.sourceDetail.spotlightOnlyNote")}</Note> : null}
-			<Section title={t("settingsSources.sourceDetail.statusSection")}>
+			<Section anchor="status">
 				<Row name={t("settingsSources.sourceDetail.enabledName")} hint={t("settingsSources.sourceDetail.enabledHint")}>
 					<Switch
 						checked={enabled}
@@ -875,7 +875,7 @@ export function SourceDetailPage({
 					))}
 				</Section>
 			) : null}
-			<Section title={t("settingsSources.sourceDetail.removeSection")}>
+			<Section anchor="remove">
 				<Row name={t("settingsSources.sourceDetail.removeSection")} hint={t("settingsSources.sourceDetail.removeHint")}>
 					<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => setConfirmDelete(true)}>
 						{t("settingsSources.sourceDetail.removeSection")}

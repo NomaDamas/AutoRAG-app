@@ -429,7 +429,7 @@ describe("Settings → 우클릭 메뉴 (Context Menu customization & Magic Acti
 		}
 	});
 
-	it("lets the user test a Magic Action in a temporary folder inside the editor modal and shows pass/fail + diff", async () => {
+	it("tests a Magic Action in a temporary folder: the button says how it went, a failure shows why, files are named in one line, and a text answer folds behind 결과 보기", async () => {
 		bridge.magicAction.verify
 			.mockResolvedValueOnce({
 				ok: false,
@@ -457,6 +457,16 @@ describe("Settings → 우클릭 메뉴 (Context Menu customization & Magic Acti
 					deleted: [],
 					unchanged: ["sample.txt"],
 				},
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				executionKind: "script",
+				exitCode: 0,
+				timedOut: false,
+				durationMs: 9,
+				output: "세 줄 요약",
+				targetPaths: ["sample.txt"],
+				diff: { created: [], modified: [], deleted: [], unchanged: ["sample.txt"] },
 			});
 
 		currentSettings = {
@@ -496,9 +506,14 @@ describe("Settings → 우클릭 메뉴 (Context Menu customization & Magic Acti
 		});
 		await settle();
 
+		const testButton = (): HTMLButtonElement => editor.querySelector<HTMLButtonElement>('[data-action="test-magic-editor"]')!;
+		expect(testButton().getAttribute("data-test-state")).toBe("fail");
+		expect(testButton().textContent).toBe("테스트 실패");
+		// A failure shows why at once, with no 결과 보기 to press.
 		const failBox = editor.querySelector('[data-testid="magic-editor-verify-result"]')!;
 		expect(failBox.getAttribute("data-verify-ok")).toBe("false");
 		expect(failBox.textContent).toContain("bad_cmd: command not found");
+		expect(editor.querySelector('[data-action="toggle-magic-editor-result"]')).toBeNull();
 
 		await act(async () => {
 			setInputValue(editor.querySelector<HTMLTextAreaElement>('[data-testid="magic-editor-command"]')!, 'wc -l "$@"');
@@ -509,10 +524,26 @@ describe("Settings → 우클릭 메뉴 (Context Menu customization & Magic Acti
 		});
 		await settle();
 
-		const okBox = editor.querySelector('[data-testid="magic-editor-verify-result"]')!;
-		expect(okBox.getAttribute("data-verify-ok")).toBe("true");
-		expect(okBox.textContent).toContain("2 sample.txt");
-		expect(okBox.textContent).toContain("out.txt");
-		expect(bridge.magicAction.verify).toHaveBeenCalledTimes(2);
+		// A run that wrote a file names it in one line beside the button; there is nothing to unfold.
+		expect(testButton().textContent).toBe("테스트 완료");
+		expect(editor.querySelector('[data-testid="magic-editor-test-files"]')?.textContent).toBe("새 파일 1개 · out.txt");
+		expect(editor.querySelector('[data-testid="magic-editor-verify-result"]')).toBeNull();
+		expect(editor.querySelector('[data-action="toggle-magic-editor-result"]')).toBeNull();
+
+		await act(async () => {
+			testButton().click();
+		});
+		await settle();
+		// A text answer stays folded until 결과 보기.
+		const toggle = (): HTMLButtonElement => editor.querySelector<HTMLButtonElement>('[data-action="toggle-magic-editor-result"]')!;
+		expect(toggle().textContent).toBe("결과 보기");
+		expect(toggle().getAttribute("aria-expanded")).toBe("false");
+		expect(editor.querySelector('[data-testid="magic-editor-verify-result"]')).toBeNull();
+		await act(async () => {
+			toggle().click();
+		});
+		expect(toggle().getAttribute("aria-expanded")).toBe("true");
+		expect(editor.querySelector('[data-testid="magic-editor-verify-result"]')?.textContent).toBe("세 줄 요약");
+		expect(bridge.magicAction.verify).toHaveBeenCalledTimes(3);
 	});
 });
