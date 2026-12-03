@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ExternalLink, FileCode2, FileText, Loader2, PanelRight, Save } from "lucide-react";
+import { Check, ExternalLink, FileCode2, FileText, Loader2, Save } from "lucide-react";
 import type { AnnotationMark } from "../../../preview/shared/annotation";
 import type { PreviewDocument, QuickLookWindowBridge } from "../../../preview/shared/contract";
 import { ChromeProvider, type QuickLookChrome } from "../../../preview/ui/chrome";
@@ -15,6 +15,7 @@ import { hostPlatform } from "../lib/shortcuts";
 import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
 import { EditorMarkupOverlay } from "./EditorMarkupOverlay";
 import { WysiwygDocumentEditor } from "./WysiwygDocumentEditor";
+import { editErrorMessage } from "../lib/edit-error";
 
 const PdfDocumentEditor = lazy(() => import("./PdfDocumentEditor").then((m) => ({ default: m.PdfDocumentEditor })));
 
@@ -230,7 +231,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				return true;
 			} catch (error: unknown) {
 				setSaveState("error");
-				setSaveError(error instanceof Error ? error.message : String(error));
+				setSaveError(editErrorMessage(error));
 				return false;
 			} finally {
 				savingRef.current = false;
@@ -291,10 +292,10 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 		[unregisterTab, filePath],
 	);
 
-	// Cmd/Ctrl+S immediate save inside this tab.
+	// Cmd/Ctrl+S immediate save inside this tab. With Alt held it is another chord (the sidebar's, by default) and passes on.
 	const onRootKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLDivElement>) => {
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+			if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s") {
 				event.preventDefault();
 				event.stopPropagation();
 				void saveNow(false);
@@ -335,8 +336,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			data-editor-surface={loaded?.surface ?? "loading"}
 			onKeyDown={onRootKeyDown}
 		>
-			{/* Top editor header bar (omitted for PDF tabs, which provide a unified single-row toolbar) */}
-			{loaded?.kind !== "pdf" ? (
+			{/* Top editor header bar: the same for every kind of file (name and state, then the file's own actions). */}
+			{(
 				<header className="doc-editor__header flex h-36 flex-none items-center gap-8 border-b border-divider bg-chrome px-12">
 					<div className="flex min-w-0 items-center gap-6">
 						{loaded?.surface === "code" ? (
@@ -361,6 +362,11 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								{saveState === "saving" ? <Loader2 size={10} className="animate-spin" /> : null}
 								{saveState === "saved" ? <Check size={10} /> : null}
 								{statusLabel}
+							</span>
+						) : loaded?.kind === "pdf" ? (
+							<span className="inline-flex flex-none items-center gap-4 rounded-full bg-subtle px-8 py-2 text-badge font-medium text-ink-muted" data-save-state="saved">
+								<Check size={10} />
+								{t("documentEditor.status.saved")}
 							</span>
 						) : null}
 					</div>
@@ -413,7 +419,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						</button>
 					) : null}
 
-					{loaded?.kind === "package" && onOpenExternal !== undefined ? (
+					{(loaded?.kind === "package" || loaded?.kind === "pdf") && onOpenExternal !== undefined ? (
 						<button
 							type="button"
 							onClick={() => onOpenExternal(filePath)}
@@ -433,14 +439,13 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								sidebar.openRightSidebar();
 								sidebar.requestSuggestions(filePath);
 							}}
-							className="inline-flex h-26 items-center gap-5 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover hover:text-ink"
+							className="inline-flex h-26 items-center rounded-6 border-0 bg-accent px-10 text-meta font-medium text-on-accent transition-colors duration-(--dur-color) ease-out hover:bg-accent-hover"
 						>
-							<PanelRight size={14} strokeWidth={1.65} />
 							{t("documentEditor.toolbar.aiToggle")}
 						</button>
 					) : null}
 				</header>
-			) : null}
+			)}
 
 			{/* Banners: truncation, conflict, save error */}
 			{textPayload?.truncated ? (
@@ -471,7 +476,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			) : null}
 			{saveError !== null ? (
 				<div className="flex flex-none items-center justify-between gap-8 border-b border-divider bg-error-soft px-14 py-6 text-meta text-error" role="alert">
-					<span>{t("documentEditor.saveFailed", { message: saveError })}</span>
+					<span>{saveError}</span>
 				</div>
 			) : null}
 
@@ -554,8 +559,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			</div>
 
 			{/* Compact footer with stats & file metadata */}
-			<footer className="doc-editor__footer flex h-24 flex-none items-center gap-12 border-t border-divider bg-chrome px-14 text-badge text-ink-muted">
-				<span className="truncate font-mono" title={filePath}>
+			<footer className="doc-editor__footer flex h-24 flex-none items-center gap-12 border-t border-divider bg-chrome px-14 text-badge text-ink-muted [&>span:not(:first-child)]:flex-none [&>span:not(:first-child)]:whitespace-nowrap">
+				<span className="min-w-0 truncate font-mono" title={filePath}>
 					{filePath}
 				</span>
 				<span className="flex-1" />

@@ -12,6 +12,11 @@ import {
 	type SandboxFixtureInput,
 } from "./sandbox-fixtures";
 import { librarianCommand } from "./automation-service";
+import {
+	DEFAULT_AUTOMATION_EXCLUDES,
+	isExistingRegularFile,
+	isInProgressDownloadOrTempFile,
+} from "./automation-temp-filter";
 import { t } from "../shared/i18n/core";
 import {
 	buildWorkflowVerificationGuidance,
@@ -29,17 +34,6 @@ type AutomationEventType = "create" | "update" | "delete";
 
 const MAX_CAPTURE_CHARS = 16 * 1024;
 const DEFAULT_SANDBOX_TIMEOUT_MS = 120_000;
-
-const DEFAULT_AUTOMATION_EXCLUDES: readonly string[] = [
-	"**/.git/**",
-	"**/node_modules/**",
-	"**/.autorag/**",
-	"**/*.crdownload",
-	"**/*.part",
-	"**/*.tmp",
-	"**/~$*",
-	"**/.DS_Store",
-];
 
 export interface AutomationSandboxRuleInput {
 	readonly id?: string;
@@ -155,6 +149,7 @@ function matchesRuleFilters(
 	exclude: readonly string[],
 ): boolean {
 	if (!events.includes(eventType)) return false;
+	if (isInProgressDownloadOrTempFile(relPosix)) return false;
 	for (const pattern of DEFAULT_AUTOMATION_EXCLUDES) {
 		if (globMatches(relPosix, pattern)) return false;
 	}
@@ -418,8 +413,19 @@ export async function testAutomationInSandbox(
 				path: resolveSandboxPath(watchedDir, ev.path),
 			}));
 
+			const candidateEvents = resolvedEvents.filter((ev) => {
+				if (isInProgressDownloadOrTempFile(ev.path, watchedDir)) return false;
+				if (ev.type !== "delete" && !isExistingRegularFile(ev.path)) return false;
+				return true;
+			});
+			const blockedEvents = resolvedEvents.filter((ev) => !candidateEvents.includes(ev));
+
+			if (candidateEvents.length === 0) {
+				return { cliResult: null, resolvedEvents, candidateEvents, blockedEvents };
+			}
+
 			const eventArgs: string[] = [];
-			for (const ev of resolvedEvents) {
+			for (const ev of candidateEvents) {
 				eventArgs.push("--event", `${ev.type}:${ev.path}`);
 			}
 
@@ -431,12 +437,32 @@ export async function testAutomationInSandbox(
 
 			const runCli = deps.runCli ?? defaultRunLibrarianCli(deps);
 			const cliResult = await runCli(["automate", "run", ruleId, "--json", ...eventArgs], sandboxEnv, timeoutMs + 5_000);
-			return { cliResult, resolvedEvents };
+			return { cliResult, resolvedEvents, candidateEvents, blockedEvents };
 		},
 	);
 
-	const { cliResult, resolvedEvents } = execOutcome;
+	const { cliResult, resolvedEvents, candidateEvents, blockedEvents } = execOutcome;
 	const retriggerWarnings = detectRetriggerWarnings(diff, events, include, exclude);
+
+	if (cliResult === null) {
+		return {
+			ok: false,
+			matchedEvents: [],
+			unmatchedEvents: resolvedEvents.map((e) => ({ type: e.type, path: e.rel })),
+			exitCode: null,
+			timedOut: false,
+			durationMs,
+			output: "",
+			stdout: "",
+			stderr: "",
+			error:
+				"None of the test events matched (in-progress download, temporary, hidden, or non-regular files are unconditionally excluded).",
+			diff,
+			warnings: retriggerWarnings,
+			retriggerWarnings,
+		};
+	}
+
 	const parsed = parseAutomateRunOutput(cliResult.stdout);
 
 	if (parsed === null) {
@@ -470,7 +496,7 @@ export async function testAutomationInSandbox(
 			? parsed.matchedEvents
 			: typeof parsed.eventCount === "number"
 				? parsed.eventCount
-				: resolvedEvents.length;
+				: candidateEvents.length;
 	const stdout = (parsed.stdout ?? "").trim();
 	const stderr = (parsed.stderr ?? "").trim();
 	const error =
@@ -484,8 +510,11 @@ export async function testAutomationInSandbox(
 
 	return {
 		ok,
-		matchedEvents: resolvedEvents.slice(0, matchedCount).map((e) => ({ type: e.type, path: e.rel })),
-		unmatchedEvents: resolvedEvents.slice(matchedCount).map((e) => ({ type: e.type, path: e.rel })),
+		matchedEvents: candidateEvents.slice(0, matchedCount).map((e) => ({ type: e.type, path: e.rel })),
+		unmatchedEvents: [
+			...blockedEvents.map((e) => ({ type: e.type, path: e.rel })),
+			...candidateEvents.slice(matchedCount).map((e) => ({ type: e.type, path: e.rel })),
+		],
 		exitCode,
 		timedOut,
 		durationMs,

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { createParsePool, findParseWorker, type ParsePool, type ParsePoolOptions } from "../src/main/parse-isolation";
+import { createParsePool, findParseWorker, resolveParsePoolLimits, type ParsePool, type ParsePoolOptions } from "../src/main/parse-isolation";
 
 const FIXTURE = new URL("./fixtures/parse-worker-fixture.mjs", import.meta.url);
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -149,5 +149,19 @@ describe("findParseWorker", () => {
 
 	it("reports a missing worker instead of guessing", () => {
 		expect(findParseWorker(moduleUrl("/elsewhere/parse-isolation.js"), worker)).toBeNull();
+	});
+});
+
+describe("resolveParsePoolLimits", () => {
+	const GIB = 1024 ** 3;
+
+	it.each([
+		[4 * GIB, { maxHeapMb: 512, recycleAfter: 100 }],
+		[8 * GIB, { maxHeapMb: 512, recycleAfter: 100 }],
+		[12 * GIB, { maxHeapMb: 1024, recycleAfter: 200 }],
+		[16 * GIB, { maxHeapMb: 1024, recycleAfter: 200 }],
+		[32 * GIB, { maxHeapMb: 2048, recycleAfter: 500 }],
+	])("sizes the pool for %d bytes of host RAM", (totalMemoryBytes, expected) => {
+		expect(resolveParsePoolLimits(totalMemoryBytes)).toEqual(expected);
 	});
 });

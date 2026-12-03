@@ -336,6 +336,7 @@ function createAppWindow(devLabel: DevLabel | null, appearance: AppAppearance, p
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: false,
+			scrollBounce: false,
 			additionalArguments: [
 				...(devLabel === null ? [] : [`--autorag-dev-label=${JSON.stringify(devLabel)}`]),
 				`--autorag-appearance=${appearance}`,
@@ -565,6 +566,10 @@ app.whenReady().then(async () => {
 		ownerFile: join(app.getPath("userData"), "embedding-daemon.json"),
 		modelPresent: localModelPresent({ home: homedir(), env: process.env }),
 		...(ffmpeg === undefined ? {} : { ffmpeg }),
+		// The size in the config is what the running server reports, not what an older config or a table remembers.
+		adoptDimension: async (dimension) => {
+			await createAutoRagConfigService({ env: process.env, cwd: process.cwd() }).patch([{ path: ["minSync", "embedder", "dimension"], value: dimension }]);
+		},
 	});
 	await ensureAutoRAGConfig();
 	const devLabel = resolveDevLabel();

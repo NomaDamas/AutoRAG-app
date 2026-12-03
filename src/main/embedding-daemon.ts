@@ -158,6 +158,12 @@ export interface EmbeddingDaemonOptions {
 	 * also serves audio and video, which it decodes with it; without one it serves text and images only.
 	 */
 	readonly ffmpeg?: string;
+	/**
+	 * Called with the vector size a running local server reports when the config names another one (or none).
+	 * The process that owns the config writes it, so `minSync.embedder.dimension` is what the model answers with
+	 * instead of what a table remembers. It may throw: the server keeps working and the next call tries again.
+	 */
+	readonly adoptDimension?: (dimension: number) => void | Promise<void>;
 }
 
 export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): EmbeddingDaemon {
@@ -449,7 +455,22 @@ export async function followConfig(
 	return daemon.ensure(model);
 }
 
+/**
+ * The vector size the running local server reports when `raw` names the local model with another size or none,
+ * else null: an endpoint, keyword-only mode and a config that writes no embedder at all are not ours to correct.
+ */
+export function staleEmbedderDimension(raw: Record<string, unknown>, served: number): number | null {
+	if (isJsonObject(raw.appIndexing) && raw.appIndexing.semanticSearch === false) return null;
+	const embedder = isJsonObject(raw.minSync) ? raw.minSync.embedder : undefined;
+	if (!isJsonObject(embedder)) return null;
+	if (typeof embedder.baseUrl === "string" && embedder.baseUrl.length > 0) return null;
+	const id = typeof embedder.id === "string" ? embedder.id : "auto";
+	const local = id === "auto" || id.startsWith("native:") || id.startsWith("native-multimodal:");
+	return local && embedder.dimension !== served ? served : null;
+}
+
 let shared: EmbeddingDaemon | undefined;
+let adoptServedDimension: EmbeddingDaemonOptions["adoptDimension"];
 let modelCheck: EmbeddingDaemonOptions["modelPresent"];
 let reportedProblem: string | undefined;
 
@@ -460,6 +481,7 @@ let reportedProblem: string | undefined;
 export function configureEmbeddingDaemon(options: EmbeddingDaemonOptions): void {
 	shared = createEmbeddingDaemon(options);
 	modelCheck = options.modelPresent;
+	adoptServedDimension = options.adoptDimension;
 	reportedProblem = undefined;
 }
 
@@ -482,6 +504,16 @@ export async function ensureEmbeddingForConfig(raw: Record<string, unknown>, tie
 	const indexingMode = isJsonObject(raw.appIndexing) && typeof raw.appIndexing.indexingMode === "string" ? raw.appIndexing.indexingMode : "auto";
 	const effectiveTier = tier ?? (indexingMode === "auto" ? (await readCurrentIndexingTier()).tier : undefined);
 	const state = await followConfig(shared, raw, effectiveTier);
+	if (state?.state === "running" && adoptServedDimension !== undefined) {
+		const dimension = staleEmbedderDimension(raw, state.dimension);
+		if (dimension !== null) {
+			try {
+				await adoptServedDimension(dimension);
+			} catch (error) {
+				console.warn(`[embedding] could not write the vector size the server reports (${dimension}): ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}
+	}
 	if (state?.state !== "unavailable") {
 		reportedProblem = undefined;
 		return;

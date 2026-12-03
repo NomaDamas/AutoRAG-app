@@ -14,6 +14,7 @@ import {
 	verifyBeforeSave,
 } from "./workflow-sandbox";
 import { librarianCommand, runLibrarianCli } from "./automation-service";
+import { isInProgressDownloadOrTempFile } from "./automation-temp-filter";
 
 /**
  * The librarian agent's `manage_automations` tool, kept off the app's own binary.
@@ -121,6 +122,7 @@ interface ManageAutomationsParams {
 	readonly action: string;
 	readonly id?: string;
 	readonly automation?: Record<string, unknown>;
+	readonly events?: readonly { readonly type: string; readonly path: string }[];
 }
 
 interface PatchableTool {
@@ -142,7 +144,7 @@ const SANDBOX_VERIFY_GUIDANCE =
  */
 export const DOWNLOAD_FOLDER_GUIDANCE_MARKER = "download list";
 const DOWNLOAD_FOLDER_GUIDANCE =
-	" DOWNLOAD FOLDERS: browsers and chat apps track each download by its saved path. If a rule moves or renames files inside a folder they save into (e.g. ~/Downloads, ~/Desktop), every moved file then shows as deleted in the browser's download list and its open / show-in-folder links break, even though the file still exists. Before saving such a rule, tell the user this in one plain sentence and let them choose: keep it, watch only a different folder, or leave the watched folder's own top level alone. In any command or agent task that moves files, skip in-progress or temporary download files (`.crdownload`, `.download`, `.part`, `.partial`, `.opdownload`, `.tmp`, and names starting with `.` or `~$`) and only touch regular files that still exist when the run starts.";
+	" DOWNLOAD FOLDERS: browsers and chat apps track each download by its saved path. If a rule moves or renames files inside a folder they save into (e.g. ~/Downloads, ~/Desktop), moved files may appear as deleted in the browser's download list and its open / show-in-folder links stop working, even though the files themselves remain safe in their new location. When creating or summarizing such a rule, simply mention this in one plain sentence as a heads-up (no need to block saving or ask for extra confirmation). In any command or agent task that moves files, skip in-progress or temporary download files (`.crdownload`, `.download`, `.part`, `.partial`, `.opdownload`, `.tmp`, and names starting with `.` or `~$`) and only touch regular files that still exist when the run starts.";
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
 	return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -261,7 +263,7 @@ export function runAutomationToolOnNode(
 	if (typeof tool.description === "string" && !tool.description.includes(DOWNLOAD_FOLDER_GUIDANCE_MARKER)) {
 		tool.description = `${tool.description}${DOWNLOAD_FOLDER_GUIDANCE}`;
 	}
-	const onNode = runOnNode(tool.execute.bind(tool), findNode);
+	const onNode = runOnNode<ManageAutomationsParams, readonly unknown[], unknown>(tool.execute.bind(tool), findNode);
 	tool.execute = async (toolCallId: string, params: ManageAutomationsParams, ...rest: unknown[]) => {
 		if (params.action === "install_service" && standaloneInstall !== undefined) {
 			const cli = librarianCommand({
@@ -310,6 +312,26 @@ export function runAutomationToolOnNode(
 				const savedRes = await onNode(toolCallId, params, ...rest);
 				if (isCancelledByUser(savedRes)) return savedRes;
 				return appendTextNote(savedRes, formatSandboxPassNote(gate.verification, gate.autoVerified));
+			}
+		}
+
+		if (params.action === "run" && Array.isArray(params.events) && params.events.length > 0) {
+			const safeEvents = params.events.filter(
+				(ev) => typeof ev?.path === "string" && !isInProgressDownloadOrTempFile(ev.path),
+			);
+			if (safeEvents.length === 0) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: `Skipped automation ${params.id ?? ""}: all ${params.events.length} event(s) were in-progress download or temporary files.`,
+						},
+					],
+					details: { action: "run", id: params.id, skipped: true },
+				};
+			}
+			if (safeEvents.length !== params.events.length) {
+				return onNode(toolCallId, { ...params, events: safeEvents }, ...rest);
 			}
 		}
 
