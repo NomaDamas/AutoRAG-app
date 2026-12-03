@@ -1498,7 +1498,7 @@
         "httpStatus": "埋め込みサーバーが HTTP {{status}} で応答しました。",
         "badJson": "埋め込みサーバーの応答を JSON として読み取れませんでした。",
         "noVector": "埋め込みサーバーがベクトルを返しませんでした。",
-        "dimensionMismatch": "埋め込みサーバーの次元は {{actual}} ですが、{{expected}} と指定されています。",
+        "dimensionUnknown": "オンデバイスの埋め込みサーバーがベクトルのサイズを返しませんでした。起動が完了してからもう一度お試しください。",
         "serverRequired": "サーバーのアドレスが必要です。",
         "badProtocol": "サーバーの方式は OpenAI または TEI にしてください。",
         "unauthorized": "サーバーが認証を拒否しました(HTTP {{status}})。API キーを確認してください。",

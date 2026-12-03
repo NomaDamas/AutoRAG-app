@@ -1498,7 +1498,7 @@
         "httpStatus": "嵌入服务器以 HTTP {{status}} 响应。",
         "badJson": "无法将嵌入服务器响应解析为 JSON。",
         "noVector": "嵌入服务器未返回向量。",
-        "dimensionMismatch": "嵌入服务器维度为 {{actual}}，但指定为 {{expected}}。",
+        "dimensionUnknown": "设备端嵌入服务器没有报告向量维度。请等待其启动完成后重试。",
         "serverRequired": "需要提供服务器地址。",
         "badProtocol": "服务器类型必须是 OpenAI 或 TEI。",
         "unauthorized": "服务器拒绝了凭据(HTTP {{status}})。请检查 API 密钥。",

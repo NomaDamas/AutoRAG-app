@@ -1498,7 +1498,7 @@
         "httpStatus": "임베딩 서버가 HTTP {{status}}로 응답했습니다",
         "badJson": "임베딩 서버가 보낸 데이터를 JSON으로 읽지 못했습니다",
         "noVector": "임베딩 서버가 벡터를 반환하지 않았습니다",
-        "dimensionMismatch": "임베딩 서버 차원이 {{actual}}인데 {{expected}}로 지정했습니다",
+        "dimensionUnknown": "온디바이스 임베딩 서버가 벡터 크기를 알려주지 않았습니다. 서버가 완전히 시작된 뒤 다시 시도해 주세요.",
         "serverRequired": "서버 주소가 필요합니다.",
         "badProtocol": "서버 방식은 OpenAI 또는 TEI여야 합니다.",
         "unauthorized": "서버가 인증을 거부했습니다 (HTTP {{status}}). API 키를 확인하세요.",

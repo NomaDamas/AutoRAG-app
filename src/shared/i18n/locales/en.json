@@ -1498,7 +1498,7 @@
         "httpStatus": "The embedding server responded with HTTP {{status}}.",
         "badJson": "Could not read the embedding server response as JSON.",
         "noVector": "The embedding server did not return a vector.",
-        "dimensionMismatch": "The embedding server dimension is {{actual}}, but {{expected}} was specified.",
+        "dimensionUnknown": "The on-device embedding server did not report how large its vectors are. Wait for it to finish starting and try again.",
         "serverRequired": "A server address is required.",
         "badProtocol": "The server type must be OpenAI or TEI.",
         "unauthorized": "The server rejected the credentials (HTTP {{status}}). Check the API key.",
