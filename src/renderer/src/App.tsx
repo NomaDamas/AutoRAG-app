@@ -28,10 +28,7 @@ import { ConvertRenameDialog } from "./components/primitives/ConvertRenameDialog
 import { ErrorFixDialog } from "./components/ErrorFixDialog";
 import { MagicActionDialog } from "./components/MagicActionDialog";
 import { ReduceSizeDialog } from "./components/primitives/ReduceSizeDialog";
-import { Folder } from "lucide-react";
-import type { FsLocation } from "../../shared/fs-contract";
-import type { NavGroup } from "./data/places";
-import { RemoteMachineWorkspace } from "./components/RemoteMachineWorkspace";
+import { SidebarMachineDropdown } from "./components/SidebarMachineSwitcher";
 import { buildMachineSpaces, LOCAL_MACHINE_ID } from "./state/machine-spaces";
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
 import { hostPlatform } from "./lib/shortcuts";
@@ -964,8 +961,8 @@ export function App(): ReactElement {
 	/** A pinned Favorites row's right-click menu (사이드바에서 제거). */
 	const [relayStatus, setRelayStatus] = useState<RemoteRelayStatus | null>(null);
 	const [activeMachineId, setActiveMachineId] = useState<string>(LOCAL_MACHINE_ID);
-	const [remotePath, setRemotePath] = useState<string>("");
-	const [remoteLocations, setRemoteLocations] = useState<readonly FsLocation[]>([]);
+	const [peerUiUrl, setPeerUiUrl] = useState<string | null>(null);
+	const isEmbeddedRemoteFrame = window.autoragIsRemote === true && window.parent !== window;
 
 	useEffect(() => {
 		const bridge = window.autorag.remoteRelay;
@@ -986,80 +983,91 @@ export function App(): ReactElement {
 		() => machines.find((m) => m.id === activeMachineId) ?? machines[0],
 		[activeMachineId, machines],
 	);
-	const isRemoteMachineActive = activeMachine?.kind === "remote";
+	const isRemoteMachineActive = !isEmbeddedRemoteFrame && activeMachine?.kind === "remote";
 
 	useEffect(() => {
 		if (activeMachineId !== LOCAL_MACHINE_ID && !machines.some((m) => m.id === activeMachineId)) {
 			setActiveMachineId(LOCAL_MACHINE_ID);
-			setRemotePath("");
+			setPeerUiUrl(null);
 		}
 	}, [activeMachineId, machines]);
 
-	useEffect(() => {
-		if (machines.length <= 1) return;
-		const effective = resolveEffectiveShortcuts(shortcutSettings);
-		const onKeyDown = (event: KeyboardEvent): void => {
-			const recorded = chordFromKeyEvent(event, hostPlatform());
-			if (recorded.kind !== "valid") return;
-			const chord = recorded.chord;
+	const handleMachineChord = useCallback(
+		(chord: string): boolean => {
+			if (machines.length <= 1) return false;
+			const effective = resolveEffectiveShortcuts(shortcutSettings);
 			if (chord === effective.cycleMachine) {
-				event.preventDefault();
 				setActiveMachineId((cur) => {
 					const idx = Math.max(0, machines.findIndex((m) => m.id === cur));
 					return machines[(idx + 1) % machines.length]?.id ?? LOCAL_MACHINE_ID;
 				});
-				return;
+				return true;
 			}
 			const slotChords = [effective.selectMachine1, effective.selectMachine2, effective.selectMachine3, effective.selectMachine4];
 			const slotIdx = slotChords.indexOf(chord);
 			if (slotIdx >= 0 && slotIdx < machines.length) {
-				event.preventDefault();
 				const target = machines[slotIdx];
 				if (target !== undefined) setActiveMachineId(target.id);
+				return true;
+			}
+			return false;
+		},
+		[machines, shortcutSettings],
+	);
+
+	useEffect(() => {
+		const effective = resolveEffectiveShortcuts(shortcutSettings);
+		const machineChords = new Set([
+			effective.cycleMachine,
+			effective.selectMachine1,
+			effective.selectMachine2,
+			effective.selectMachine3,
+			effective.selectMachine4,
+		]);
+		const onKeyDown = (event: KeyboardEvent): void => {
+			const recorded = chordFromKeyEvent(event, hostPlatform());
+			if (recorded.kind !== "valid") return;
+			if (!machineChords.has(recorded.chord)) return;
+			if (isEmbeddedRemoteFrame) {
+				event.preventDefault();
+				window.parent.postMessage({ type: "dazzi:machine-chord", chord: recorded.chord }, "*");
+				return;
+			}
+			if (handleMachineChord(recorded.chord)) event.preventDefault();
+		};
+		const onMessage = (event: MessageEvent): void => {
+			if (isEmbeddedRemoteFrame) return;
+			const data = event.data as { type?: string; chord?: string } | null;
+			if (data?.type === "dazzi:machine-chord" && typeof data.chord === "string") {
+				handleMachineChord(data.chord);
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [machines, shortcutSettings]);
+		window.addEventListener("message", onMessage);
+		return () => {
+			window.removeEventListener("keydown", onKeyDown);
+			window.removeEventListener("message", onMessage);
+		};
+	}, [handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
 
 	useEffect(() => {
 		if (!isRemoteMachineActive || activeMachine === undefined) {
-			setRemoteLocations([]);
+			setPeerUiUrl(null);
 			return;
 		}
 		let alive = true;
-		setRemotePath("");
 		void window.autorag.remoteRelay
-			.browsePeer(activeMachine.id, "")
-			.then((res) => {
-				if (!alive) return;
-				setRemoteLocations(Array.isArray(res) ? (res as readonly FsLocation[]) : []);
+			.openPeerUi(activeMachine.id)
+			.then((url) => {
+				if (alive) setPeerUiUrl(url);
 			})
 			.catch(() => {
-				if (alive) setRemoteLocations([]);
+				if (alive) setPeerUiUrl(null);
 			});
 		return () => {
 			alive = false;
 		};
 	}, [activeMachine, isRemoteMachineActive]);
-
-	const remoteNavGroups: readonly NavGroup[] = useMemo(() => {
-		if (!isRemoteMachineActive) return [];
-		return [
-			{
-				label: "Locations",
-				items: remoteLocations
-					.filter((loc) => loc.available !== false)
-					.map((loc) => ({
-						label: loc.name,
-						path: loc.path,
-						icon: Folder,
-						available: true,
-						ejectable: false,
-					})),
-			},
-		];
-	}, [isRemoteMachineActive, remoteLocations]);
 
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */
@@ -1075,38 +1083,39 @@ export function App(): ReactElement {
 		<AutomationsContext value={automations}>
 		<SettingsAssistantContext value={settingsAssistant}>
 		<DocumentEditorSidebarProvider onOpenRightSidebar={() => setInspectorVisible(true)}>
-		<div className="desk flex h-full bg-window">
+		<div className="desk relative flex h-full bg-window">
+			{isRemoteMachineActive && peerUiUrl !== null ? (
+				<div className="relative h-full w-full flex-1" data-testid="remote-machine-host-frame">
+					<div className="absolute left-0 top-toolbar z-40" style={{ width: sidebarWidth }}>
+						<SidebarMachineDropdown
+							machines={machines}
+							activeId={activeMachine?.id ?? LOCAL_MACHINE_ID}
+							onSelect={(id) => setActiveMachineId(id)}
+						/>
+					</div>
+					<iframe
+						key={peerUiUrl}
+						data-testid="remote-machine-iframe"
+						title={activeMachine?.name ?? "Remote Dazzi"}
+						src={peerUiUrl}
+						className="h-full w-full border-0 bg-window"
+					/>
+				</div>
+			) : null}
 			<div
 				className="window relative grid flex-1 min-w-0 bg-window overflow-hidden"
-				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)" }}
-				inert={firstRunCovered}
+				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)", ...(isRemoteMachineActive && peerUiUrl !== null ? HIDDEN_STYLE : {}) }}
+				inert={firstRunCovered || (isRemoteMachineActive && peerUiUrl !== null)}
 			>
 				<div className="min-w-0 min-h-0 overflow-hidden" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
-						groups={isRemoteMachineActive ? remoteNavGroups : (finder?.navGroups ?? [])}
-						activePath={isRemoteMachineActive ? remotePath : (aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null))}
+						groups={finder?.navGroups ?? []}
+						activePath={aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null)}
 						settingsActive={path === SETTINGS_PATH}
 						showHotkeys={SHOW_HOTKEYS}
-						onNavigate={(item) => {
-							if (isRemoteMachineActive) {
-								setRemotePath(item.path);
-								return;
-							}
-							if (item.view === "aiSearch") {
-								if (agentSide.current === "automations") finder?.showAutomations();
-								else showAiSearch();
-								return;
-							}
-							if (item.view === "automations") {
-								finder?.showAutomations();
-								return;
-							}
-							finder?.navigateNav(item);
-						}}
+						onNavigate={(item) => (item.view === "aiSearch" ? (agentSide.current === "automations" ? finder?.showAutomations() : showAiSearch()) : item.view === "automations" ? finder?.showAutomations() : finder?.navigateNav(item))}
 						machines={machines}
 						activeMachineId={activeMachine?.id ?? LOCAL_MACHINE_ID}
-						onSelectMachine={(id) => {
-							setActiveMachineId(id);
-						}}
+						onSelectMachine={(id) => setActiveMachineId(id)}
 						onEject={(item) => finder?.ejectNav(item)}
 						onOpenSettings={() => finder?.openSettings()}
 						onOpenUsage={() => {
@@ -1201,9 +1210,6 @@ export function App(): ReactElement {
 						fileControls={!aiTabActive && !automationsTabActive}
 					/>
 					<div className="flex min-h-0 flex-1" style={{ "--pane-min-width": `calc((100vw - ${sidebarWidth + inspectorWidth}px) / 2)` } as CSSProperties}>
-						{isRemoteMachineActive && activeMachine !== undefined ? (
-							<RemoteMachineWorkspace machine={activeMachine} selectedPath={remotePath} onSelectPath={setRemotePath} />
-						) : (
 						<WorkspaceView
 							workspace={workspace}
 							draggingTabId={draggingTabId}
@@ -1275,7 +1281,6 @@ export function App(): ReactElement {
 								})
 							}
 						/>
-						)}
 					</div>
 				</div>
 				<InspectorColumn visible={inspectorVisible} width={inspectorWidth} onHide={() => setInspectorVisible(false)} surface={settingsAssistantDock !== null || editedDocPath !== null ? "window" : "subtle"}>

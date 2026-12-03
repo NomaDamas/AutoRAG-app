@@ -13,6 +13,7 @@ export const REMOTE_RELAY_CHANNELS = {
 	searchPeer: "remoteRelay:searchPeer",
 	previewPeer: "remoteRelay:previewPeer",
 	automationsPeer: "remoteRelay:automationsPeer",
+	openPeerUi: "remoteRelay:openPeerUi",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
 	changed: "remoteRelay:changed",
@@ -102,6 +103,8 @@ export interface RemoteRelayBridge {
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
 	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
+	/** Returns a loopback URL proxying the peer's full native Dazzi UI over E2EE. */
+	openPeerUi(peerDeviceId: string): Promise<string>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	onChange(listener: (status: RemoteRelayStatus) => void): () => void;

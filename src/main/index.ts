@@ -1215,14 +1215,23 @@ app.whenReady().then(async () => {
 	// Dazzi E2EE relay: same-account machines browse each other, and agents reach this one, through the hosted relay.
 	// Its calls run on their own fs-worker clients and only the read-only fs subset the relay service allows.
 	const relayWorkers = new Map<string, ReturnType<typeof workerHost.remoteClient>>();
-	const ensureLoopbackRemotePort = async (): Promise<number> => {
+	const ensureLoopbackRemoteInfo = async (): Promise<{ readonly port: number; readonly token: string | null }> => {
 		const host = ensureRemoteHost();
-		const st = await host.status();
-		if (st.serving && st.port > 0) return st.port;
-		await host.start();
-		const started = await host.status();
-		if (!started.serving || started.port <= 0) throw new Error("local remote UI host is not running");
-		return started.port;
+		let st = await host.status();
+		if (!st.serving || st.port <= 0) {
+			await host.start();
+			st = await host.status();
+		}
+		if (!st.serving || st.port <= 0) throw new Error("local remote UI host is not running");
+		let token: string | null = null;
+		if (st.origin !== null) {
+			try {
+				token = new URL(st.origin).searchParams.get("token");
+			} catch {
+				token = null;
+			}
+		}
+		return { port: st.port, token };
 	};
 	const proxyToLocalUi = async (req: {
 		readonly method: string;
@@ -1230,14 +1239,16 @@ app.whenReady().then(async () => {
 		readonly headers: Readonly<Record<string, string>>;
 		readonly body: Buffer;
 	}): Promise<{ status: number; headers: Record<string, string>; setCookies?: readonly string[]; body: Buffer }> => {
-		const port = await ensureLoopbackRemotePort();
+		const { port, token } = await ensureLoopbackRemoteInfo();
 		const fwdHeaders: Record<string, string> = {};
+		const isE2eePeer = req.headers["x-dazzi-e2ee-peer"] === "1";
 		for (const [k, v] of Object.entries(req.headers)) {
 			const lower = k.toLowerCase();
-			if (lower === "host" || lower === "connection" || lower === "content-length") continue;
+			if (lower === "host" || lower === "connection" || lower === "content-length" || lower === "x-dazzi-e2ee-peer") continue;
 			fwdHeaders[lower] = v;
 		}
 		if (fwdHeaders["x-forwarded-host"]) fwdHeaders.host = fwdHeaders["x-forwarded-host"];
+		if (isE2eePeer && token !== null) fwdHeaders["x-remote-token"] = token;
 		if (req.body.length > 0) fwdHeaders["content-length"] = String(req.body.length);
 		return new Promise((resolve, reject) => {
 			const upstream = httpRequest(
@@ -1288,7 +1299,7 @@ app.whenReady().then(async () => {
 		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
 		proxyToLocalUi,
 		mintUiPairing: async () => {
-			await ensureLoopbackRemotePort();
+			await ensureLoopbackRemoteInfo();
 			return ensureRemoteHost().startPairing();
 		},
 		readAutomationsSnapshot: () => automations.snapshot(),
@@ -1296,7 +1307,7 @@ app.whenReady().then(async () => {
 			sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next);
 			remoteServing = next.state === "online";
 			syncRemoteKeepAwake();
-			if (next.state === "online") void ensureLoopbackRemotePort().catch(() => undefined);
+			if (next.state === "online") void ensureLoopbackRemoteInfo().catch(() => undefined);
 		},
 	});
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.status, () => remoteRelay.status());
@@ -1307,6 +1318,7 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.previewPeer, (_event, peerDeviceId: string, path: string) => remoteRelay.previewPeer(peerDeviceId, path));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.automationsPeer, (_event, peerDeviceId: string) => remoteRelay.automationsPeer(peerDeviceId));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.openPeerUi, (_event, peerDeviceId: string) => remoteRelay.openPeerUi(peerDeviceId));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
 	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));

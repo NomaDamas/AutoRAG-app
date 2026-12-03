@@ -164,7 +164,9 @@ export function Sidebar({
 					<PanelLeft size={18} strokeWidth={1.8} />
 				</button>
 			</div>
-			{machineList.length > 0 && onSelectMachine !== undefined ? (
+			{window.autoragIsRemote === true && window.parent !== window ? (
+				<div className="h-36 flex-none" aria-hidden="true" />
+			) : machineList.length > 0 && onSelectMachine !== undefined ? (
 				<SidebarMachineDropdown machines={machineList} activeId={currentMachineId} onSelect={onSelectMachine} />
 			) : null}
 			<SidebarSearch

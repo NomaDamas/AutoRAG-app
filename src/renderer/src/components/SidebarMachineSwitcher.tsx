@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Laptop, Lock, Monitor, Server } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShortcutId } from "../../../shared/shortcuts-contract";
@@ -13,12 +13,6 @@ const MACHINE_SHORTCUT_IDS: readonly ShortcutId[] = [
 	"selectMachine4",
 ];
 
-function MachineGlyph({ platform, size = 14 }: { readonly platform: string; readonly size?: number }): ReactElement {
-	if (platform === "win32") return <Monitor size={size} strokeWidth={1.8} aria-hidden="true" />;
-	if (platform === "linux") return <Server size={size} strokeWidth={1.8} aria-hidden="true" />;
-	return <Laptop size={size} strokeWidth={1.8} aria-hidden="true" />;
-}
-
 function MachineOptionRow({
 	machine,
 	index,
@@ -30,7 +24,6 @@ function MachineOptionRow({
 	readonly active: boolean;
 	readonly onPick: () => void;
 }): ReactElement {
-	const { t } = useTranslation();
 	const shortcutId = MACHINE_SHORTCUT_IDS[index];
 	const shortcutLabel = useFormattedShortcut(shortcutId ?? "selectMachine1");
 	const accent = machineAccentColor(machine.accentIndex);
@@ -47,13 +40,7 @@ function MachineOptionRow({
 			)}
 		>
 			<span className="size-7 flex-none rounded-full" style={{ backgroundColor: accent }} aria-hidden="true" />
-			<span className="flex flex-none items-center text-ink-muted">
-				<MachineGlyph platform={machine.platform} size={13} />
-			</span>
 			<span className="min-w-0 flex-1 truncate">{machine.name}</span>
-			{machine.kind === "remote" ? (
-				<Lock size={10} strokeWidth={2} className="flex-none text-ink-muted" aria-label={t("machines.remoteBadge")} />
-			) : null}
 			{shortcutId !== undefined ? (
 				<span className="flex-none text-[10px] text-ink-faint">{shortcutLabel}</span>
 			) : null}
@@ -113,13 +100,7 @@ export function SidebarMachineDropdown({
 				)}
 			>
 				<span className="size-7 flex-none rounded-full" style={{ backgroundColor: accent }} aria-hidden="true" />
-				<span className="flex flex-none items-center text-ink-muted">
-					<MachineGlyph platform={current.platform} size={13} />
-				</span>
 				<span className="min-w-0 flex-1 truncate">{current.name}</span>
-				{current.kind === "remote" ? (
-					<Lock size={11} strokeWidth={2} className="flex-none text-ink-muted" aria-hidden="true" />
-				) : null}
 				<ChevronDown
 					size={12}
 					strokeWidth={2}

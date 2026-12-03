@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createServer, type Server as HttpServer } from "node:http";
 import { existsSync } from "node:fs";
 import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { hostname, platform as osPlatform } from "node:os";
@@ -137,6 +138,7 @@ export interface E2eeRelayService {
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
 	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
+	openPeerUi(peerDeviceId: string): Promise<string>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -170,6 +172,9 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let reconnectDelay = RECONNECT_BASE_MS;
 	let generation = 0;
 	let activePairing: { code: string; url: string; expiresAtMs: number; attempts: number } | null = null;
+	let peerUiServer: HttpServer | null = null;
+	let peerUiPort = 0;
+	let activeUiPeerId: string | null = null;
 	const peers = new Map<string, Omit<RelayPeerInfo, "fingerprint" | "secure">>();
 	const sessions = new Map<string, E2eeSession>();
 	const handshakes = new Map<string, PendingHandshake>();
@@ -445,6 +450,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		if (target === "fs" && ALLOWED_FS_METHODS.has(method)) return;
 		if (target === "preview" && method === "read") return;
 		if (target === "automations" && method === "get") return;
+		if (target === "ui" && method === "http") return;
 		throw Object.assign(new Error(`${target}.${method} is not available over the relay`), { code: "relay-forbidden" });
 	}
 
@@ -514,6 +520,26 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				result = await readLocalPreview(asString(args[0]));
 			} else if (target === "automations" && method === "get") {
 				result = deps.readAutomationsSnapshot !== undefined ? await deps.readAutomationsSnapshot() : { rules: [], daemonRunning: false };
+			} else if (target === "ui" && method === "http") {
+				if (deps.proxyToLocalUi === undefined) throw new Error("local UI proxy unavailable");
+				const raw = isJsonObject(args[0]) ? args[0] : {};
+				const inHeaders: Record<string, string> = {};
+				if (isJsonObject(raw.headers)) {
+					for (const [k, v] of Object.entries(raw.headers)) if (typeof v === "string") inHeaders[k] = v;
+				}
+				inHeaders["x-dazzi-e2ee-peer"] = "1";
+				const proxied = await deps.proxyToLocalUi({
+					method: asString(raw.method).toUpperCase() || "GET",
+					path: asString(raw.path) || "/",
+					headers: inHeaders,
+					body: Buffer.from(asString(raw.bodyBase64), "base64"),
+				});
+				result = {
+					status: proxied.status,
+					headers: proxied.headers,
+					...(proxied.setCookies !== undefined ? { setCookies: proxied.setCookies } : {}),
+					bodyBase64: proxied.body.toString("base64"),
+				};
 			} else {
 				result = await deps.dispatchRemoteCall({ target, method, args }, `${SESSION_ID_PREFIX}${from}`);
 			}
@@ -860,6 +886,73 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return snapshot();
 	}
 
+	async function ensurePeerUiServer(): Promise<number> {
+		if (peerUiServer !== null && peerUiPort > 0) return peerUiPort;
+		const server = createServer((req, res) => {
+			const targetPeer = activeUiPeerId;
+			if (targetPeer === null) {
+				res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+				res.end("No remote machine selected");
+				return;
+			}
+			const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${peerUiPort || 80}`);
+			if (reqUrl.pathname === "/remote/events") {
+				res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" });
+				res.end("retry: 5000\n: connected\n\n");
+				return;
+			}
+			const chunks: Buffer[] = [];
+			req.on("data", (chunk: Buffer) => chunks.push(chunk));
+			req.on("end", () => {
+				const headers: Record<string, string> = {};
+				for (const [k, v] of Object.entries(req.headers)) {
+					if (v === undefined) continue;
+					const lower = k.toLowerCase();
+					if (lower === "connection" || lower === "content-length") continue;
+					headers[lower] = Array.isArray(v) ? v.join(", ") : v;
+				}
+				headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${peerUiPort}`;
+				headers["x-forwarded-proto"] = "http";
+				void callPeer(targetPeer, "ui", "http", [
+					{
+						method: req.method ?? "GET",
+						path: req.url ?? "/",
+						headers,
+						bodyBase64: Buffer.concat(chunks).toString("base64"),
+					},
+				])
+					.then((raw) => {
+						const reply = isJsonObject(raw) ? raw : {};
+						const status = typeof reply.status === "number" ? reply.status : 502;
+						const outHeaders: Record<string, string | string[]> = {};
+						if (isJsonObject(reply.headers)) {
+							for (const [k, v] of Object.entries(reply.headers)) if (typeof v === "string") outHeaders[k] = v;
+						}
+						if (Array.isArray(reply.setCookies) && reply.setCookies.every((x) => typeof x === "string")) {
+							outHeaders["set-cookie"] = reply.setCookies as string[];
+						}
+						const bodyBuf = Buffer.from(asString(reply.bodyBase64), "base64");
+						res.writeHead(status, outHeaders);
+						res.end(status === 204 || status === 304 ? undefined : bodyBuf);
+					})
+					.catch((err) => {
+						res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
+						res.end(describe(err));
+					});
+			});
+		});
+		await new Promise<void>((resolve, reject) => {
+			server.once("error", reject);
+			server.listen(0, "127.0.0.1", () => {
+				const addr = server.address();
+				peerUiPort = typeof addr === "object" && addr !== null ? addr.port : 0;
+				peerUiServer = server;
+				resolve();
+			});
+		});
+		return peerUiPort;
+	}
+
 	return {
 		async start() {
 			const current = await load();
@@ -901,6 +994,11 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		searchPeer: (peerId, query, root) => callPeer(peerId, "fs", "search", root === undefined || root === "" ? [query] : [query, { scope: root }]),
 		previewPeer: (peerId, path) => callPeer(peerId, "preview", "read", [path]) as Promise<RemoteFilePreview>,
 		automationsPeer: (peerId) => callPeer(peerId, "automations", "get", []),
+		async openPeerUi(peerId) {
+			activeUiPeerId = peerId;
+			const port = await ensurePeerUiServer();
+			return `http://127.0.0.1:${port}/?_peer=${encodeURIComponent(peerId)}`;
+		},
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();
@@ -915,6 +1013,12 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			generation += 1;
 			clearConnection();
 			connectionState = "off";
+			activeUiPeerId = null;
+			if (peerUiServer !== null) {
+				peerUiServer.close();
+				peerUiServer = null;
+				peerUiPort = 0;
+			}
 		},
 	};
 }
