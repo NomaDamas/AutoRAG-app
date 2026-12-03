@@ -14,6 +14,7 @@ import {
 	verifyBeforeSave,
 } from "./workflow-sandbox";
 import { librarianCommand, runLibrarianCli } from "./automation-service";
+import { isInProgressDownloadOrTempFile } from "./automation-temp-filter";
 
 /**
  * The librarian agent's `manage_automations` tool, kept off the app's own binary.
@@ -121,6 +122,7 @@ interface ManageAutomationsParams {
 	readonly action: string;
 	readonly id?: string;
 	readonly automation?: Record<string, unknown>;
+	readonly events?: readonly { readonly type: string; readonly path: string }[];
 }
 
 interface PatchableTool {
@@ -246,7 +248,7 @@ export function runAutomationToolOnNode(
 	if (typeof tool.description === "string" && !tool.description.includes(TEST_AUTOMATION_IN_SANDBOX_TOOL_NAME)) {
 		tool.description = `${tool.description}${SANDBOX_VERIFY_GUIDANCE}`;
 	}
-	const onNode = runOnNode(tool.execute.bind(tool), findNode);
+	const onNode = runOnNode<ManageAutomationsParams, readonly unknown[], unknown>(tool.execute.bind(tool), findNode);
 	tool.execute = async (toolCallId: string, params: ManageAutomationsParams, ...rest: unknown[]) => {
 		if (params.action === "install_service" && standaloneInstall !== undefined) {
 			const cli = librarianCommand({
@@ -295,6 +297,26 @@ export function runAutomationToolOnNode(
 				const savedRes = await onNode(toolCallId, params, ...rest);
 				if (isCancelledByUser(savedRes)) return savedRes;
 				return appendTextNote(savedRes, formatSandboxPassNote(gate.verification, gate.autoVerified));
+			}
+		}
+
+		if (params.action === "run" && Array.isArray(params.events) && params.events.length > 0) {
+			const safeEvents = params.events.filter(
+				(ev) => typeof ev?.path === "string" && !isInProgressDownloadOrTempFile(ev.path),
+			);
+			if (safeEvents.length === 0) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: `Skipped automation ${params.id ?? ""}: all ${params.events.length} event(s) were in-progress download or temporary files.`,
+						},
+					],
+					details: { action: "run", id: params.id, skipped: true },
+				};
+			}
+			if (safeEvents.length !== params.events.length) {
+				return onNode(toolCallId, { ...params, events: safeEvents }, ...rest);
 			}
 		}
 
