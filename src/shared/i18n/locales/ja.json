@@ -3836,6 +3836,13 @@
     "rowName": "フルディスクアクセス"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "ほかのアプリがこのファイルを使用しているため、変更を保存できませんでした。ファイルを開いているアプリを閉じてから、もう一度お試しください。",
+      "noPermission": "このファイルを変更する権限がないため、保存できませんでした。読み取り専用になっていないか確認してください。",
+      "notFound": "ファイルが見つかりません。移動または削除されていないか確認してください。",
+      "diskFull": "ディスクの空き容量が足りないため、保存できませんでした。空き容量を確保してから、もう一度お試しください。",
+      "unknown": "変更を適用できませんでした。しばらくしてから、もう一度お試しください。"
+    },
     "unsupportedFile": "{{name}} は Dazzi で直接編集できないファイル形式です。",
     "loading": "ドキュメントを読み込んでいます…",
     "loadFailed": "ドキュメントを開けませんでした: {{message}}",
@@ -4033,6 +4040,7 @@
       "scopeAllPages": "すべてのページ",
       "scopeCurrentPage": "現在のページ",
       "scopeSelectedPages": "選択した{{count}}ページ",
+      "watermarkDone": "完了",
       "applyWatermark": "透かしを適用",
       "pageNumbersTitle": "ページ番号とヘッダー・フッター",
       "pageNumberPosition": "番号の位置",
@@ -4072,8 +4080,15 @@
       "findNoMatch": "一致なし",
       "findPrev": "前の候補",
       "findNext": "次の候補",
-      "aiEmptyTitle": "AIと同時にPDFを編集",
-      "aiEmptyDesc": "ツールバーで直接編集しながら、透かし・ページ番号・墨消し・回転・フォーム入力・プロパティ・分割・結合をAIに同時に任せられます。ページに印を付けて依頼することも可能です。",
+      "aiEmptyTitle": "この PDF をどう直しましょうか？",
+      "aiEmptyDesc": "自分で編集しながら、AI に任せることもできます。修正はいつでも元に戻せます。",
+      "suggestions": {
+        "highlight": "重要な文に蛍光ペンを引いて",
+        "signHere": "署名する場所を探して印を付けて",
+        "upright": "横向きのページをまっすぐに直して",
+        "summaryNote": "最初のページに要約メモを付けて"
+      },
+      "redone": "PDF の編集をやり直しました。",
       "aiPlaceholder": "PDFの編集内容を入力…",
       "signatureShort": "署名",
       "textShort": "テキスト",
