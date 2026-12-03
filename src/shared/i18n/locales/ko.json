@@ -2044,9 +2044,11 @@
         "duplicates": "중복 파일 버전 정리 dupey",
         "ltr": "순위 학습 ltr 랭킹 모델 학습 재정렬 xgboost 로그 검색 기록 학습 데이터 reranker",
         "apps": "연결 앱 데이터소스 메신저 메일 클라우드",
-        "mcp": "mcp 서버 도구 연결 확장 외부 도구 codemode 에이전트 claude codex gemini cursor 복사"
+        "mcp": "mcp 서버 도구 연결 확장 외부 도구 codemode 에이전트 claude codex gemini cursor 복사",
+        "privacy": "개인정보 보호 비밀 마스킹 가리기 api 키 비밀번호 토큰 인증번호 otp mcp 원격 에이전트"
       },
-      "mcp": "MCP 서버"
+      "mcp": "MCP 서버",
+      "privacy": "개인정보 보호"
     },
     "view": {
       "navAria": "설정 탐색",
@@ -4126,5 +4128,18 @@
       "multiple": "{{kind}} {{count}}를 {{event}}",
       "any": "{{kind}} {{count}}을 {{event}}"
     }
+  },
+  "settingsPrivacy": {
+    "title": "개인정보 보호",
+    "desc": "API 키, 비밀번호, 인증번호가 인덱스나 AI 모델이 읽는 내용에 들어가지 않도록 가립니다.",
+    "redact": {
+      "name": "비밀 정보 가리기",
+      "hint": "인덱스에 저장하는 내용과 AI 모델로 보내는 내용에서 API 키, 비밀번호, 인증번호를 [REDACTED]로 바꿉니다. 검사 때문에 인덱싱과 검색이 조금 느려져서 기본은 꺼짐입니다. 켜거나 끄면 문서를 한 번 다시 읽습니다."
+    },
+    "mcp": {
+      "name": "원격 에이전트(MCP)에 보낼 때 가리기",
+      "hint": "MCP 서버가 원격 AI 에이전트에 돌려주는 답에서 같은 비밀 정보를 가립니다. 기본은 켜짐이고, 끄면 원문 그대로 보냅니다."
+    },
+    "imageNote": "글자(텍스트)만 가립니다. 이미지 속 글자는 가리지 못하고, 시각 파싱으로 비전 모델에 보내는 페이지 이미지는 그대로 나갑니다. 이미지 자체를 이 Mac 밖으로 보내고 싶지 않다면 로컬 비전 모델을 쓰세요."
   }
 }
