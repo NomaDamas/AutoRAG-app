@@ -27,6 +27,7 @@ import { hostPlatform } from "../lib/shortcuts";
 import { indexedFileCount } from "./FirstIndexDone";
 import { MineGame } from "./MineGame";
 import { Reveal, cancelPrewarm, prewarmReveal } from "./reveal";
+import { StageLight } from "./StageLight";
 import { CoachCard, CoachMarker } from "./coach";
 import { ACTION_REQUIRED_STEPS, AI_HOST, canStartEarly, initialScreen, nextStep, placeBubble, tourSteps, type FirstRunScreen, type Rect, type TourStepId } from "./tour";
 
@@ -116,6 +117,8 @@ export function FirstRun({
 		setScreen(choice === "local" ? "server" : "folders");
 	}, []);
 
+	/** Every screen before the ready one sits on the intro's light, laid thin; the ready screen keeps the stage the reveal starts from. */
+	const lit = screen === "ai" || screen === "server" || screen === "model" || screen === "folders" || screen === "setup";
 	const covering = screen === "ai" || screen === "server" || screen === "model" || screen === "folders" || screen === "setup" || screen === "ready";
 	useEffect(() => {
 		hostRef.current.setCovered(covering);
@@ -206,7 +209,8 @@ export function FirstRun({
 	return (
 		<div className="fr-root" data-screen={screen}>
 			{covering ? (
-				<div className={cn("fr-stage", leaving && "fr-stage--leaving", (screen === "ready" || revealing) && !leaving && "fr-stage--reveal")}>
+				<div className={cn("fr-stage", lit && "fr-stage--lit", leaving && "fr-stage--leaving", (screen === "ready" || revealing) && !leaving && "fr-stage--reveal")}>
+					{lit ? <StageLight /> : null}
 					<div className="fr-drag" />
 					{screen === "ai" ? <AiChoiceScreen initial={aiChoice} onChoose={chooseAi} /> : null}
 					{screen === "server" ? (

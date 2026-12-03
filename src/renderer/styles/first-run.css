@@ -101,6 +101,25 @@ html[data-first-run="rise"] .desk {
 	transition: opacity 520ms ease, transform 620ms var(--fr-spring);
 }
 
+/* Before the ready screen the stage is white under the intro's light (StageLight.tsx); the dark stage keeps its gradient. */
+html:not([data-appearance="dark"]) .fr-stage--lit {
+	isolation: isolate;
+	background: #fff;
+}
+
+.fr-stage-light {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+html[data-appearance="dark"] .fr-stage-light {
+	display: none;
+}
+
 .fr-stage--leaving {
 	opacity: 0;
 	transform: scale(1.04);
@@ -248,7 +267,8 @@ html[data-first-run="rise"] .desk {
 	inset: 0;
 	transform-origin: 0 50%;
 	border-radius: inherit;
-	background: linear-gradient(90deg, #ffb703, #ff962d 48.56%, #70aeff);
+	/* Cream between the yellow and the sky keeps the middle from turning green. */
+	background: linear-gradient(90deg, #ffe45c, #ffc21a 38%, #fff0b3 70%, #8fd3ff);
 	transition: transform 900ms var(--fr-spring);
 }
 
@@ -1022,6 +1042,30 @@ html[data-appearance="dark"] .fr-reveal-base {
 	margin-bottom: 12px;
 }
 
+/* The reading screen's floating logo is the same 60px; its button keeps the 14px hit area around it. */
+.fr-setup .fr-intro .fr-logo--stage {
+	width: 60px;
+	height: 60px;
+}
+
+.fr-setup .fr-intro .fr-logo-btn {
+	margin: -14px 0 -2px;
+}
+
+/* One title and caption size from the AI choice to the reading screen; the ready screen keeps the reveal's sizes. */
+:is(.fr-ai, .fr-server, .fr-model, .fr-folders, .fr-setup) .fr-title--stage {
+	font-size: 30px;
+	line-height: 34px;
+}
+
+:is(.fr-ai, .fr-server, .fr-model, .fr-folders, .fr-setup) .fr-lead--stage {
+	margin-top: 8px;
+	font-size: 14px;
+	line-height: 22px;
+	font-weight: 500;
+	color: var(--fr-muted);
+}
+
 .fr-panel .fr-actions--stage {
 	justify-content: center;
 	gap: 12px;
@@ -1080,7 +1124,7 @@ html[data-appearance="dark"] .fr-reveal-base {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 16px;
-	width: min(712px, 100%);
+	width: min(668px, 100%);
 	margin-top: 28px;
 }
 
@@ -1296,8 +1340,9 @@ html[data-appearance="dark"] .fr-reveal-base {
 	text-decoration: underline;
 }
 
-.fr-lead--ok {
-	font-size: 15px;
+.fr-model .fr-lead--stage.fr-lead--ok {
+	font-size: 13px;
+	font-weight: 400;
 	color: var(--ok-text);
 }
 

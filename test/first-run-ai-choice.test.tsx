@@ -89,6 +89,8 @@ afterEach(() => {
 describe("where answers are made, before the folders", () => {
 	it("opens on the AI choice with the cloud chosen, and the cloud goes straight to the folders", async () => {
 		expect(screen()).toBe("ai");
+		// The screens before the ready one sit on the intro's light.
+		expect(container.querySelector(".fr-stage--lit > canvas.fr-stage-light")).not.toBeNull();
 		expect(container.querySelector('.fr-ai-tile[data-choice="cloud"]')?.getAttribute("aria-checked")).toBe("true");
 		await click('[data-action="ai-continue"]');
 		expect(screen()).toBe("folders");
