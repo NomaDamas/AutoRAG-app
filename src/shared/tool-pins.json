@@ -2,8 +2,8 @@
   "schema": 1,
   "librarian": {
     "repo": "Marker-Inc-Korea/AutoRAG",
-    "ref": "bf494dc48ab88044cd4491eb3320459803cb41fc",
-    "version": "2.16.1"
+    "ref": "a65100dc6af111a036d3cb12501242a88d8dfbfc",
+    "version": "2.16.2"
   },
   "daemon": {
     "owner": "minsync serve",
