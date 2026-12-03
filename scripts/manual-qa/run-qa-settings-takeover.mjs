@@ -283,6 +283,8 @@ try {
 	await shot("06-settings-finder-sidebar-hidden");
 	await page.locator('.settings-main-head button[aria-label="Show sidebar"]').click();
 	await page.waitForSelector("aside.settings-sidebar", { state: "visible" });
+	// The sidebar slides in (--dur-sidebar, 250ms): measure it once it is all there.
+	await page.waitForTimeout(400);
 	const navShown = await box("aside.settings-sidebar");
 	check("Settings' show-sidebar button brings its sidebar back at the sidebar width", navShown !== null && navShown.x === 0 && navShown.width === sidebarBefore.width, JSON.stringify(navShown));
 	// The shared switch is on again: Back lands in a Finder whose sidebar is shown (Settings' sidebar, with Back in its footer, is the
