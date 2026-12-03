@@ -37,6 +37,11 @@ export interface FirstRunHost {
 	resetAi(): void;
 	/** True while the layer covers the Finder completely (the Finder is inert meanwhile). */
 	setCovered(covered: boolean): void;
+	/**
+	 * Bring the inspector into view for the evidence step: docked when the window has room for it, else opened over
+	 * the content, since a window narrower than the sidebars folds it (`useWindowPanels`).
+	 */
+	showInspector(): void;
 }
 
 const onboarding = (): typeof window.autorag.onboarding => window.autorag.onboarding;
@@ -622,6 +627,11 @@ function Tour({
 	stepsRef.current = steps;
 	const stepRef = useRef(step);
 	stepRef.current = step;
+
+	// The evidence step frames the inspector, which a narrow window has folded: open it for the step.
+	useEffect(() => {
+		if (step === "evidence") hostRef.current.showInspector();
+	}, [step]);
 
 	// After the reveal there is no cinema timer to wait on, so the first step opens at once. A tour with nothing to show ends rather than sit empty.
 	useEffect(() => {
