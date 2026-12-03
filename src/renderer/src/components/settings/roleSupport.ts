@@ -5,7 +5,7 @@
  */
 
 import type { TFunction } from "i18next";
-import { JEV_SLLM_BACKEND, jevBackendFor, jevModelsFor, ocrModelsFor, rerankModelsFor } from "../../../../shared/ai-roles";
+import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, jevModelsFor, ocrModelsFor, rerankModelsFor } from "../../../../shared/ai-roles";
 import type { AutoRagConfigSnapshot, AutoRagConfigUpdate, ModelCatalogEntry, ProviderSummary } from "../../../../shared/settings-contract";
 import { asRecord, getAt, stringOf } from "./configSupport";
 import type { RolePickerSelection } from "./ModelPicker";
@@ -42,8 +42,11 @@ export function providerRoleCleanup(config: AutoRagConfigSnapshot["config"], pro
 	if (stringOf(decomposition?.provider) === providerId) ops.push({ path: ["queryDecomposition"], remove: true });
 	if (stringOf(rerank?.provider) === providerId) ops.push({ path: ["rerank"], value: false });
 	if (stringOf(jev?.backend) === jevBackendFor(providerId)) ops.push({ path: ["jev"], remove: true });
-	const vlmUses = stringOf(visualModel?.provider) === providerId;
-	const ocrUses = stringOf(visualOcrModel?.provider) === providerId;
+	// A VLM extractor (or `ocr.engine: "vlm"`) that names no model reads with the hosted default, which only the plan serves.
+	const implicitVlm = visualModel === null && stringOf(visualExtractor?.kind) === "vlm" && visualParse?.enabled !== false;
+	const implicitOcr = visualOcrModel === null && stringOf(visualOcr?.engine) === "vlm" && visualParse?.enabled !== false;
+	const vlmUses = stringOf(visualModel?.provider) === providerId || (implicitVlm && providerId === DEFAULT_VISUAL_VLM.provider);
+	const ocrUses = stringOf(visualOcrModel?.provider) === providerId || (implicitOcr && providerId === DEFAULT_VISUAL_VLM.provider);
 	if (vlmUses || ocrUses) {
 		const nextVisual: Record<string, unknown> = visualParse ? { ...visualParse } : {};
 		if (vlmUses) delete nextVisual.extractor;
@@ -101,7 +104,8 @@ export function visualParseLabel(config: AutoRagConfigSnapshot["config"], t: TFu
 	const extractor = asRecord(record?.extractor);
 	if (stringOf(extractor?.kind) !== "vlm") return t("settingsCore.ai.off");
 	const model = asRecord(extractor?.model);
-	return stringOf(model?.name) || stringOf(model?.id) || t("settingsCore.ai.off");
+	// No model named: the librarian reads with the hosted default, so the role is on, not off.
+	return stringOf(model?.name) || stringOf(model?.id) || DEFAULT_VISUAL_VLM.name;
 }
 
 export function visualParseOcrLabel(config: AutoRagConfigSnapshot["config"], t: TFunction): string {
@@ -113,7 +117,15 @@ export function visualParseOcrLabel(config: AutoRagConfigSnapshot["config"], t: 
 		const engine = stringOf(ocr.engine);
 		if (engine === "api" || engine === "vlm" || ocr.model !== undefined) {
 			const model = asRecord(ocr.model);
-			return stringOf(model?.name) || stringOf(model?.id) || t("settingsCore.ai.visualParseOcrAuto");
+			const named = stringOf(model?.name) || stringOf(model?.id);
+			if (named.length > 0) return named;
+			// `engine: "vlm"` without a model reads with the extractor's model, else the hosted default.
+			if (engine === "vlm") {
+				const extractor = asRecord(record.extractor);
+				const inherited = stringOf(extractor?.kind) === "vlm" ? asRecord(extractor?.model) : null;
+				return stringOf(inherited?.name) || stringOf(inherited?.id) || DEFAULT_VISUAL_VLM.name;
+			}
+			return t("settingsCore.ai.visualParseOcrAuto");
 		}
 		if (engine === "kordoc") return t("settingsCore.ai.visualParseOcrKordoc");
 		if (engine === "tesseract") return t("settingsCore.ai.visualParseOcrTesseract");
@@ -184,9 +196,10 @@ export function roleSelectionFor(
 		const record = asRecord(getAt(config, ["visualParse"]));
 		const extractor = asRecord(record?.extractor);
 		if (stringOf(extractor?.kind) !== "vlm") return { kind: "special", value: "off" };
+		// A VLM extractor that names no model reads with the hosted default, so it is on, not off.
 		const model = asRecord(extractor?.model);
-		const provider = stringOf(model?.provider);
-		const modelId = stringOf(model?.id);
+		const provider = stringOf(model?.provider) || (model === null ? DEFAULT_VISUAL_VLM.provider : "");
+		const modelId = stringOf(model?.id) || (model === null ? DEFAULT_VISUAL_VLM.id : "");
 		return provider.length > 0 && modelId.length > 0 ? { kind: "model", provider, modelId } : { kind: "special", value: "off" };
 	}
 	if (role === "visualParseOcr") {
@@ -200,7 +213,14 @@ export function roleSelectionFor(
 				const model = asRecord(ocr.model);
 				const provider = stringOf(model?.provider);
 				const modelId = stringOf(model?.id);
-				return provider.length > 0 && modelId.length > 0 ? { kind: "model", provider, modelId } : { kind: "special", value: "auto" };
+				if (provider.length > 0 && modelId.length > 0) return { kind: "model", provider, modelId };
+				// `engine: "vlm"` without a model reads with the extractor's model, else the hosted default.
+				if (engine === "vlm") {
+					const extractor = asRecord(record.extractor);
+					const inherited = stringOf(extractor?.kind) === "vlm" ? asRecord(extractor?.model) : null;
+					return { kind: "model", provider: stringOf(inherited?.provider) || DEFAULT_VISUAL_VLM.provider, modelId: stringOf(inherited?.id) || DEFAULT_VISUAL_VLM.id };
+				}
+				return { kind: "special", value: "auto" };
 			}
 			if (engine === "kordoc" || engine === "tesseract" || engine === "auto") {
 				return { kind: "special", value: engine };

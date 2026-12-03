@@ -1498,7 +1498,7 @@
         "httpStatus": "임베딩 서버가 HTTP {{status}}로 응답했습니다",
         "badJson": "임베딩 서버가 보낸 데이터를 JSON으로 읽지 못했습니다",
         "noVector": "임베딩 서버가 벡터를 반환하지 않았습니다",
-        "dimensionMismatch": "임베딩 서버 차원이 {{actual}}인데 {{expected}}로 지정했습니다",
+        "dimensionUnknown": "온디바이스 임베딩 서버가 벡터 크기를 알려주지 않았습니다. 서버가 완전히 시작된 뒤 다시 시도해 주세요.",
         "serverRequired": "서버 주소가 필요합니다.",
         "badProtocol": "서버 방식은 OpenAI 또는 TEI여야 합니다.",
         "unauthorized": "서버가 인증을 거부했습니다 (HTTP {{status}}). API 키를 확인하세요.",
@@ -2242,6 +2242,8 @@
         "viewList": "목록 보기",
         "viewColumns": "계층 보기",
         "quickLook": "훑어보기 (Quick Look)",
+        "toggleSidebar": "사이드바 표시/가리기",
+        "toggleInspector": "정보 표시/가리기",
         "openItem": "선택 항목 열기",
         "newFolder": "새 폴더",
         "newFile": "새 텍스트 파일",
@@ -3834,6 +3836,13 @@
     "rowName": "전체 디스크 접근"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "다른 프로그램이 이 파일을 사용하고 있어 변경 내용을 저장하지 못했습니다. 파일을 연 다른 프로그램을 닫은 뒤 다시 시도해 주세요.",
+      "noPermission": "이 파일을 수정할 권한이 없어 저장하지 못했습니다. 파일이 읽기 전용이 아닌지 확인해 주세요.",
+      "notFound": "파일을 찾을 수 없습니다. 파일이 다른 곳으로 옮겨지거나 삭제되었는지 확인해 주세요.",
+      "diskFull": "디스크 공간이 부족해 저장하지 못했습니다. 공간을 확보한 뒤 다시 시도해 주세요.",
+      "unknown": "변경 내용을 적용하지 못했습니다. 잠시 후 다시 시도해 주세요."
+    },
     "unsupportedFile": "{{name}}은(는) Dazzi에서 직접 편집할 수 없는 파일 형식입니다.",
     "loading": "문서를 불러오는 중…",
     "loadFailed": "문서를 열지 못했습니다: {{message}}",
@@ -4031,6 +4040,7 @@
       "scopeAllPages": "전체 페이지",
       "scopeCurrentPage": "현재 페이지",
       "scopeSelectedPages": "선택 {{count}}페이지",
+      "watermarkDone": "완료",
       "applyWatermark": "워터마크 적용",
       "pageNumbersTitle": "페이지 번호 및 머리글·바닥글",
       "pageNumberPosition": "번호 위치",
@@ -4070,8 +4080,15 @@
       "findNoMatch": "결과 없음",
       "findPrev": "이전 결과",
       "findNext": "다음 결과",
-      "aiEmptyTitle": "AI와 동시에 PDF 편집",
-      "aiEmptyDesc": "상단 도구로 직접 편집하면서 동시에 워터마크·페이지 번호·회전·가리기·양식·속성·분할·병합 등을 AI에게 맡기세요. 페이지에 표시한 뒤 요청할 수도 있습니다.",
+      "aiEmptyTitle": "PDF를 어떻게 고쳐 볼까요?",
+      "aiEmptyDesc": "직접 편집하면서 AI에게도 맡길 수 있습니다. 수정한 내용은 언제든 되돌릴 수 있습니다.",
+      "suggestions": {
+        "highlight": "중요한 문장에 형광펜을 칠해 줘",
+        "signHere": "서명할 자리를 찾아서 표시해 줘",
+        "upright": "옆으로 누운 페이지를 바로 세워 줘",
+        "summaryNote": "첫 페이지에 요약 메모를 붙여 줘"
+      },
+      "redone": "PDF 편집을 다시 실행했습니다.",
       "aiPlaceholder": "PDF 편집 내용을 입력하세요…",
       "signatureShort": "서명",
       "textShort": "텍스트",

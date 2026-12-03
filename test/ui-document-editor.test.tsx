@@ -404,8 +404,9 @@ describe("DocumentEditorTab UI", () => {
 			await Promise.resolve();
 		});
 
-		// PDF tab omits the redundant DocumentEditorTab header bar and reuses the exact shared right-sidebar chat UI (.customizer-panel)
-		expect(el.querySelector(".doc-editor__header")).toBeNull();
+		// A PDF tab shares the editor header (name, saved state, AI Edit) and the shared right-sidebar chat UI (.customizer-panel)
+		expect(el.querySelector(".doc-editor__header")).not.toBeNull();
+		expect(el.querySelector('.doc-editor__header [data-save-state="saved"]')).not.toBeNull();
 		const sidebarEl = el.querySelector<HTMLElement>("[data-document-editor-sidebar]");
 		expect(sidebarEl).not.toBeNull();
 		expect(sidebarEl!.classList.contains("customizer-panel")).toBe(true);

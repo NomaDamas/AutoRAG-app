@@ -455,6 +455,9 @@ export function useFinderController(
 		readonly onFocusSearch?: () => void;
 		/** ⌘K: show an AI Search tab and focus its composer (owned by the App shell). */
 		readonly onFocusComposer?: () => void;
+		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
+		readonly onToggleSidebar?: () => void;
+		readonly onToggleInspector?: () => void;
 		/** The window's toast: one for every pane. */
 		readonly onToast?: (message: string) => void;
 		/** A failure: the toast with the red badge (and the notification center). Without it, failures fall back to `onToast`. */
@@ -470,6 +473,10 @@ export function useFinderController(
 	focusSearchRef.current = options.onFocusSearch;
 	const focusComposerRef = useRef(options.onFocusComposer);
 	focusComposerRef.current = options.onFocusComposer;
+	const toggleSidebarRef = useRef(options.onToggleSidebar);
+	toggleSidebarRef.current = options.onToggleSidebar;
+	const toggleInspectorRef = useRef(options.onToggleInspector);
+	toggleInspectorRef.current = options.onToggleInspector;
 	const toastRef = useRef(options.onToast);
 	toastRef.current = options.onToast;
 	const errorToastRef = useRef(options.onErrorToast);
@@ -2320,6 +2327,8 @@ export function useFinderController(
 	const back = useLatestCallback(() => setTabsState((state) => goBack(state)));
 	const forward = useLatestCallback(() => setTabsState((state) => goForward(state)));
 	const openSettings = useLatestCallback(() => updateWorkspace(openOrSelectSettingsInWorkspace));
+	const toggleSidebar = useLatestCallback(() => toggleSidebarRef.current?.());
+	const toggleInspector = useLatestCallback(() => toggleInspectorRef.current?.());
 	// Every member is a stable useLatestCallback, so this object is created once.
 	const keyActions = useMemo(
 		() => ({
@@ -2333,6 +2342,8 @@ export function useFinderController(
 			newFile,
 			closeTab: closeActiveTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2364,6 +2375,8 @@ export function useFinderController(
 			newTab,
 			reopenClosedTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,

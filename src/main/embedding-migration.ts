@@ -7,7 +7,9 @@ import { DEFAULT_LOCAL_EMBEDDING_MODEL } from "./embedding-daemon";
  * embedding overrides the app put into mailcrawl's environment (its own native Qwen3, or the app's
  * ephemeral loopback adapter). The librarian drops the `profile` field and `.gguf` ids silently, which can
  * leave a bare `baseUrl` that reads as a server nobody runs. This rewrites them to what they meant: the
- * local Qwen3 model, served by MinSync.
+ * local model, served by MinSync. The vector size the old model wrote is dropped with it: it described the
+ * old model (1024 for Qwen3, 768 for the model that replaced it), and the size is written again from what the
+ * running server reports (`staleEmbedderDimension`), never from a table.
  */
 
 const LOCAL_ID = `native:${DEFAULT_LOCAL_EMBEDDING_MODEL}`;
@@ -25,7 +27,7 @@ function migrateEmbedder(minSync: Record<string, unknown>): Record<string, unkno
 	const { profile, ...rest } = embedder;
 	const retiredId = typeof rest.id === "string" && GGUF_ID.test(rest.id);
 	if (profile === undefined && !retiredId) return undefined;
-	const { id: _id, baseUrl: _baseUrl, apiKeyEnv: _apiKeyEnv, ...kept } = rest;
+	const { id: _id, baseUrl: _baseUrl, apiKeyEnv: _apiKeyEnv, dimension: _dimension, ...kept } = rest;
 	// A `profile` next to a user's own server keeps that server; only the runtime's own entries are dropped.
 	const ownServer = !retiredId && typeof rest.id === "string" && !GGUF_ID.test(rest.id);
 	return { ...minSync, embedder: ownServer ? rest : { id: LOCAL_ID, ...kept } };

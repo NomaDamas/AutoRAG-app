@@ -28,8 +28,8 @@
 	},
 	"dependencies": {
 		"@autorag/librarian": "file:./.upstream/librarian-package",
-		"@earendil-works/pi-ai": "1.5.2",
-		"@earendil-works/pi-coding-agent": "1.5.2",
+		"@earendil-works/pi-ai": "1.7.0",
+		"@earendil-works/pi-coding-agent": "1.7.0",
 		"@parcel/watcher": "^2.6.0",
 		"@sentry/electron": "^8.3.0",
 		"ag-psd": "^34.1.0",
@@ -45,12 +45,13 @@
 		"music-metadata": "^12.3.2",
 		"pdf-lib": "1.17.1",
 		"posthog-node": "^5.60.0",
-		"typebox": "1.4.3",
+		"typebox": "1.4.7",
 		"yaml": "2.9.0",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@base-ui/react": "^1.8.0",
+		"@modelcontextprotocol/client": "2.4.0",
 		"@playwright/test": "^1.64.1",
 		"@rhwp/core": "0.8.7",
 		"@tailwindcss/vite": "4.3.3",

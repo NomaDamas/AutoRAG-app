@@ -51,6 +51,7 @@ import { AnswerLink } from "./AnswerLink";
 import { ScrollToBottomButton } from "./ScrollToBottomButton";
 import { SeedLoader } from "./SeedLoader";
 import { PipeTable } from "./PipeTable";
+import { handleChatBodyScroll, smoothScrollChatToBottom, syncChatScrollToBottom } from "../state/chat-scroll";
 import dazziLogo from "../assets/dazzi-logo.png";
 import {
 	collectSessionEvidence,
@@ -555,8 +556,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const historyGroups = useMemo(() => groupChatHistory(history, new Date()), [history]);
 
 	useEffect(() => {
-		const body = bodyRef.current;
-		if (body !== null && followRef.current) body.scrollTop = body.scrollHeight;
+		syncChatScrollToBottom(bodyRef.current, followRef.current);
 	}, [quick, deep, quickDraft, deepDraft, submittedQuery, progress, attachments, steers, queued, pastTurns, compacting, contextNotices, revisions, starters]);
 
 	useEffect(() => {
@@ -564,18 +564,14 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 		setAwayFromBottom(false);
 	}, [submittedQuery]);
 	const onBodyScroll = (): void => {
-		const body = bodyRef.current;
-		if (body === null) return;
-		const away = body.scrollHeight - body.scrollTop - body.clientHeight > 120;
+		const away = handleChatBodyScroll(bodyRef.current);
 		followRef.current = !away;
 		setAwayFromBottom(away);
 	};
 	const scrollToBottom = (): void => {
-		const body = bodyRef.current;
-		if (body === null) return;
 		followRef.current = true;
 		setAwayFromBottom(false);
-		body.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
+		smoothScrollChatToBottom(bodyRef.current);
 	};
 
 	const shortcutSettings = useShortcutSettings();
@@ -1201,7 +1197,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 
 	return (
 		<section
-			className={cn("ai relative min-h-0 flex-1 flex-col bg-subtle-alt", visible ? "flex" : "hidden")}
+			className={cn("ai relative min-h-0 flex-1 flex-col overflow-hidden bg-subtle-alt", visible ? "flex" : "hidden")}
 			aria-label={t("aiSearch.title")}
 			aria-hidden={visible ? undefined : true}
 			data-focused={active ? "true" : undefined}
@@ -1313,7 +1309,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			) : null}
 
 			<div className="relative flex min-h-0 flex-1 flex-col">
-			<div ref={bodyRef} className="ai-body min-h-0 flex-1 overflow-auto px-20 py-16" onScroll={onBodyScroll}>
+			<div ref={bodyRef} className="ai-body min-h-0 flex-1 overflow-auto overscroll-none [overflow-anchor:none] px-20 py-16" onScroll={onBodyScroll}>
 				<div className={cn(MESSAGES, "flex flex-col space-y-16")}>
 					{showEmpty ? (
 						phone ? (

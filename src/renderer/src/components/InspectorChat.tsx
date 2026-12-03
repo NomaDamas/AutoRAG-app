@@ -33,6 +33,7 @@ import { ProseBlocks, formatElapsed, type RevisionDraw } from "./AiSearchPanel";
 import { QueuedBubble, SentActions, SteerBubble } from "./FollowUpBubbles";
 import { ScrollToBottomButton } from "./ScrollToBottomButton";
 import { SeedLoader } from "./SeedLoader";
+import { handleChatBodyScroll, smoothScrollChatToBottom, syncChatScrollToBottom } from "../state/chat-scroll";
 import { InteractionDock } from "./InteractionDock";
 import { AutomationNudge, type NudgePhase } from "./AutomationNudge";
 import { AutomationsContext } from "./AutomationsTab";
@@ -854,7 +855,7 @@ export function InspectorChatHead({
 	const [historyOpen, setHistoryOpen] = useState(false);
 	const headButton = cn(iconButtonClass({ size: "size-icon-sm", tone: "text-ink-body" }), "size-28 rounded-6 disabled:cursor-default");
 	return (
-		<div className="relative flex h-35 flex-none items-center gap-4 bg-subtle-alt py-6 pl-12 pr-8">
+		<div className="relative flex h-35 flex-none items-center gap-4 bg-subtle py-6 pl-12 pr-8">
 			{/* At least 30px before the buttons (Figma 328:3802): a wider sidebar shows more of the title, and once it is whole the gap grows. */}
 			<div className="flex min-w-0 flex-1 pr-26">
 				<button
@@ -931,23 +932,15 @@ export function InspectorChatView({
 	const bodyRef = useRef<HTMLDivElement | null>(null);
 	const followRef = useRef(true);
 	const [awayFromBottom, setAwayFromBottom] = useState(false);
-	useEffect(() => {
-		const body = bodyRef.current;
-		if (body !== null && followRef.current) body.scrollTop = body.scrollHeight;
-	});
 	const onBodyScroll = (): void => {
-		const body = bodyRef.current;
-		if (body === null) return;
-		const away = body.scrollHeight - body.scrollTop - body.clientHeight > 120;
+		const away = handleChatBodyScroll(bodyRef.current);
 		followRef.current = !away;
 		setAwayFromBottom(away);
 	};
 	const scrollToBottom = (): void => {
-		const body = bodyRef.current;
-		if (body === null) return;
 		followRef.current = true;
 		setAwayFromBottom(false);
-		body.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
+		smoothScrollChatToBottom(bodyRef.current);
 	};
 	// The automation the last answer suggests under it, as in the AI 에이전트 chat (Figma 672:3658, 672:3740).
 	const automationsShell = useContext(AutomationsContext);
@@ -955,6 +948,9 @@ export function InspectorChatView({
 	const lastKey = `${tab.chat?.chatId ?? ""}:${turns.length}`;
 	const lastAnswered = last !== undefined && !running && (quickTextOf(last) !== "" || deepTextOf(last) !== "");
 	const [suggestion, setSuggestion] = useState<{ readonly key: string; readonly id: SuggestableTemplate; readonly phase: NudgePhase | "gone" } | null>(null);
+	useEffect(() => {
+		syncChatScrollToBottom(bodyRef.current, followRef.current);
+	}, [turns, tab.queued, running, suggestion, newAutomation]);
 	useEffect(() => {
 		if (!lastAnswered || last === undefined || automationsShell === null || suggestion?.key === lastKey) return;
 		const sources = [...(last.quick?.evidence ?? []), ...(last.deep?.evidence ?? [])].map((item) => `${item.title} ${item.source ?? ""}`).join(" ");
@@ -1018,7 +1014,7 @@ export function InspectorChatView({
 				onOpenChat={onOpenChat}
 			/>
 			<div className="relative flex min-h-0 flex-1 flex-col">
-			<div className="flex min-h-0 flex-1 flex-col gap-20 overflow-y-auto px-12 py-10" ref={bodyRef} onScroll={onBodyScroll}>
+			<div className="flex min-h-0 flex-1 flex-col gap-20 overflow-y-auto overscroll-none [overflow-anchor:none] px-12 py-10" ref={bodyRef} onScroll={onBodyScroll}>
 				{turns.map((turn, index) => (
 					<Fragment key={`${tab.chat?.chatId ?? ""}:${index}`}>
 						{index === starterIndex ? starter : null}

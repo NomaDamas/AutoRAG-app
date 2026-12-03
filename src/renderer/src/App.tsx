@@ -482,6 +482,8 @@ export function App(): ReactElement {
 			},
 			// ⌘K: the controller adopts the nearest AI Search tab (or opens one); focus its composer.
 			onFocusComposer: () => deliverToAi({}),
+			onToggleSidebar: () => setSidebarVisible((visible) => !visible),
+			onToggleInspector: () => setInspectorVisible((visible) => !visible),
 			onToast: setToast,
 			onErrorToast: showErrorToast,
 			deliverToAi,
@@ -1119,7 +1121,7 @@ export function App(): ReactElement {
 									return (
 										<div
 											key={id}
-											className={cn("ai-host absolute flex flex-col overflow-x-hidden", motion, box === undefined && "hidden")}
+											className={cn("ai-host absolute flex flex-col overflow-hidden", motion, box === undefined && "hidden")}
 											data-ai-tab={id}
 											style={box === undefined ? undefined : percentPlacement(box, TAB_STRIP_PX)}
 											onMouseDownCapture={() => {

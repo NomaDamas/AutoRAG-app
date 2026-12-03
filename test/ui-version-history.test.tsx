@@ -159,8 +159,8 @@ describe("VersionHistorySection", () => {
 		// Latest version shows concise added/removed lines and counts
 		const latestText = items[0]?.textContent ?? "";
 		expect(latestText).toContain("최신본");
-		expect(latestText).toContain("+2줄");
-		expect(latestText).toContain("-1줄");
+		expect(latestText).not.toContain("+2줄");
+		expect(latestText).not.toContain("-1줄");
 		expect(latestText).toContain("예산 1.2억 확정");
 		expect(latestText).toContain("예산 1억 검토 중");
 
@@ -195,9 +195,14 @@ describe("VersionHistorySection", () => {
 
 		const dialog = host.querySelector('[role="dialog"]');
 		expect(dialog).not.toBeNull();
-		expect(dialog?.textContent).toContain("직전 버전(plan_v2.md) 대비");
-		expect(dialog?.querySelectorAll('[data-diff-line="added"]')).toHaveLength(2);
-		expect(dialog?.querySelectorAll('[data-diff-line="removed"]')).toHaveLength(1);
+		expect(dialog?.querySelector('[data-diff-compare="true"]')?.textContent).toContain("plan_v2.md");
+		// Under its section name, the replaced sentence is one line with only the changed words marked.
+		expect(dialog?.querySelector('[data-diff-place="true"]')?.textContent).toBe("프로젝트 개요");
+		expect(dialog?.querySelectorAll('[data-diff-line="changed"]')).toHaveLength(1);
+		expect(dialog?.querySelector('[data-diff-word="removed"]')?.textContent).toBe("1억 검토 중");
+		expect(dialog?.querySelector('[data-diff-word="added"]')?.textContent).toBe("1.2억 확정");
+		expect(dialog?.querySelectorAll('[data-diff-line="added"]')).toHaveLength(1);
+		expect(dialog?.textContent).not.toContain("@@");
 
 		await act(async () => {
 			window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -300,7 +305,7 @@ describe("VersionHistorySection", () => {
 		expect(dialog?.textContent).toContain("이전 버전");
 		expect(dialog?.textContent).toContain("현재 버전");
 		const splitRows = dialog?.querySelectorAll('[data-diff-split-row="true"]');
-		expect(splitRows?.length).toBe(3);
+		expect(splitRows?.length).toBe(2);
 
 		// Toggle back to unified view
 		const unifiedBtn = dialog?.querySelector<HTMLButtonElement>('[data-action="diff-mode-unified"]');

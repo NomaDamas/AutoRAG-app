@@ -1498,7 +1498,7 @@
         "httpStatus": "嵌入服务器以 HTTP {{status}} 响应。",
         "badJson": "无法将嵌入服务器响应解析为 JSON。",
         "noVector": "嵌入服务器未返回向量。",
-        "dimensionMismatch": "嵌入服务器维度为 {{actual}}，但指定为 {{expected}}。",
+        "dimensionUnknown": "设备端嵌入服务器没有报告向量维度。请等待其启动完成后重试。",
         "serverRequired": "需要提供服务器地址。",
         "badProtocol": "服务器类型必须是 OpenAI 或 TEI。",
         "unauthorized": "服务器拒绝了凭据(HTTP {{status}})。请检查 API 密钥。",
@@ -2242,6 +2242,8 @@
         "viewList": "列表视图",
         "viewColumns": "分栏视图",
         "quickLook": "快速查看",
+        "toggleSidebar": "显示或隐藏边栏",
+        "toggleInspector": "显示或隐藏检查器",
         "openItem": "打开所选项",
         "newFolder": "新建文件夹",
         "newFile": "新建文本文件",
@@ -3834,6 +3836,13 @@
     "rowName": "完全磁盘访问权限"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "其他程序正在使用此文件，无法保存更改。请关闭打开该文件的程序后重试。",
+      "noPermission": "没有修改此文件的权限，无法保存。请确认文件不是只读的。",
+      "notFound": "找不到该文件。请确认它是否已被移动或删除。",
+      "diskFull": "磁盘空间不足，无法保存。请释放空间后重试。",
+      "unknown": "无法应用更改。请稍后重试。"
+    },
     "unsupportedFile": "{{name}} 无法在 Dazzi 中直接编辑。",
     "loading": "正在加载文档…",
     "loadFailed": "无法打开文档：{{message}}",
@@ -4031,6 +4040,7 @@
       "scopeAllPages": "全部页面",
       "scopeCurrentPage": "当前页",
       "scopeSelectedPages": "所选 {{count}} 页",
+      "watermarkDone": "完成",
       "applyWatermark": "应用水印",
       "pageNumbersTitle": "页码与页眉页脚",
       "pageNumberPosition": "页码位置",
@@ -4070,8 +4080,15 @@
       "findNoMatch": "无匹配项",
       "findPrev": "上一处",
       "findNext": "下一处",
-      "aiEmptyTitle": "与 AI 协同编辑 PDF",
-      "aiEmptyDesc": "在使用顶部工具栏直接编辑的同时，可让 AI 实时添加水印、页码、涂黑、旋转、填写表单、修改属性或拆分合并，也可先在页面上标记再提问。",
+      "aiEmptyTitle": "要怎样修改这份 PDF？",
+      "aiEmptyDesc": "可以自己编辑，也可以交给 AI。任何修改都可以随时撤销。",
+      "suggestions": {
+        "highlight": "给重要的句子画上荧光笔",
+        "signHere": "找到需要签名的位置并标出来",
+        "upright": "把横着的页面转正",
+        "summaryNote": "在第一页贴一张摘要便签"
+      },
+      "redone": "已重做 PDF 编辑。",
       "aiPlaceholder": "输入要对 PDF 进行的修改…",
       "signatureShort": "签名",
       "textShort": "文字",
