@@ -1499,6 +1499,20 @@ app.whenReady().then(async () => {
 			return result.canceled ? [] : result.filePaths;
 		},
 		pdfAssets,
+		async ({ defaultPath, format }) => {
+			const filters =
+				format === "jpeg"
+					? [{ name: "JPEG", extensions: ["jpg", "jpeg"] }]
+					: format === "webp"
+						? [{ name: "WebP", extensions: ["webp"] }]
+						: [{ name: "PNG", extensions: ["png"] }];
+			const parent = mainWindow;
+			const result =
+				parent === null || parent.isDestroyed()
+					? await dialog.showSaveDialog({ defaultPath, filters })
+					: await dialog.showSaveDialog(parent, { defaultPath, filters });
+			return result.canceled ? null : (result.filePath ?? null);
+		},
 	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;

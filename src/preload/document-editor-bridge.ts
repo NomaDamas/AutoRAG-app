@@ -11,6 +11,8 @@ export function createDocumentEditorBridge(ipcRenderer: IpcRenderer): DocumentEd
 	return {
 		open: (path) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.open, path),
 		save: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.save, request),
+		imageSave: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.imageSave, request),
+		imagePickSavePath: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.imagePickSavePath, request),
 		pdfApply: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.pdfApply, request),
 		pdfExtract: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.pdfExtract, request),
 		pdfSplit: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.pdfSplit, request),

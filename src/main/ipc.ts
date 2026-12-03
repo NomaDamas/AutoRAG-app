@@ -67,6 +67,7 @@ import type { MagicActionService } from "./magic-action-service";
 import type { DocumentEditService } from "./document-edit-service";
 import { isVersionDiffSummaryRequest, type VersionDiffSummaryService } from "./version-diff-summary";
 import { openDocumentForEditor, saveDocumentText } from "./document-editor-io";
+import { saveEditedImage } from "./image-editor-io";
 import type { PdfEditorIo } from "./pdf-editor-io";
 import { decodeImageForPdf, MAIN_DECODED_IMAGE_EXTENSIONS } from "./pdf-image-decode";
 import { createPdfAssetBridge, type PdfAssetBridge } from "./pdf-asset-bridge";
@@ -75,10 +76,13 @@ import {
 	DOCUMENT_EDITOR_CHANNELS,
 	isDocumentEditorAiCapture,
 	isDocumentEditorSaveRequest,
+	isImageEditorSaveRequest,
+	isImagePickSavePathRequest,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
 	isPdfFormSaveRequest,
 	isPdfSplitRequest,
+	type ImagePickSavePathRequest,
 	type PdfAssetRequest,
 	type PdfAssetResult,
 } from "../shared/document-editor-contract";
@@ -636,6 +640,7 @@ export function registerDocumentEditorIpcHandlers(
 	sendEvent: (event: DocumentEditEvent) => void,
 	pickPdfFiles?: () => Promise<readonly string[]>,
 	assets: PdfAssetBridge = createPdfAssetBridge(),
+	pickImageSavePath?: (request: ImagePickSavePathRequest) => Promise<string | null>,
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -644,6 +649,14 @@ export function registerDocumentEditorIpcHandlers(
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.save, (_event, request: unknown) => {
 		if (!isDocumentEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
 		return saveDocumentText(request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageSave, (_event, request: unknown) => {
+		if (!isImageEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		return saveEditedImage(request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imagePickSavePath, (_event, request: unknown) => {
+		if (!isImagePickSavePathRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		return pickImageSavePath ? pickImageSavePath(request) : null;
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfApply, (_event, request: unknown) => {
 		if (!isPdfApplyRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));

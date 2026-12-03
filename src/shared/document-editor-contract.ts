@@ -22,6 +22,8 @@ import { viewerForExtension } from "../preview/shared/registry";
 export const DOCUMENT_EDITOR_CHANNELS = {
 	open: "documentEditor:open",
 	save: "documentEditor:save",
+	imageSave: "documentEditor:imageSave",
+	imagePickSavePath: "documentEditor:imagePickSavePath",
 	pdfApply: "documentEditor:pdfApply",
 	pdfExtract: "documentEditor:pdfExtract",
 	pdfSplit: "documentEditor:pdfSplit",
@@ -47,7 +49,27 @@ export const DOCUMENT_EDITOR_CHANNELS = {
  * - `package`: Visual preview + mark-up canvas + AI in-place editing (Office Open XML, HWP/HWPX, OpenDocument).
  * - `pdf`: Visual PDF editor (signature & text stamps, crop, rotate, reorder, delete, extract pages).
  */
-export type DocumentEditorSurface = "wysiwyg" | "code" | "package" | "pdf";
+export type DocumentEditorSurface = "wysiwyg" | "code" | "package" | "pdf" | "image";
+
+const IMAGE_EDITOR_MIMES: Readonly<Record<string, string>> = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	jfif: "image/jpeg",
+	webp: "image/webp",
+	gif: "image/gif",
+	bmp: "image/bmp",
+	avif: "image/avif",
+	tif: "image/tiff",
+	tiff: "image/tiff",
+	heic: "image/heic",
+	heif: "image/heif",
+};
+
+export function imageMimeForExtension(ext: string): string | null {
+	const key = ext.toLowerCase().replace(/^\./, "");
+	return IMAGE_EDITOR_MIMES[key] ?? null;
+}
 
 const WYSIWYG_EXTENSIONS: Readonly<Record<string, "markdown" | "html" | "plain">> = {
 	md: "markdown",
@@ -70,6 +92,7 @@ export function wysiwygFormatForExtension(ext: string): WysiwygFormat | null {
 export function documentEditorSurface(ext: string): DocumentEditorSurface | null {
 	const lower = ext.toLowerCase().replace(/^\./, "");
 	if (lower === "pdf") return "pdf";
+	if (imageMimeForExtension(lower) !== null) return "image";
 	const mode = documentEditMode(lower);
 	if (mode === null) return null;
 	if (mode === "package") return "package";
@@ -120,7 +143,48 @@ export interface DocumentEditorPdfPayload {
 	readonly encrypted: boolean;
 }
 
-export type DocumentEditorLoad = DocumentEditorTextPayload | DocumentEditorPackagePayload | DocumentEditorPdfPayload;
+export interface DocumentEditorImagePayload {
+	readonly kind: "image";
+	readonly surface: "image";
+	readonly path: string;
+	readonly name: string;
+	readonly ext: string;
+	readonly mime: string;
+	readonly size: number;
+	readonly modifiedAt: string;
+	readonly mtimeMs: number;
+}
+
+export type ImageSaveFormat = "png" | "jpeg" | "webp";
+
+export interface ImageEditorSaveRequest {
+	readonly path: string;
+	readonly outputPath?: string;
+	readonly dataUrl: string;
+	readonly expectedMtimeMs?: number;
+	readonly force?: boolean;
+}
+
+export type ImageEditorSaveResult =
+	| {
+			readonly ok: true;
+			readonly path: string;
+			readonly size: number;
+			readonly modifiedAt: string;
+			readonly mtimeMs: number;
+	  }
+	| { readonly ok: false; readonly reason: "conflict"; readonly diskMtimeMs: number };
+
+export interface ImagePickSavePathRequest {
+	readonly defaultPath: string;
+	readonly format: ImageSaveFormat;
+}
+
+export type DocumentEditorLoad =
+	| DocumentEditorTextPayload
+	| DocumentEditorPackagePayload
+	| DocumentEditorPdfPayload
+	| DocumentEditorImagePayload;
 
 export interface PdfMetadata {
 	readonly title: string;
@@ -534,6 +598,8 @@ export function isPdfAssetReply(value: unknown): value is PdfAssetReply {
 export interface DocumentEditorBridge {
 	open(path: string): Promise<DocumentEditorLoad>;
 	save(request: DocumentEditorSaveRequest): Promise<DocumentEditorSaveResult>;
+	imageSave(request: ImageEditorSaveRequest): Promise<ImageEditorSaveResult>;
+	imagePickSavePath(request: ImagePickSavePathRequest): Promise<string | null>;
 	pdfApply(request: PdfApplyRequest): Promise<PdfApplyResult>;
 	pdfExtract(request: PdfExtractRequest): Promise<PdfExtractResult>;
 	pdfSplit(request: PdfSplitRequest): Promise<PdfSplitResult>;
@@ -882,6 +948,27 @@ export function isPdfChangedEvent(value: unknown): value is PdfChangedEvent {
 		(ev.source === "human" || ev.source === "ai" || ev.source === "undo") &&
 		(ev.snapshotId === undefined || typeof ev.snapshotId === "string")
 	);
+}
+
+const IMAGE_DATA_URL_PREFIX_RE = /^data:image\/(?:png|jpeg|webp);base64,/i;
+const MAX_IMAGE_DATA_URL_CHARS = 96 * 1024 * 1024;
+
+export function isImageEditorSaveRequest(value: unknown): value is ImageEditorSaveRequest {
+	if (!isRecord(value)) return false;
+	if (typeof value.path !== "string" || value.path.length === 0) return false;
+	if (value.outputPath !== undefined && (typeof value.outputPath !== "string" || value.outputPath.length === 0)) return false;
+	if (typeof value.dataUrl !== "string" || value.dataUrl.length > MAX_IMAGE_DATA_URL_CHARS || !IMAGE_DATA_URL_PREFIX_RE.test(value.dataUrl)) {
+		return false;
+	}
+	if (value.expectedMtimeMs !== undefined && (typeof value.expectedMtimeMs !== "number" || !Number.isFinite(value.expectedMtimeMs))) return false;
+	if (value.force !== undefined && typeof value.force !== "boolean") return false;
+	return true;
+}
+
+export function isImagePickSavePathRequest(value: unknown): value is ImagePickSavePathRequest {
+	if (!isRecord(value)) return false;
+	if (typeof value.defaultPath !== "string" || value.defaultPath.length === 0) return false;
+	return value.format === "png" || value.format === "jpeg" || value.format === "webp";
 }
 
 /** Re-export for consumers that want editability checks without importing preview internals directly. */
