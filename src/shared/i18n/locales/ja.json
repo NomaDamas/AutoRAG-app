@@ -2242,6 +2242,8 @@
         "viewList": "リスト表示",
         "viewColumns": "カラム表示",
         "quickLook": "クイックルック",
+        "toggleSidebar": "サイドバーを表示/非表示",
+        "toggleInspector": "情報パネルを表示/非表示",
         "openItem": "選択項目を開く",
         "newFolder": "新規フォルダ",
         "newFile": "新規テキストファイル",

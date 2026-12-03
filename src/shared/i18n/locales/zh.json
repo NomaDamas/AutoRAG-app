@@ -2242,6 +2242,8 @@
         "viewList": "列表视图",
         "viewColumns": "分栏视图",
         "quickLook": "快速查看",
+        "toggleSidebar": "显示或隐藏边栏",
+        "toggleInspector": "显示或隐藏检查器",
         "openItem": "打开所选项",
         "newFolder": "新建文件夹",
         "newFile": "新建文本文件",

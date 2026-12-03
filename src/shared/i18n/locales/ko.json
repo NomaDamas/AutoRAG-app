@@ -2242,6 +2242,8 @@
         "viewList": "목록 보기",
         "viewColumns": "계층 보기",
         "quickLook": "훑어보기 (Quick Look)",
+        "toggleSidebar": "사이드바 표시/가리기",
+        "toggleInspector": "정보 표시/가리기",
         "openItem": "선택 항목 열기",
         "newFolder": "새 폴더",
         "newFile": "새 텍스트 파일",

@@ -2242,6 +2242,8 @@
         "viewList": "View as List",
         "viewColumns": "View as Columns",
         "quickLook": "Quick Look",
+        "toggleSidebar": "Show or Hide Sidebar",
+        "toggleInspector": "Show or Hide Inspector",
         "openItem": "Open Selected Item",
         "newFolder": "New Folder",
         "newFile": "New Text File",

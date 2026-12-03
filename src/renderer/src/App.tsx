@@ -482,6 +482,8 @@ export function App(): ReactElement {
 			},
 			// ⌘K: the controller adopts the nearest AI Search tab (or opens one); focus its composer.
 			onFocusComposer: () => deliverToAi({}),
+			onToggleSidebar: () => setSidebarVisible((visible) => !visible),
+			onToggleInspector: () => setInspectorVisible((visible) => !visible),
 			onToast: setToast,
 			onErrorToast: showErrorToast,
 			deliverToAi,
