@@ -281,6 +281,7 @@
     },
     "actions": {
       "open": "打开",
+      "edit": "编辑",
       "openWith": "打开方式",
       "compress": "压缩",
       "compressZip": "压缩为 ZIP",

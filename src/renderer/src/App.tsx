@@ -1226,6 +1226,7 @@ export function App(): ReactElement {
 								onToggleIndex={(entry) => finder?.toggleIndex(entry)}
 								onTrash={(entry) => finder?.trashEntry(entry)}
 								onCopyPath={(entry) => finder?.copyEntryPath(entry)}
+								onEditDocument={(entry) => finder?.openDocumentEditor(entry.path)}
 								onAskAi={(entry) => {
 									if (chatTabId === null) askAi(entry);
 									else {

@@ -281,6 +281,7 @@
     },
     "actions": {
       "open": "열기",
+      "edit": "편집하기",
       "openWith": "다른 앱으로 열기",
       "compress": "압축",
       "compressZip": "ZIP으로 압축",

@@ -281,6 +281,7 @@
     },
     "actions": {
       "open": "開く",
+      "edit": "編集",
       "openWith": "このアプリケーションで開く",
       "compress": "圧縮",
       "compressZip": "ZIPで圧縮",

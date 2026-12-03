@@ -281,6 +281,7 @@
     },
     "actions": {
       "open": "Open",
+      "edit": "Edit",
       "openWith": "Open With",
       "compress": "Compress",
       "compressZip": "Compress as ZIP",
