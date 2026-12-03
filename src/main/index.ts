@@ -336,6 +336,7 @@ function createAppWindow(devLabel: DevLabel | null, appearance: AppAppearance, p
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: false,
+			scrollBounce: false,
 			additionalArguments: [
 				...(devLabel === null ? [] : [`--autorag-dev-label=${JSON.stringify(devLabel)}`]),
 				`--autorag-appearance=${appearance}`,

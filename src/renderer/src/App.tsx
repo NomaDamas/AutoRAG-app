@@ -1104,7 +1104,7 @@ export function App(): ReactElement {
 									return (
 										<div
 											key={id}
-											className={cn("ai-host absolute flex flex-col overflow-x-hidden", motion, box === undefined && "hidden")}
+											className={cn("ai-host absolute flex flex-col overflow-hidden", motion, box === undefined && "hidden")}
 											data-ai-tab={id}
 											style={box === undefined ? undefined : percentPlacement(box, TAB_STRIP_PX)}
 											onMouseDownCapture={() => {

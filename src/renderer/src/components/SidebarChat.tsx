@@ -17,6 +17,7 @@ import { parseAnswerBlocks, parseInline, type InlineSegment } from "../state/ans
 import { VoiceButton } from "./InspectorChat";
 import { ScrollToBottomButton } from "./ScrollToBottomButton";
 import { SeedLoader } from "./SeedLoader";
+import { handleChatBodyScroll, smoothScrollChatToBottom, syncChatScrollToBottom } from "../state/chat-scroll";
 
 function renderInlineSegments(segments: readonly InlineSegment[]): ReactElement[] {
 	return segments.map((seg, idx) => {
@@ -279,26 +280,19 @@ export function SidebarChatShell({
 	const [awayFromBottom, setAwayFromBottom] = useState(false);
 
 	useEffect(() => {
-		const container = scrollRef.current;
-		if (container !== null && followRef.current) {
-			container.scrollTop = container.scrollHeight;
-		}
+		syncChatScrollToBottom(scrollRef.current, followRef.current);
 	}, [followKey, running]);
 
 	const onBodyScroll = (): void => {
-		const body = scrollRef.current;
-		if (body === null) return;
-		const away = body.scrollHeight - body.scrollTop - body.clientHeight > 120;
+		const away = handleChatBodyScroll(scrollRef.current);
 		followRef.current = !away;
 		setAwayFromBottom(away);
 	};
 
 	const scrollToBottom = (): void => {
-		const body = scrollRef.current;
-		if (body === null) return;
 		followRef.current = true;
 		setAwayFromBottom(false);
-		body.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
+		smoothScrollChatToBottom(scrollRef.current);
 	};
 
 	return (
