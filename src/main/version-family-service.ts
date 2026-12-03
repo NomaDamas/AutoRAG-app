@@ -30,6 +30,8 @@ import { DIRTY_STAMP, lstatProbe, remapRenames, sameContent, verifyFamilies, typ
 import { type StoredVersionFamilies, VERSION_FAMILY_STORE_VERSION, type VersionFamilyStore } from "./version-family-store";
 
 export const DEFAULT_SCAN_INTERVAL_MINUTES = 60;
+/** How long a scan that found indexing active waits before asking again. */
+export const SCAN_DEFER_RETRY_MS = 60_000;
 
 interface DupeyMemberInfo {
 	readonly path?: string;
@@ -120,6 +122,11 @@ export interface VersionFamilyServiceDeps {
 	 */
 	readonly scanDuplicates: (dir: string) => Promise<DupeyScanResult>;
 	readonly dupey?: DupeyProbe;
+	/**
+	 * True while a local index refresh is parsing. A scan then waits: dupey and the parse worker both want every core
+	 * and a gigabyte of memory, and the families can be a few minutes late without anyone noticing.
+	 */
+	readonly indexingActive?: () => boolean;
 	/** Current interval in minutes, read from app Settings on every arm. */
 	readonly intervalMinutes: () => number;
 	/** Fired after a verified snapshot mutation for the ChangeHub integration. */
@@ -164,6 +171,7 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 	let published: FsVersionFamiliesResult | undefined;
 	let lastError: FsVersionFamilyError | null = null;
 	let timer: unknown = null;
+	let deferTimer: unknown = null;
 	let mutationSeq = 0;
 	const touchedAt = new Map<string, number>();
 	/** Paths deleted by a live event while their rename/recreate outcome is still unknown. */
@@ -464,6 +472,10 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 				return published ?? envelope(null);
 			});
 		}
+		if (deps.indexingActive?.() === true) {
+			deferScan();
+			return serialize(async () => published ?? (await publishVerified(await load()), published ?? envelope(null)));
+		}
 		// A scan reads the disk over seconds; a trash that landed meanwhile must
 		// win, or the deleted duplicate comes back until the next interval.
 		const startedAtSeq = mutationSeq;
@@ -532,6 +544,16 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 		}
 		const current = await result();
 		return current;
+	}
+
+	function deferScan(): void {
+		if (deferTimer !== null) return;
+		const handle = setTimer(() => {
+			clearTimer(handle);
+			deferTimer = null;
+			void refresh();
+		}, SCAN_DEFER_RETRY_MS);
+		deferTimer = handle;
 	}
 
 	function arm(): void {
@@ -695,6 +717,10 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 			if (timer !== null) {
 				clearTimer(timer);
 				timer = null;
+			}
+			if (deferTimer !== null) {
+				clearTimer(deferTimer);
+				deferTimer = null;
 			}
 			for (const handle of pendingRenameTimers.values()) clearTimer(handle);
 			pendingRenameTimers.clear();

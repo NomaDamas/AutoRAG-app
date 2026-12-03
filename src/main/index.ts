@@ -1,10 +1,11 @@
+import { request as httpRequest } from "node:http";
 import { homedir } from "node:os";
 import { access, open, stat } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { applyBundledTools } from "./bundled-tools";
 import { inlModelCacheRoot } from "./inl-paths";
-import { createModelDownloadService, localModelPresent, nativeQwen3Spec } from "./model-download";
+import { createModelDownloadService, localModelPresent, nativeEmbeddingGemma2Spec } from "./model-download";
 import { MODEL_DOWNLOAD_CHANNELS } from "../shared/model-download-contract";
 import { TOOL_VERSIONS_CHANNELS } from "../shared/tool-versions-contract";
 import toolPins from "../shared/tool-pins.json";
@@ -40,14 +41,15 @@ import { ERROR_FIX_CHANNELS } from "../shared/error-fix-contract";
 import { DOCUMENT_EDITOR_CHANNELS } from "../shared/document-editor-contract";
 import { APP_CUSTOMIZER_CHANNELS } from "../shared/app-customizer-contract";
 import { MAGIC_ACTION_CHANNELS } from "../shared/magic-actions-contract";
+import { createMagicActionRunLog } from "./magic-action-runs";
 import { ACTIONS_CHANNELS } from "../shared/actions-contract";
 import type { AppAppearance, AppSettings, ConfigRefreshResult } from "../shared/settings-contract";
 import { resolveEffectiveShortcuts } from "../shared/shortcuts-contract";
-import { attachQuickLook, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, registerQuickLookIpc, setQuickLookDocumentEdit, setQuickLookEditHandoff, type QuickLookWindowOptions } from "../preview/node/register";
+import { attachQuickLook, hideQuickLookOf, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, registerQuickLookIpc, setQuickLookDocumentEdit, setQuickLookEditHandoff, type QuickLookWindowOptions } from "../preview/node/register";
 import { PREVIEW_CHANNELS } from "../preview/shared/contract";
 import { AutoRAGLite, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, writeDefaultConfig } from "@autorag/librarian";
 import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly, writeConfigObject } from "@autorag/librarian/core";
-import { DEFAULT_CODE_FOLDER_NAMES, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
+import { DEFAULT_CODE_FOLDER_NAMES, DEFAULT_SETTINGS, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
 import { LOCAL_REFRESH_METHODS } from "./index-refresh";
 import { INDEX_ACTIVITY_CHANNELS } from "../shared/index-activity-contract";
 import { AUTOMATION_CHANNELS } from "../shared/automation-contract";
@@ -97,12 +99,18 @@ import windowIconPath from "../../build/icons/512x512.png?asset";
 import { APP_FULL_NAME, APP_VERSION, formatWindowTitle, type DevLabel } from "../shared/app-info";
 import { createChatSessionIndex } from "./chat-sessions";
 import { createChatStore } from "./chat-store";
+import { createChatTitler } from "./chat-title";
+import { createFollowUpSorter } from "./follow-up-sorter";
 import { createDataSourceStatusService } from "./datasource-status";
 import { readDevLabel, resolveClonePath } from "./dev-label";
 import { createOsClipboard } from "./os-clipboard";
 import { createFsWorkerHost, registerFsWorkerIpc, type FsWorkerHost } from "./fs-worker-host";
 import { createRemoteHost, type RemoteHost } from "./remote/host";
+import { createRemoteKeepAwake } from "./remote/keep-awake";
 import { REMOTE_CHANNELS, type RemoteAccessStatus } from "../shared/remote-contract";
+import { REMOTE_RELAY_CHANNELS, type RelayAgentAccessMode, type RemoteRelayConnectOptions } from "../shared/remote-relay-contract";
+import { createE2eeRelayService } from "./remote/e2ee-relay";
+import { createRemoteDispatcher } from "./remote/registry";
 import { SEARCH_CHANNELS } from "../shared/search-contract";
 import { ACCOUNT_CHANNELS, AUTORAG_PROVIDER_ID } from "../shared/account-contract";
 import { ANALYTICS_CHANNELS } from "../shared/analytics-contract";
@@ -123,6 +131,7 @@ import {
 	restartEmbeddingDaemon,
 	stopEmbeddingDaemon,
 } from "./embedding-daemon";
+import { findFfmpeg } from "./ffmpeg";
 import { migrateLegacyEmbedding } from "./embedding-migration";
 import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
@@ -138,6 +147,10 @@ import { createAppCustomizerService } from "./app-customizer-service";
 import { createMagicActionService } from "./magic-action-service";
 import { createDocumentEditService } from "./document-edit-service";
 import { createPdfEditorIo } from "./pdf-editor-io";
+import { createPdfAssetBridge } from "./pdf-asset-bridge";
+import { createPdfEditorSubagent } from "./pdf-editor-subagent";
+import { createOriginalCopier } from "./pdf-original-copy";
+import type { SubagentDefinition } from "@autorag/librarian";
 import { createWriteJudge } from "./agents/write-judge";
 import { resolveDecisionBackendsForConfig } from "./decision-model";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
@@ -186,6 +199,7 @@ import { normalizeOsLaunchRequest, OS_REQUEST_CHANNELS, parseOsRequestArgv, type
 import { DEFAULT_FILE_MANAGER_CHANNELS } from "../shared/default-file-manager-contract";
 import { createDefaultFileManagerService, parseExternalOpenArgv } from "./default-file-manager";
 import { installMacRevealHook } from "./mac-reveal-hook";
+import { createMacFinderWatcher, type MacFinderWatcher } from "./mac-finder-watcher";
 import { createWindowsExplorerWatcher, type WindowsExplorerWatcher } from "./windows-explorer-watcher";
 import { listenForOsRequests, osRequestEndpoint, sendOsRequest } from "./os-request-channel";
 import { createOsRequestService, diskKindOf } from "./os-request-service";
@@ -322,6 +336,7 @@ function createAppWindow(devLabel: DevLabel | null, appearance: AppAppearance, p
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: false,
+			scrollBounce: false,
 			additionalArguments: [
 				...(devLabel === null ? [] : [`--autorag-dev-label=${JSON.stringify(devLabel)}`]),
 				`--autorag-appearance=${appearance}`,
@@ -374,6 +389,16 @@ function quickLookOptions(appearance: AppAppearance): QuickLookWindowOptions {
 let fsWorker: FsWorkerHost | null = null;
 /** Remote browser access; null until its host is built (and while the setting is off). */
 let remoteHost: RemoteHost | null = null;
+/** Holds the OS awake while the remote server is listening, so a paired device can reach this computer. */
+const remoteKeepAwake = createRemoteKeepAwake({
+	start: () => powerSaveBlocker.start("prevent-app-suspension"),
+	stop: (id) => powerSaveBlocker.stop(id),
+});
+let remoteServing = false;
+let remoteKeepAwakeSetting = DEFAULT_SETTINGS.remoteKeepAwake;
+function syncRemoteKeepAwake(): void {
+	remoteKeepAwake.update({ serving: remoteServing, enabled: remoteKeepAwakeSetting });
+}
 let providerAuthService: ProviderAuthService | null = null;
 let currentQuickLookChord = "Space";
 /** The system-wide quick-search shortcut; null until startup built the launcher it summons. */
@@ -531,11 +556,20 @@ app.whenReady().then(async () => {
 	// while it is open and stops on quit (preferring `inl`, else the bundled MinSync, same crates and root). It
 	// never starts before the model is downloaded (`modelDownload`), because the daemon would fetch the 1.2 GB
 	// itself without any way to show progress.
+	// Audio and video search needs ffmpeg and ffprobe. Settle on one pair now (the PATH just got Homebrew's directories
+	// added), and tell every child (the embedding server, MinSync, the librarian) so they all use the same one.
+	const ffmpeg = findFfmpeg({ env: process.env, platform: process.platform });
+	if (ffmpeg !== undefined) process.env.INL_FFMPEG = ffmpeg;
 	configureEmbeddingDaemon({
 		env: process.env,
 		home: homedir(),
 		ownerFile: join(app.getPath("userData"), "embedding-daemon.json"),
 		modelPresent: localModelPresent({ home: homedir(), env: process.env }),
+		...(ffmpeg === undefined ? {} : { ffmpeg }),
+		// The size in the config is what the running server reports, not what an older config or a table remembers.
+		adoptDimension: async (dimension) => {
+			await createAutoRagConfigService({ env: process.env, cwd: process.cwd() }).patch([{ path: ["minSync", "embedder", "dimension"], value: dimension }]);
+		},
 	});
 	await ensureAutoRAGConfig();
 	const devLabel = resolveDevLabel();
@@ -576,8 +610,16 @@ app.whenReady().then(async () => {
 		env: process.env,
 	});
 	await credentials.load();
-	// Windows Explorer watcher (`SHOpenFolderAndSelectItems` interceptor); created before fsWorker so intentional
-	// "Show in Explorer" calls from inside Dazzi can briefly suppress interception.
+	// OS file-manager window watchers; created before fsWorker so intentional
+	// "Reveal in Finder / Show in Explorer" calls from inside Dazzi can briefly suppress interception.
+	const macFinderWatcher: MacFinderWatcher = createMacFinderWatcher({
+		platform: process.platform,
+		onIntercept: (event) => {
+			const request = normalizeOsLaunchRequest({ action: event.action, paths: [event.path] });
+			if (request !== null) void osRequests.push(request);
+		},
+		onError: (message) => console.warn("[default-file-manager] finder watcher:", message),
+	});
 	const windowsExplorerWatcher: WindowsExplorerWatcher = createWindowsExplorerWatcher({
 		platform: process.platform,
 		onIntercept: (event) => {
@@ -591,11 +633,12 @@ app.whenReady().then(async () => {
 	// ends only that process (FS roadmap #101). Main keeps the Electron-only
 	// pieces it lends the worker: thumbnails, the shell, the clipboard.
 	const workerShell =
-		process.platform === "win32"
+		process.platform === "win32" || process.platform === "darwin"
 			? {
 					trashItem: (target: string) => shell.trashItem(target),
 					showItemInFolder: (target: string) => {
-						// Dazzi intentionally asked Windows Explorer to reveal this item; do not intercept it back.
+						// Dazzi intentionally asked Finder/Explorer to reveal this item; do not intercept it back.
+						macFinderWatcher.suppressFor(2500);
 						windowsExplorerWatcher.suppressFor(2500);
 						shell.showItemInFolder(target);
 					},
@@ -692,9 +735,32 @@ app.whenReady().then(async () => {
 		},
 		onTraining: (running) => sendToMainWindow(LTR_CHANNELS.training, running),
 	});
+	let pdfEditorSubagent: SubagentDefinition | undefined;
 	const searchService = createSearchService({
 		afterAnsweredSearch: () => ltr.autoTrainIfDue(),
-		agentFactory: createDefaultAgentFactory({ sessionDir: chatSessionsDirectory }),
+		// The tab's head names the chat once it has answered, with the model that answered it.
+		titleChat: createChatTitler({
+			resolveModel: () => resolveConfiguredSessionModel(process.env, process.cwd(), getAgentDir()),
+			// Through Pi's runtime, which authenticates the plan's OAuth credential; a bare `completeSimple` has no key for it.
+			complete: async (model, context, options) => (await openPlanRuntime(getAgentDir(), process.env)).completeSimple(model, context, options),
+			language: () => currentLanguage,
+		}),
+		// A message sent while an answer is in flight: the answer model says whether it corrects it or waits.
+		sortFollowUp: createFollowUpSorter({
+			resolveModel: () => resolveConfiguredSessionModel(process.env, process.cwd(), getAgentDir()),
+			complete: async (model, context, options) => (await openPlanRuntime(getAgentDir(), process.env)).completeSimple(model, context, options),
+		}),
+		agentFactory: createDefaultAgentFactory({
+			sessionDir: chatSessionsDirectory,
+			// The settings service is built further down; an agent is only built long after startup.
+			settings: {
+				get: () => settingsService.get(),
+				set: (patch) => settingsService.set(patch),
+			},
+			language: () => currentLanguage,
+			// The PDF editor is built further down with the document-edit service; an agent is only built long after startup.
+			subagents: () => (pdfEditorSubagent === undefined ? [] : [pdfEditorSubagent]),
+		}),
 		chatStore,
 		sessions: createChatSessionIndex({ directory: chatSessionsDirectory }),
 		pastedImages: createPastedImageStore({ directory: join(app.getPath("userData"), "pasted-images") }),
@@ -774,6 +840,7 @@ app.whenReady().then(async () => {
 		execPath: process.execPath,
 		appArgs: [...(app.isPackaged ? [] : [app.getAppPath()]), `--user-data-dir=${app.getPath("userData")}`],
 		macRevealHookLoaded: macRevealHook.loaded,
+		macWatcher: macFinderWatcher,
 		windowsWatcher: windowsExplorerWatcher,
 		run: async (command, args) => (await execFileAsync(command, [...args], { windowsHide: true })).stdout,
 	});
@@ -798,7 +865,7 @@ app.whenReady().then(async () => {
 	// the whole app, so a download started in one place shows its progress everywhere.
 	const modelDownload = createModelDownloadService({
 		cacheRoot: inlModelCacheRoot({ platform: process.platform, home: homedir(), env: process.env }),
-		spec: nativeQwen3Spec(),
+		spec: nativeEmbeddingGemma2Spec(),
 		onChange: (status) => {
 			sendToAllWindows(MODEL_DOWNLOAD_CHANNELS.changed, status);
 			// The server refused to start while the weights were missing; bring it up the moment they are here.
@@ -972,6 +1039,8 @@ app.whenReady().then(async () => {
 				console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
 			});
 			void remoteHost?.setTunnelHostname(settings.remoteTunnelHostname);
+			remoteKeepAwakeSetting = settings.remoteKeepAwake;
+			syncRemoteKeepAwake();
 			if (appliedLaunchAtLogin !== settings.launchAtLogin) {
 				appliedLaunchAtLogin = settings.launchAtLogin;
 				applyLoginItem(settings.launchAtLogin);
@@ -1101,14 +1170,18 @@ app.whenReady().then(async () => {
 		remoteHost ??= createRemoteHost({
 			rendererRoot: join(import.meta.dirname, "../renderer"),
 			stateDir: join(app.getPath("userData"), "settings"),
-			host: "0.0.0.0",
+			host: "127.0.0.1",
 			port: async () => (await settingsService.get()).remotePort,
 			icons: iconProvider,
 			workerHost,
 			targets: remoteTargets,
 			window: () => mainWindow,
 			settings: () => settingsService.get(),
-			onStatusChanged: (next) => sendToAllWindows(REMOTE_CHANNELS.changed, next),
+			onStatusChanged: (next) => {
+				sendToAllWindows(REMOTE_CHANNELS.changed, next);
+				remoteServing = next.serving;
+				syncRemoteKeepAwake();
+			},
 		});
 		return remoteHost;
 	};
@@ -1139,16 +1212,110 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_CHANNELS.startTunnel, () => ensureRemoteHost().startTunnel());
 	ipcMain.handle(REMOTE_CHANNELS.stopTunnel, () => ensureRemoteHost().stopTunnel());
 	ipcMain.handle(REMOTE_CHANNELS.loginTunnel, () => ensureRemoteHost().loginTunnel());
+	// Dazzi E2EE relay: same-account machines browse each other, and agents reach this one, through the hosted relay.
+	// Its calls run on their own fs-worker clients and only the read-only fs subset the relay service allows.
+	const relayWorkers = new Map<string, ReturnType<typeof workerHost.remoteClient>>();
+	const ensureLoopbackRemotePort = async (): Promise<number> => {
+		const host = ensureRemoteHost();
+		const st = await host.status();
+		if (st.serving && st.port > 0) return st.port;
+		await host.start();
+		const started = await host.status();
+		if (!started.serving || started.port <= 0) throw new Error("local remote UI host is not running");
+		return started.port;
+	};
+	const proxyToLocalUi = async (req: {
+		readonly method: string;
+		readonly path: string;
+		readonly headers: Readonly<Record<string, string>>;
+		readonly body: Buffer;
+	}): Promise<{ status: number; headers: Record<string, string>; setCookies?: readonly string[]; body: Buffer }> => {
+		const port = await ensureLoopbackRemotePort();
+		const fwdHeaders: Record<string, string> = {};
+		for (const [k, v] of Object.entries(req.headers)) {
+			const lower = k.toLowerCase();
+			if (lower === "host" || lower === "connection" || lower === "content-length") continue;
+			fwdHeaders[lower] = v;
+		}
+		if (fwdHeaders["x-forwarded-host"]) fwdHeaders.host = fwdHeaders["x-forwarded-host"];
+		if (req.body.length > 0) fwdHeaders["content-length"] = String(req.body.length);
+		return new Promise((resolve, reject) => {
+			const upstream = httpRequest(
+				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders },
+				(res) => {
+					const chunks: Buffer[] = [];
+					res.on("data", (chunk: Buffer) => chunks.push(chunk));
+					res.on("end", () => {
+						const outHeaders: Record<string, string> = {};
+						let setCookies: string[] | undefined;
+						for (const [key, value] of Object.entries(res.headers)) {
+							if (value === undefined) continue;
+							const lower = key.toLowerCase();
+							if (lower === "set-cookie") {
+								setCookies = Array.isArray(value) ? value : [value];
+								continue;
+							}
+							if (lower === "transfer-encoding" || lower === "connection" || lower === "content-length") continue;
+							outHeaders[lower] = Array.isArray(value) ? value.join(", ") : value;
+						}
+						resolve({
+							status: res.statusCode ?? 502,
+							headers: outHeaders,
+							...(setCookies !== undefined ? { setCookies } : {}),
+							body: Buffer.concat(chunks),
+						});
+					});
+				},
+			);
+			upstream.on("error", reject);
+			if (req.body.length > 0) upstream.write(req.body);
+			upstream.end();
+		});
+	};
+	const remoteRelay = createE2eeRelayService({
+		stateDir: join(app.getPath("userData"), "settings"),
+		dispatchRemoteCall: createRemoteDispatcher({
+			workerFor: (sessionId) => {
+				let entry = relayWorkers.get(sessionId);
+				if (entry === undefined) {
+					entry = workerHost.remoteClient();
+					relayWorkers.set(sessionId, entry);
+				}
+				return entry.client;
+			},
+			targets: {},
+		}),
+		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
+		proxyToLocalUi,
+		mintUiPairing: async () => {
+			await ensureLoopbackRemotePort();
+			return ensureRemoteHost().startPairing();
+		},
+		onStatusChanged: (next) => {
+			sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next);
+			remoteServing = next.state === "online";
+			syncRemoteKeepAwake();
+			if (next.state === "online") void ensureLoopbackRemotePort().catch(() => undefined);
+		},
+	});
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.status, () => remoteRelay.status());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.connect, (_event, options?: RemoteRelayConnectOptions) => remoteRelay.connect(options));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.disconnect, () => remoteRelay.disconnect());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.startPairing, () => remoteRelay.startPairing());
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.browsePeer, (_event, peerDeviceId: string, path: string) => remoteRelay.browsePeer(peerDeviceId, path));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
+	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
 	app.once("will-quit", () => {
+		void remoteRelay.stop();
 		void remoteHost?.stop();
+		remoteKeepAwake.release();
 	});
 	const settings = await settingsService.get();
 	appliedLaunchAtLogin = settings.launchAtLogin;
-	// A stored choice applies on launch, not only when it changes. A taken port
-	// (another Dazzi on the same profile) must not abort the rest of startup.
-	await applyRemoteAccess(settings.remoteAccess).catch((error: unknown) => {
-		console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
-	});
+	remoteKeepAwakeSetting = settings.remoteKeepAwake;
+	syncRemoteKeepAwake();
 	applyAppearance(settings.appearance);
 	applyLanguage(settings.language);
 	if (settings.dupeyScanIntervalMinutes !== DEFAULT_SCAN_INTERVAL_MINUTES) applyScanInterval(settings.dupeyScanIntervalMinutes);
@@ -1272,8 +1439,13 @@ app.whenReady().then(async () => {
 	});
 	registerAppCustomizerIpcHandlers(appCustomizerService);
 	app.once("will-quit", () => appCustomizerService.dispose());
+	// Each finished right-click run is kept for the 자동화 tab's status dot and 실행 기록.
+	const magicActionRuns = createMagicActionRunLog({ file: join(app.getPath("userData"), "magic-action-runs.json") });
 	const magicActionService = createMagicActionService({
-		send: (event) => sendToMainWindow(MAGIC_ACTION_CHANNELS.event, event),
+		send: (event) => {
+			magicActionRuns.record(event);
+			sendToMainWindow(MAGIC_ACTION_CHANNELS.event, event);
+		},
 		resolveModel: () => resolveConfiguredSessionModel(process.env, process.cwd(), getAgentDir()),
 		agentDir: getAgentDir(),
 		env: process.env,
@@ -1281,12 +1453,17 @@ app.whenReady().then(async () => {
 		language: () => currentLanguage,
 		settings: settingsService,
 	});
-	registerMagicActionIpcHandlers(magicActionService, chatStore);
+	registerMagicActionIpcHandlers(magicActionService, chatStore, magicActionRuns);
 	app.once("will-quit", () => magicActionService.dispose());
 	const documentEditWriteJudge = createWriteJudge({
 		resolveBackends: () =>
 			resolveDecisionBackendsForConfig(resolveConfigReadOnly({ flags: {}, env: process.env, cwd: process.cwd() }), process.env, process.cwd()),
 	});
+	const pdfEditorIo = createPdfEditorIo(join(app.getPath("userData"), "pdf-editor-backups"));
+	const stopPdfChanged = pdfEditorIo.onChanged((event) => {
+		sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.pdfChanged, event);
+	});
+	app.once("will-quit", stopPdfChanged);
 	const documentEditService = createDocumentEditService({
 		resolveModel: () => resolveConfiguredSessionModel(process.env, process.cwd(), getAgentDir()),
 		agentDir: getAgentDir(),
@@ -1295,10 +1472,34 @@ app.whenReady().then(async () => {
 		language: () => currentLanguage,
 		backupDir: join(app.getPath("userData"), "document-edit-backups"),
 		writeJudge: documentEditWriteJudge,
+		pdfIo: pdfEditorIo,
 	});
 	setQuickLookDocumentEdit(documentEditService);
-	const pdfEditorIo = createPdfEditorIo(join(app.getPath("userData"), "pdf-editor-backups"));
-	registerDocumentEditorIpcHandlers(documentEditService, pdfEditorIo, (event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.aiEvent, event));
+	const pdfAssets = createPdfAssetBridge();
+	// The main AI agent delegates PDF edits to the same agent the editor's sidebar runs (librarian host subagent).
+	pdfEditorSubagent = createPdfEditorSubagent({
+		service: documentEditService,
+		// Always keep the untouched original next to a PDF the main agent edits (원본 / original / オリジナル / 原件).
+		saveOriginalCopy: createOriginalCopier({ withLock: pdfEditorIo.withLock, label: () => t("documentEditor.pdf.originalCopyLabel") }),
+		renderAsset: (request, tag) => pdfAssets.request(mainWindow?.webContents, request, tag),
+	});
+	registerDocumentEditorIpcHandlers(
+		documentEditService,
+		pdfEditorIo,
+		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.aiEvent, event),
+		async () => {
+			const options: OpenDialogOptions = {
+				title: t("documentEditor.pdf.mergePickerTitle"),
+				buttonLabel: t("documentEditor.pdf.mergeAction"),
+				properties: ["openFile", "multiSelections"],
+				filters: [{ name: "PDF", extensions: ["pdf"] }],
+			};
+			const parent = mainWindow;
+			const result = parent === null || parent.isDestroyed() ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(parent, options);
+			return result.canceled ? [] : result.filePaths;
+		},
+		pdfAssets,
+	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;
 	const getDeviceId = (): Promise<string> => {
@@ -1313,7 +1514,8 @@ app.whenReady().then(async () => {
 		deviceId: getDeviceId,
 		openExternal: (url) => shell.openExternal(url),
 		send: sendToMainWindow,
-		// The picker lists the plan's models from the runtime's persisted catalog.
+		// The picker lists the plan's models from the runtime's catalog. Sign-in always refreshes it from the server;
+		// the picker also re-reads it (throttled) whenever it opens, so a model added later needs no new sign-in.
 		onSignedIn: () => providerAuth.syncAutoragCatalog(),
 		// A chat agent built on the guest key keeps that key for Jev, rerank and decomposition; sign-in, sign-out or a dropped
 		// guest key must reach the next question, so idle agents are rebuilt (their conversation resumes from its file).
@@ -1423,7 +1625,7 @@ app.whenReady().then(async () => {
 		},
 	});
 	const revealBackdrop = createElectronRevealBackdrop(() => mainWindow);
-	registerOnboardingIpcHandlers(firstRun, (opacity) => revealBackdrop.setOpacity(opacity));
+	registerOnboardingIpcHandlers(firstRun, (frame) => revealBackdrop.setFrame(frame));
 	app.on("before-quit", () => revealBackdrop.clear());
 	let quittingApp = false;
 	let quittingForUpdate = false;
@@ -1516,8 +1718,8 @@ app.whenReady().then(async () => {
 	// The quick-search launcher: a system-wide shortcut summons it over any app (Settings → General).
 	const launcher: QuickSearchWindow = createQuickSearchWindow({
 		preload: join(import.meta.dirname, "../preload/quick-search.mjs"),
-		appearance: currentAppearance,
-		language: currentLanguage,
+		appearance: () => currentAppearance,
+		language: () => currentLanguage,
 		loadPage: (window) => loadRendererPage(window, "quick-search.html"),
 		revealInApp: (path) => osRequests.push({ action: "reveal", paths: [path] }),
 		// Same checks as `dazzi --ask`: a blank, oversized, or NUL-carrying question queues nothing.
@@ -1532,6 +1734,7 @@ app.whenReady().then(async () => {
 		attachPreview: (owner, onWindowCreated) => attachQuickLook(owner, { ...quickLookOptions(currentAppearance), level: "screen-saver", closeWithOwner: true, onWindowCreated }),
 		// Defer creating the hidden launcher renderer until the first shortcut press (~140 MB RAM saved at startup).
 		lazy: true,
+		hidePreview: (owner) => hideQuickLookOf(owner),
 	});
 	quickSearchShortcut = createQuickSearchShortcut({
 		register: (accelerator, callback) => globalShortcut.register(accelerator, callback),

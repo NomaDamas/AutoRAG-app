@@ -1,8 +1,10 @@
 /**
- * Manual QA: "Reduce Size" dialog & engines from the Inspector's bottom-right bar.
+ * Manual QA: "Reduce Size" dialog & engines from the Inspector's file-action row (`data-action="reduceSize"`;
+ * it may sit in the row or, when the row is full, in its "More" menu — see ./inspector-actions.mjs).
  *
  * Proves, against the real app (production build, isolated HOME and userData):
- *  1. a text file hides Reduce Size; PDF, JPEG, PNG, MP4, MP3 offer it before Compress
+ *  1. a text file hides Reduce Size; PDF, JPEG, PNG, MP4, MP3 offer it before Compress (Compress also exists for
+ *     a single file now, after Reduce Size)
  *  2. clicking Reduce Size immediately opens ReduceSizeDialog with 3 compression
  *     strengths (Light / Balanced / Maximum) and Replace original vs Save a copy
  *  3. default "Replace original" shrinks scan.pdf, shot.png, clip.mp4, song.mp3
@@ -24,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { finderWindow, launchFinder } from "./launch-finder.mjs";
 import { isWindows, rmRetry } from "./platform.mjs";
+import { clickAction, typeActionIds, waitForActionRow } from "./inspector-actions.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");
@@ -79,13 +82,20 @@ async function fixture() {
 }
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const actionLabels = (page) => page.locator(".inspector-actions .inspector-action span").allInnerTexts();
+const actionIds = typeActionIds;
 const dialog = (page) => page.getByRole("alertdialog");
 const row = (page, name) =>
 	page
 		.locator('[role="row"]')
 		.filter({ has: page.locator(".row__label", { hasText: new RegExp(`^${escapeRegExp(name)}$`) }) })
 		.first();
+/** Select a row and wait until the inspector is showing that file (not the previous selection's row of actions). */
+async function select(page, name) {
+	await row(page, name).click();
+	await page.locator(".inspector .preview-title", { hasText: name }).first().waitFor({ timeout: 15_000 });
+	await waitForActionRow(page);
+}
+const reduceSize = (page) => clickAction(page, "reduceSize");
 
 await fixture();
 const originals = new Map();
@@ -112,16 +122,15 @@ try {
 	await row(page, "scan.pdf").waitFor({ timeout: 20_000 });
 
 	// 1. Plain text hides Reduce Size.
-	await row(page, "notes.txt").click();
-	await page.waitForSelector(".inspector-actions");
-	check("text file has no Reduce Size", (await actionLabels(page)).includes("Reduce Size"), false);
+	await select(page, "notes.txt");
+	check("text file has no Reduce Size", (await actionIds(page)).includes("reduceSize"), false);
 
 	// 2. Clicking Reduce Size opens ReduceSizeDialog immediately with 3 levels + Replace/Copy options.
-	await row(page, "scan.pdf").click();
-	await waitFor(async () => (await actionLabels(page)).includes("Reduce Size"), { label: "Reduce Size on scan.pdf" });
-	const pdfLabels = await actionLabels(page);
-	check("scan.pdf offers Reduce Size before Compress", pdfLabels.indexOf("Reduce Size") >= 0 && pdfLabels.indexOf("Reduce Size") < pdfLabels.indexOf("Compress"), true);
-	await page.getByRole("button", { name: "Reduce Size", exact: true }).click();
+	await select(page, "scan.pdf");
+	await waitFor(async () => (await actionIds(page)).includes("reduceSize"), { label: "Reduce Size on scan.pdf" });
+	const pdfIds = await actionIds(page);
+	check("scan.pdf offers Reduce Size before Compress", pdfIds.indexOf("reduceSize") >= 0 && pdfIds.indexOf("reduceSize") < pdfIds.indexOf("compress"), true);
+	await reduceSize(page);
 	await dialog(page).waitFor({ state: "visible", timeout: 10_000 });
 	await sleep(300);
 	const dlgText = await dialog(page).innerText();
@@ -145,8 +154,8 @@ try {
 	for (const name of ["shot.png", "clip.mp4", "song.mp3"]) {
 		const ext = name.split(".").pop();
 		await page.locator(".toast").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
-		await row(page, name).click();
-		await page.getByRole("button", { name: "Reduce Size", exact: true }).click();
+		await select(page, name);
+		await reduceSize(page);
 		await dialog(page).waitFor({ state: "visible", timeout: 10_000 });
 		await dialog(page).locator('[data-level="light"]').click();
 		await dialog(page).locator('[data-action="confirm-reduce"]').click();
@@ -159,8 +168,8 @@ try {
 
 	// 4. Save a copy mode: Light vs Maximum produces smaller bytes, and running twice NEVER creates photo-reduced 2.jpg!
 	await page.locator(".toast").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
-	await row(page, "photo.jpg").click();
-	await page.getByRole("button", { name: "Reduce Size", exact: true }).click();
+	await select(page, "photo.jpg");
+	await reduceSize(page);
 	await dialog(page).waitFor({ state: "visible", timeout: 10_000 });
 	await dialog(page).locator('[data-level="light"]').click();
 	await dialog(page).locator('[data-output-mode="copy"]').click();
@@ -174,8 +183,8 @@ try {
 
 	// Second copy-mode run at Maximum on photo.jpg: recycles photo-reduced.jpg, NO photo-reduced 2.jpg!
 	await page.locator(".toast").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
-	await row(page, "photo.jpg").click();
-	await page.getByRole("button", { name: "Reduce Size", exact: true }).click();
+	await select(page, "photo.jpg");
+	await reduceSize(page);
 	await dialog(page).waitFor({ state: "visible", timeout: 10_000 });
 	await dialog(page).locator('[data-level="max"]').click();
 	await dialog(page).locator('[data-output-mode="copy"]').click();
@@ -189,8 +198,8 @@ try {
 
 	// 5. Already-minimal PDF: clean toast, no raw IPC error wrapper.
 	await page.locator(".toast").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
-	await row(page, "tiny.pdf").click();
-	await page.getByRole("button", { name: "Reduce Size", exact: true }).click();
+	await select(page, "tiny.pdf");
+	await reduceSize(page);
 	await dialog(page).waitFor({ state: "visible", timeout: 10_000 });
 	await dialog(page).locator('[data-action="confirm-reduce"]').click();
 	await dialog(page).waitFor({ state: "detached", timeout: 30_000 });
@@ -201,8 +210,8 @@ try {
 	// 6. Live progress bar + % inside ReduceSizeDialog + Cancel kills ffmpeg cleanly.
 	if (!isWindows) {
 		await page.locator(".toast").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
-		await row(page, "slow.mp4").click();
-		await page.getByRole("button", { name: "Reduce Size", exact: true }).click();
+		await select(page, "slow.mp4");
+		await reduceSize(page);
 		await dialog(page).waitFor({ state: "visible", timeout: 10_000 });
 		await dialog(page).locator('[data-action="confirm-reduce"]').click();
 		await waitFor(
@@ -214,7 +223,7 @@ try {
 		);
 		const runningText = await dialog(page).innerText();
 		console.log(`dialog progress: ${runningText.replace(/\s+/g, " ")}`);
-		check("dialog shows file name and live %", /Reducing.*slow\.mp4/.test(runningText) && /\d+%/.test(runningText), true);
+		check("dialog shows file name and live %", /slow\.mp4/.test(runningText) && /Reducing size/.test(runningText) && /\d+%/.test(runningText), true);
 		await page.screenshot({ path: join(EVIDENCE, "4-progress-running.png") });
 
 		await dialog(page).getByRole("button", { name: "Cancel", exact: true }).click();

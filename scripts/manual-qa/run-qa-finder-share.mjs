@@ -81,7 +81,7 @@ async function selectFile(page, name) {
 		}
 	}
 	await row.click();
-	await page.waitForSelector(".inspector-actions");
+	await page.waitForSelector(".inspector-file-actions");
 }
 
 mkdirSync(QA_ROOT, { recursive: true });

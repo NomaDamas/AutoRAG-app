@@ -9,7 +9,8 @@ import type { FinderEntry } from "../src/renderer/src/data/entries";
 import { actionShort, lastRunText, ruleTitle, whatText, whenText } from "../src/renderer/src/state/automations";
 import { kindLabelOf } from "../src/renderer/src/state/entry-values";
 import { NO_CAPABILITIES } from "../src/shared/actions-contract";
-import type { AutomationRule, AutomationRun } from "../src/shared/automation-contract";
+import type { AutomationRule, AutomationRun, AutomationsSnapshot } from "../src/shared/automation-contract";
+import type { MagicAction } from "../src/shared/context-menu-contract";
 import { setAppLanguage } from "../src/shared/i18n";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -96,7 +97,12 @@ function menuItem(row: HTMLElement | undefined, name: string): HTMLButtonElement
 
 function inspector(
 	entry: FinderEntry,
-	automations?: { rules: readonly AutomationRule[]; onEdit: (rule: AutomationRule) => void; onDelete: (rule: AutomationRule) => void },
+	automations?: {
+		rules: readonly AutomationRule[];
+		onEdit: (rule: AutomationRule) => void;
+		onDelete: (rule: AutomationRule) => void;
+		magic?: { actions: readonly MagicAction[]; onEdit: (id: string) => void; onDelete: (id: string) => void; onOpen?: (action: MagicAction, run: AutomationRun) => void };
+	},
 	extra: { readonly folderInView?: boolean } = {},
 ): React.ReactElement {
 	return (
@@ -135,140 +141,25 @@ function file(path: string): FinderEntry {
 }
 
 describe("AutomationInspector", () => {
-	it("asks for a rule in the aside and in the empty body", () => {
-		act(() => root.render(<AutomationInspector rule={null} onEdit={noop} onDelete={noop} />));
-		expect(host.querySelector("aside")?.getAttribute("aria-label")).toBe("정보 창");
-		expect(text()).toContain("규칙을 선택하면\n요약이 여기에 표시됩니다.");
-		expect(host.querySelectorAll("dl").length).toBe(0);
-		expect(host.querySelectorAll("button").length).toBe(0);
+	it("is the AI chat and nothing else: the faded mark says what to ask, over the ask box", () => {
+		act(() => root.render(<AutomationInspector chatDock={<div data-testid="dock">dock</div>} />));
+		expect(host.querySelector("[data-automation-assistant]")).not.toBeNull();
+		expect(text()).toContain("자동화를 만들거나 고칠 때 AI에게 물어보세요");
+		expect(host.querySelector('[data-testid="dock"]')).not.toBeNull();
+		expect(host.querySelector("[data-automation-activity]")).toBeNull();
 	});
 
-	it("summarizes the rule: flow, title, last run, chips and the when/what rows", () => {
-		const shown = rule();
-		act(() => root.render(<AutomationInspector rule={shown} onEdit={noop} onDelete={noop} />));
-		expect(text()).toContain("다운로드");
-		expect(text()).toContain(actionShort(shown));
-		expect(text()).toContain(ruleTitle(shown));
-		expect(text()).toContain("3분 전 실행 · 성공");
-		expect(button("AI에게 요청")).toBeDefined();
-		expect(button("삭제")).toBeDefined();
-		expect(text()).toContain("요약");
-		expect(value("언제")).toBe(whenText(shown));
-		expect(value("하는 일")).toBe(whatText(shown));
-		expect(value("문제")).toBeUndefined();
+	it("gives the whole column to a conversation once one is open", () => {
+		act(() => root.render(<AutomationInspector chatDock={<div data-testid="dock" />} chatView={<div data-testid="chat">chat</div>} />));
+		expect(host.querySelector('[data-testid="chat"]')).not.toBeNull();
+		expect(host.querySelector('[data-testid="dock"]')).toBeNull();
+		expect(text()).not.toContain("자동화를 만들거나 고칠 때");
 	});
 
-	it("names what went wrong when the last run failed", () => {
-		const failed = rule({ run: ["hwp5", "--to", "pdf"], include: ["**/*.hwp"], lastRun: run({ exitCode: null, error: "spawn hwp5 ENOENT" }) });
-		act(() => root.render(<AutomationInspector rule={failed} onEdit={noop} onDelete={noop} />));
-		expect(text()).toContain("3분 전 실행 · 실패");
-		expect(button("hwp5 실행")).toBeUndefined();
-		expect(value("문제")).toBe("‘hwp5’ 프로그램을 찾을 수 없음");
-		expect(text()).toContain(ruleTitle(failed));
-	});
-
-	it("says a rule has not run yet before its first run", () => {
-		const fresh = rule({ lastRun: null });
-		act(() => root.render(<AutomationInspector rule={fresh} onEdit={noop} onDelete={noop} />));
-		expect(text()).toContain("아직 실행되지 않았습니다");
-		expect(value("문제")).toBeUndefined();
-	});
-
-	it("hides the machine rows behind 전체 정보, folds them back, and folds them again when the rule changes", () => {
-		const first = rule();
-		act(() => root.render(<AutomationInspector rule={first} onEdit={noop} onDelete={noop} />));
-		expect(value("감시 폴더")).toBeUndefined();
-		expect(value("규칙 ID")).toBeUndefined();
-
-		click(button("전체 정보"));
-		expect(button("간략히")).toBeDefined();
-		expect(value("감시 폴더")).toBe("/Users/jeffrey/Downloads");
-		expect(value("파일 패턴")).toBe("**/*.pdf");
-		expect(value("제외")).toBe("없음");
-		expect(value("명령")).toBe("autorag search Summarize the document");
-		expect(value("규칙 ID")).toBe("downloads-pdf-summary");
-
-		click(button("간략히"));
-		expect(value("감시 폴더")).toBeUndefined();
-		click(button("전체 정보"));
-
-		const second = rule({
-			id: "hwp-to-pdf",
-			paths: ["/Users/jeffrey/Desktop", "/Users/jeffrey/Documents"],
-			include: ["**/*.hwp", "**/*.hwpx"],
-			exclude: ["**/archive/**"],
-			run: ["hwp5", "--to", "pdf"],
-		});
-		act(() => root.render(<AutomationInspector rule={second} onEdit={noop} onDelete={noop} />));
-		expect(button("전체 정보")).toBeDefined();
-		expect(value("감시 폴더")).toBeUndefined();
-
-		click(button("전체 정보"));
-		expect(value("감시 폴더")).toBe("/Users/jeffrey/Desktop\n/Users/jeffrey/Documents");
-		expect(value("파일 패턴")).toBe("**/*.hwp, **/*.hwpx");
-		expect(value("제외")).toBe("**/archive/**");
-	});
-
-	it("shows an AI rule's access in the summary, and its profile instead of an empty command", () => {
-		const reader = rule({ run: [], agent: { profile: "file-triage", task: "Summarize each new PDF in three lines" } });
-		act(() => root.render(<AutomationInspector rule={reader} onEdit={noop} onDelete={noop} />));
-		expect(value("하는 일")).toBe(whatText(reader));
-		expect(value("AI 권한")).toBe("읽기만 함");
-
-		click(button("전체 정보"));
-		expect(value("명령")).toBeUndefined();
-		expect(value("AI 프로필")).toBe("file-triage");
-
-		const writer = rule({ run: [], agent: { profile: "file-organizer", task: "Move each new PDF into a folder" } });
-		act(() => root.render(<AutomationInspector rule={writer} onEdit={noop} onDelete={noop} />));
-		expect(value("AI 권한")).toBe("파일을 바꿀 수 있음");
-	});
-
-	it("does not show AI rows for a rule that runs a command", () => {
-		act(() => root.render(<AutomationInspector rule={rule()} onEdit={noop} onDelete={noop} />));
-		click(button("전체 정보"));
-		expect(value("AI 권한")).toBeUndefined();
-		expect(value("AI 프로필")).toBeUndefined();
-		expect(value("명령")).toBe("autorag search Summarize the document");
-	});
-
-	it("edits and deletes through the chips", () => {
-		const shown = rule();
-		const edits: AutomationRule[] = [];
-		const deletes: AutomationRule[] = [];
-		act(() => root.render(<AutomationInspector rule={shown} onEdit={(next) => edits.push(next)} onDelete={(next) => deletes.push(next)} />));
-		click(button("AI에게 요청"));
-		click(button("삭제"));
-		expect(edits).toEqual([shown]);
-		expect(deletes).toEqual([shown]);
-	});
-
-	it("reads in English, and follows the language back to Korean", async () => {
-		await act(() => setAppLanguage("en"));
-		const shown = rule();
-		act(() => root.render(<AutomationInspector rule={shown} onEdit={noop} onDelete={noop} />));
-		expect(text()).toContain("Downloads");
-		expect(text()).toContain("Ran 3 minutes ago · succeeded");
-		expect(button("Ask AI")).toBeDefined();
-		expect(button("Delete")).toBeDefined();
-		expect(value("When")).toBe(whenText(shown));
-		expect(value("Does")).toBe(whatText(shown));
-		expect(text()).not.toContain("언제");
-
-		await act(() => setAppLanguage("ko"));
-		expect(value("언제")).toBe(whenText(shown));
-		expect(button("전체 정보")).toBeDefined();
-	});
-
-	it("leaves no Korean behind in Japanese or Chinese", async () => {
-		const shown = rule({ run: ["autorag", "refresh"], include: ["**"], exclude: [] });
-		for (const language of ["ja", "zh"] as const) {
-			await act(() => setAppLanguage(language));
-			act(() => root.render(<AutomationInspector rule={shown} onEdit={noop} onDelete={noop} />));
-			click(button(language === "ja" ? "すべて表示" : "全部信息"));
-			expect(text()).not.toMatch(/[가-힣]/);
-			expect(host.querySelectorAll("dt").length).toBeGreaterThan(0);
-		}
+	it("reads in English", async () => {
+		await setAppLanguage("en");
+		act(() => root.render(<AutomationInspector />));
+		expect(text()).toContain("Ask the AI to create or change an automation");
 	});
 });
 
@@ -286,8 +177,8 @@ describe("AutomationRulesSection", () => {
 		expect(section()?.querySelector(".section-title")?.textContent).toBe("자동화");
 		expect(host.querySelectorAll(".rule-row")).toHaveLength(2);
 		expect(text()).toContain(ruleTitle(first));
-		expect(text()).toContain(lastRunText(first));
-		expect(text()).toContain(lastRunText(second));
+		expect(text()).toContain("3분 전 실행 · 성공");
+		expect(text()).toContain("아직 실행되지 않음");
 	});
 
 	it("opens 수정하기 / 삭제하기 from a card's ⋯ button, and each runs once and closes the menu", () => {
@@ -402,5 +293,94 @@ describe("Inspector's folder automations", () => {
 		act(() => root.render(inspector(folder("/Users/jeffrey/Downloads"), { rules: [rule()], onEdit: noop, onDelete: noop })));
 		expect(button("휴지통")).toBeDefined();
 		expect(host.querySelector(".preview-sub")?.textContent).toContain("·");
+	});
+});
+
+describe("Inspector's right-click runs on a file", () => {
+	const summarize: MagicAction = { id: "pdf-summary", label: "PDF 요약하기", enabled: true, selection: "single", targetKind: "file", extensions: ["pdf"], execution: { kind: "agent", mode: "read", prompt: "요약해 줘" } };
+	const rename: MagicAction = { id: "rename-date", label: "날짜로 이름 바꾸기", enabled: true, selection: "single", targetKind: "file", extensions: [], execution: { kind: "agent", mode: "organize", prompt: "이름 바꿔 줘" } };
+	const logs: Record<string, readonly AutomationRun[]> = {};
+
+	beforeEach(() => {
+		Reflect.set(window, "autorag", { magicAction: { history: async (id: string) => logs[id] ?? [] } });
+	});
+	afterEach(() => {
+		Reflect.deleteProperty(window, "autorag");
+		for (const key of Object.keys(logs)) Reflect.deleteProperty(logs, key);
+	});
+
+	async function settle(): Promise<void> {
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+	}
+
+	it("lists under 자동화 each right-click action that ran on the file, with its newest run there, and leaves out the rest", async () => {
+		logs["pdf-summary"] = [
+			run({ startedAt: Date.now() - 5 * MIN, files: ["/Users/jeffrey/Downloads/other.pdf"] }),
+			run({ startedAt: Date.now() - 30 * MIN, exitCode: 1, files: ["/Users/jeffrey/Downloads/report.pdf"] }),
+		];
+		logs["rename-date"] = [run({ startedAt: Date.now() - 90 * MIN, files: ["/Users/jeffrey/Downloads/other.pdf"] })];
+		const edits: string[] = [];
+		const deletes: string[] = [];
+		act(() =>
+			root.render(
+				inspector(file("/Users/jeffrey/Downloads/report.pdf"), {
+					rules: [rule()],
+					onEdit: noop,
+					onDelete: noop,
+					magic: { actions: [summarize, rename], onEdit: (id) => edits.push(id), onDelete: (id) => deletes.push(id) },
+				}),
+			),
+		);
+		await settle();
+
+		expect(section()).not.toBeNull();
+		const rows = [...host.querySelectorAll<HTMLElement>("[data-inspector-magic]")];
+		expect(rows.map((row) => row.dataset.inspectorMagic)).toEqual(["pdf-summary"]);
+		expect(rows[0]?.querySelector("[data-run-tone]")?.getAttribute("data-run-tone")).toBe("fail");
+		// A rule never lands on a file's inspector, only on its folder's.
+		expect(text()).not.toContain(ruleTitle(rule()));
+
+		const row = ruleRow("PDF 요약하기");
+		click(row?.querySelector('button[aria-label="더보기"]'));
+		click(menuItem(row, "수정"));
+		click(row?.querySelector('button[aria-label="더보기"]'));
+		click(menuItem(row, "삭제"));
+		expect(edits).toEqual(["pdf-summary"]);
+		expect(deletes).toEqual(["pdf-summary"]);
+	});
+
+	it("opens the result of the run on this file from a click on its card", async () => {
+		const ran = run({ startedAt: Date.now() - 2 * MIN, files: ["/Users/jeffrey/Downloads/report.pdf"], output: "세 줄 요약" });
+		logs["pdf-summary"] = [ran];
+		const opened: Array<[string, AutomationRun]> = [];
+		act(() =>
+			root.render(
+				inspector(file("/Users/jeffrey/Downloads/report.pdf"), {
+					rules: [],
+					onEdit: noop,
+					onDelete: noop,
+					magic: { actions: [summarize], onEdit: noop, onDelete: noop, onOpen: (action, at) => opened.push([action.id, at]) },
+				}),
+			),
+		);
+		await settle();
+		click(host.querySelector('[data-inspector-magic="pdf-summary"] [data-action="open-run-result"]'));
+		expect(opened).toEqual([["pdf-summary", ran]]);
+	});
+
+	it("matches a Windows path whatever its case or slashes", async () => {
+		logs["pdf-summary"] = [run({ files: ["C:\\Users\\jeffrey\\Downloads\\Report.pdf"] })];
+		act(() => root.render(inspector(file("c:/users/jeffrey/downloads/report.pdf"), { rules: [], onEdit: noop, onDelete: noop, magic: { actions: [summarize], onEdit: noop, onDelete: noop } })));
+		await settle();
+		expect(host.querySelectorAll("[data-inspector-magic]")).toHaveLength(1);
+	});
+
+	it("shows no section for a file no right-click action ran on", async () => {
+		logs["pdf-summary"] = [run({ files: ["/Users/jeffrey/Downloads/other.pdf"] })];
+		act(() => root.render(inspector(file("/Users/jeffrey/Downloads/report.pdf"), { rules: [], onEdit: noop, onDelete: noop, magic: { actions: [summarize], onEdit: noop, onDelete: noop } })));
+		await settle();
+		expect(section()).toBeNull();
 	});
 });

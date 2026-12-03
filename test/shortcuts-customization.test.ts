@@ -33,7 +33,7 @@ afterEach(async () => {
 
 describe("shortcuts-contract fixed catalog & normalization", () => {
 	it("contains only existing default-bound shortcuts, keeps dismiss (Esc) locked, and rejects arbitrary unknown actions", () => {
-		expect(SHORTCUT_IDS.length).toBe(26);
+		expect(SHORTCUT_IDS.length).toBe(28);
 		expect(SHORTCUT_CATALOG.map((item) => item.id)).toEqual([...SHORTCUT_IDS]);
 
 		for (const locked of ["dismiss", "escape", "esc", "닫기", "취소"]) {

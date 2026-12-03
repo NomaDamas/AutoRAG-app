@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -24,5 +24,19 @@ describe("pi runtime", () => {
 	it.each(["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-agent-core"])("installs %s once", (name) => {
 		// `relative` uses the platform separator; the package name always uses `/`.
 		expect(copiesOf(name).map((copy) => relative(root, copy).split(sep).join("/"))).toEqual([name]);
+	});
+});
+
+describe("pi versions", () => {
+	// The app imports pi and typebox itself, so its own pins must equal the librarian's. A looser or older
+	// pin installs a second copy or a different schema runtime beside the librarian's, and the agent
+	// factories then disagree about tool and model shapes (the faux-model customizer tests fail first).
+	const read = (file: string): { dependencies?: Record<string, string> } => JSON.parse(readFileSync(join(import.meta.dirname, "..", file), "utf8"));
+	const app = read("package.json").dependencies ?? {};
+	const librarian = read(join(".upstream", "librarian-package", "package.json")).dependencies ?? {};
+
+	it.each(["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "typebox"])("pins %s to the version the librarian ships", (name) => {
+		expect(librarian[name]).toBeDefined();
+		expect(app[name]).toBe(librarian[name]?.replace(/^\^/u, ""));
 	});
 });

@@ -22,6 +22,8 @@ const WINDOW_KEY_ACTIONS: Partial<Record<KeyAction["type"], true>> = {
 	reopenTab: true,
 	closeTab: true,
 	openSettings: true,
+	toggleSidebar: true,
+	toggleInspector: true,
 	setViewMode: true,
 };
 
@@ -167,6 +169,9 @@ export interface FinderKeyboardInput {
 		reopenClosedTab(): void;
 		closeTab(): void;
 		openSettings(): void;
+		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
+		toggleSidebar(): void;
+		toggleInspector(): void;
 		focusComposer(): void;
 		quickLookSelection(): void;
 		/** Closes the open Quick Look panel; false when none is open. */
@@ -285,6 +290,15 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 				case "openSettings":
 					event.preventDefault();
 					actions.openSettings();
+					return;
+				// A held chord repeats: the sidebar must not flap open and shut under it.
+				case "toggleSidebar":
+					event.preventDefault();
+					if (!event.repeat) actions.toggleSidebar();
+					return;
+				case "toggleInspector":
+					event.preventDefault();
+					if (!event.repeat) actions.toggleInspector();
 					return;
 				case "focusComposer":
 					event.preventDefault();

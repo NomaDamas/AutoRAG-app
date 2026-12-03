@@ -113,6 +113,7 @@
     "new": "新規タブ ({{shortcut}})"
   },
   "finder": {
+    "evidenceMissing": "「{{name}}」が元のフォルダに見つかりません。移動または削除された可能性があります。",
     "emptyFolder": "空のフォルダー",
     "emptyRecents": "最近開いたファイルはありません",
     "emptyTag": "「{{name}}」タグの付いた項目はありません",
@@ -128,7 +129,15 @@
       "reset": "列を初期化"
     },
     "versionBanner": {
-      "retry": "再確認"
+      "retry": "再確認",
+      "missingTitle": "重複ファイルのチェックツールがありません",
+      "missingHint": "バージョンのまとまりを表示するには、下のコマンドで dupey をインストールしてください。",
+      "scanFailedTitle": "重複ファイルのチェックが完了しませんでした",
+      "scanFailedHint": "フォルダが大きいとチェックに時間がかかり、止まることがあります。少し待ってから再確認してください。",
+      "checkingLine": "重複ファイルを再確認しています。進行状況は左下で確認できます。",
+      "taskHeadline": "重複ファイルを再確認中",
+      "taskDone": "重複ファイルの確認が完了しました",
+      "taskFailed": "重複ファイルの確認が完了しませんでした"
     },
     "pathBar": {
       "edit": "パスへ移動",
@@ -154,20 +163,20 @@
       "levelLabel": "圧縮レベル",
       "recommended": "推奨",
       "levels": {
-        "light": "弱め（高画質）",
+        "light": "弱め",
         "balanced": "標準",
-        "max": "強め（最小サイズ）"
+        "max": "強め"
       },
       "specs": {
         "pdf": {
-          "light": "高画質・最大 1600px（約 30〜65% 削減）",
-          "balanced": "標準圧縮・最大 1280px（約 55〜80% 削減）",
-          "max": "最大圧縮・最大 960px（約 75〜90% 削減）"
+          "light": "高画質（約 30〜65% 削減）",
+          "balanced": "標準圧縮（約 55〜80% 削減）",
+          "max": "最大圧縮（約 75〜90% 削減）"
         },
         "image": {
-          "light": "高画質・256色/2560px（約 35〜60% 削減）",
-          "balanced": "標準・最大 1920px（約 55〜75% 削減）",
-          "max": "最大圧縮・最大 1280px（約 70〜85% 削減）"
+          "light": "高画質（約 35〜60% 削減）",
+          "balanced": "標準（約 55〜75% 削減）",
+          "max": "最大圧縮（約 70〜85% 削減）"
         },
         "video": {
           "light": "元の解像度・ビットレート約 35%+ 削減",
@@ -185,7 +194,8 @@
       "copyMode": "コピーとして保存",
       "replaceHint": "元のファイルをゴミ箱へ移動し、「{{name}}」をそのまま置き換えます。",
       "copyHint": "元のファイルを残して「{{copyName}}」として保存します。",
-      "workingHint": "完了するまで元のファイルは変更されません。"
+      "workingHint": "完了するまで元のファイルは変更されません。",
+      "working": "サイズを縮小中…"
     }
   },
   "contextMenu": {
@@ -321,7 +331,8 @@
       "evidenceFolder": "出典フォルダ",
       "evidenceFolderTooltip": "この会話の出典ファイルを一時フォルダタブで開く",
       "openPreview": "引用箇所をプレビューで表示",
-      "newSource": "新しい出典 {{number}}"
+      "newSource": "新しい出典 {{number}}",
+      "emptyHint": "回答の根拠がここに表示されます"
     },
     "chat": {
       "title": "AI エージェント",
@@ -364,7 +375,21 @@
     "searchHistory": "チャット履歴を検索",
     "emptyHistory": "保存されたチャットはありません。",
     "emptyHistorySearch": "\"{{query}}\"に一致するチャットはありません",
+    "scrollToBottom": "一番下へ移動",
+    "startHeading": "何をお手伝いしましょうか？",
+    "askPlaceholder": "Dazziに何でも聞いてください",
     "emptyPromptTitle": "何をお探しですか？",
+    "capability": {
+      "hints": "できること",
+      "find": "探す",
+      "findPlaceholder": "探したいファイルを教えてください",
+      "summarize": "要約する",
+      "summarizePlaceholder": "要約する文書を教えてください",
+      "organize": "整理する",
+      "organizePlaceholder": "どう整理したいか教えてください",
+      "automate": "自動化する",
+      "automatePlaceholder": "何が起きたら何をするか教えてください"
+    },
     "emptyPromptDesc": "ファイル、メール、メッセージ全体から素早い回答と詳細な回答を並べて提示します。",
     "generatingDeep": "詳細な回答を生成中…",
     "askDazzi": "AIに聞く",
@@ -381,10 +406,7 @@
     "workedFor": "{{time}}間回答を生成",
     "reviewing": "質問を確認中…",
     "stopped": "回答の生成を中止しました。",
-    "dropAttach": "ドロップしてチャットに添付",
-    "dropPrompt": "ここにドラッグしてAIに質問",
-    "steerPlaceholder": "検索がずれていたら修正してください（例：先週のメッセージだけ）",
-    "steerSend": "検索を修正",
+    "dropHere": "ここにファイルをドロップ",
     "voiceStart": "音声で入力",
     "voiceStop": "録音を終了して文字起こし",
     "voiceCancel": "録音をキャンセル",
@@ -394,7 +416,7 @@
     "voiceUnavailable": "このデバイスではマイクを使用できません。",
     "voiceFailed": "音声を文字起こしできませんでした: {{message}}",
     "micPermission": {
-      "title": "マイクの権限が必要です。",
+      "title": "マイクの権限が必要です",
       "body": "音声で質問するには、Dazziにマイクの権限が必要です。録音はマイクボタンを押したときだけ行います。",
       "stepsMac": "システム設定 › プライバシーとセキュリティ › マイク で Dazzi をオンにしてください。",
       "stepsWindows": "設定 › プライバシーとセキュリティ › マイク で「マイクへのアクセス」と「デスクトップ アプリがマイクにアクセスできるようにする」をオンにしてください。",
@@ -404,14 +426,19 @@
       "waiting": "設定でマイクをオンにして Dazzi に戻ると、すぐに録音を始めます。",
       "stillDenied": "マイクはまだオフです。設定でオンにしてから Dazzi に戻ってください。"
     },
-    "steerHintLead": "検索中も入力できます。",
-    "steerHintEnter": "修正",
-    "steerHintAltEnter": "次の質問",
     "steerPending": "反映待ち · 次のステップで渡されます",
     "steerDelivered": "検索に反映済み",
     "steerDropped": "反映される前に検索が終了しました",
+    "followUp": {
+      "postpone": "次の質問に回す",
+      "cancel": "キャンセル",
+      "now": "今すぐ送信",
+      "edit": "編集",
+      "remove": "削除",
+      "copy": "コピー",
+      "copied": "コピーしました"
+    },
     "queuedLabel": "次の質問",
-    "queuedRemove": "次の質問を取り消す",
     "historyGroups": {
       "today": "今日",
       "yesterday": "昨日",
@@ -424,6 +451,11 @@
       "compacted": "これまでの会話を要約しました。",
       "compactedHint": "これまでの会話は要約して記憶しています。抜けている内容は改めて伝えてください。",
       "trimmed": "検索結果が長いため、一部のみ読みました。"
+    },
+    "segment": {
+      "label": "AI エージェントの表示",
+      "chat": "チャット",
+      "automations": "自動化"
     }
   },
   "appError": {
@@ -501,11 +533,13 @@
       "triggerAria": "ファイル権限モード",
       "readonly": {
         "label": "読み取り専用",
-        "desc": "読み取りと検索のみ行います。OS サンドボックスにより変更・削除は遮断されます。"
+        "desc": "読み取りと検索のみ行います。OS サンドボックスにより変更・削除は遮断されます。",
+        "option": "読み取り専用"
       },
       "full": {
         "label": "すべて許可",
-        "desc": "ファイルの作成・編集・削除をすべて許可します。"
+        "desc": "ファイルの作成・編集・削除をすべて許可します。",
+        "option": "すべて許可"
       }
     },
     "stop": "停止",
@@ -564,6 +598,11 @@
     },
     "errors": {
       "config": "ルールファイルを読み込めません",
+      "statusTitle": "自動化の状態を確認できませんでした",
+      "fixing": "AIが原因を調べて修正しています…",
+      "fixingView": "進行状況を見る",
+      "statusHint": "しばらくしてからもう一度確認するか、AIエージェントに原因を調べて直してもらえます。",
+      "retry": "もう一度確認",
       "configHint": "AI エージェントでルールを直すか、ファイルを直接編集してください。"
     },
     "daemon": {
@@ -577,7 +616,7 @@
     },
     "menu": {
       "preview": "クイックルック",
-      "edit": "AI エージェントで編集",
+      "edit": "編集",
       "reveal": "自動化タブで表示",
       "add": "AI エージェントで新しいルールを追加…",
       "openFolder": "監視フォルダを開く",
@@ -606,26 +645,48 @@
       "agentAccess": "AI の権限",
       "agentProfile": "AI プロファイル",
       "more": "その他",
+      "openResult": "結果を見る",
       "menuEdit": "編集",
-      "menuDelete": "削除"
+      "menuDelete": "削除",
+      "runDone": "完了",
+      "serviceOff": "オフ",
+      "failedRules": "失敗した自動化 {{count}}件 — {{name}}",
+      "recentRuns": "最近の実行",
+      "noRuns": "まだ実行されていません",
+      "draftRule": "自動化ルール",
+      "agentDoes": "AIが「{{task}}」",
+      "matches": "条件に合うファイル {{count}}件",
+      "noMatches": "今は条件に合うファイルがありません",
+      "notRun": "まだ実行されていません",
+      "runFiles": "ファイル {{count}}件",
+      "runFilesMore": "{{name}} ほか{{count}}件",
+      "runFileMissing": "ファイルが見つかりません。移動または削除された可能性があります。"
     },
     "quickLook": {
       "when": "いつ",
       "what": "すること",
       "folders": "対象フォルダ",
-      "edit": "AI エージェントで編集",
+      "edit": "編集",
       "close": "閉じる",
       "ranFail": "{{time}}に実行 · {{reason}}"
     },
     "confirm": {
-      "title": "ルール「{{title}}」を削除しますか?",
-      "message": "ルールだけが削除され、フォルダとファイルはそのまま残ります。",
+      "title": "自動化「{{title}}」を削除しますか?",
+      "message": "自動化だけが削除され、フォルダとファイルはそのまま残ります。",
+      "magicMessage": "右クリックメニューから外れるだけで、ファイルとフォルダはそのまま残ります。",
       "action": "削除"
     },
     "toast": {
-      "deleted": "ルール「{{title}}」を削除しました。",
+      "deleted": "自動化「{{title}}」を削除しました。",
+      "creating": "自動化を作成しています…",
+      "created": "自動化を作成しました。",
+      "saving": "変更を保存しています…",
+      "saved": "変更を保存しました。",
+      "deleting": "自動化「{{title}}」を削除しています…",
       "undo": "取り消す",
-      "restored": "ルール「{{title}}」を元に戻しました。"
+      "restored": "自動化「{{title}}」を元に戻しました。",
+      "addingToMenu": "右クリックメニューに追加しています…",
+      "addedToMenu": "右クリックメニューに「{{title}}」を追加しました。"
     },
     "kinds": {
       "screenshot": "スクリーンショット",
@@ -665,7 +726,9 @@
       "program": "{{name}}で処理"
     },
     "time": {
-      "now": "たった今"
+      "now": "たった今",
+      "todayAt": "今日 {{time}}",
+      "yesterdayAt": "昨日 {{time}}"
     },
     "lastRun": {
       "never": "まだ実行されていません",
@@ -686,7 +749,141 @@
     "agent": {
       "reads": "読み取りのみ",
       "writes": "ファイルを変更できる"
-    }
+    },
+    "mine": "マイ自動化",
+    "create": {
+      "new": "+ 新しい自動化",
+      "headButton": "新しい自動化",
+      "title": "新しい自動化",
+      "when": "いつ",
+      "task": "Dazziがすること",
+      "taskPlaceholder": "例: 要点を3行にまとめてメモに残して",
+      "submit": "作成",
+      "sentence": "{{folder}}に{{kind}}が{{event}}とき",
+      "kindLabel": "ファイルの種類",
+      "eventLabel": "変化",
+      "modeLabel": "権限",
+      "pickFolder": "フォルダを選択",
+      "kind": {
+        "all": "ファイル",
+        "pdf": "PDFファイル",
+        "image": "画像",
+        "document": "文書"
+      },
+      "event": {
+        "create": "追加された",
+        "update": "変更された",
+        "createUpdate": "追加・変更された",
+        "delete": "削除された",
+        "other": "そのほかの変化があった"
+      },
+      "mode": {
+        "read": "読み取りのみ",
+        "write": "ファイルの変更を許可"
+      },
+      "submitEdit": "変更を保存",
+      "editTitle": "自動化を編集",
+      "open": "新しい自動化を作成"
+    },
+    "templates": {
+      "title": "おすすめの自動化",
+      "screenshot": {
+        "title": "スクリーンショット名の整理",
+        "desc": "デスクトップにスクリーンショットができたら、わかりやすい名前に変えて",
+        "task": "わかりやすい名前に変えて"
+      },
+      "pdf": {
+        "title": "新しいPDFの要約",
+        "desc": "ダウンロードにPDFが届いたら、要点を3行にまとめてメモに残して",
+        "task": "要点を3行にまとめてメモに残して"
+      },
+      "refresh": {
+        "title": "検索をすぐ最新に",
+        "desc": "書類フォルダのファイルが追加・変更されたら、すぐ検索に反映して",
+        "task": "すぐ検索に反映して"
+      },
+      "summary": {
+        "title": "文書を3行で要約",
+        "desc": "文書ファイルを1つ右クリックすると、3行で要約します",
+        "task": "3行で要約して"
+      },
+      "translate": {
+        "title": "文書を翻訳",
+        "desc": "文書ファイルを右クリックすると、日本語に翻訳したコピーを作ります",
+        "task": "日本語に翻訳したコピーを同じフォルダに作って"
+      },
+      "add": "追加"
+    },
+    "row": {
+      "rename": "名前を変更",
+      "edit": "編集",
+      "delete": "削除"
+    },
+    "detail": {
+      "delete": "自動化を削除",
+      "runOn": "実行オン",
+      "ok": "成功",
+      "failed": "失敗",
+      "settings": "設定",
+      "history": "実行履歴",
+      "task": "やること",
+      "showMore": "さらに{{count}}件表示",
+      "showLess": "折りたたむ"
+    },
+    "tabs": {
+      "rules": "自動化",
+      "all": "すべての履歴"
+    },
+    "all": {
+      "count": "{{count}}回実行",
+      "failOnly": "失敗のみ表示",
+      "noFails": "失敗した実行の記録はありません",
+      "title": "すべての履歴",
+      "open": "すべての履歴を見る",
+      "today": "今日",
+      "yesterday": "昨日"
+    },
+    "assistant": {
+      "caption": "自動化の作成や変更はAIに聞いてください"
+    },
+    "recs": {
+      "section": "ほかにも試せる自動化",
+      "add": "追加する",
+      "more": "ほしいものがありませんか？",
+      "talk": "チャットで作る",
+      "reason": {
+        "pdf": "ダウンロードにPDFが{{count}}件あります",
+        "screenshot": "デスクトップに名前のないスクリーンショットが{{count}}件あります",
+        "refreshAgo": "書類フォルダが最後に反映されたのは{{time}}です",
+        "refreshChanged": "書類でこの1週間に変わったファイルが{{count}}件あります"
+      },
+      "hero": "繰り返しのファイル作業はDazziにおまかせください",
+      "heroCaption": "ファイルが追加・変更されたとき、または右クリックしたときに、Dazziが決めておいた作業を行います。下のおすすめから始めてみてください。"
+    },
+    "nudge": {
+      "pdf": "新しい PDF が届くたびに要約しておく自動化を作れます。",
+      "screenshot": "スクリーンショットができるたびに分かりやすい名前に変える自動化を作れます。",
+      "refresh": "文書が変わるたびに検索へすぐ反映する自動化を作れます。",
+      "make": "作成",
+      "later": "あとで",
+      "lead": "この内容で作成しますか？項目を押して変更でき、よければ「追加する」を押してください。",
+      "created": "自動化を作成しました。自動化の画面でオン・オフできます。",
+      "view": "見る"
+    },
+    "request": {
+      "command": "実行するコマンド"
+    },
+    "starter": {
+      "ask": "新しい自動化を作成",
+      "reply": "フォームで選ぶか、チャットで伝えて自動化を追加できます。"
+    },
+    "back": "戻る",
+    "magic": {
+      "title": "右クリックメニュー",
+      "on": "右クリックメニューに表示",
+      "kind": "右クリックメニューの項目"
+    },
+    "kind": "自動化"
   },
   "osMenu": {
     "ask": "Dazziに質問",
@@ -726,6 +923,19 @@
       "everything": "ファイル名をインデックス中",
       "fsearch": "ファイル名をインデックス中",
       "finalizing": "仕上げ中"
+    }
+  },
+  "indexStatus": {
+    "eta": "残り時間 約{{duration}}",
+    "etaCalculating": "残り時間を計算中",
+    "stopped": "インデックス作成を停止中",
+    "waiting": "次の更新を待っています",
+    "justNow": "たった今",
+    "count": "{{done}}/{{total}}件",
+    "paused": {
+      "battery": "電源につなぐと続きから進めます。",
+      "window": "許可された時間帯になると続きから進めます。",
+      "day": "許可された曜日になると続きから進めます。"
     }
   },
   "indexProgress": {
@@ -835,14 +1045,14 @@
   },
   "confirm": {
     "compressStopTitle": "圧縮を中止しますか？",
-    "compressStopMessage": "{{name}} の圧縮を中止し、作成途中の圧縮ファイルを削除します。",
+    "compressStopMessage": "作成途中の圧縮ファイルは削除されます。",
     "compressStopAction": "中止",
     "compressKeep": "圧縮を続ける",
-    "emptyTrashTitle": "ゴミ箱を空にする",
+    "emptyTrashTitle": "ゴミ箱を空にしますか？",
     "emptyTrashMessage": "ゴミ箱内のすべての項目が完全に削除されます。この操作は取り消せません。",
     "emptyTrashAction": "空にする",
-    "closeEvidenceFolderTitle": "出典フォルダを閉じる",
-    "closeEvidenceFolderMessage": "このタブを閉じると一時的な出典フォルダが削除・整理されます。元のファイルはそのまま残ります。本当に閉じますか？",
+    "closeEvidenceFolderTitle": "出典フォルダを閉じますか？",
+    "closeEvidenceFolderMessage": "このタブを閉じると一時的な出典フォルダが削除・整理されます。元のファイルはそのまま残ります。",
     "closeEvidenceFolderAction": "閉じる"
   },
   "settings": {
@@ -971,6 +1181,7 @@
     "openWithDefault": "{{name}} (デフォルト)",
     "openWithOther": "その他…",
     "source": {
+      "nameTaken": "「{{name}}」という名前のファイルまたはフォルダーがすでにあります",
       "actionsUnavailable": "この環境ではファイル操作を実行できません",
       "shareUnavailable": "この環境では共有を実行できません",
       "nothingToUndo": "元に戻す項目がありません",
@@ -1064,6 +1275,60 @@
     }
   },
   "main": {
+    "datasourceStatus": {
+      "browserHistory": {
+        "credentialMissing": "{{env}} を設定すると、Dazzi がブラウザ履歴にアクセスできます",
+        "programFound": "ブラウザ履歴のプログラムが {{path}} に見つかりました",
+        "serverAt": "{{url}} のブラウザ履歴サーバー",
+        "programMissing": "ブラウザ履歴のプログラム ({{name}}) が PATH に見つかりません",
+        "authRequired": "ブラウザ履歴には認証が必要です",
+        "empty": "まだ収集されたページがありません",
+        "pages": "{{count}} ページ"
+      }
+    },
+    "errors": {
+      "config": {
+        "pathEmpty": "変更する設定項目が指定されていません。",
+        "pathInvalid": "この名前は設定項目に使用できません: 「{{path}}」",
+        "pathManaged": "この項目は Dazzi が管理しているため、ここでは変更できません: 「{{field}}」",
+        "valueNotJson": "この値は設定に保存できない形式です。",
+        "plaintextSecret": "キーやトークンなどの秘密の値は設定ファイルに保存しません。キーの入力欄に入力してください: 「{{field}}」",
+        "urlInvalid": "アドレスの形式が正しくありません。http:// または https:// で始まるアドレスを入力してください: 「{{field}}」",
+        "urlNotLoopback": "書類の内容がこのデバイスの外に出ないよう、このアドレスはこのデバイス (localhost) を指す必要があります: 「{{field}}」",
+        "remoteNeedsKey": "このデバイスの外にある埋め込みサーバーを使うには API キーが必要です。サーバーの API キーも入力してください: 「{{field}}」",
+        "urlNeedsHttps": "トークンを使うリモートサーバーのアドレスは https:// で始まる必要があります: 「{{field}}」",
+        "renameSame": "新しい名前が現在の名前と同じです。",
+        "renameIntoItself": "「{{name}}」をそれ自身の中に移動することはできません。",
+        "renameTaken": "「{{name}}」という名前はすでに使われています。別の名前を入力してください。",
+        "renameMissing": "「{{name}}」が見つかりませんでした。すでに削除されている可能性があります。"
+      },
+      "account": {
+        "authFileUnreadable": "ログイン情報ファイル「{{name}}」を読み込めなかったため、何も変更していません。ファイルの内容を確認してください。"
+      },
+      "provider": {
+        "nameEmpty": "名前を入力してください。",
+        "addressEmpty": "サーバーアドレスを入力してください。",
+        "addressInvalid": "サーバーアドレスの形式が正しくありません。http:// または https:// で始まるアドレスを入力してください。",
+        "localOnly": "ローカルサーバーはこのデバイスで実行されている必要があります。localhost または 127.0.0.1 のアドレスを入力してください。",
+        "serverUnreachable": "サーバーに接続できませんでした。サーバーが起動しているか、アドレスが正しいか確認してください。",
+        "serverKeyRefused": "サーバーが API キーを拒否しました。キーを確認してください。",
+        "modelsFileUnreadable": "モデル設定ファイル「{{name}}」を読み込めなかったため、何も変更していません。ファイルの内容を確認してください。",
+        "noBrowserLogin": "「{{name}}」はブラウザーでのログインに対応していません。",
+        "loginNotWaiting": "ログインは入力を待っていません。もう一度ログインを開始してください。"
+      },
+      "credentials": {
+        "storeUnreadable": "保存された API キーのファイルを読み込めませんでした。既存のキーを守るため、何も変更していません。",
+        "envNameInvalid": "「{{name}}」は環境変数名として使用できません。英字・数字・アンダースコア(_)のみを使い、数字で始めないでください。",
+        "keyEmpty": "API キーを入力してください。",
+        "encryptionUnavailable": "このデバイスでは安全なキーリングを利用できないため、API キーを保存しませんでした。OS のキーリングを設定してから、もう一度お試しください。"
+      },
+      "errorFix": {
+        "noResult": "AI が結果を報告せずに作業を終了しました。"
+      },
+      "ltr": {
+        "statusUnreadable": "このバージョンのアプリでは読み取れない形式です。アプリを最新バージョンに更新してください。"
+      }
+    },
     "interaction": {
       "yes": "はい",
       "no": "いいえ"
@@ -1109,6 +1374,9 @@
       "parsedPending": "解析済み · MinSync への反映待ち",
       "skipped": "更新時にスキップ ({{reason}})",
       "notIndexed": "まだインデックスされていません"
+    },
+    "contentSearch": {
+      "visualImageMatch": "画像の視覚的類似度による検索結果"
     },
     "archive": {
       "corrupt": "圧縮ファイルが破損しています。",
@@ -1202,21 +1470,26 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "使わない(キーワード検索のみ)",
-          "description": "文書を埋め込まず、キーワード検索のみを使います。モデルのダウンロードや埋め込みの時間は不要で、意味検索とハイブリッド検索はオフになります。"
+          "label": "キーワード検索のみ",
+          "description": "意味を分析せず、単語が一致する文書のみを検索します。"
         },
         "local": {
-          "label": "このコンピューター(MinSync ローカルサーバー)",
-          "description": "Dazzi の起動中、MinSync の埋め込みサーバーをこのコンピューターで実行します。埋め込みのために文書が外部へ送信されることはありません。"
+          "label": "このコンピューター",
+          "description": "このコンピューターで分析し、文書は外部に送信されません。"
+        },
+        "localMultimodal": {
+          "label": "このコンピューター — マルチモーダル 画像・音声・動画+テキスト (EmbeddingGemma 2)",
+          "description": "EmbeddingGemma 2 をローカルで実行し、文書、画像ファイル(PNG/JPG/WebP)、音声・動画ファイル(時間区間ごとに検索)を同じ意味空間に直接埋め込んで検索します。",
+          "needsFfmpeg": "音声と動画には ffmpeg が必要ですが、見つかりませんでした。インストール(例: `brew install ffmpeg`)して Dazzi を再起動してください。画像とテキストは ffmpeg なしで動作します。"
         },
         "dazzi": {
           "label": "Dazzi クラウド",
-          "description": "Dazzi アカウントでホスト型の埋め込みを使います。サインインが必要で、文書の内容は Dazzi のサーバーに送信されます。",
+          "description": "Dazzi アカウントへのサインインが必要で、文書は Dazzi のサーバーに送信されます。",
           "planRequired": "Pro 以上のプラン(Pro、Max)で利用できます。"
         },
         "byok": {
-          "label": "自分のサーバー(OpenAI / TEI 互換)",
-          "description": "自分で運用または契約している埋め込みサーバーを使います。アドレスと API キーを入力します。サーバーがこのコンピューターの外にある場合、文書の内容がそのサーバーに送信されます。"
+          "label": "自分のサーバー",
+          "description": "サーバーのアドレスと API キーが必要で、文書はそのサーバーに送信されます。"
         }
       },
       "errors": {
@@ -1225,7 +1498,7 @@
         "httpStatus": "埋め込みサーバーが HTTP {{status}} で応答しました。",
         "badJson": "埋め込みサーバーの応答を JSON として読み取れませんでした。",
         "noVector": "埋め込みサーバーがベクトルを返しませんでした。",
-        "dimensionMismatch": "埋め込みサーバーの次元は {{actual}} ですが、{{expected}} と指定されています。",
+        "dimensionUnknown": "オンデバイスの埋め込みサーバーがベクトルのサイズを返しませんでした。起動が完了してからもう一度お試しください。",
         "serverRequired": "サーバーのアドレスが必要です。",
         "badProtocol": "サーバーの方式は OpenAI または TEI にしてください。",
         "unauthorized": "サーバーが認証を拒否しました(HTTP {{status}})。API キーを確認してください。",
@@ -1296,6 +1569,9 @@
     },
     "automations": {
       "errors": {
+        "daemonOffFailed": "自動化をオフにできませんでした。しばらくしてからもう一度お試しください。",
+        "daemonOnScheduler": "自動化をオンにできませんでした。Windows タスク スケジューラに登録できませんでした。この PC の権限やセキュリティ ポリシーが原因の可能性があります。",
+        "daemonOnFailed": "自動化をオンにできませんでした。しばらくしてからもう一度お試しください。",
         "unreadable": "自動化ルールファイルを読み込めません: {{reason}}",
         "unknownRule": "ルール「{{id}}」が見つかりません。",
         "cliFailed": "自動化の状態を確認できませんでした: {{reason}}",
@@ -1340,8 +1616,6 @@
       "samples": "練習ファイル",
       "sampleName": "週報（例）.txt",
       "sampleBody": "週報（例）\n\n今週の作業: 新機能の QA、顧客インタビュー 3 件\n来週の予定: リリース準備、ドキュメント整理\n課題: なし\n",
-      "glanceLabel": "中身をひと目で確認",
-      "glanceDesc": "選んだテキストファイルのサイズと先頭の数行を表示します。（Dazzi 体験用の例）",
       "photos": "練習写真",
       "gray": "白黒"
     }
@@ -1742,7 +2016,6 @@
       "contextMenu": "右クリックメニュー",
       "shortcuts": "ショートカット",
       "remote": "リモートアクセス",
-      "about": "情報",
       "ai": "AI モデル",
       "web": "ウェブ検索",
       "indexing": "インデックス作成",
@@ -1760,15 +2033,14 @@
       "keywords": {
         "account": "アカウント ログイン メール 名前 プロフィール",
         "plan": "プラン 支払い クレジット 使用量 サブスクリプション billing",
-        "general": "画面 テーマ 外観 言語 隠しファイル ログイン アップデート 統計 書類の言語 文書の言語 読み取り パーサ OCR",
+        "general": "画面 テーマ 外観 言語 隠しファイル ログイン アップデート 統計 書類の言語 文書の言語 読み取り パーサ OCR 情報 バージョン librarian minsync inl mailcrawl lazykatok 埋め込み デーモン PATH 不一致",
         "sidebar": "サイドバー お気に入り クラウド 場所 タグ フォルダ 非表示 表示 並び順 カスタム AI",
         "contextMenu": "右クリック コンテキストメニュー マジックアクション スクリプト 自動化 エージェント 拡張子 タグ カスタム AI",
         "shortcuts": "ショートカット キーボード ホットキー キーバインド 記録 カスタム AI shortcut hotkey",
         "remote": "リモートアクセス スマホ モバイル ブラウザー ペアリング コード QR Cloudflare トンネル ドメイン 端末 remote",
-        "about": "情報 バージョン librarian minsync inl mailcrawl lazykatok 埋め込み デーモン PATH 不一致",
         "ai": "LLM モデル プロバイダ サービス API キー サブスクリプション 埋め込み Jev 質問分解 並べ替え",
         "web": "ウェブ検索 インターネット 検索 サービス ページ読み取り",
-        "indexing": "更新 同期 増分 インデックス インデックス作成 インデクシング 更新間隔 sync 検索範囲 フォルダ 除外 パス",
+        "indexing": "更新 同期 増分 インデックス インデックス作成 インデクシング 更新間隔 sync 検索範囲 フォルダ 除外 パス 情報 バージョン librarian minsync inl mailcrawl lazykatok 埋め込み デーモン PATH 不一致",
         "duplicates": "重複ファイル バージョン 整理 dupey",
         "ltr": "順位学習 ltr ランキング モデル 学習 並べ替え xgboost ログ 検索履歴 学習データ reranker",
         "apps": "接続 アプリ データソース メッセンジャー メール クラウド",
@@ -1798,7 +2070,7 @@
       "removeCustom": "{{name}} を削除",
       "addCustomFolder": "フォルダを追加",
       "addCustomModalTitle": "お気に入りにフォルダを追加",
-      "addCustomModalDesc": "サイドバーのお気に入りに固定するフォルダパスを入力します。",
+      "addCustomModalDesc": "サイドバーのお気に入りに固定するフォルダパスを入力してください。",
       "addCustomPathLabel": "フォルダパス",
       "addCustomPathPlaceholder": "~/Projects または /Users/me/Work",
       "addCustomConfirm": "追加",
@@ -1837,11 +2109,13 @@
       "presetCustom": "カスタム",
       "presetCustomEmpty": "設定を変更すると、その構成がここに保存されます",
       "shortcutNote": "標準項目のキーボードショートカットは Finder 標準のまま維持され、ここでは変更できません。",
-      "magicTitle": "カスタムマジックアクション",
-      "magicEmpty": "登録されたマジックアクションはありません。AIに頼むか手動で作成してください。",
-      "addMagicAction": "マジックアクションを追加",
+      "magicTitle": "右クリック自動化",
+      "magicEmpty": "右クリック自動化はまだありません。AIに頼むか手動で作成してください。",
+      "addMagicAction": "自動化を追加",
       "editMagicAction": "{{name}} を編集",
       "removeMagicAction": "{{name}} を削除",
+      "removeMagicConfirmTitle": "自動化「{{name}}」を削除しますか？",
+      "removeMagicConfirmBody": "右クリックメニューから外れるだけで、ファイルとフォルダはそのまま残ります。",
       "condSingle": "単一項目",
       "condMultiple": "複数選択",
       "condAnySelection": "単一・複数すべて",
@@ -1849,8 +2123,6 @@
       "condFolderOnly": "フォルダのみ",
       "condAnyKind": "ファイル・フォルダ",
       "condAllExtensions": "すべての拡張子",
-      "condSkills": "スキル",
-      "condMcp": "MCP",
       "sectionsTitle": "右クリックメニューのセクションと項目",
       "lockedBadge": "常時表示",
       "lockedHint": "タグ項目は必須機能のため非表示にできません。",
@@ -1858,7 +2130,7 @@
       "sectionCount": "{{visible}}/{{total}} 表示",
       "sections": {
         "open": "開く・クイックルック",
-        "magic": "マジックアクション",
+        "magic": "自動化",
         "index": "インデックス",
         "clipboard": "クリップボード・名称変更",
         "actions": "ファイル操作（フォルダ・圧縮・共有）",
@@ -1889,75 +2161,43 @@
         "trash": "ゴミ箱に入れる / 戻す"
       },
       "editor": {
-        "createTitle": "マジックアクションを追加",
-        "editTitle": "マジックアクションを編集",
+        "createTitle": "自動化を作成",
+        "editTitle": "自動化を編集",
         "labelField": "ボタン名",
-        "labelPlaceholder": "マジックアクション名",
-        "descriptionField": "説明（任意）",
-        "descriptionPlaceholder": "設定画面に表示する短いメモ",
-        "executionField": "処理方法",
-        "kindAgent": "AIタスク",
-        "kindScript": "スクリプト",
+        "labelPlaceholder": "自動化の名前",
         "agentModeField": "エージェント権限",
         "modeRead": "読み取り・分析のみ（要約・確認・Q&A）",
         "modeOrganize": "ファイル作成・操作を許可（変換・編集・整理・スクリプト）",
         "promptField": "AI エージェントへの指示",
         "promptPlaceholder": "例：選択した文書の要点を箇条書きでまとめ、主な日程を表にしてください。",
-        "useSkillsField": "共有スキルを許可",
-        "useSkillsHint": "AutoRAG エージェントのスキルをこのマジックアクションでも使用します（既定でオン）。",
-        "useMcpField": "接続済み MCP サーバーを許可",
-        "useMcpHint": "Aside MCP など接続済みの MCP サーバーツールを呼び出せるようにします（既定でオン）。",
         "commandField": "実行するコマンド / スクリプト",
         "commandPlaceholder": "例：shasum -a 256 \"$@\" または python3 ~/scripts/process.py \"$@\"",
         "commandHint": "選択したファイルパスは位置引数 (\"$@\") と環境変数 DAZZI_FILES_JSON、DAZZI_FILE、DAZZI_FILE_COUNT で渡されます。",
-        "selectionField": "選択数",
-        "targetKindField": "種類",
-        "extensionsField": "拡張子",
-        "extensionsPlaceholder": "拡張子を入力して Enter",
         "save": "保存",
+        "test": "一時フォルダでテスト",
+        "testing": "一時フォルダでテスト中…",
+        "testPassed": "一時フォルダのテストに成功",
+        "testFailed": "一時フォルダのテストに失敗 — 修正して再テストしてください",
+        "testCreated": "作成: {{files}}",
+        "testModified": "変更: {{files}}",
+        "testDeleted": "削除: {{files}}",
         "commandPlaceholderWindows": "例：Get-FileHash -Algorithm SHA256 -LiteralPath $args または python ~\\scripts\\process.py @args",
         "commandHintWindows": "Windows PowerShell で実行され、選択したファイルパスは $args 配列と環境変数 $env:DAZZI_FILES_JSON、$env:DAZZI_FILE、$env:DAZZI_FILE_COUNT で渡されます。",
-        "labelHint": "右クリックメニューにこの名前で表示されます",
         "modeReadShort": "読み取りのみ",
-        "modeOrganizeShort": "ファイル変更を許可",
-        "targetRow": "表示する対象",
-        "targetFile": "ファイル",
-        "targetFolder": "フォルダ",
-        "targetBoth": "両方",
-        "selectionAny": "指定なし",
-        "selectionSingle": "1つ",
-        "selectionMultiple": "複数",
-        "removeExtension": "{{ext}} を外す",
-        "advancedRow": "詳細設定",
-        "advancedUses": "{{list}} を使用",
-        "advancedNone": "使用しない",
-        "targetSummary": {
-          "any": {
-            "file": "{{ext}}ファイルを右クリックしたとき",
-            "folder": "フォルダを右クリックしたとき",
-            "any": "ファイルやフォルダを右クリックしたとき"
-          },
-          "single": {
-            "file": "{{ext}}ファイルを1つ右クリックしたとき",
-            "folder": "フォルダを1つ右クリックしたとき",
-            "any": "ファイルかフォルダを1つ右クリックしたとき"
-          },
-          "multiple": {
-            "file": "{{ext}}ファイルを複数右クリックしたとき",
-            "folder": "フォルダを複数右クリックしたとき",
-            "any": "ファイルやフォルダを複数右クリックしたとき"
-          }
-        }
+        "modeOrganizeShort": "ファイル変更を許可"
       },
       "assistant": {
-        "title": "右クリックメニュー＆マジックアクション AI エージェント",
+        "title": "右クリックメニュー＆自動化 AI エージェント",
         "emptyTitle": "右クリックメニューにどんな機能を追加しますか？",
         "emptyDesc": "ファイルを右クリックしたときのメニューを自由に設定できます。",
         "placeholder": "作りたい機能を教えてください",
         "promptSummarizeDoc": "PDFやWord文書の要点を3行で要約して",
         "promptCompareFiles": "ファイルを2つ選んだら、変わった内容をまとめて",
         "promptPaperToDiscord": "論文を要約してDiscordの #論文要約 に送り、スライドにして「論文要約」フォルダに入れて",
-        "promptMaskToPdf": "hwp・docxファイルの名前を伏せてPDFに変換して保存して"
+        "promptMaskToPdf": "hwp・docxファイルの名前を伏せてPDFに変換して保存して",
+        "starterUser": "新しい自動化",
+        "starterReply": "フォームに入力するか、チャットで説明して自動化を追加できます。",
+        "starterAdded": "右クリックメニューに「{{title}}」を追加しました。"
       },
       "dragHint": "{{name}} の並べ替え: ドラッグするか ↑↓ キーを押します"
     },
@@ -2002,6 +2242,8 @@
         "viewList": "リスト表示",
         "viewColumns": "カラム表示",
         "quickLook": "クイックルック",
+        "toggleSidebar": "サイドバーを表示/非表示",
+        "toggleInspector": "情報パネルを表示/非表示",
         "openItem": "選択項目を開く",
         "newFolder": "新規フォルダ",
         "newFile": "新規テキストファイル",
@@ -2056,6 +2298,8 @@
       "defaultFileManagerHintWin": "フォルダを開く操作や Win+E をエクスプローラーの代わりに Dazzi で開きます。コントロールパネルなどの仮想フォルダは安全にエクスプローラーへ戻ります。",
       "defaultFileManagerInterceptReveal": "他アプリの「フォルダに表示」も引き継ぐ",
       "defaultFileManagerInterceptRevealHint": "Chrome や VS Code などが開くエクスプローラーウィンドウを検出し、Dazzi で対象ファイルを選択して開きます。",
+      "defaultFileManagerInterceptMac": "デスクトップのフォルダや新しい Finder ウィンドウも Dazzi で開く",
+      "defaultFileManagerInterceptMacHint": "デスクトップのフォルダをダブルクリックしたり新しい Finder ウィンドウを開いたときに、そのウィンドウを閉じて Dazzi で開きます。macOS のオートメーション（Finder）権限が必要です。",
       "defaultFileManagerError": "既定のファイルマネージャー設定を変更できませんでした：{{error}}",
       "autoUpdates": "更新を自動インストール",
       "autoUpdatesHint": "新しいバージョンをバックグラウンドでダウンロードし、アプリの終了時にインストールします。",
@@ -2083,12 +2327,11 @@
       "quickSearchEnabled": "クイック検索のショートカットを使う",
       "quickSearchEnabledHint": "ショートカットを押すと、どこからでも検索ウインドウが開きます。もう一度押すか Esc を押すと閉じます。",
       "quickSearchShortcut": "ショートカット",
-      "quickSearchShortcutHint": "ボタンを押してから、使うキーの組み合わせを押してください。",
+      "quickSearchShortcutHint": "ボタンをクリックしてから、使うキーの組み合わせを押してください。",
       "quickSearchNeedsModifier": "すべてのアプリで使うショートカットのため、⌘/Ctrlまたは⌥/Altと一緒に押してください。",
       "quickSearchTaken": "{{shortcut}}はほかのアプリかシステムが使用中です。別の組み合わせを選んでください。"
     },
     "about": {
-      "description": "Dazzi、ライブラリアン、固定されたツール、共有ローカル埋め込みデーモンの解決済みバージョンを表示します。",
       "daemonTitle": "埋め込みデーモン",
       "daemonName": "ローカル埋め込みサーバー",
       "daemonRunning": "{{owner}} ({{engine}} {{version}}、ポート {{port}})",
@@ -2104,9 +2347,7 @@
       "restartFailed": "埋め込みデーモンを再起動できませんでした：{{message}}",
       "refresh": "更新",
       "versionsTitle": "コンポーネントバージョン",
-      "pinnedHint": "固定 {{version}}",
       "bundledAndPinnedHint": "同梱 {{bundled}} (固定 {{pinned}})",
-      "notBundled": "未同梱 (固定 {{pinned}})",
       "pathMismatch": "PATH 上の版 {{pathVersion}} ({{path}}) — 基準 {{expected}} と不一致",
       "manifestMismatch": "同梱マニフェスト {{bundled}} が固定 {{pinned}} と不一致",
       "manifestDriftTitle": "同梱ツールが固定バージョンと異なります",
@@ -2114,7 +2355,11 @@
       "bannerTitle": "埋め込みデーモンの更新があります",
       "bannerOwnedDetail": "稼働中の埋め込みデーモン ({{version}}、ポート {{port}}) は固定バージョン {{pinned}} より古いです。再インデックスなしで再起動して適用できます。",
       "bannerExternalDetail": "Dazzi の外部で起動された古い埋め込みデーモン ({{version}}、ポート {{port}}) が稼働中です (固定 {{pinned}})。準備ができたら手動で再起動してください。",
-      "openAbout": "情報を開く"
+      "versionsHint": "Dazziと一緒に動作するライブラリアンとツールのバージョンです。",
+      "versionsOff": "{{count}}件がDazziの固定バージョンと異なります。",
+      "versionsShow": "表示",
+      "versionsHide": "閉じる",
+      "openSettings": "インデックス設定を開く"
     },
     "remote": {
       "description": "別のパソコンやスマートフォンのブラウザから、このパソコンの Dazzi を使えます。",
@@ -2147,6 +2392,59 @@
       "deviceJustNow": "たった今",
       "deviceMinutesAgo": "{{count}}分前",
       "deviceHoursAgo": "{{count}}時間前",
+      "relay": {
+        "title": "Dazzi E2EE リレー",
+        "description": "同じアカウントの他のコンピュータをエンドツーエンド暗号化で接続し、リモート Finder で閲覧できます。AI エージェントにこのコンピュータの検索を許可することもできます。",
+        "connect": "リレーに接続",
+        "connectHint": "リレーは暗号化されたデータを中継するだけで、内容は読めません。",
+        "url": "リレー URL",
+        "state": {
+          "off": "オフ",
+          "connecting": "接続中…",
+          "online": "オンライン",
+          "error": "エラー"
+        },
+        "loginRequired": "リレーに接続するには Dazzi アカウントにサインインしてください。",
+        "fingerprint": "デバイスのフィンガープリント",
+        "gatewayId": "ゲートウェイ ID",
+        "peersTitle": "自分の他のコンピュータ",
+        "peersHint": "同じアカウントでリレーに接続しているコンピュータです。選択するとフォルダとファイルを閲覧できます。",
+        "peersEmpty": "接続中の他のコンピュータはありません。",
+        "browse": "閲覧",
+        "finderTitle": "リモート Finder: {{name}}",
+        "finderClose": "リモート Finder を閉じる",
+        "finderUp": "上のフォルダ",
+        "finderRoot": "場所",
+        "finderSearch": "このコンピュータのファイルを検索",
+        "finderSearchButton": "検索",
+        "finderLoading": "読み込み中…",
+        "finderEmpty": "空です。",
+        "finderNoResults": "結果がありません。",
+        "finderError": "リモートコンピュータにアクセスできませんでした: {{error}}",
+        "agentTitle": "外部エージェントのアクセス (MCP / API)",
+        "agentHint": "トークンを持つエージェントがリレー経由でこのコンピュータのファイルを検索します。応答はこのコンピュータで処理されてから送信されます。",
+        "mcpEndpoint": "MCP エンドポイント",
+        "searchEndpoint": "検索 API",
+        "mode": "アクセスモード",
+        "modePii": "PII を削除",
+        "modeFull": "フルアクセス",
+        "modePiiHint": "メール、電話番号、マイナンバー、カード番号、API キーなどの個人情報を隠して応答します。",
+        "modeFullHint": "マスクせずにそのまま応答します。信頼できるエージェントにのみ使用してください。",
+        "createToken": "トークンを作成",
+        "token": "トークン",
+        "tokenOnce": "このトークンは今だけ表示されます。安全な場所にコピーしてください。",
+        "revoke": "無効化",
+        "copy": "コピー",
+        "copied": "コピーしました",
+        "qrTitle": "スマホ・ブラウザ QR クイック接続",
+        "qrHint": "スマホのカメラで QR コードを読み取るだけで、追加設定なしにブラウザからこのコンピュータへ接続できます。コードは10分で失効し、URL フラグメントのみに含まれるため中継ログには残りません。",
+        "qrMake": "QR ペアリングコードを作成",
+        "qrRefresh": "新しいコード",
+        "qrCopyLink": "リンクをコピー",
+        "qrExpires": "有効期限: {{time}}（1回限り）",
+        "piiRiskConsent": "PII マスキングはベストエフォートであり、100% の除去を保証するものではありません。外部 AI エージェントに機密情報が送信される可能性があることを理解し同意します。",
+        "fullRiskConsent": "マスキングなしで元のファイル内容と個人情報が外部 AI エージェントへ送信されます。信頼できるエージェントのみに使用し、リスクを理解して同意します。"
+      },
       "deviceNever": "記録なし",
       "deviceRename": "{{name}} の名前を変更",
       "deviceNameInput": "端末名",
@@ -2159,6 +2457,8 @@
       "viaToken": "アクセストークンで接続中です。",
       "viaDevice": "接続済みの端末として接続中です。",
       "accessHint": "オンにすると、同じネットワークの他の端末からアクセスアドレスで入れます。",
+      "keepAwake": "このコンピュータをスリープさせない",
+      "keepAwakeHint": "スリープ中のコンピュータにはリモート端末から接続できません。リモートアクセスがオンの間、Dazzi はアイドル時もこのコンピュータをスリープさせません。画面は消灯することがあります。ノートパソコンの蓋を閉じるとスリープする場合があります。",
       "starting": "リモートアクセスサーバーを起動しています…",
       "connectTitle": "端末を接続",
       "connectHint": "新しい端末のブラウザでアドレスを開き、接続コードを入力してください。",
@@ -2254,7 +2554,9 @@
         "answer": "回答",
         "decomposition": "質問の分割",
         "rerank": "並べ替え",
-        "jev": "判断"
+        "jev": "判断",
+        "visualParse": "視覚パース (VLM)",
+        "visualParseOcr": "OCR"
       },
       "usedFor": "{{roles}} に使用中",
       "subscriptionAccount": "サブスクリプションアカウント",
@@ -2269,11 +2571,24 @@
       "answerModel": "回答の作成",
       "answerHint": "質問に答え、文書を要約します。",
       "decompositionHint": "長く複雑な質問を複数の検索語に分けます。",
-      "jevModel": "検索するかの判断 (Jev)",
-      "jevHint": "すぐに答えるか、先に自分の文書を検索するかを決めます。",
+      "jevModel": "検索・視覚判定モデル (Jev)",
+      "jevHint": "検索の要否と、グラフ・図表・複雑な表を含む視覚パース対象ページの判定を行います。",
       "jevSllm": "設定しない",
       "rerankModel": "検索結果の並べ替え",
       "rerankHint": "質問に最も関連する文書を一番上に表示します。",
+      "visualParseModel": "高度な視覚パース (VLM)",
+      "visualParseHint": "基本パースを維持したまま、判定モデルが図表・複雑な表と分類したページを VLM で補助ミラーに追加パースします。",
+      "visualParseOcrModel": "OCR モデル",
+      "visualParseOcrHint": "スキャン・手書き・基本パーサーで欠落したテキストを読み取ります。ローカル OCR と接続済みプロバイダーの公式 OCR API（Mistral OCR、Nemotron Parse、Upstage Document Parse、GLM-OCR）のみ表示されます。",
+      "visualParseOcrAuto": "自動 (ローカル PP-OCRv5 / Tesseract)",
+      "visualParseOcrKordoc": "ローカル PP-OCRv5 (kordoc)",
+      "visualParseOcrTesseract": "ローカル Tesseract",
+      "visualParseOcr": "自動 (ローカル PP-OCRv5 / Tesseract)",
+      "visualParseRunBtn": "今すぐ実行",
+      "visualParseRunningBtn": "実行中…",
+      "visualParseRunning": "高度な視覚パース (VLM/OCR) を実行しています…",
+      "visualParseDone": "高度な視覚パースが完了しました ({{written}} 件のファイルを更新)。",
+      "visualParseFailed": "高度な視覚パースに失敗しました。",
       "subDocUnderstanding": "文書の理解",
       "selectRole": "{{label}} を選択",
       "login": {
@@ -2288,7 +2603,7 @@
       "disconnect": {
         "title": "{{name}} を切断しますか？",
         "body": "保存された認証情報を削除し、一覧から除外します。このサービスを使っていた役割は新しいモデルを選ぶ必要がある場合があります。",
-        "action": "切断"
+        "action": "接続を解除"
       },
       "disconnected": "{{name}} を切断しました。",
       "envKeyCannotRemove": "{{name}} のキーは OS の環境変数から提供されているため、アプリから解除できません。該当の環境変数を自分で削除してください。",
@@ -2296,8 +2611,7 @@
       "testOk": "接続成功",
       "testFail": "接続失敗",
       "discoverFound": "{{name}}: {{count}} 個のモデルを検出 ({{protocol}})",
-      "discoverFailed": "{{name}}: {{error}}",
-      "discoverFailWord": "検出失敗",
+      "discoverFailed": "「{{name}}」でモデルが見つかりませんでした。サーバーが起動しているか、アドレスが正しいか確認してください。",
       "menu": {
         "dazziPlan": "Dazzi プラン",
         "apiKeys": "API キー",
@@ -2355,15 +2669,15 @@
     "embedding": {
       "title": "文書理解",
       "hint": "文書の意味を分析します。このコンピューターを選ぶと、埋め込みのために文書が外部へ送信されることはありません。",
-      "body": "文書の意味を分析する埋め込みモデルをどこで実行するかを選びます。モデルは Qwen3 Embedding 0.6B に固定されており、文書の内容がコンピューターの外に出る選択には同意が必要です。",
-      "dimension": "{{count}} 次元",
+      "body": "文書の意味を分析する方法と処理する場所を選択します。",
+      "change": "変更",
+      "reindexNote": "変更すると、接続されたすべての文書を再分析します。",
+      "remoteNote": "適用すると、文書の内容を外部に送信することに同意したものとみなします。変更すると、接続されたすべての文書を再分析します。",
       "applied": "適用しました。",
       "notApplied": "適用されませんでした。",
       "written": "config {{count}} 件の項目を記録",
       "rebuild": "{{count}} 個のソースを再インデックス",
-      "preview": "計画を確認",
       "apply": "適用",
-      "dimensionFixed": "モデル: Qwen3 Embedding 0.6B(1024次元)。モデルは変更できません。",
       "serverUrl": "サーバーのアドレス",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "サーバーの方式",
@@ -2372,8 +2686,6 @@
       "apiKey": "API キー",
       "apiKeyPlaceholder": "空のままにすると保存済みのキーを使います",
       "apiKeyHint": "キーはこの Mac の安全なキーチェーンに保存され、設定ファイルには書き込まれません。",
-      "consentRemote": "文書の内容がこのコンピューターの外のサーバーに送信されることに同意します",
-      "signInNote": "Dazzi クラウドには Dazzi アカウントへのサインインが必要です。先にアカウント設定でサインインしてください。",
       "apiKeyHintPc": "キーはこのPCの安全な資格情報ストアに保存され、設定ファイルには書き込まれません。"
     },
     "language": {
@@ -2436,7 +2748,7 @@
         "save": "保存",
         "advanced": "この項目にはアプリで編集できない設定があり、そのまま保持されます。",
         "badLine": "\"{{line}}\" の行を読み取れません。",
-        "removeTitle": "\"{{name}}\" を削除しますか?",
+        "removeTitle": "「{{name}}」を削除しますか？",
         "removeBody": "設定ファイルからこのサーバーが削除されます。サーバーが保存したデータはそのまま残ります。",
         "argsHint": "1 行に 1 つずつ入力します。",
         "envFormatHint": "1 行に 1 つずつ、名前=値 の形式で入力します。\n値では ${NAME} で別の環境変数を参照できます。",
@@ -2478,88 +2790,43 @@
     },
     "assistants": {
       "general": {
-        "title": "AI 一般設定アシスタント",
-        "emptyTitle": "どの設定を変えますか？",
-        "emptyDesc": "画面モード、言語、起動の設定、クイック検索のショートカットを話しかけるだけで変えられます。",
-        "placeholder": "変えたい設定を教えてください",
-        "prompt1": "画面をダークモードにして",
-        "prompt2": "アプリの言語を英語にして",
-        "prompt3": "パソコンを起動したら自動で開くようにして",
-        "heroTitle": "AIで一般設定を変える",
-        "heroDesc": "「ダークモードにして、隠しファイルも表示して」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI 一般設定アシスタント"
       },
       "ai": {
-        "title": "AI モデルアシスタント",
-        "emptyTitle": "どのモデルを使いますか？",
-        "emptyDesc": "接続したサービスのモデルを、回答・質問の分割・判断・順位付けの役割ごとに選べます。",
-        "placeholder": "どのモデルに変えるか教えてください",
-        "prompt1": "今使えるモデルを教えて",
-        "prompt2": "回答するときにもっと深く考えるようにして",
-        "prompt3": "順位付けをオフにして",
-        "heroTitle": "AIでモデルを選ぶ",
-        "heroDesc": "「回答はもっと深く考えて」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI モデルアシスタント"
       },
       "web": {
-        "title": "AI ウェブ検索アシスタント",
-        "emptyTitle": "ウェブ検索をどう使いますか？",
-        "emptyDesc": "ウェブ検索のオン・オフや、使う検索サービスを選べます。",
-        "placeholder": "ウェブ検索をどう変えるか教えてください",
-        "prompt1": "ウェブ検索をオフにして",
-        "prompt2": "検索サービスを DuckDuckGo にして",
-        "prompt3": "ウェブページの内容を読むこともオンにして",
-        "heroTitle": "AIでウェブ検索を設定する",
-        "heroDesc": "「ウェブ検索は DuckDuckGo にして」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI ウェブ検索アシスタント"
       },
       "indexing": {
-        "title": "AI 検索範囲アシスタント",
-        "emptyTitle": "どのフォルダを検索しますか？",
-        "emptyDesc": "検索するフォルダの追加・削除、除外する項目、更新の頻度を変えられます。",
-        "placeholder": "検索範囲をどう変えるか教えてください",
-        "prompt1": "書類フォルダを検索するフォルダに追加して",
-        "prompt2": "1時間ごとに自動で更新して",
-        "prompt3": "バックアップフォルダは検索から外して",
-        "heroTitle": "AIで検索範囲を整える",
-        "heroDesc": "「書類フォルダを追加して、バックアップフォルダは外して」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI 検索範囲アシスタント"
       },
       "duplicates": {
-        "title": "AI 重複ファイルアシスタント",
-        "emptyTitle": "重複ファイルをどうしますか？",
-        "emptyDesc": "同じファイルやバージョン違いのファイルを探す方法と、確認の頻度を変えられます。",
-        "placeholder": "重複ファイルの設定をどう変えるか教えてください",
-        "prompt1": "同じファイルは検索から外して",
-        "prompt2": "バージョン違いのファイル探しをオフにして",
-        "prompt3": "1日に1回だけ確認して",
-        "heroTitle": "AIで重複ファイルを設定する",
-        "heroDesc": "「確認は1日に1回だけにして」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI 重複ファイルアシスタント"
       },
       "mcp": {
-        "title": "AI MCP サーバーアシスタント",
-        "emptyTitle": "どのツールサーバーを扱いますか？",
-        "emptyDesc": "接続済みの MCP サーバーのオン・オフや表示方法を変え、新しいサーバーを追加できます。",
-        "placeholder": "MCP サーバーをどう変えるか教えてください",
-        "prompt1": "接続済みの MCP サーバーを見せて",
-        "prompt2": "使っていないサーバーはオフにして",
-        "prompt3": "https://example.com/mcp のサーバーを追加して",
-        "heroTitle": "AIで MCP サーバーを管理する",
-        "heroDesc": "「使っていないサーバーはオフにして」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI MCP サーバーアシスタント"
       },
       "apps": {
-        "title": "AI 連携アプリアシスタント",
-        "emptyTitle": "どのアプリの連携を変えますか？",
-        "emptyDesc": "連携済みアプリのオン・オフ、説明、更新の頻度を変えられます。",
-        "placeholder": "アプリの連携をどう変えるか教えてください",
-        "prompt1": "今連携しているアプリの状態を教えて",
-        "prompt2": "Slack は1時間ごとに更新して",
-        "prompt3": "使っていないアプリはオフにして",
-        "heroTitle": "AIで連携アプリを管理する",
-        "heroDesc": "「Slack は1時間ごとに更新して」のように話すだけで頼めます。",
-        "heroButton": "AIに頼む"
+        "title": "AI 連携アプリアシスタント"
+      },
+      "source": {
+        "title": "AI データソース接続アシスタント"
+      },
+      "account": {
+        "title": "AI 設定アシスタント"
+      },
+      "plan": {
+        "title": "AI 設定アシスタント"
+      },
+      "remote": {
+        "title": "AI 設定アシスタント"
+      },
+      "ltr": {
+        "title": "AI 検索順位学習アシスタント"
+      },
+      "all": {
+        "title": "AI 全般設定アシスタント"
       }
     },
     "assistantPrompt": {
@@ -2567,6 +2834,11 @@
       "no": "許可しない",
       "save": "保存",
       "secretPlaceholder": "ここに貼り付け"
+    },
+    "assistantGreeting": {
+      "title": "何をお手伝いしましょうか？",
+      "desc": "この画面の設定を言葉で変えたり、わからないことを質問したりできます。",
+      "placeholder": "何でも聞いてください"
     }
   },
   "settingsLtr": {
@@ -2676,8 +2948,9 @@
       "rss": {
         "summary": "RSS 2.0 / Atom フィードをポーリングしてインデックスします。"
       },
-      "hister": {
-        "summary": "Hister サーバー経由でブラウザの閲覧履歴ページを検索します。"
+      "nogon": {
+        "name": "ブラウザ履歴",
+        "summary": "ブラウザで閲覧したウェブページを検索します。"
       },
       "calendar": {
         "summary": "EventKit MCP 経由で macOS のカレンダー予定とリマインダーをライブ照会します。"
@@ -2708,7 +2981,7 @@
       "mail": "Mail",
       "obsidian": "Obsidian",
       "rss": "RSS / News",
-      "hister": "Hister (ブラウザ閲覧履歴)",
+      "nogon": "ブラウザ履歴",
       "calendar": "Apple カレンダー・リマインダー (EventKit MCP)",
       "spotlight": "Spotlight (mdfind)",
       "aiSessions": "AI セッション"
@@ -2794,7 +3067,7 @@
         "defaultOff": "デフォルト: オフ。",
         "tokenEnv": "トークンそのものではなく、トークンが入った環境変数の名前です。",
         "rcloneConfig": "自分で指定した rclone.conf は読み取り専用でのみ使います。",
-        "histerSemantic": "Hister サーバー側でセマンティック検索が有効である必要があります (autorag setup --sync-hister)。",
+        "nogonSemantic": "ブラウザ履歴でセマンティック検索が有効になっている必要があります。",
         "requireWriteConfirmation": "オンにすると、確認なしで予定やリマインダーを変更しません (--require-write-confirmation)。",
         "mcpExposure": "direct はツールを直接モデルに公開し、codemode はスクリプト経由で呼び出します。",
         "calendarCommand": "空欄にすると npx で mcp-server-apple-events を起動します。",
@@ -2923,7 +3196,7 @@
       "connectApps": "アプリを接続",
       "connect": "接続",
       "promptTitle": "{{name}} を接続",
-      "promptDesc": "接続 ID を決めて追加します。空欄にするとテンプレート名を使います。",
+      "promptDesc": "接続 ID を入力してください。空欄にするとテンプレート名を使います。",
       "promptLabel": "接続 ID",
       "promptConfirm": "接続を追加",
       "macOnlyCalendar": "macOS（EventKit）でのみ利用できます。",
@@ -2959,7 +3232,7 @@
       "removeSection": "接続を解除",
       "removeHint": "Dazzi の検索からのみ削除され、元のアプリのデータは消えません。",
       "confirmTitle": "接続を解除しますか？",
-      "confirmBody": "'{{alias}}' 接続を Dazzi の検索から削除します。元のアプリのデータは消えません。",
+      "confirmBody": "「{{alias}}」接続を Dazzi の検索から削除します。元のアプリのデータは消えません。",
       "macOnlyNote": "Apple カレンダーとリマインダーは macOS の EventKit でのみ読み取れるため、このコンピューターでは接続は無効です。",
       "kakaoOnlyNote": "カカオトークは Mac アプリでのみ動作する lazykatok で読み取るため、このコンピューターでは接続は無効です。",
       "whatsappOnlyNote": "WhatsApp は Mac アプリのデータベースだけを読み取れる wacrawl で取得するため、このコンピューターでは接続は無効です。コピーしたデータフォルダがある場合は、ソースパスに指定してください。",
@@ -3043,7 +3316,7 @@
     },
     "reading": {
       "title": "文書の言語",
-      "langHint": "複数選択できます。"
+      "langHint": "スキャンした文書や画像内の文字を読み取るときに使う言語です。"
     },
     "duplicates": {
       "title": "重複ファイルの整理",
@@ -3066,13 +3339,13 @@
     }
   },
   "localSpec": {
-    "blocked": "このコンピューターはローカル埋め込みの最小要件を満たしていません。{{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "{{chip}} の標準チップは非対応です。Pro・Max・Ultra チップ(例: M2 Pro)と {{minMemoryGb}}GB 以上のユニファイドメモリが必要です。",
-      "appleMemory": "ユニファイドメモリは {{memoryGb}}GB です。{{minMemoryGb}}GB 以上が必要です。",
+      "appleMemory": "{{minMemoryGb}}GB 以上のユニファイドメモリが必要です。(現在 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple シリコン(Pro・Max・Ultra チップ、ユニファイドメモリ {{minMemoryGb}}GB 以上)が必要です。",
       "noCudaGpu": "VRAM {{minVramGb}}GB 以上の CUDA 対応 NVIDIA GPU が見つかりませんでした。",
-      "gpuVram": "{{gpu}} の VRAM は {{vramGb}}GB です。{{minVramGb}}GB 以上が必要です。",
+      "gpuVram": "{{minVramGb}}GB 以上のグラフィックスメモリが必要です。(現在 {{vramGb}}GB)",
       "unsupportedPlatform": "この OS ではローカル埋め込みに対応していません。",
       "hardwareUnreadable": "このコンピューターのスペックを確認できませんでした。"
     }
@@ -3116,11 +3389,11 @@
     "modelDownloadOpen": "モデルのダウンロード状態を表示"
   },
   "magicAction": {
-    "running": "マジックアクションを実行中…",
+    "running": "自動化を実行中…",
     "completed": "実行完了",
-    "failedTitle": "マジックアクションの実行に失敗しました",
+    "failedTitle": "自動化の実行に失敗しました",
     "stoppedTitle": "実行を停止しました",
-    "minimize": "バックグラウンドで続行",
+    "minimize": "バックグラウンドで実行",
     "stop": "停止",
     "close": "閉じる",
     "copyOutput": "結果をコピー",
@@ -3130,7 +3403,7 @@
     "saveFailed": "チャット履歴に保存できませんでした。",
     "emptyOutput": "出力テキストはありません。",
     "targetsCount": "対象 {{count}} 件",
-    "sidebarOpen": "マジックアクションの結果を開く"
+    "sidebarOpen": "自動化の結果を開く"
   },
   "quickSearch": {
     "title": "クイック検索",
@@ -3232,7 +3505,7 @@
       "askOne": "AI 要約",
       "askFolder": "このフォルダについて聞く",
       "askMany": "{{count}} 項目について AI に聞く",
-      "magic": "マジックアクション",
+      "magic": "自動化",
       "tools": "クイックアクション",
       "toolsHint": "圧縮 · インデックス · 複製",
       "agent": "AI エージェント",
@@ -3460,36 +3733,28 @@
       "skip": "スキップ",
       "finish": "完了",
       "clickHint": "クリックして試してみましょう",
-      "sendHint": "送信してみましょう",
-      "typingHint": "入力しています…",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "こんなふうに聞いてみましょう",
-        "body": "いま読み込んだファイルで試してみます。送信ボタンを押すか、内容を書き換えて聞いてみてください。",
+        "title": "Dazzi に何でも聞いてみましょう",
+        "body": "あなたの書類から聞いてみたいことを用意しました。\n送信を押してみてください。",
         "fallbackTitle": "まずは例の質問で試してみましょう",
         "fallbackBody": "ファイルが少なくて専用の質問は作れませんでした。まずはこの例の質問を送るか、聞きたい内容に書き換えて試してみてください。"
       },
       "cite": {
-        "title": "答えが出ました — 根拠の番号を押してみましょう",
-        "body": "答えはあなたのファイルだけを根拠にしています。青い番号をクリックして元の書類を開いてみましょう。",
+        "title": "答えには根拠が表示されます",
+        "body": "根拠の番号をクリックしてみてください。この文がどのファイルから来たかを、右の情報パネルで確認できます。",
         "waitingTitle": "答えを探しています",
-        "waitingBody": "ファイルの中身を読んでいます。",
-        "noCiteTitle": "答えが出ました",
-        "noCiteBody": "答えはあなたのファイルだけを根拠にしています。",
-        "failedTitle": "今回は答えが見つかりませんでした",
-        "failedBody": "質問を少し変えて、もう一度聞いてみてください。"
+        "waitingBody": "ファイルの中身を読んでいます。少しお待ちください。",
+        "noCiteTitle": "Dazzi が見つけた答えです",
+        "noCiteBody": "Dazzi はこのコンピュータにあるファイルを読んで答えを探します。根拠のある答えなら、右のパネルですぐ確認できます。"
       },
       "evidence": {
-        "title": "根拠はここに集まります",
-        "body": "原文の該当箇所をそのまま表示します。タイトルを押すとファイルの場所へ移動します。"
+        "title": "回答の根拠はここで確認できます",
+        "body": "Dazziはあなたのファイルに書かれている内容だけをもとに答えます。どのファイルのどの文なのか、このパネルですぐに確認できます。"
       },
-      "duplicates": {
-        "title": "まとまった書類をクリックしてみましょう",
-        "body": "コピーや古い版を1行にまとめてあります。押すと版の一覧が広がります。"
-      },
-      "versions": {
-        "title": "最新版はここで確認できます",
-        "body": "同じ書類とほぼ同じ書類を並べて表示します。押すとそのファイルへ移動します。"
+      "anything": {
+        "title": "これからは何でも聞いてください",
+        "body": "ファイルを探したり、要約したり、整理したりしたいときは、いつでも気軽にDazziに聞いてください。"
       }
     },
     "signin": {
@@ -3529,86 +3794,39 @@
     "waitingHint": "少々お待ちください…",
     "rightClickHint": "ファイルを右クリックしてみましょう",
     "automations": {
-      "askText": "{{folder}} に新しい写真が入ったら、白黒にしたコピーを {{gray}} に保存して。元の写真はそのままにして。ファイル変換（filee-cli の grayscale プリセット）を使うコマンドルールで作って。新しいファイルのパスがコマンド引数で渡るように appendFiles をオンにして、白黒フォルダの中のファイルはルールの対象から外し、コピーでもう一度ルールが動かないようにして。",
       "intro": {
-        "title": "自動化は言葉で作ります",
-        "body": "設定画面はありません。AI にやりたいことを伝えるとルールを作ってくれます。「ダウンロードに写真が入ったら、白黒にして白黒フォルダに保存して」とお願いしてみましょう。",
-        "action": "AI にお願いする"
+        "title": "Dazzi の特別な機能を紹介します",
+        "body": "自動化は、決めておいたタイミングが来ると Dazzi がファイルの作業を代わりにしてくれる機能です。"
       },
-      "send": {
-        "title": "送信を押してください",
-        "body": "依頼文を入力しておきました。書き換えても、そのまま送っても構いません。"
+      "add": {
+        "title": "自動化を1つ追加してみましょうか？",
+        "body": "ファイルを右クリックすると動く自動化の一つです。「追加する」をクリックしてください。"
       },
-      "asking": {
-        "title": "AI がルールを作っています",
-        "body": "フォルダを見張って、写真を白黒にして保存するルールを作成中です。承認を求められたら許可してください。"
-      },
-      "rule": {
-        "title": "ルールができました",
-        "body": "自動化の一覧に新しいルールが追加されました。1 行で、見張るフォルダ・いつ動くか・何をするかが分かります。アプリを閉じてもバックグラウンドで見守ります。",
-        "action": "次へ"
-      },
-      "panes": {
-        "title": "実際に確かめてみましょう",
-        "body": "画面を二つに分けて、左にダウンロード、右に練習用の写真フォルダを開きます。写真を左へ移してみてください。",
-        "action": "画面を分ける"
-      },
-      "drag": {
-        "title": "写真をダウンロードにドラッグ",
-        "body": "右の IMG_0001.jpg を、左のダウンロードフォルダへドラッグしてください。Option（Alt）を押しながらドラッグするとコピーになります。置いたらすぐルールが気づきます。"
-      },
-      "result": {
-        "title": "白黒の写真ができました！",
-        "body": "ダウンロードの「白黒」フォルダに白黒のコピーができました。これからダウンロードに写真が入るたびに自動でこうなります。このルールは練習用なので、自由に削除して構いません。"
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "右クリックに自分だけのボタンを",
-        "body": "「中身をひと目で確認」というマジックアクションを今作ってみます。テキストファイルを右クリックすると、サイズと最初の数行をすぐ表示します。",
-        "action": "例を作る"
+      "made": {
+        "title": "自動化が追加されました",
+        "body": "項目をクリックすると、設定の変更や実行履歴の確認ができます。"
       },
       "sample": {
-        "title": "練習ファイルを右クリックしてみましょう",
-        "body": "「練習ファイル」フォルダを開きました。ファイルを右クリックすると、今作ったボタンがメニューに現れます。"
+        "title": "どう動くか見てみましょう",
+        "body": "練習用ファイルを右クリックしてください。"
       },
       "pick": {
-        "title": "ここにあります",
-        "body": "作ったマジックアクションは、対象のファイルを右クリックしたときだけメニューに出ます。クリックして実行してみましょう。"
+        "title": "自動化をクリックしてください",
+        "body": "今追加した自動化の項目です。"
       },
       "result": {
-        "title": "結果がすぐ出ます",
-        "body": "スクリプトが選んだファイルのサイズと最初の数行を読み取りました。AI が要約するアクションも同じ方法で作れます。"
+        "title": "じゃーん！3 行に要約しました",
+        "body": "これから文書を右クリックするたびに使えます。"
       },
-      "more": {
-        "title": "自分のアクションをもっと作る",
-        "body": "設定 › 右クリックメニューで、言葉でアクションを作ったり、項目を隠したり並べ替えたりできます。この例は練習用なので、自由に削除して構いません。",
-        "action": "設定を開く"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "リモートアクセスを試してみますか?",
-        "body": "スマートフォンや別のパソコンのブラウザから、このパソコンの Dazzi をそのまま開けます。ご自身でオンにするまで何も公開されません。",
-        "action": "見てみる"
-      },
-      "toggle": {
-        "title": "オンにするとすぐ使えます",
-        "body": "オンにすると、Dazzi がこのパソコンで小さな Web サーバーを起動します。ご自身でオンにするまで何も公開されません。"
-      },
-      "security": {
-        "title": "信頼できるネットワークでのみ",
-        "body": "接続は暗号化されていない HTTP です。自宅や職場など信頼できるネットワーク、または暗号化されたトンネル経由でのみオンにしてください。"
-      },
-      "connect": {
-        "title": "端末はコードでペアリングします",
-        "body": "オンにすると、下に接続方法が表示されます。新しい端末でアドレスを開き、ここに表示されるペアリングコードを入力すると登録されます。登録した端末は下の一覧で名前の変更や解除ができます。"
+      "chat": {
+        "title": "自分だけの自動化を作れるようになりました",
+        "body": "ファイルの作業を AI に任せたいときは、自動化にしておきましょう。"
       }
     },
     "dragHint": "写真をドラッグしてください"
   },
   "fullDiskAccess": {
-    "title": "フルディスクアクセスを許可してください",
+    "title": "フルディスクアクセスの権限が必要です",
     "titleGranted": "フルディスクアクセスが許可されました",
     "leadTagColors": "Finderのタグの色はmacOSが保護する場所にあります。システム設定でDazziをオンにし、案内が出たら「終了して再度開く」を選んでください。",
     "leadSource": "このソースはほかのアプリのデータを読み取ります。システム設定でDazziのフルディスクアクセスをオンにし、案内が出たら「終了して再度開く」を選んでください。",
@@ -3618,6 +3836,13 @@
     "rowName": "フルディスクアクセス"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "ほかのアプリがこのファイルを使用しているため、変更を保存できませんでした。ファイルを開いているアプリを閉じてから、もう一度お試しください。",
+      "noPermission": "このファイルを変更する権限がないため、保存できませんでした。読み取り専用になっていないか確認してください。",
+      "notFound": "ファイルが見つかりません。移動または削除されていないか確認してください。",
+      "diskFull": "ディスクの空き容量が足りないため、保存できませんでした。空き容量を確保してから、もう一度お試しください。",
+      "unknown": "変更を適用できませんでした。しばらくしてから、もう一度お試しください。"
+    },
     "unsupportedFile": "{{name}} は Dazzi で直接編集できないファイル形式です。",
     "loading": "ドキュメントを読み込んでいます…",
     "loadFailed": "ドキュメントを開けませんでした: {{message}}",
@@ -3660,8 +3885,21 @@
     "placeholder": "内容を入力してください…",
     "ai": {
       "title": "AIと一緒に編集",
-      "emptyTitle": "マークしてそのまま依頼",
-      "emptyDesc": "ペン・枠・下線で印を付けるかテキストを選択し、ここで変更内容を伝えるとすぐに反映されます。",
+      "welcomeTitle": "この文書をどう直しましょうか？",
+      "welcomeDesc": "直したい内容を伝えると、AIがすぐに文書を修正します。修正はいつでも元に戻せます。",
+      "selectionTitle": "選択した部分をどう変えましょうか？",
+      "selectionDesc": "伝えると、AIが選択した部分をすぐに直します。",
+      "followUpTitle": "続けてこんなふうに頼んでみてください",
+      "followUpSelectionTitle": "選択した部分にこんなふうに頼んでみてください",
+      "suggestions": {
+        "spelling": "誤字と表記を直して",
+        "concise": "文章をもっと簡潔にまとめて",
+        "summary": "冒頭に3行の要約を入れて",
+        "natural": "不自然な表現を自然に直して",
+        "selectionShorter": "選択した部分をもっと短くして",
+        "selectionTable": "選択した部分を表にまとめて",
+        "selectionPolite": "選択した部分を丁寧語に直して"
+      },
       "selectionBadge": "選択範囲を含む（{{chars}}文字）",
       "marksBadge": "マーク {{count}}件",
       "placeholder": "AIに変更内容を指示してください…（Enterで適用）",
@@ -3716,13 +3954,194 @@
       "sidebarDesc": "上部のツールバーから署名・テキスト追加、トリミング、回転、並び替え、削除、ページ抽出を実行でき、すべて元に戻せます。",
       "tipSignature": "署名追加: 手書きまたは画像から署名を作成して自由に配置",
       "tipCrop": "トリミング: 残す範囲をドラッグして余白をカット",
-      "tipPages": "ページ管理: 左のサムネイルで順序変更・削除・選択ページの別PDF抽出"
+      "tipPages": "ページ管理: 左のサムネイルで順序変更・削除・選択ページの別PDF抽出",
+      "tipAnnotate": "注釈・墨消し: ハイライト・ペン・図形・黒塗り/白塗り・スタンプ・画像",
+      "tipOrganize": "文書整理: 結合・分割・複製・白紙挿入・透かし・ページ番号・フォーム・プロパティ",
+      "addImage": "画像",
+      "highlight": "ハイライト",
+      "draw": "ペン",
+      "shapes": "図形",
+      "shapeRect": "四角形",
+      "shapeEllipse": "楕円",
+      "shapeLine": "直線",
+      "shapeArrow": "矢印",
+      "redact": "墨消し",
+      "whiteout": "白塗り",
+      "stamp": "スタンプ",
+      "stickyNote": "メモ",
+      "watermark": "透かし",
+      "pageNumbers": "ページ番号",
+      "merge": "結合",
+      "split": "分割",
+      "forms": "フォーム",
+      "properties": "プロパティ",
+      "moreTools": "その他のツール",
+      "duplicatePage": "ページを複製",
+      "insertBlankPage": "白紙ページを挿入",
+      "rotateLeft": "左に90度回転",
+      "mergePickerTitle": "結合するPDFファイルを選択",
+      "mergeAction": "PDFを結合",
+      "mergedApplied": "{{count}}件のPDFを結合しました。",
+      "pageDuplicated": "ページを複製しました。",
+      "blankPageInserted": "白紙ページを挿入しました。",
+      "imageApplied": "画像をPDFに保存しました。",
+      "stampApplied": "スタンプをPDFに保存しました。",
+      "noteApplied": "メモをPDFに保存しました。",
+      "highlightApplied": "ハイライトをPDFに保存しました。",
+      "redactApplied": "墨消しをPDFに適用しました。",
+      "whiteoutApplied": "白塗りをPDFに適用しました。",
+      "shapeApplied": "図形をPDFに保存しました。",
+      "drawApplied": "手書きをPDFに保存しました。",
+      "watermarkApplied": "透かしを適用しました。",
+      "pageNumbersApplied": "ページ番号を適用しました。",
+      "metadataSaved": "PDFプロパティを保存しました。",
+      "formsSaved": "PDFフォームの入力内容を保存しました。",
+      "formsFlattened": "PDFフォームを保存して固定しました。",
+      "splitSuccess": "{{count}}個のPDFファイルに分割しました。",
+      "highlightHint": "ハイライトする範囲をドラッグしてください。",
+      "textBoxHint": "ページ上の任意の位置をクリックまたはドラッグしてテキストボックスを配置します。（⌘Enterで適用）",
+      "textBoxPlaceholder": "テキストを入力…",
+      "textBoxMove": "ドラッグして移動",
+      "textBoxResize": "テキストボックスの幅を調整",
+      "redactHint": "隠す範囲をドラッグすると黒く塗りつぶします。",
+      "whiteoutHint": "消す範囲をドラッグすると白く塗りつぶします。",
+      "drawHint": "ページ上をドラッグして描画します。離すと保存されます。",
+      "shapeHint": "ページ上をドラッグして図形を描きます。",
+      "textColor": "文字色",
+      "textSize": "文字サイズ",
+      "insertToday": "今日の日付",
+      "strokeColor": "色",
+      "strokeWidth": "太さ",
+      "stampApproved": "承認済",
+      "stampConfidential": "社外秘",
+      "stampDraft": "下書き",
+      "stampReviewed": "確認済",
+      "stampUrgent": "至急",
+      "noteBoxHint": "ページ上の任意の位置をクリックまたはドラッグしてメモを貼り、そのまま入力します。（⌘Enterで適用）",
+      "noteBoxPlaceholder": "メモを入力…",
+      "noteColor": "メモの色",
+      "noteColors": {
+        "yellow": "黄",
+        "pink": "ピンク",
+        "blue": "青",
+        "green": "緑"
+      },
+      "watermarkTitle": "透かしを追加",
+      "watermarkText": "透かしテキスト",
+      "originalCopyLabel": "オリジナル",
+      "watermarkPresets": "定型文",
+      "watermarkPresetCopy": "コピー",
+      "watermarkPresetSample": "サンプル",
+      "watermarkPlaceholder": "例: 社外秘、CONFIDENTIAL、下書き",
+      "watermarkOpacity": "不透明度",
+      "watermarkAngle": "角度",
+      "watermarkScale": "サイズ",
+      "watermarkScope": "適用範囲",
+      "scopeAllPages": "すべてのページ",
+      "scopeCurrentPage": "現在のページ",
+      "scopeSelectedPages": "選択した{{count}}ページ",
+      "watermarkDone": "完了",
+      "applyWatermark": "透かしを適用",
+      "pageNumbersTitle": "ページ番号とヘッダー・フッター",
+      "pageNumberPosition": "番号の位置",
+      "posBottomCenter": "下中央",
+      "posBottomRight": "右下",
+      "posBottomLeft": "左下",
+      "posTopCenter": "上中央",
+      "posTopRight": "右上",
+      "posTopLeft": "左上",
+      "pageNumberFormat": "形式",
+      "fmtNumber": "1, 2, 3",
+      "fmtOfTotal": "1 / N",
+      "fmtDash": "- 1 -",
+      "startNumber": "開始番号",
+      "headerText": "ヘッダー（任意・英数字）",
+      "footerText": "フッター（任意・英数字）",
+      "applyPageNumbers": "ページ番号を適用",
+      "splitTitle": "PDFを分割",
+      "splitModeEveryN": "指定ページ数ごとに分割",
+      "splitModeRanges": "ページ範囲で分割",
+      "splitModeSingle": "1ページずつ個別PDFに分割",
+      "splitChunkSize": "1ファイルあたりのページ数",
+      "splitRangesPlaceholder": "例: 1-3, 4-5, 6",
+      "splitRun": "分割を実行",
+      "formsTitle": "PDFフォーム入力",
+      "formsEmpty": "このPDFには入力可能なAcroFormフィールドがありません。テキストや署名ツールで直接記入できます。",
+      "formsFlatten": "保存時にフォームを固定（編集不可）",
+      "formsSave": "フォームを保存",
+      "propertiesTitle": "PDFプロパティ",
+      "propTitle": "タイトル",
+      "propAuthor": "作成者",
+      "propSubject": "サブタイトル",
+      "propKeywords": "キーワード",
+      "propSave": "プロパティを保存",
+      "findPlaceholder": "PDF内のテキストを検索…",
+      "findMatches": "{{current}} / {{total}}",
+      "findNoMatch": "一致なし",
+      "findPrev": "前の候補",
+      "findNext": "次の候補",
+      "aiEmptyTitle": "この PDF をどう直しましょうか？",
+      "aiEmptyDesc": "自分で編集しながら、AI に任せることもできます。修正はいつでも元に戻せます。",
+      "suggestions": {
+        "highlight": "重要な文に蛍光ペンを引いて",
+        "signHere": "署名する場所を探して印を付けて",
+        "upright": "横向きのページをまっすぐに直して",
+        "summaryNote": "最初のページに要約メモを付けて"
+      },
+      "redone": "PDF の編集をやり直しました。",
+      "aiPlaceholder": "PDFの編集内容を入力…",
+      "signatureShort": "署名",
+      "textShort": "テキスト",
+      "documentTools": "文書",
+      "togglePagesRail": "ページ一覧を表示/非表示",
+      "fitWidth": "幅に合わせる",
+      "prevPage": "前のページ",
+      "nextPage": "次のページ",
+      "redactBlack": "黒塗り",
+      "pickerImageTitle": "Dazziから画像を選択",
+      "pickerPdfTitle": "Dazziから結合するPDFを選択",
+      "pickerSearchPlaceholder": "ファイル名で絞り込み…",
+      "pickerCurrentFolder": "現在のフォルダ",
+      "pickerParentFolder": "上のフォルダ",
+      "pickerEmptyImages": "このフォルダに画像ファイルはありません。",
+      "pickerEmptyPdfs": "このフォルダに結合できるPDFはありません。",
+      "pickerInsert": "挿入",
+      "pickerMergeCount": "{{count}}件を結合",
+      "sectionPages": "ページ構成",
+      "sectionDocument": "文書ツール"
     },
     "footer": {
       "lines": "{{count}}行",
       "words": "{{count}}語",
       "chars": "{{count}}文字",
       "pages": "{{count}}ページ"
+    }
+  },
+  "rightClickWhen": {
+    "when": "いつ",
+    "task": "やること",
+    "kindLabel": "ファイルの種類",
+    "kind": {
+      "all": "ファイル",
+      "pdf": "PDFファイル",
+      "image": "画像",
+      "document": "文書",
+      "folder": "フォルダ",
+      "both": "ファイルかフォルダ"
+    },
+    "custom": "{{exts}}ファイル",
+    "extPlaceholder": "拡張子を入力してEnter",
+    "countLabel": "選択する数",
+    "count": {
+      "single": "1つ",
+      "multiple": "複数",
+      "any": "いくつでも"
+    },
+    "event": "右クリックした",
+    "sentence": {
+      "single": "{{kind}}を{{count}}{{event}}とき",
+      "multiple": "{{kind}}を{{count}}{{event}}とき",
+      "any": "{{kind}}を{{count}}{{event}}とき"
     }
   }
 }

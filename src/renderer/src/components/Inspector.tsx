@@ -32,7 +32,8 @@ import { firstPageTile } from "../lib/first-page-tile";
 import { previewLoaderFor } from "../lib/preview-loader";
 import { hostPlatform } from "../lib/shortcuts";
 import type { ActionAnchor, ActionCapabilities, OpenWithApplication } from "../../../shared/actions-contract";
-import type { AutomationRule } from "../../../shared/automation-contract";
+import type { AutomationRule, AutomationRun } from "../../../shared/automation-contract";
+import type { MagicAction } from "../../../shared/context-menu-contract";
 import type { FsFileDetails } from "../../../shared/fs-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
 import type { CitationEvidence } from "../../../shared/search-contract";
@@ -60,6 +61,7 @@ import { imageTarget } from "../state/answer-markdown";
 import type { FileKind } from "../state/kinds";
 import type { ImageActions } from "./AnswerImage";
 import { AutomationRulesSection } from "./AutomationRulesSection";
+import { runTouched, useMagicRunHistory } from "../hooks/useMagicRunHistory";
 import { EvidenceExcerpt } from "./EvidenceBlocks";
 import {
 	VersionHistorySection,
@@ -148,6 +150,14 @@ export interface InspectorProps {
 		readonly onDelete: (rule: AutomationRule) => void;
 		/** Right click on a rule row: its menu, at the pointer. Absent leaves the browser's menu alone. */
 		readonly onMenu?: (rule: AutomationRule, at: { readonly x: number; readonly y: number }) => void;
+		/** The right-click actions: a file's inspector lists those that ran on it, under the same 자동화 header. */
+		readonly magic?: {
+			readonly actions: readonly MagicAction[];
+			readonly onEdit: (id: string) => void;
+			readonly onDelete: (id: string) => void;
+			/** A click on a card: the result of that action's run on this file. */
+			readonly onOpen?: (action: MagicAction, run: AutomationRun) => void;
+		};
 	};
 	/**
 	 * `entry` is the folder the pane shows, standing in because nothing is selected (see
@@ -189,16 +199,18 @@ const ACTION_ICONS: Readonly<Record<FileActionIcon, (props: { readonly size?: nu
 
 /** What the right sidebar shows when it has nothing to say yet: the Dazzi mark, centred, with no caption. */
 /**
- * The right sidebar with nothing to show: the faded monochrome Dazzi mark, centred (Figma 247:5981, 367:8769).
+ * The right sidebar with nothing to show: the faded monochrome Dazzi mark at 56px, centred (Figma 247:5981, 367:8769) —
+ * quiet, since the eye is on the files beside it; the chat welcome is where the mark takes its colour.
  * Dark mode has its own lighter mark, with its fade already in the image.
  */
-export function FadedDazziMark({ reserveDock = false }: { readonly reserveDock?: boolean } = {}): ReactElement {
+export function FadedDazziMark({ reserveDock = false, caption }: { readonly reserveDock?: boolean; readonly caption?: string } = {}): ReactElement {
 	return (
 		// `reserveDock`: a sidebar without the chat bar (Settings, the empty AI Search evidence) keeps the 68px it takes, so the mark sits where the
-		// Finder's empty inspector shows it, centred above its chat bar.
-		<div className={cn("inspector-empty flex flex-1 min-h-0 items-center justify-center", reserveDock && "pb-68")}>
-			<img className="size-67 object-contain opacity-50 dark:hidden" src={dazziMarkMono} alt="" aria-hidden="true" draggable={false} />
-			<img className="hidden size-67 object-contain dark:block" src={dazziMarkMonoDark} alt="" aria-hidden="true" draggable={false} />
+		// Finder's empty inspector shows it, centred above its chat bar. `caption` says what will appear there.
+		<div className={cn("inspector-empty flex flex-1 min-h-0 flex-col items-center justify-center gap-12", reserveDock && "pb-68")}>
+			<img className="size-56 object-contain opacity-50 dark:hidden" src={dazziMarkMono} alt="" aria-hidden="true" draggable={false} />
+			<img className="hidden size-56 object-contain dark:block" src={dazziMarkMonoDark} alt="" aria-hidden="true" draggable={false} />
+			{caption === undefined ? null : <p className="m-0 px-16 text-center text-meta leading-[18px] text-ink-muted">{caption}</p>}
 		</div>
 	);
 }
@@ -212,6 +224,18 @@ const EVIDENCE_ACTION = cn(
 
 /** No source is new: the default of `freshEvidence`, one array so the default never changes identity between renders. */
 const NO_FRESH_EVIDENCE: readonly number[] = [];
+
+/** A file's 자동화 section: the right-click actions that ran on it, newest run first, each with its newest run there. */
+function FileMagicRuns({ path, magic }: { readonly path: string; readonly magic: NonNullable<NonNullable<InspectorProps["automations"]>["magic"]> }): ReactElement | null {
+	const history = useMagicRunHistory(magic.actions.map((action) => action.id));
+	const items = magic.actions
+		.flatMap((action) => {
+			const run = (history[action.id] ?? []).find((candidate) => runTouched(candidate, path));
+			return run === undefined ? [] : [{ action, run }];
+		})
+		.sort((a, b) => b.run.startedAt - a.run.startedAt);
+	return <AutomationRulesSection rules={[]} onEdit={() => undefined} onDelete={() => undefined} magic={{ items, onEdit: magic.onEdit, onDelete: magic.onDelete, onOpen: magic.onOpen === undefined ? undefined : (item) => magic.onOpen?.(item.action, item.run) }} />;
+}
 
 export function Inspector({
 	entry,
@@ -432,6 +456,8 @@ function InfoHalf({
 								onDelete={automations.onDelete}
 								onMenu={automations.onMenu}
 							/>
+						) : entry.kind === "file" && automations?.magic !== undefined ? (
+							<FileMagicRuns path={entry.path} magic={automations.magic} />
 						) : null}
 
 						{family === null ? null : (
@@ -1142,7 +1168,7 @@ function EvidencePanel({
 						{folderButton}
 					</div>
 				) : null}
-				<FadedDazziMark reserveDock />
+				<FadedDazziMark reserveDock caption={t("inspector.evidencePanel.emptyHint")} />
 			</div>
 		);
 	}

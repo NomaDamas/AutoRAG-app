@@ -1,9 +1,10 @@
 /**
- * Live end-to-end — the 자동화 (Automations) tab against the real librarian agent,
+ * Live end-to-end — automations (the AI Agent tab's 채팅 | 자동화 segment) against the real librarian agent,
  * a real model, and a real login service.
  *
  * What the other lane (`run-qa-finder-automations.mjs`) cannot show, this does:
- *   1. "Edit in AI Chat" opens a draft; the person types the change and sends it;
+ *   1. Enter opens the rule's own page; a change to it is asked of the AI Agent chat ("Add a rule in AI Agent…"
+ *      opens a draft, the person names the rule and types the change and sends it);
  *      the librarian agent's `manage_automations` tool rewrites the rules file, and
  *      the rules list changes by itself, with no click;
  *   2. "Add a rule" does the same for a rule that did not exist;
@@ -88,7 +89,11 @@ for (const dir of [USER_HOME, QA_ROOT, join(WORK, "workspace"), HOME, join(HOME,
 writeFileSync(join(DOWNLOADS, "report.pdf"), "%PDF-1.4\n");
 writeFileSync(join(NOTES, "todo.md"), "# todo\n");
 const minsync = join(HOME, "bin", "minsync");
-writeFileSync(minsync, "#!/bin/sh\nexit 0\n");
+// The rule agent verifies a refresh rule in a sandbox with the real `autorag refresh`, which probes MinSync's capabilities, so
+// a stub that always exits 0 makes it spend its whole turn chasing a "MinSync capabilities error". Hand over to the machine's
+// own minsync when it has one; the no-op stands in only where there is none.
+const realMinsync = join(homedir(), "bin", "minsync");
+writeFileSync(minsync, existsSync(realMinsync) ? `#!/bin/sh\nexec ${JSON.stringify(realMinsync)} "$@"\n` : "#!/bin/sh\nexit 0\n");
 chmodSync(minsync, 0o755);
 // The Dazzi plan's credential, in the shape the app's account service stores it.
 writeFileSync(join(AGENT_DIR, "auth.json"), `${JSON.stringify({ dazzi: { type: "oauth", access: TOKEN, refresh: "", expires: Number.MAX_SAFE_INTEGER } })}\n`, { mode: 0o600 });
@@ -99,7 +104,7 @@ writeFileSync(
 			searchPaths: [QA_ROOT],
 			workspacePath: join(WORK, "workspace"),
 			memoryPath: join(WORK, "memory.json"),
-			// MinSync cannot be disabled; the stub binary above keeps it from indexing anything here.
+			// MinSync cannot be disabled; the binary above is the machine's own, or a no-op where there is none.
 			minSync: { enabled: true, autoInstall: true, embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024 } },
 			jikji: false,
 			// What a signed-in profile pins for query decomposition; without it the librarian looks the default up in a catalog this profile has not fetched.
@@ -138,6 +143,16 @@ const COMPOSER = `${AI_PANEL} .compose-box textarea`;
 const text = async (page, selector) => ((await page.locator(selector).first().innerText({ timeout: 5000 }).catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
 const rowIds = (page) => page.$$eval('[role="row"][data-rule-id]', (rows) => rows.map((row) => row.getAttribute("data-rule-id")));
 const sidebarItem = (page, label) => page.locator(".sidebar__item", { hasText: label }).first();
+/** The tab the rules list lives in: an AI Agent tab that is not a chat (no data-ai-search). */
+const AUTOMATIONS_TAB = '.tabs .tab:not([data-ai-search="true"])';
+const DETAIL = (id) => `[data-automation-detail="${id}"]`;
+/** The way a person gets to the list: AI Agent in the sidebar, then the segment's 자동화 side. */
+async function openAutomations(page) {
+	await sidebarItem(page, "AI Agent").click();
+	await page.waitForSelector("[data-agent-segment]:visible", { timeout: 30_000 });
+	if ((await page.locator("[data-automations-view]:visible").count()) === 0) await page.locator('[data-agent-segment] [role="tab"][data-side="automations"]:visible').click();
+	await page.waitForSelector("[data-automations-view]", { timeout: 30_000 });
+}
 const aiTabCount = (page) => page.$$eval(".tabs .tab", (tabs) => tabs.filter((tab) => tab.getAttribute("data-ai-search") === "true").length);
 
 /** The launchd definition the librarian wrote, if any. */
@@ -249,28 +264,37 @@ try {
 	page.setDefaultTimeout(15_000);
 	page.on("pageerror", (error) => console.log(`[pageerror] ${String(error).slice(0, 300)}`));
 	await page.waitForSelector(`[data-path="${cssAttr(DOWNLOADS)}"]`, { timeout: 30_000 });
-	await sidebarItem(page, "Automations").click();
+	await openAutomations(page);
 	await page.waitForSelector(ROW(ruleA.id), { timeout: 30_000 });
-	check("the seeded rule is listed", (await text(page, ROW(ruleA.id))).includes("New PDF"), await text(page, ROW(ruleA.id)));
-	check("the background service starts off", (await text(page, "[data-daemon]")).includes("Off · rules are not running"), await text(page, "[data-daemon]"));
+	check("the seeded rule is listed", (await text(page, ROW(ruleA.id))).includes(ruleA.id) && (await text(page, ROW(ruleA.id))).includes("PDF files"), await text(page, ROW(ruleA.id)));
+	// The window turns the background service on by itself once there is a rule to run (once per launch).
+	const autoStarted = await waitFor("the service starts by itself", async () => serviceDefinition() !== null, 90_000);
+	check("the window turns the background service on by itself", autoStarted, serviceDefinition()?.path);
+	check("no banner or line about the service", (await page.locator("[data-daemon]").count()) === 0);
 
-	// 1. Edit a rule through the AI Chat draft, with the real agent.
+	// 1. Edit a rule: Enter opens its own page, and a change in words goes to the AI Agent chat, with the real agent.
 	await page.locator(ROW(ruleA.id)).click();
-	await page.keyboard.press("Enter");
+	await page.waitForSelector(DETAIL(ruleA.id));
+	check("a click on the rule opens its own page", (await text(page, DETAIL(ruleA.id))).includes(ruleA.id));
+	await page.locator('[data-action="automation-back"]').click();
+	await page.waitForSelector(ROW(ruleA.id));
+	await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 300 } });
+	await page.waitForSelector('[role="menu"]');
+	await page.locator('[role="menu"] [role="menuitem"]').click();
 	await page.waitForSelector(COMPOSER);
 	const draft = await page.locator(COMPOSER).inputValue();
-	check("Enter opens the edit draft naming the rule", draft.startsWith("Edit this automation rule — downloads-pdf-summary") && draft.endsWith(": "), JSON.stringify(draft));
-	const edit = await sendChange(page, "Watch for new Word documents (.docx) instead of PDF files. Keep the instruction and everything else exactly as it is.", "01-edit-run.png");
+	check("Add a rule in AI Agent… opens the draft, unsent", draft.startsWith("Create a new automation rule") && draft.endsWith(": "), JSON.stringify(draft));
+	const edit = await sendChange(page, `Change the existing rule ${ruleA.id} instead of creating a new one: watch for new Word documents (.docx) instead of PDF files. Keep the instruction and everything else exactly as it is.`, "01-edit-run.png");
 	check("the agent's turn ended without an error", edit.error === "" && edit.answer.length > 0, edit.error || edit.answer.slice(0, 200));
 	const edited = readRules().find((rule) => rule.id === ruleA.id);
 	check("the rule keeps its id and its instruction", edited !== undefined && JSON.stringify(edited.run) === JSON.stringify(ruleA.run) && readRules().length === 1, JSON.stringify(readRules()));
 	check("the rule now watches Word documents, not PDF files", edited !== undefined && edited.include.some((glob) => /\.docx?$/.test(glob)) && !edited.include.some((glob) => glob.endsWith(".pdf")), JSON.stringify(edited?.include));
-	await page.locator(".tabs .tab").filter({ hasText: "Automations" }).first().click();
-	check("the list shows the change without a click", await waitFor("Word in the row", async () => (await text(page, ROW(ruleA.id))).includes("Word"), 30_000), await text(page, ROW(ruleA.id)));
+	await page.locator(AUTOMATIONS_TAB).first().click();
+	check("the list shows the change without a click", await waitFor("Word in the row", async () => (await text(page, ROW(ruleA.id))).includes("Word files"), 30_000), await text(page, ROW(ruleA.id)));
 	await sleep(350);
 	await page.screenshot({ path: join(EVIDENCE, "02-list-after-edit.png") });
 
-	// 2. Add a rule through the AI Chat draft.
+	// 2. Add a rule through the AI Agent draft.
 	await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 300 } });
 	await page.waitForSelector('[role="menu"]');
 	await page.locator('[role="menu"] [role="menuitem"]').click();
@@ -287,9 +311,8 @@ try {
 	check("a second rule exists, watching Notes, running the refresh", added !== undefined && added.paths.includes(NOTES) && added.run[0] === "autorag" && added.run[1] === "refresh", JSON.stringify(added));
 	check("the rule is limited to Markdown files", added !== undefined && added.include.some((glob) => /\.(md|markdown)$/.test(glob)), JSON.stringify(added?.include));
 	check("the add stayed in its own AI tab", (await aiTabCount(page)) === aiTabs);
-	await page.locator(".tabs .tab").filter({ hasText: "Automations" }).first().click();
+	await page.locator(AUTOMATIONS_TAB).first().click();
 	check("the new rule appears in the list without a click", added !== undefined && (await waitFor("the new row", async () => (await rowIds(page)).includes(added.id), 30_000)), JSON.stringify(await rowIds(page)));
-	check("the count follows", (await text(page, "[data-daemon]")).includes("Rules: 2"), await text(page, "[data-daemon]"));
 	await sleep(350);
 	await page.screenshot({ path: join(EVIDENCE, "04-list-after-add.png") });
 	const agentService = serviceDefinition();
@@ -297,14 +320,13 @@ try {
 	if (agentService !== null) {
 		check("the service the agent registered starts Node, not the Dazzi app", /(^|\/)node$/.test(agentService.program), agentService.program);
 		removeService();
-		await page.locator(ROW(ruleA.id)).click();
 	}
 
-	// 3. The footer's switch: the real login service and the daemon.
-	await waitFor("the footer settles", async () => (await text(page, "[data-daemon]")).includes("Off · rules are not running"), 30_000);
-	await page.locator("[data-daemon] button").click();
-	const on = await waitFor("daemon on", async () => (await text(page, "[data-daemon]")).includes("Running in the background"), 90_000);
-	check("Turn on starts the background service", on, await text(page, "[data-daemon]"));
+	// 3. The service the window started at launch: the real login service and the daemon. The agent's own check above
+	// may have removed it, so it is registered again the way the window does it, through the app's bridge.
+	if (serviceDefinition() === null) await page.evaluate(() => window.autorag.automations.setDaemon(true));
+	const on = await waitFor("daemon on", async () => serviceDefinition() !== null, 90_000);
+	check("the background service runs", on);
 	const service = serviceDefinition();
 	check("a launchd agent was registered", service !== null, service?.path);
 	check("it starts Node with the librarian CLI, not the Dazzi app", service !== null && /(^|\/)node$/.test(service.program), service?.program);
@@ -314,15 +336,20 @@ try {
 	// 4. A file change in a watched folder runs the rule.
 	if (added !== undefined) {
 		writeFileSync(join(NOTES, "meeting.md"), "# meeting\nnew note\n");
-		const ran = await waitFor("the rule's last run", async () => (await page.locator(`${ROW(added.id)} [data-run-tone]`).first().getAttribute("data-run-tone").catch(() => "never")) !== "never", 90_000);
-		check("the daemon ran the rule and the row shows its last run", ran, await text(page, ROW(added.id)));
+		// The list rows carry no run dot any more: the rule's own page shows its run history.
+		await page.locator(ROW(added.id)).click();
+		await page.waitForSelector(DETAIL(added.id));
+		const ran = await waitFor("the rule's last run", async () => (await page.locator(`${DETAIL(added.id)} [data-run] [data-run-tone]`).count()) > 0, 90_000);
+		check("the daemon ran the rule and its page shows the run in Run history", ran, await text(page, DETAIL(added.id)));
 		await sleep(350);
 		await page.screenshot({ path: join(EVIDENCE, "06-after-run.png") });
+		await page.locator('[data-action="automation-back"]').click();
+		await page.waitForSelector(ROW(added.id));
 	}
 
 	// 4b. An AI rule renames a new photo in place (#475): the guard must let a rename through when the new name cannot fire the rule.
 	const photoRequest = await (async () => {
-		await page.locator(".tabs .tab").filter({ hasText: "Automations" }).first().click();
+		await page.locator(AUTOMATIONS_TAB).first().click();
 		await page.locator("[data-rules-body]").click({ button: "right", position: { x: 40, y: 300 } });
 		await page.waitForSelector('[role="menu"]');
 		await page.locator('[role="menu"] [role="menuitem"]').click();
@@ -358,12 +385,7 @@ try {
 		await page.screenshot({ path: join(EVIDENCE, "08-photo-renamed.png") });
 	}
 
-	// 5. Turn it off again.
-	await page.locator(".tabs .tab").filter({ hasText: "Automations" }).first().click();
-	await page.locator("[data-daemon] button").click();
-	const off = await waitFor("daemon off", async () => (await text(page, "[data-daemon]")).includes("Off · rules are not running"), 60_000);
-	check("Turn off stops the service", off, await text(page, "[data-daemon]"));
-	check("the launchd agent is gone", serviceDefinition() === null, serviceDefinition()?.path);
+	// 5. The list has no Turn off (the banner only shows while the service is off); the service is removed in `finally`.
 	check("the rules were not touched by the switch", readRules().length === (photoRule === undefined ? 2 : 3));
 } catch (error) {
 	check("run completed", false, String(error).slice(0, 600));

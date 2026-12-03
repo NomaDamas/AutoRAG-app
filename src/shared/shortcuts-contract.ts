@@ -39,6 +39,8 @@ export const SHORTCUT_IDS = [
 	"viewList",
 	"viewColumns",
 	"quickLook",
+	"toggleSidebar",
+	"toggleInspector",
 	// File Operations
 	"openItem",
 	"newFolder",
@@ -87,6 +89,9 @@ export const SHORTCUT_CATALOG: readonly ShortcutCatalogItem[] = [
 	{ id: "viewList", group: "view", scope: "window", defaultChord: "Mod+2", allowWhileTyping: true },
 	{ id: "viewColumns", group: "view", scope: "window", defaultChord: "Mod+3", allowWhileTyping: true },
 	{ id: "quickLook", group: "view", scope: "finder", defaultChord: "Space", allowWhileTyping: false },
+	// Finder's own chords: ⌥⌘S hides or shows the sidebar and ⇧⌘P the preview pane, which the inspector stands in for.
+	{ id: "toggleSidebar", group: "view", scope: "window", defaultChord: "Mod+Alt+S", allowWhileTyping: true },
+	{ id: "toggleInspector", group: "view", scope: "window", defaultChord: "Mod+Shift+P", allowWhileTyping: true },
 	// File Operations
 	{ id: "openItem", group: "files", scope: "finder", defaultChord: "Enter", allowWhileTyping: false },
 	{ id: "newFolder", group: "files", scope: "finder", defaultChord: "Mod+Shift+N", allowWhileTyping: false },
@@ -133,8 +138,8 @@ export type ShortcutPresetId = "default" | "macFinder" | "windowsExplorer";
 export const EDIT_PATH_LEGACY_CHORD = "Mod+L";
 
 /**
- * Official macOS Finder bindings that differ from Dazzi's defaults.
- * `editPath` is already `⇧⌘G` (`Go > Go to Folder…`), so this preset does not rebind it.
+ * Official macOS Finder bindings mapped onto Dazzi's 28-action catalog (`toggleSidebar` and `toggleInspector`
+ * already default to Finder's ⌥⌘S and ⇧⌘P, and `editPath` already defaults to `⇧⌘G`).
  * - `parentFolder`: `⌘↑` (`Go > Enclosing Folder`)
  * - `openItem`: `⌘O` (`File > Open`, freeing Return for Rename)
  * - `rename`: `↩` (`Return` renames the selected item)
@@ -148,7 +153,7 @@ export const MAC_FINDER_SHORTCUT_OVERRIDES: Readonly<Partial<Record<ShortcutId, 
 };
 
 /**
- * Official Windows 11/10 File Explorer bindings mapped onto Dazzi's 26-action catalog:
+ * Official Windows 11/10 File Explorer bindings mapped onto Dazzi's 28-action catalog:
  * - `editPath`: `Alt+D` (Select address bar)
  * - `viewIcons`: `Ctrl+Shift+2` (Large icons)
  * - `viewList`: `Ctrl+Shift+6` (Details table view)
@@ -336,6 +341,47 @@ const ACTION_ALIAS_MAP: Readonly<Record<string, ShortcutId>> = {
 	プレビュー: "quickLook",
 	快速查看: "quickLook",
 	预览: "quickLook",
+	// toggleSidebar
+	togglesidebar: "toggleSidebar",
+	sidebar: "toggleSidebar",
+	showsidebar: "toggleSidebar",
+	hidesidebar: "toggleSidebar",
+	showorhidesidebar: "toggleSidebar",
+	사이드바: "toggleSidebar",
+	사이드바토글: "toggleSidebar",
+	사이드바표시: "toggleSidebar",
+	사이드바가리기: "toggleSidebar",
+	사이드바표시가리기: "toggleSidebar",
+	サイドバー: "toggleSidebar",
+	サイドバーを表示: "toggleSidebar",
+	サイドバーを非表示: "toggleSidebar",
+	サイドバーの表示切替: "toggleSidebar",
+	边栏: "toggleSidebar",
+	显示边栏: "toggleSidebar",
+	隐藏边栏: "toggleSidebar",
+	显示或隐藏边栏: "toggleSidebar",
+	// toggleInspector
+	toggleinspector: "toggleInspector",
+	inspector: "toggleInspector",
+	showinspector: "toggleInspector",
+	hideinspector: "toggleInspector",
+	showorhideinspector: "toggleInspector",
+	rightsidebar: "toggleInspector",
+	previewpane: "toggleInspector",
+	인스펙터: "toggleInspector",
+	정보패널: "toggleInspector",
+	정보보기: "toggleInspector",
+	정보가리기: "toggleInspector",
+	정보표시가리기: "toggleInspector",
+	오른쪽사이드바: "toggleInspector",
+	情報パネル: "toggleInspector",
+	情報パネルを表示: "toggleInspector",
+	情報パネルを非表示: "toggleInspector",
+	情報パネルの表示切替: "toggleInspector",
+	检查器: "toggleInspector",
+	显示检查器: "toggleInspector",
+	隐藏检查器: "toggleInspector",
+	显示或隐藏检查器: "toggleInspector",
 	// openItem
 	openitem: "openItem",
 	open: "openItem",
@@ -1064,7 +1110,7 @@ export function findShortcutConflict(
 
 /**
  * Assigns `nextChord` to `id`; if an overlapping-scope action currently holds
- * `nextChord`, swaps that action onto `id`'s previous chord so all 26 actions
+ * `nextChord`, swaps that action onto `id`'s previous chord so all 28 actions
  * remain uniquely bound.
  */
 export function swapShortcutBinding(
@@ -1116,6 +1162,32 @@ function rememberedShortcutOverrides(raw: unknown): Readonly<Partial<Record<Shor
 	return presetOfOverrides(overrides) === null ? overrides : null;
 }
 
+/**
+ * Actions added to the catalog after people could already save their own bindings. A saved binding that happens
+ * to equal one of these actions' default chords was made when the chord was free, so it is not the one to lose.
+ */
+const ADDED_AFTER_CUSTOMIZATION: Readonly<Partial<Record<ShortcutId, true>>> = {
+	toggleSidebar: true,
+	toggleInspector: true,
+};
+
+/**
+ * A default chord that the saved bindings no longer use and `newcomer` can take: `taker`'s own (the binding that
+ * sits on the newcomer's default) when it is free, else the first other one in catalog order. A chain of
+ * rebindings (A onto the newcomer's chord, B onto A's default, ...) always ends in a default nothing uses.
+ */
+function vacatedChord(
+	newcomer: ShortcutCatalogItem,
+	taker: ShortcutCatalogItem,
+	overrides: ReadonlyMap<ShortcutId, string>,
+	effective: ReadonlyMap<ShortcutId, string>,
+): string | null {
+	const isFree = (chord: string): boolean =>
+		!SHORTCUT_CATALOG.some((item) => item.id !== newcomer.id && shortcutScopesOverlap(newcomer.scope, item.scope) && effective.get(item.id) === chord);
+	if (isFree(taker.defaultChord)) return taker.defaultChord;
+	return SHORTCUT_CATALOG.find((item) => item.id !== taker.id && overrides.has(item.id) && isFree(item.defaultChord))?.defaultChord ?? null;
+}
+
 function normalizeShortcutBindings(raw: unknown): ShortcutSettings {
 	if (typeof raw !== "object" || raw === null) return DEFAULT_SHORTCUT_SETTINGS;
 	const candidate = raw as { readonly overrides?: unknown };
@@ -1156,6 +1228,14 @@ function normalizeShortcutBindings(raw: unknown): ShortcutSettings {
 				// Conflict detected! If `other` is untouched, drop `item`'s override.
 				// If both are overridden to the same chord, drop the later catalog entry.
 				if (!candidateOverrides.has(other.id)) {
+					// Unless `other` is an action that arrived after this binding was saved: the person's choice stays,
+					// and the newcomer takes a chord their choices gave up, as `swapShortcutBinding` would have done.
+					const vacated = ADDED_AFTER_CUSTOMIZATION[other.id] === true ? vacatedChord(other, item, candidateOverrides, effective) : null;
+					if (vacated !== null) {
+						candidateOverrides.set(other.id, vacated);
+						changed = true;
+						break;
+					}
 					candidateOverrides.delete(item.id);
 					changed = true;
 					break;

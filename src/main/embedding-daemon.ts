@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { IndexingTier } from "../shared/local-embedding-spec";
 import { isJsonObject } from "../shared/settings-contract";
+import { readCurrentIndexingTier } from "./hardware-probe";
 import { inlServeStateRoot } from "./inl-paths";
 
 /**
@@ -17,7 +19,23 @@ import { inlServeStateRoot } from "./inl-paths";
  * the owner file. A server somebody else runs (launchd, a terminal, `inl serve`) is used but never stopped.
  */
 
-export const DEFAULT_LOCAL_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B";
+export const DEFAULT_LOCAL_EMBEDDING_MODEL = "google/embeddinggemma-2";
+export const MULTIMODAL_LOCAL_EMBEDDING_MODEL = "google/embeddinggemma-2";
+export const MULTIMODAL_MODEL_PREFIX = "multimodal:";
+
+/** Parse a daemon target string (`"google/embeddinggemma-2"` vs `"multimodal:google/embeddinggemma-2"`). */
+export function parseLocalDaemonTarget(target: string): { readonly kind: "dense" | "multimodal"; readonly model: string } {
+	if (target.startsWith(MULTIMODAL_MODEL_PREFIX)) {
+		return { kind: "multimodal", model: target.slice(MULTIMODAL_MODEL_PREFIX.length) };
+	}
+	if (target.startsWith("native-multimodal:")) {
+		return { kind: "multimodal", model: target.slice("native-multimodal:".length) };
+	}
+	if (target.startsWith("native:")) {
+		return { kind: "dense", model: target.slice("native:".length) };
+	}
+	return { kind: "dense", model: target };
+}
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
 const HEALTH_TIMEOUT_MS = 2_000;
@@ -31,14 +49,22 @@ const STOP_TIMEOUT_MS = 15_000;
  * The model the app must serve for this config, or null when nothing local is needed: keyword-only mode, or
  * an embedder that names an endpoint (a remote API, or a server the user runs such as Ollama), which is
  * theirs to run. A legacy `profile` field is ignored, as the librarian ignores it.
+ *
+ * Multimodal embedders (`native-multimodal:<model>`) return `"multimodal:<model>"` so the daemon probes and
+ * launches `inl serve --multimodal` / `minsync serve --multimodal` without colliding with dense daemons.
  */
-export function localEmbeddingModel(raw: Record<string, unknown>): string | null {
+export function localEmbeddingModel(raw: Record<string, unknown>, tier?: IndexingTier): string | null {
 	if (isJsonObject(raw.appIndexing) && raw.appIndexing.semanticSearch === false) return null;
+	const indexingMode = isJsonObject(raw.appIndexing) && typeof raw.appIndexing.indexingMode === "string" ? raw.appIndexing.indexingMode : "auto";
+	if (indexingMode === "bm25-only" || indexingMode === "sparse+bm25") return null;
+	if (indexingMode === "auto" && tier !== undefined && tier !== "full") return null;
 	const embedder = isJsonObject(raw.minSync) ? raw.minSync.embedder : undefined;
 	if (!isJsonObject(embedder)) return DEFAULT_LOCAL_EMBEDDING_MODEL;
 	if (typeof embedder.baseUrl === "string" && embedder.baseUrl.length > 0) return null;
 	const id = typeof embedder.id === "string" ? embedder.id : undefined;
-	if (id === undefined) return DEFAULT_LOCAL_EMBEDDING_MODEL;
+	if (id === undefined || id === "auto") return DEFAULT_LOCAL_EMBEDDING_MODEL;
+	if (id === "none") return null;
+	if (id.startsWith("native-multimodal:")) return `${MULTIMODAL_MODEL_PREFIX}${id.slice("native-multimodal:".length)}`;
 	if (id.startsWith("native:")) return id.slice("native:".length);
 	return id.startsWith("openai:") || id.startsWith("tei:") ? null : DEFAULT_LOCAL_EMBEDDING_MODEL;
 }
@@ -64,6 +90,8 @@ interface Served {
 	readonly pid: number;
 	readonly version: string | null;
 	readonly instance: string | null;
+	/** The towers a multimodal server serves, when it reports them. */
+	readonly modalities?: readonly string[];
 }
 
 export type EmbeddingDaemonState =
@@ -125,6 +153,17 @@ export interface EmbeddingDaemonOptions {
 	 * downloaded first, with progress (`model-download.ts`). Left out, every model counts as present.
 	 */
 	readonly modelPresent?: (model: string) => boolean;
+	/**
+	 * Absolute path of an `ffmpeg` (with its `ffprobe` beside it), when the machine has one. The multimodal server then
+	 * also serves audio and video, which it decodes with it; without one it serves text and images only.
+	 */
+	readonly ffmpeg?: string;
+	/**
+	 * Called with the vector size a running local server reports when the config names another one (or none).
+	 * The process that owns the config writes it, so `minSync.embedder.dimension` is what the model answers with
+	 * instead of what a table remembers. It may throw: the server keeps working and the next call tries again.
+	 */
+	readonly adoptDimension?: (dimension: number) => void | Promise<void>;
 }
 
 export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): EmbeddingDaemon {
@@ -147,7 +186,8 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 	 * responding server's own `kind`/`model_id`, not on the instance directory name (which encodes device,
 	 * dtype, attention and max length that consumers do not know).
 	 */
-	const probe = async (model: string): Promise<Served | undefined> => {
+	const probe = async (target: string): Promise<Served | undefined> => {
+		const wanted = parseLocalDaemonTarget(target);
 		for (const stateRoot of stateRoots) {
 			let instances: string[];
 			try {
@@ -172,10 +212,11 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 						version?: string;
 						instance?: string;
 						build?: { version?: string };
+						modalities?: unknown;
 					};
 					// `inl` reports the engine kind; a health body without it is a dense embedder (the inl default).
 					const kind = typeof health.kind === "string" ? health.kind : "dense";
-					if (health.status !== "ok" || kind !== "dense" || health.model_id?.toLowerCase() !== model.toLowerCase()) continue;
+					if (health.status !== "ok" || kind !== wanted.kind || health.model_id?.toLowerCase() !== wanted.model.toLowerCase()) continue;
 					if (typeof health.dimension !== "number" || typeof health.pid !== "number") continue;
 					const version =
 						typeof health.version === "string" && health.version.length > 0
@@ -184,7 +225,18 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 								? health.build.version
 								: null;
 					const reportedInstance = typeof health.instance === "string" && health.instance.length > 0 ? health.instance : instance;
-					return { baseUrl, port, dimension: health.dimension, pid: health.pid, version, instance: reportedInstance };
+					const modalities = Array.isArray(health.modalities)
+						? health.modalities.filter((entry): entry is string => typeof entry === "string")
+						: undefined;
+					return {
+						baseUrl,
+						port,
+						dimension: health.dimension,
+						pid: health.pid,
+						version,
+						instance: reportedInstance,
+						...(modalities === undefined ? {} : { modalities }),
+					};
 				} catch {
 					// nothing listens there any more
 				}
@@ -244,13 +296,26 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 		return (await recordedOwner())?.pid === pid;
 	};
 
+	/** Whether the multimodal server for `model` should serve audio and video (there is an ffmpeg) but does not. */
+	const lacksMediaTowers = (model: string, served: Served): boolean => {
+		if (options.ffmpeg === undefined || parseLocalDaemonTarget(model).kind !== "multimodal") return false;
+		return served.modalities !== undefined && !(served.modalities.includes("audio") && served.modalities.includes("video"));
+	};
+
 	const start = async (model: string, preferredPort?: number): Promise<EmbeddingDaemonState> => {
 		if (owned !== undefined && owned.model !== model) await stopOwned();
-		const found = await probe(model);
+		let found = await probe(model);
 		if (found !== undefined) {
 			const isOwned = await isOwnedPid(found.pid);
 			if (owned?.pid !== found.pid && isOwned) recordOwner(found.pid, model);
-			return { state: "running", ...found, owned: isOwned, started: false };
+			// A server this app started before ffmpeg was there serves no audio or video: start it again with them.
+			// A server somebody else runs is used as it is.
+			if (isOwned && lacksMediaTowers(model, found)) {
+				await stopOwned();
+				found = undefined;
+			} else {
+				return { state: "running", ...found, owned: isOwned, started: false };
+			}
 		}
 		// A server of another model from an earlier run is no use now and would hold ~2.8 GB.
 		if (owned === undefined) await stopOwned();
@@ -259,15 +324,24 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
 		// Best first: the shared `inl` daemon when it is on PATH (the user's own build, or a bundled
 		// `tools/bin/inl`), else the bundled MinSync, which links the same inl-server crates and publishes
 		// under the same root. A launcher that is not installed is skipped for the next one.
+		const target = parseLocalDaemonTarget(model);
 		const portArgs = preferredPort !== undefined ? ["--port", String(preferredPort)] : [];
+		const inlArgs =
+			target.kind === "multimodal"
+				? ["serve", "--multimodal", "--modalities", options.ffmpeg === undefined ? "text,image" : "text,image,video,audio", "--idle-timeout", "0", ...portArgs, "--model", target.model]
+				: ["serve", "--idle-timeout", "0", ...portArgs, "--model", target.model];
+		const minsyncArgs =
+			target.kind === "multimodal"
+				? ["serve", "--multimodal", "--format", "json", "--quiet", "--idle-timeout", "0", ...portArgs, "--embedder", `native-multimodal:${target.model}`]
+				: ["serve", "--format", "json", "--quiet", "--idle-timeout", "0", ...portArgs, "--embedder", `native:${target.model}`];
 		const launchers: readonly { readonly name: string; readonly command: string; readonly args: readonly string[] }[] = [
-			{ name: "inl serve", command: "inl", args: ["serve", "--idle-timeout", "0", ...portArgs, "--model", model] },
-			{ name: "minsync serve", command: "minsync", args: ["serve", "--format", "json", "--quiet", "--idle-timeout", "0", ...portArgs, "--embedder", `native:${model}`] },
+			{ name: "inl serve", command: "inl", args: inlArgs },
+			{ name: "minsync serve", command: "minsync", args: minsyncArgs },
 		];
 
 		for (const [index, launcher] of launchers.entries()) {
 			const child = spawn(launcher.command, launcher.args, {
-				env: { ...options.env },
+				env: { ...options.env, ...(options.ffmpeg === undefined ? {} : { INL_FFMPEG: options.ffmpeg }) },
 				cwd: options.home,
 				windowsHide: true,
 				stdio: ["ignore", "ignore", "pipe"],
@@ -368,8 +442,12 @@ export function createEmbeddingDaemon(options: EmbeddingDaemonOptions): Embeddin
  * started it) once the config no longer wants one, because keyword-only mode or an endpoint took over.
  * Returns the server state, or undefined when no local model is wanted.
  */
-export async function followConfig(daemon: EmbeddingDaemon, raw: Record<string, unknown>): Promise<EmbeddingDaemonState | undefined> {
-	const model = localEmbeddingModel(raw);
+export async function followConfig(
+	daemon: EmbeddingDaemon,
+	raw: Record<string, unknown>,
+	tier?: IndexingTier,
+): Promise<EmbeddingDaemonState | undefined> {
+	const model = localEmbeddingModel(raw, tier);
 	if (model === null) {
 		await daemon.stop();
 		return undefined;
@@ -377,7 +455,22 @@ export async function followConfig(daemon: EmbeddingDaemon, raw: Record<string, 
 	return daemon.ensure(model);
 }
 
+/**
+ * The vector size the running local server reports when `raw` names the local model with another size or none,
+ * else null: an endpoint, keyword-only mode and a config that writes no embedder at all are not ours to correct.
+ */
+export function staleEmbedderDimension(raw: Record<string, unknown>, served: number): number | null {
+	if (isJsonObject(raw.appIndexing) && raw.appIndexing.semanticSearch === false) return null;
+	const embedder = isJsonObject(raw.minSync) ? raw.minSync.embedder : undefined;
+	if (!isJsonObject(embedder)) return null;
+	if (typeof embedder.baseUrl === "string" && embedder.baseUrl.length > 0) return null;
+	const id = typeof embedder.id === "string" ? embedder.id : "auto";
+	const local = id === "auto" || id.startsWith("native:") || id.startsWith("native-multimodal:");
+	return local && embedder.dimension !== served ? served : null;
+}
+
 let shared: EmbeddingDaemon | undefined;
+let adoptServedDimension: EmbeddingDaemonOptions["adoptDimension"];
 let modelCheck: EmbeddingDaemonOptions["modelPresent"];
 let reportedProblem: string | undefined;
 
@@ -388,6 +481,7 @@ let reportedProblem: string | undefined;
 export function configureEmbeddingDaemon(options: EmbeddingDaemonOptions): void {
 	shared = createEmbeddingDaemon(options);
 	modelCheck = options.modelPresent;
+	adoptServedDimension = options.adoptDimension;
 	reportedProblem = undefined;
 }
 
@@ -396,8 +490,8 @@ export function configureEmbeddingDaemon(options: EmbeddingDaemonOptions): void 
  * downloaded: nothing can embed until they are. Anything else (a remote embedder, keyword-only mode, a server
  * that failed for another reason) is false, because only a missing download is the user's to fix in the app.
  */
-export function localModelMissing(raw: Record<string, unknown>): boolean {
-	const model = localEmbeddingModel(raw);
+export function localModelMissing(raw: Record<string, unknown>, tier?: IndexingTier): boolean {
+	const model = localEmbeddingModel(raw, tier);
 	return shared !== undefined && model !== null && modelCheck?.(model) === false;
 }
 
@@ -405,9 +499,21 @@ export function localModelMissing(raw: Record<string, unknown>): boolean {
  * Call before anything that embeds. Makes the server match the raw config (see {@link followConfig}) and
  * never throws: a server that cannot start is logged once and semantic work degrades as it already does.
  */
-export async function ensureEmbeddingForConfig(raw: Record<string, unknown>): Promise<void> {
+export async function ensureEmbeddingForConfig(raw: Record<string, unknown>, tier?: IndexingTier): Promise<void> {
 	if (shared === undefined) return;
-	const state = await followConfig(shared, raw);
+	const indexingMode = isJsonObject(raw.appIndexing) && typeof raw.appIndexing.indexingMode === "string" ? raw.appIndexing.indexingMode : "auto";
+	const effectiveTier = tier ?? (indexingMode === "auto" ? (await readCurrentIndexingTier()).tier : undefined);
+	const state = await followConfig(shared, raw, effectiveTier);
+	if (state?.state === "running" && adoptServedDimension !== undefined) {
+		const dimension = staleEmbedderDimension(raw, state.dimension);
+		if (dimension !== null) {
+			try {
+				await adoptServedDimension(dimension);
+			} catch (error) {
+				console.warn(`[embedding] could not write the vector size the server reports (${dimension}): ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}
+	}
 	if (state?.state !== "unavailable") {
 		reportedProblem = undefined;
 		return;

@@ -102,10 +102,11 @@ try {
 	const page = await finderWindow(app);
 	await page.setViewportSize({ width: 1500, height: 900 }).catch(() => {});
 	const sidebarBox = await page.locator(".sidebar").boundingBox();
-	const inspectorBox = await page.locator(".inspector").boundingBox();
+	// The column (its 1px left border included) is what the 300px minimum sizes; `.inspector` inside it is the content box.
+	const inspectorBox = await page.locator(".inspector-column").boundingBox();
 	check("C1 sidebar defaults to minimum width", Math.round(sidebarBox.width), 180);
 	check("C1 inspector defaults to minimum width", Math.round(inspectorBox.width), 300);
-	const composer = page.locator(`${AI_PANEL} textarea[aria-label="Ask Dazzi"]`);
+	const composer = page.locator(`${AI_PANEL} textarea[aria-label="Ask AI"]`);
 	const tabCount = () => page.locator(".tabs .tab").count();
 	check("C1 there is no AI Chat dock under the Finder", await page.locator(AI_PANEL).count(), 0);
 	await page.keyboard.press(chord("k"));
@@ -302,7 +303,7 @@ try {
 	await dragSeparator("Resize inspector", -24);
 	const resized = await page.evaluate(() => ({
 		sidebar: Math.round(document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0),
-		inspector: Math.round(document.querySelector(".inspector")?.getBoundingClientRect().width ?? 0),
+		inspector: Math.round(document.querySelector(".inspector-column")?.getBoundingClientRect().width ?? 0),
 	}));
 	check("C4 resized pane widths apply", resized, { sidebar: 204, inspector: 324 });
 
@@ -314,7 +315,7 @@ try {
 	await relaunched.waitForSelector(".column", { timeout: 30000 });
 	const persistedSizes = await relaunched.evaluate(() => ({
 		sidebar: Math.round(document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0),
-		inspector: Math.round(document.querySelector(".inspector")?.getBoundingClientRect().width ?? 0),
+		inspector: Math.round(document.querySelector(".inspector-column")?.getBoundingClientRect().width ?? 0),
 	}));
 	check("C4 pane widths survive a relaunch", persistedSizes, { sidebar: 204, inspector: 324 });
 	check(

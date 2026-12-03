@@ -45,7 +45,7 @@ The app consumes the librarian only through the dependency declared in
 `package.json` (`@autorag/librarian: file:./.upstream/librarian-package`). That path
 is a staging directory that `scripts/sync-librarian.mjs` fills from the ignored
 `.upstream/autorag` clone, which it checks out at the pinned ref and builds. The
-ref is a release tag or, while the librarian has no tag that carries what the app needs, a full commit SHA (now `v2.15.0`: AutoRAG#2236 replaces the 3-mode Jev approval gate with binary `readonly` / `full` disk permission modes enforced by OS-level read-only filesystem sandboxes on macOS/Linux/Windows, AutoRAG#2232 enforces patched `undici >=6.29.1`, AutoRAG#2231 bumps `filee-cli` to 2.5.0-1, AutoRAG#2224–#2226 upgrade LTR to SPLADE sparse features + `rank:ndcg` + 300-run floor + nDCG@10 significance gate; beneath it `v2.14.2`: AutoRAG#2209 shares the `im-not-llm` `inl serve` daemon and `~/.cache/im-not-llm/{models,serve}` root, AutoRAG#2221 requires MinSync 0.7.6, and AutoRAG#2199 adds `createWebTools` for the Settings assistants' web search and fetch). v2.14.0 is the first to carry learning to rank: the ranking log is on by default, `autorag ltr` trains an XGBoost ranker on it in process with no Python, and the config's `ltr` block reorders the reranker's results with a model that passed its holdout gate; the app drives it through `src/main/ltr-service.ts`, see `docs/architecture.md` "Learning to rank". v2.13.16 (and #2183, #2200 before it): a query reads a MinSync index beside every sync of a refresh that builds it from nothing, one query at a time and only while no other caller syncs the workspace, which lets the first run prove the tour's question while indexing; v2.13.15: the `revise_answer` tool corrects the first answer claim by claim and `searchDocumentsStream` yields a `revision` event, which the app draws where each correction happened (`src/shared/answer-revision.ts`); v2.13.14 reads a MinSync index while its first sync is still running. v2.13.12: an `excludePaths` entry with `*`, `?` or `[` is a glob over the absolute path, kept verbatim
+ref is a release tag or, while the librarian has no tag that carries what the app needs, a full commit SHA (now `v2.16.2`: AutoRAG#2317 requires MinSync 0.7.9, the first release that indexes audio and video; AutoRAG#2309 makes `read` on an audio file return a note instead of the file's bytes; AutoRAG#2307 lets `visualParse.extractor.kind: "vlm"` (and `ocr.engine: "vlm"`) name no model, which then reads with `dazzi` `z-ai/glm-5.3-flash` and needs the Dazzi sign-in, so Settings reads a model-less VLM as on, not off (`DEFAULT_VISUAL_VLM` in `src/shared/ai-roles.ts`); the librarian pins pi 1.7.0 and typebox 1.4.7, and `test/single-pi-instance.test.ts` fails when the app's own `package.json` pins differ; beneath it `v2.15.0`: AutoRAG#2236 replaces the 3-mode Jev approval gate with binary `readonly` / `full` disk permission modes enforced by OS-level read-only filesystem sandboxes on macOS/Linux/Windows, AutoRAG#2232 enforces patched `undici >=6.29.1`, AutoRAG#2231 bumps `filee-cli` to 2.5.0-1, AutoRAG#2224–#2226 upgrade LTR to SPLADE sparse features + `rank:ndcg` + 300-run floor + nDCG@10 significance gate; beneath it `v2.14.2`: AutoRAG#2209 shares the `im-not-llm` `inl serve` daemon and `~/.cache/im-not-llm/{models,serve}` root, AutoRAG#2221 requires MinSync 0.7.6, and AutoRAG#2199 adds `createWebTools` for the Settings assistants' web search and fetch). v2.14.0 is the first to carry learning to rank: the ranking log is on by default, `autorag ltr` trains an XGBoost ranker on it in process with no Python, and the config's `ltr` block reorders the reranker's results with a model that passed its holdout gate; the app drives it through `src/main/ltr-service.ts`, see `docs/architecture.md` "Learning to rank". v2.13.16 (and #2183, #2200 before it): a query reads a MinSync index beside every sync of a refresh that builds it from nothing, one query at a time and only while no other caller syncs the workspace, which lets the first run prove the tour's question while indexing; v2.13.15: the `revise_answer` tool corrects the first answer claim by claim and `searchDocumentsStream` yields a `revision` event, which the app draws where each correction happened (`src/shared/answer-revision.ts`); v2.13.14 reads a MinSync index while its first sync is still running. v2.13.12: an `excludePaths` entry with `*`, `?` or `[` is a glob over the absolute path, kept verbatim
 by config resolution and applied by the refresh walk (the app reads it the same way, `src/main/path-exclusion.ts`); with a reranker the
 baseline search shows it the union of MinSync's dense and SPLADE candidates; the MCP server adds `autorag.convert`/`.formats` and caps repeated
 diagnostics; `AUTORAG_AUTH_MODE=environment` makes model resolution ignore stored credentials. v2.13.8:
@@ -161,6 +161,9 @@ toasts, dialogs, menus, notifications, or error messages shown to the user.
 - **Not translated.** Product and brand names (`APP_NAME`/`APP_FULL_NAME`, see
   the top of this file), file names, paths, and text that comes from the user,
   a document, or an external service.
+- **Tone.** Copy follows `docs/modal-copy.md`: ~합니다 in Korean everywhere
+  but onboarding, one pattern per kind of modal, and the same name for the same
+  action everywhere.
 
 `test/i18n.test.ts` fails when a key is missing in any language, the
 interpolation variables differ, or Korean is left in `en`, `ja`, or `zh`.
@@ -256,6 +259,60 @@ whose it is. Evidence is pulled to `~/.autorag-qa/runs/<vm-name>/evidence/`
 (the VM's own `.omo/evidence`); the VM and its disk are deleted at the end of
 a run, including after a failed lane, Ctrl-C, or `SIGTERM` (the sweep is
 aborted at once and the evidence of lanes already finished is not pulled).
+
+### Sidecar Macs: more slots over ssh
+
+Another Apple Silicon Mac reachable over ssh can lend its own two VM slots, and
+optionally its desktop, so a run that finds this machine's two slots full lands
+there instead of taking focus here. Declare it by hand in `~/.autorag-qa/config.json`:
+
+```json
+{
+  "tartHome": "/Volumes/X/tart",
+  "sidecars": [{ "name": "air", "ssh": "my-air", "tartHome": "/Users/me/.tart", "host": true }]
+}
+```
+
+`ssh` is anything `ssh` accepts as a destination (an alias from `~/.ssh/config`,
+`user@host`, a Tailscale name); it needs key login with no prompt. `host: true`
+opts the sidecar's own desktop in, `maxVms` (0–2, default 2) caps its VMs, and
+`enabled: false` parks an entry. A malformed entry stops the run with the reason.
+
+A run takes the first free place in this order:
+
+| # | Place | Notes |
+| --- | --- | --- |
+| 1–2 | VM on this machine | the existing slot pool |
+| 3–4 | VM on a sidecar | its own pool under `~/.autorag-qa/sidecar-slots/<name>`; also limited by VMs already running on that Mac outside the pool |
+| 5 | The sidecar's own desktop | `auto` mode only, and only with `host: true`. It takes focus on **that** Mac |
+| – | This machine's desktop | the old fallback, after everything above is busy |
+
+`--vm` uses rows 1–4 only (it never drives a desktop, so it has 4 slots with one
+sidecar and exits `2` when they are all busy); `--host` ignores sidecars;
+`--no-sidecar` ignores them for one run. A sidecar that is asleep or unreachable is
+skipped with the reason printed, not waited for. A run on a sidecar looks the same
+as a local one: evidence lands in `~/.autorag-qa/runs/<vm-name>/evidence/`.
+
+How it works: tart runs on the sidecar over ssh, and the guest (reachable only from
+that Mac) is addressed through it with `ProxyCommand`; the golden image's key stays
+on the last hop. The checkout is mirrored to `~/.autorag-qa/stage/<slot>` on the
+sidecar (incremental, so the 2+ GB `node_modules` crosses between the Macs once)
+and copied into the guest from there. The embedding model cache is taken from the
+sidecar's own `~/.cache/im-not-llm/models`, so run the app or `inl serve` there once.
+
+One-time setup per sidecar. The sidecar needs Apple Silicon, `tart`, `rsync`, about
+60 GB free, and (for `host: true`) `bun`, Node 24+, `dupey`, and `ffmpeg`. Then, here:
+
+```sh
+bun run qa sidecar-setup air     # installs the guest key and copies the golden image (tart export/import)
+bun run qa:vm:status             # lists each sidecar: reachable, VMs, slot holders
+```
+
+`sidecar-setup air --no-image` installs only the key. Rebuild the golden image here
+(`qa:vm:setup --rebuild`) and rerun `sidecar-setup` after deleting the old one on the
+sidecar (`tart delete autorag-qa-golden` there) to refresh it. `qa:vm:gc` also removes
+leftover pool VMs on reachable sidecars. A sidecar's slot pool is kept by this
+machine only: two Macs that both list the same sidecar do not see each other's runs.
 
 ### Manual QA by an agent (Playwright scripts)
 

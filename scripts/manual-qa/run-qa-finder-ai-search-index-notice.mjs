@@ -1,10 +1,10 @@
 /**
- * Manual QA — AI Chat warns when the index it is about to search is not ready, in the real app.
+ * Manual QA — AI Agent warns when the index it is about to search is not ready, in the real app.
  *
  * A question that takes the local track (the librarian searches the person's own index) over an index that is
  * empty, small, or still being built shows a warning under the question, with a button to Settings → Indexing. A
- * question over a healthy index shows nothing. The model is a scripted loopback endpoint and Jev is off, so every
- * question takes the local track; the index states are made the way a person makes them (documents in a folder,
+ * question over a healthy index shows nothing. The model is a scripted loopback endpoint (it is also the Jev decision model
+ * and always routes local), so every question takes the local track; the index states are made the way a person makes them (documents in a folder,
  * Settings' own refresh), and the counts the warning quotes are checked against the ones Settings → Indexing shows.
  *
  *   bun run build
@@ -53,10 +53,36 @@ const ANSWER = "The notes carry a quarterly figure.";
 const frame = (delta, finish) =>
 	`data: ${JSON.stringify({ id: "chatcmpl-qa", object: "chat.completion.chunk", created: 0, model: "qa-model", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 const server = createServer((req, res) => {
-	req.resume();
+	const chunks = [];
+	req.on("data", (chunk) => chunks.push(chunk));
 	req.on("end", () => {
 		if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/v1/chat/completions") {
 			res.writeHead(404).end();
+			return;
+		}
+		// The librarian's decision model is required (`jev: false` is refused): it asks its typed questions through the
+		// `submit_decisions` tool. Answer them the plain way (local route, no file change approved on its own), like the
+		// thinking-line lane, so every question takes the local track.
+		const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+		const decisionTool = (body.tools ?? []).find((tool) => tool.function?.name === "submit_decisions");
+		if (decisionTool !== undefined) {
+			const asked = decisionTool.function.parameters?.properties?.answers?.properties ?? {};
+			const answers = {};
+			for (const [key, schema] of Object.entries(asked)) {
+				const shares = schema.properties?.probabilities?.properties;
+				if (shares === undefined) {
+					answers[key] = { yes: key === "follow_up" || key.startsWith("citation:") || key.startsWith("citation_") || key.startsWith("permission_") ? 1 : 0, confidence: 1 };
+					continue;
+				}
+				const labels = Object.keys(shares);
+				const winner = key === "route" && labels.includes("local") ? "local" : key === "permission_gate" && labels.includes("deny") ? "deny" : labels[0];
+				answers[key] = { probabilities: Object.fromEntries(labels.map((label) => [label, label === winner ? 1 : 0])), confidence: 1 };
+			}
+			const call = { index: 0, id: "call_decision", type: "function", function: { name: "submit_decisions", arguments: JSON.stringify({ answers }) } };
+			res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+			res.write(frame({ role: "assistant", tool_calls: [call] }, null));
+			res.write(frame({}, "tool_calls"));
+			res.end("data: [DONE]\n\n");
 			return;
 		}
 		res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
@@ -68,6 +94,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const MODEL_URL = `http://127.0.0.1:${server.address().port}`;
+const QA_MODEL = { provider: "qa", id: "qa-model", name: "QA", baseUrl: `${MODEL_URL}/v1`, api: "openai-completions", apiKeyEnv: "QA_API_KEY", reasoning: false, input: ["text"], contextWindow: 128000, maxTokens: 4096 };
 
 writeFileSync(
 	CONFIG,
@@ -78,10 +105,10 @@ writeFileSync(
 			memoryPath: join(WORK, "memory.json"),
 			minSync: { enabled: true, autoInstall: false, embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024 } },
 			jikji: false,
-			jev: false,
-			webSearch: false,
+			jev: { backend: "sllm", sllm: { model: QA_MODEL } },
+			webSearch: { enabled: false },
 			queryDecomposition: false,
-			model: { provider: "qa", id: "qa-model", name: "QA", baseUrl: `${MODEL_URL}/v1`, api: "openai-completions", apiKeyEnv: "QA_API_KEY", reasoning: false, input: ["text"], contextWindow: 128000, maxTokens: 4096 },
+			model: QA_MODEL,
 		},
 		null,
 		2,
@@ -126,8 +153,8 @@ let panel;
 let composer;
 /** The panel's own labels per interface language (the shared helpers look for the English ones). */
 const LABELS = {
-	en: { sidebar: "AI Chat", panel: "AI Chat", ask: "Ask Dazzi", stop: "Stop", newChat: "New chat" },
-	ko: { sidebar: "AI 채팅", panel: "AI 채팅", ask: "Dazzi에게 물어보기", stop: "중지", newChat: "새 대화" },
+	en: { sidebar: "AI Agent", panel: "AI Agent", ask: "Ask AI", stop: "Stop", newChat: "New chat" },
+	ko: { sidebar: "AI 에이전트", panel: "AI 에이전트", ask: "AI에게 묻기", stop: "중단", newChat: "새 대화" },
 };
 let labels = LABELS.en;
 const start = async (language) => {
@@ -152,7 +179,7 @@ const shot = async (name) => {
 };
 const finished = () =>
 	page.waitForFunction(
-		({ ask, stopLabel }) => document.querySelector(`input[aria-label="${ask}"]`) !== null && document.querySelector(`button[aria-label="${stopLabel}"]`) === null,
+		({ ask, stopLabel }) => document.querySelector(`textarea[aria-label="${ask}"]`) !== null && document.querySelector(`button[aria-label="${stopLabel}"]`) === null,
 		{ ask: labels.ask, stopLabel: labels.stop },
 		{ timeout: 60_000 },
 	);
@@ -165,15 +192,25 @@ const ask = async (text) => {
 const newChat = () => panel.locator(`button[aria-label="${labels.newChat}"]`).click();
 /** The warning boxes the panel shows (the panel has no other `status` region that talks about the index). */
 const notices = () => panel.locator('[role="status"]', { hasText: /index|インデックス|索引|인덱싱/iu });
+/** Waits for the warning; when it never comes, the panel's own words and a screenshot say what showed instead. */
+const waitNotice = async (name) => {
+	try {
+		await notices().first().waitFor();
+	} catch (error) {
+		await shot(`fail-${name}`);
+		log(`no warning in the panel: ${((await panel.innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 600)}`);
+		throw error;
+	}
+};
 const indexedCount = async () => (await page.evaluate(() => window.autorag.settings.sourcesList())).local.documentCount;
 
 // ── 0. The Korean interface, empty index: the layout and the words in a second language. ──
 await start("ko");
 log("app ready (ko)");
 await ask("note 파일에 분기 수치가 있나요?");
-await notices().first().waitFor();
+await waitNotice("n");
 const ko = await notices().first().innerText();
-check("Korean: the warning says nothing is indexed", /인덱싱된 문서가 없어/.test(ko), ko.replace(/\s+/g, " "));
+check("Korean: the warning says nothing is indexed", /읽은 문서가 없어/.test(ko), ko.replace(/\s+/g, " "));
 check("Korean: the warning carries the button", (await notices().first().getByRole("button", { name: "인덱싱 관리" }).count()) === 1);
 await shot("00-ko-empty-index");
 await stop();
@@ -182,11 +219,11 @@ await stop();
 await start("en");
 log("app ready (en)");
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const empty = await notices().first().innerText();
-check("an empty index is named", /No documents are indexed/.test(empty), empty.replace(/\s+/g, " "));
+check("an empty index is named", /hasn't read any documents/.test(empty), empty.replace(/\s+/g, " "));
 check("the question was still answered", (await panel.getByText(ANSWER).count()) > 0);
-check("the warning offers exactly one button, Manage indexing", (await notices().first().getByRole("button").count()) === 1 && (await notices().first().getByRole("button", { name: "Manage indexing" }).count()) === 1);
+check("the warning offers exactly one action button, Manage indexing (and the × that hides it)", (await notices().first().locator(".notice-btn").count()) === 1 && (await notices().first().getByRole("button", { name: "Close" }).count()) === 1 && (await notices().first().getByRole("button", { name: "Manage indexing" }).count()) === 1);
 check("one warning per run", (await notices().count()) === 1);
 await shot("01-empty-index");
 
@@ -194,44 +231,46 @@ await notices().first().getByRole("button", { name: "Manage indexing" }).click()
 await page.waitForSelector(".settings-view", { timeout: 20_000 });
 const active = await page.locator(".settings-nav-item.is-active").first().innerText();
 check("the button opens Settings on the Indexing page", /Indexing/.test(active), active.replace(/\s+/g, " "));
-const indexingPage = page.getByText("Check that your search folders and connected apps are up to date").first();
+const indexingPage = page.locator(".settings-view").getByText("Refresh All").first();
 await indexingPage.waitFor();
 check("the Indexing page is the one showing", await indexingPage.isVisible());
 await shot("02-settings-indexing");
-check("the AI Chat tab keeps the warning while Settings is open", (await page.locator('section[aria-label="AI Chat"]', { hasText: "No documents are indexed" }).count()) === 1);
+check("the AI Agent tab keeps the warning while Settings is open", (await page.locator('section[aria-label="AI Agent"]', { hasText: "hasn't read any documents" }).count()) === 1);
 
 // ── 2. A run that stopped: Settings' own refresh needs the on-device model, which this profile does not have. ──
 addDocs(1, 3);
 await page.evaluate(() => window.autorag.settings.configRefresh());
 const problem = await page.evaluate(() => window.autorag.indexProblem.get());
 check("the app recorded the stopped run", problem.failure !== null, JSON.stringify(problem));
+// Settings takes over the window; Back returns to the Finder and its sidebar.
+await page.locator(".settings-sidebar-back").click();
 await openAiSearch(page);
 panel = page.locator(AI_PANEL);
-composer = panel.locator('textarea[aria-label="Ask Dazzi"]');
+composer = panel.locator('textarea[aria-label="Ask AI"]');
 await newChat();
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const failed = await notices().first().innerText();
-check("a stopped run is named", /The last indexing run stopped before it finished/.test(failed), failed.replace(/\s+/g, " "));
+check("a stopped run is named", /The last document reading stopped partway/.test(failed), failed.replace(/\s+/g, " "));
 await shot("03-stopped-run");
 
 // ── 3. A small index: the warning quotes the count Settings → Indexing shows. ──
-await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
+const smallRefresh = await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
 const small = await indexedCount();
-check("Settings' own refresh indexed the three documents", small === 3, `local.documentCount=${small}`);
+check("Settings' own refresh indexed the three documents", small === 3, `local.documentCount=${small} refresh=${JSON.stringify(smallRefresh).slice(0, 600)}`);
 check("a refresh that finished clears the stopped run", (await page.evaluate(() => window.autorag.indexProblem.get())).failure === null);
 await newChat();
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const few = await notices().first().innerText();
-check("a small index quotes how many documents it holds", /Only 3 documents are indexed/.test(few), few.replace(/\s+/g, " "));
+check("a small index quotes how many documents it holds", /read only 3 documents/.test(few), few.replace(/\s+/g, " "));
 await shot("04-small-index");
 
 // ── 4. An index with enough in it: no warning. ──
 addDocs(4, 15);
-await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
+const enoughRefresh = await page.evaluate(() => window.autorag.settings.configRefresh(["parsed"]));
 const enough = await indexedCount();
-check("the refresh indexed all fifteen documents", enough === 15, `local.documentCount=${enough}`);
+check("the refresh indexed all fifteen documents", enough === 15, `local.documentCount=${enough} refresh=${JSON.stringify(enoughRefresh).slice(0, 600)}`);
 await newChat();
 await ask("do the notes have a quarterly figure?");
 check("a ready index shows no warning", (await notices().count()) === 0, (await notices().allInnerTexts()).join(" | "));
@@ -247,9 +286,9 @@ await page.waitForFunction(async () => (await window.autorag.indexActivity.get()
 check("the app sees the other process indexing", (await page.evaluate(() => window.autorag.indexActivity.get())).state === "running");
 await newChat();
 await ask("do the notes have a quarterly figure?");
-await notices().first().waitFor();
+await waitNotice("n");
 const running = await notices().first().innerText();
-check("a run in progress is named, although fifteen documents are already indexed", /Indexing isn't finished yet/.test(running), running.replace(/\s+/g, " "));
+check("a run in progress is named, although fifteen documents are already indexed", /still reading your documents/.test(running), running.replace(/\s+/g, " "));
 await shot("06-indexing-in-progress");
 
 // ── 6. The run ends: no warning. ──

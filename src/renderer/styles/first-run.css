@@ -756,9 +756,10 @@ html[data-appearance="dark"] .fr-dock-ready {
 /* -------------------------------------------------------------------- ready */
 
 /*
- * Ready → Finder Arc/Dia-inspired reveal: one premultiplied-alpha WebGL shader canvas
- * in `.fr-reveal-back` renders the obsidian stage, Dazzi liquid-glass orb, and organic
- * melting aperture, while `.fr-reveal-front` runs the per-letter 3D spring cascade.
+ * Ready → Finder reveal: one premultiplied-alpha WebGL canvas in `.fr-reveal-back` draws
+ * the dusk and the breathing light (src/shared/reveal-light.ts, the same shader the desktop
+ * windows behind the app run), cut along the rising Finder window; `.fr-reveal-front`
+ * springs "Dazzi" in letter by letter.
  */
 .fr-stage--reveal {
 	background: transparent;
@@ -839,15 +840,16 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-reveal-glyph {
 	display: inline-block;
-	color: #fffdf8;
+	/* Drawn over the reveal's bright light: warm ink with a white halo. */
+	color: #2a2318;
 	font-size: 26px;
 	line-height: 1.1;
 	font-weight: 600;
 	letter-spacing: 0.06em;
-	transform-origin: 0% 100%;
+	transform-origin: 50% 100%;
 	text-shadow:
-		0 2px 14px rgba(6, 10, 24, 0.75),
-		0 0 24px rgba(255, 206, 110, 0.42);
+		0 0 12px rgba(255, 255, 255, 0.9),
+		0 0 28px rgba(255, 250, 236, 0.7);
 	opacity: 0;
 	user-select: none;
 }
@@ -1229,21 +1231,24 @@ html[data-appearance="dark"] .fr-reveal-base {
 	box-shadow: 0 0 0 200vmax var(--fr-scrim);
 }
 
+/* The card (Figma 156:591): white, 20px round, 20px in from every edge, sized to its words between two widths. */
 .fr-coach {
 	position: absolute;
-	width: 320px;
+	width: max-content;
+	min-width: 266px;
+	max-width: min(360px, calc(100vw - 32px));
 	transition: left 520ms var(--fr-spring), top 520ms var(--fr-spring);
 	pointer-events: auto;
 }
 
 .fr-coach-card {
-	padding: 16px 18px 14px;
-	border: 1px solid var(--fr-card-border);
-	border-radius: 16px;
-	background: var(--fr-card);
-	box-shadow: var(--fr-shadow);
-	-webkit-backdrop-filter: blur(22px) saturate(1.6);
-	backdrop-filter: blur(22px) saturate(1.6);
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	padding: 20px;
+	border-radius: 20px;
+	background: var(--bg-window);
+	box-shadow: 0 0 16px rgba(0, 0, 0, 0.3);
 	animation: fr-bubble-in 520ms var(--fr-spring) both;
 }
 
@@ -1254,13 +1259,10 @@ html[data-appearance="dark"] .fr-reveal-base {
 	}
 }
 
-.fr-coach-count {
-	margin: 0 0 6px;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.04em;
-	color: var(--accent-text);
-	font-variant-numeric: tabular-nums;
+.fr-coach-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
 }
 
 .fr-coach-title {
@@ -1270,103 +1272,228 @@ html[data-appearance="dark"] .fr-reveal-base {
 	margin: 0;
 	font-size: 15px;
 	font-weight: 700;
-	line-height: 1.35;
+	line-height: 20.25px;
+	color: var(--fr-ink);
 }
 
+/* The copy breaks where it was written to (
+ in the strings), then wherever the card runs out. */
 .fr-coach-body {
-	margin: 6px 0 0;
-	font-size: 13px;
-	line-height: 1.55;
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.5;
 	color: var(--fr-muted);
+	white-space: pre-line;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+.fr-coach-note {
+	margin: 0;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--accent-text);
 }
 
 .fr-coach-actions {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-top: 14px;
+	gap: 24px;
+	min-height: 20px;
 }
 
-.fr-coach-hint {
-	display: inline-flex;
+/* Where the tour is: the current step a 20px pill, the rest 8px dots. */
+.fr-coach-dots {
+	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 12.5px;
-	font-weight: 600;
-	color: var(--accent-text);
 }
 
-.fr-coach-hint-dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
+.fr-coach-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	background: var(--border);
+	transition: width 260ms var(--fr-spring), background-color 260ms ease;
+}
+
+.fr-coach-dot[data-current] {
+	width: 20px;
 	background: var(--accent);
-	animation: fr-pulse 1.3s ease-in-out infinite;
 }
 
-.fr-coach-hint .fr-kbd {
-	background: var(--bg-input);
+.fr-coach-links {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.fr-coach-link {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 13px;
+	line-height: 19.5px;
 	color: var(--fr-muted);
+	white-space: nowrap;
+	cursor: pointer;
+	transition: opacity var(--dur-color) ease-out;
 }
 
-/* Animated click-guide cursor: tracks the real target element and taps gently. */
+.fr-coach-link:hover {
+	opacity: 0.8;
+}
+
+.fr-coach-link--primary {
+	font-weight: 500;
+	color: var(--accent);
+}
+
+.fr-coach-link:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* 건너뛰기 at the card's top right (the tutorials); the title keeps clear of it. */
+.fr-coach-card--skip {
+	position: relative;
+}
+
+.fr-coach-card--skip .fr-coach-title {
+	padding-right: 64px;
+}
+
+.fr-coach-skip {
+	position: absolute;
+	top: 20px;
+	right: 20px;
+}
+
+.fr-coach-skip .fr-coach-link {
+	font-size: 12px;
+}
+
+/* 다음 / 완료 is a filled button, like the app's other primary actions; 건너뛰기 stays a quiet link. */
+.fr-coach-link--primary {
+	height: 30px;
+	padding: 0 14px;
+	border-radius: 8px;
+	background: var(--accent);
+	color: var(--text-on-accent);
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+	transition: background-color var(--dur-color) ease-out;
+}
+
+.fr-coach-link--primary:hover {
+	opacity: 1;
+	background: var(--accent-hover);
+}
+
+/* The click ring sends out a ripple, two waves half a beat apart, so the target reads at a glance. */
+.fr-cursor-ring::before,
+.fr-cursor-ring::after {
+	content: "";
+	position: absolute;
+	inset: -3px;
+	border-radius: 50%;
+	border: 2px solid var(--accent);
+	opacity: 0;
+	pointer-events: none;
+	animation: fr-ring-ripple 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.fr-cursor-ring::after {
+	animation-delay: 0.9s;
+}
+
+@keyframes fr-ring-ripple {
+	0% {
+		transform: scale(1);
+		opacity: 0.55;
+	}
+	100% {
+		transform: scale(1.75);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fr-cursor-ring::before,
+	.fr-cursor-ring::after {
+		animation: none;
+	}
+}
+
+/* Where to click: the sunflower beside a ring on a small target, or on the corner of a wider one. Clicks pass through. */
 .fr-cursor {
 	position: absolute;
 	z-index: 2;
-	width: 26px;
-	height: 26px;
+	width: 0;
+	height: 0;
 	transition: left 260ms var(--fr-spring), top 260ms var(--fr-spring);
 	pointer-events: none;
 }
 
 .fr-cursor-ring {
 	position: absolute;
-	left: -17px;
-	top: -17px;
-	width: 34px;
-	height: 34px;
+	box-sizing: border-box;
 	border-radius: 50%;
-	border: 2px solid var(--accent);
-	background: rgba(10, 100, 216, 0.16);
-	animation: fr-cursor-ripple 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+	border-style: solid;
+	border-color: var(--accent);
+	box-shadow: 0 0 7.7px var(--accent);
+	animation: fr-ring-pulse 1.6s ease-in-out infinite;
 }
 
-.fr-cursor-glyph {
+@keyframes fr-ring-pulse {
+	50% {
+		box-shadow: 0 0 14px var(--accent);
+	}
+}
+
+.fr-mascot {
 	position: absolute;
-	left: -5px;
-	top: -3px;
-	filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.34));
-	transform-origin: 5px 3px;
-	animation: fr-cursor-tap 1.5s ease-in-out infinite;
+	width: 60px;
+	height: 60px;
+	filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25));
+	animation: fr-mascot-bob 2.4s ease-in-out infinite;
+	user-select: none;
 }
 
-@keyframes fr-cursor-tap {
-	0%,
-	100% {
-		transform: translate(8px, 10px) scale(1);
-	}
-	42% {
-		transform: translate(0, 0) scale(0.9);
-	}
-	58% {
-		transform: translate(1px, 1px) scale(0.95);
+@keyframes fr-mascot-bob {
+	50% {
+		transform: translateY(-4px) rotate(-4deg);
 	}
 }
 
-@keyframes fr-cursor-ripple {
-	0%,
-	34% {
+/* A spotlight opens out from its own centre when it first finds its target (the element is drawn anew then); it
+   slides from one target to the next after that. */
+.fr-spot:not(.fr-spot--none) {
+	animation: fr-spot-open 460ms var(--fr-spring) both;
+}
+
+@keyframes fr-spot-open {
+	from {
+		transform: scale(0.35);
 		opacity: 0;
-		transform: scale(0.45);
 	}
-	46% {
-		opacity: 0.95;
-		transform: scale(0.85);
-	}
-	88%,
-	100% {
-		opacity: 0;
-		transform: scale(1.65);
+}
+
+/* The tour keeps one coach across its steps: its box resizes from one target to the next, at the tutorials' pace. */
+.fr-root[data-screen="tour"] .fr-spot {
+	transition: left 420ms var(--fr-spring), top 420ms var(--fr-spring), width 420ms var(--fr-spring), height 420ms var(--fr-spring), opacity 240ms ease;
+}
+
+/* Beside a ring the sunflower sits a little above the ring's centre. */
+.fr-cursor-ring + .fr-mascot {
+	margin-top: -10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fr-spot:not(.fr-spot--none) {
+		animation: none;
 	}
 }
 
@@ -1644,12 +1771,12 @@ html[data-appearance="dark"] .fr-reveal-base {
 	.fr-cinema-bars::before,
 	.fr-cinema-bars::after,
 	.fr-coach-card,
+	.fr-cursor-ring,
+	.fr-mascot,
 	.fr-signin-sheet,
 	.fr-signin-check,
 	.fr-progress-fill::after,
-	.fr-coach-hint-dot,
-	.fr-cursor-ring,
-	.fr-cursor-glyph {
+	.fr-coach-spinner {
 		animation: none;
 	}
 
@@ -1716,5 +1843,97 @@ html[data-appearance="dark"] .fr-reveal-base {
 	.fr-early .fr-btn--hero,
 	.fr-bg {
 		animation: none;
+	}
+}
+
+/* In a tutorial the box resizes from one step's target to the next on the same page, a little slower than the
+   tour's slide so the change of size reads. */
+.fr-root[data-screen="tutorial"] .fr-spot {
+	transition: left 420ms var(--fr-spring), top 420ms var(--fr-spring), width 420ms var(--fr-spring), height 420ms var(--fr-spring), opacity 240ms ease;
+}
+
+/* A guided tutorial (자동화) holds the page still: this layer takes every click but the step's target, cut out of it. */
+.fr-block {
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+}
+
+/* Card text breaks between words (Korean included) and evens out its lines, so no line ends on a stray word. */
+.fr-coach-title,
+.fr-coach-body {
+	word-break: keep-all;
+	text-wrap: pretty;
+}
+
+/* 완료 on the tour's last step: the app's yellow/blue AI light (tokens.css --ai-glow-warm: --tag-yellow 70%,
+   --accent 55%) turns once around the chat bar, clockwise, then fades. One light over two thirds of the ring (a blue
+   tail behind a yellow head) so it reads as a sweep, not a spinning spot; one blurred layer with no edge anywhere. The
+   bar's parent is the stacking context, so the light paints over the pane and under the bar's own fill: only its halo
+   shows. */
+@property --fr-lap-angle {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
+}
+
+:has(> .compose-box.fr-lap-glow) {
+	isolation: isolate;
+}
+
+.compose-box.fr-lap-glow {
+	position: relative;
+}
+
+.compose-box.fr-lap-glow::after {
+	content: "";
+	position: absolute;
+	inset: -7px;
+	border-radius: 22px;
+	pointer-events: none;
+	z-index: -1;
+	background: conic-gradient(
+		from var(--fr-lap-angle),
+		transparent 0% 30%,
+		color-mix(in srgb, var(--accent) 55%, transparent) 62%,
+		color-mix(in srgb, var(--tag-yellow) 70%, transparent) 88%,
+		transparent 100%
+	);
+	filter: blur(18px);
+	opacity: 0;
+	animation:
+		fr-lap-spin 900ms linear forwards,
+		fr-lap-out 1100ms ease-in-out forwards;
+}
+
+@keyframes fr-lap-spin {
+	to {
+		--fr-lap-angle: 360deg;
+	}
+}
+
+@keyframes fr-lap-out {
+	0% {
+		opacity: 0;
+	}
+	15% {
+		opacity: var(--fr-lap-opacity, 0.7);
+	}
+	75% {
+		opacity: var(--fr-lap-opacity, 0.7);
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+/* On a dark window the same light would glare, as the AI glow's own dark strength (tokens.css §8). */
+html[data-appearance="dark"] .compose-box.fr-lap-glow {
+	--fr-lap-opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.compose-box.fr-lap-glow::after {
+		display: none;
 	}
 }

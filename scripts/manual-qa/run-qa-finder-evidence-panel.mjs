@@ -181,8 +181,20 @@ await app.evaluate(({ shell }) => {
 const openedUrls = () => app.evaluate(() => globalThis.__qaOpenedUrls);
 log("app ready");
 
-const EVIDENCE_HALF = '.inspector-half[aria-label="Evidence"]';
+// The cited-sources view is labelled "Sources" (inspector.evidence); its title is the bare source name, with no "N. " prefix.
+const EVIDENCE_HALF = '.inspector-half[aria-label="Sources"]';
 const INFO_HALF = '.inspector-half[aria-label="Info"]';
+/** The title the evidence view shows for each cited source: the file name, the datasource's "<source> · <instance>", the page title. */
+const TITLE_OF = {
+	1: basename(POLICY).normalize("NFC"),
+	2: "qa-evidence-memo.pdf",
+	3: "kakao · ulw-qa",
+	4: "프로미스나인 데뷔 멤버 9명",
+	5: "260414 발표 목차_v0.6.xlsx",
+};
+const shownTitle = () => page.locator(`${EVIDENCE_HALF} .preview-title`).first().textContent().then((text) => (text ?? "").normalize("NFC").trim());
+const waitForTitle = (n) =>
+	page.waitForFunction(({ sel, title }) => (document.querySelector(sel)?.textContent ?? "").normalize("NFC").trim() === title, { sel: `${EVIDENCE_HALF} .preview-title`, title: TITLE_OF[n] });
 /** v7 renders the loaded chat as two prose blocks: Quick first, Deep second. */
 const quickProse = page.locator(".assistant-msg .assistant-prose").nth(0);
 const deepProse = page.locator(".assistant-msg .assistant-prose").nth(1);
@@ -217,7 +229,12 @@ check(
 	inactiveStyle.bg === "rgb(219, 234, 254)" && inactiveStyle.color === "rgb(10, 100, 216)" && inactiveStyle.radius === "5px" && inactiveStyle.fontSize === "11px" && inactiveStyle.fontWeight === "600",
 	JSON.stringify(inactiveStyle),
 );
-const activeStyle = await chipStyle(chipOf(1));
+// The chip's colours transition (the default selection lands just after the first frame): read them once settled.
+let activeStyle = await chipStyle(chipOf(1));
+for (let attempt = 0; attempt < 20 && activeStyle.bg !== "rgb(10, 100, 216)"; attempt += 1) {
+	await sleep(100);
+	activeStyle = await chipStyle(chipOf(1));
+}
 check(
 	"the default-selected evidence lights chip 1 in the solid accent",
 	activeStyle.bg === "rgb(10, 100, 216)" && activeStyle.color === "rgb(255, 255, 255)",
@@ -246,10 +263,10 @@ await chipOf(2).click();
 await page.waitForSelector(`${EVIDENCE_HALF} .evidence-tab.bg-accent`);
 const activeCite = await quickProse.locator(".cite.active").allTextContents();
 const activeTab = (await page.locator(`${EVIDENCE_HALF} .evidence-tab.bg-accent`).textContent())?.trim();
-const evTitle = (await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "";
+const evTitle = await shownTitle();
 const revealBtn = page.locator(`${EVIDENCE_HALF} .preview-title[title="Preview at the cited passage"]`);
 check("the cited chip lights up with the active accent", JSON.stringify(activeCite) === JSON.stringify(["2"]), JSON.stringify(activeCite));
-check("the citation selects evidence 2", activeTab === "2" && evTitle.startsWith("2. "), `tab=${activeTab} title=${evTitle.slice(0, 32)}`);
+check("the citation selects evidence 2", activeTab === "2" && evTitle === TITLE_OF[2], `tab=${activeTab} title=${evTitle.slice(0, 32)}`);
 check("the evidence title is the preview-at-passage action", (await revealBtn.count()) === 1, `count=${await revealBtn.count()}`);
 const detail = (await page.locator(`${EVIDENCE_HALF} .preview-sub`).textContent()) ?? "";
 check("the detail shows confidence without the source path", detail.includes("Relevance 81%") && !detail.includes("qa-evidence-memo.pdf"), detail.replace(/\s+/g, " ").slice(0, 120));
@@ -283,7 +300,7 @@ check("the inspector sits on the subtle surface", geometry.inspectorBg.backgroun
 
 // 3. Tabs switch; the excerpt renders the reference block types.
 await page.locator(`${EVIDENCE_HALF} .evidence-tab`, { hasText: /^1$/ }).first().click();
-await page.waitForFunction((sel) => document.querySelector(sel)?.textContent?.startsWith("1. "), `${EVIDENCE_HALF} .preview-title`);
+await waitForTitle(1);
 const kindCount = async (kind) => page.locator(`${EVIDENCE_HALF} .evidence__block--${kind}`).count();
 check(
 	"evidence 1 chunk renders heading/list ×2/quote/code blocks and no summary paragraph repeating the answer",
@@ -300,7 +317,7 @@ const clickedAt = Date.now();
 const quickLookPromise =
 	app.windows().find((candidate) => candidate.url().includes("quick-look.html")) ??
 	app.waitForEvent("window", { predicate: (candidate) => candidate.url().includes("quick-look.html"), timeout: 15_000 });
-await page.locator(`${EVIDENCE_HALF} button[title="Preview at the cited passage"]`).click();
+await page.locator(`${EVIDENCE_HALF} button.preview-title[title="Preview at the cited passage"]`).click();
 const quickLook = await quickLookPromise;
 await quickLook.waitForSelector('.ql-pages__evidence[data-evidence-state="found"]', { timeout: 10_000 });
 const jumpMs = Date.now() - clickedAt;
@@ -326,25 +343,25 @@ await page.locator('.tabs .tab[data-ai-search="true"]').click();
 await page.waitForSelector(EVIDENCE_HALF);
 check(
 	"refocusing the AI Chat tab brings its Evidence back, still on evidence 1",
-	(await page.locator(INFO_HALF).count()) === 0 && ((await page.locator(`${EVIDENCE_HALF} .preview-title`).textContent()) ?? "").startsWith("1. "),
+	(await page.locator(INFO_HALF).count()) === 0 && (await shownTitle()) === TITLE_OF[1],
 );
 await page.screenshot({ path: join(EVIDENCE, "05-back-to-ai-tab.png") });
 
 // 7. Datasource evidence has no local preview title action.
 await page.locator(`${EVIDENCE_HALF} .evidence-tab`, { hasText: /^3$/ }).first().click();
-await page.waitForFunction((sel) => document.querySelector(sel)?.textContent?.startsWith("3. "), `${EVIDENCE_HALF} .preview-title`);
+await waitForTitle(3);
 check("a virtual datasource title is not a local preview action", (await page.locator(`${EVIDENCE_HALF} .preview-title[title="Preview at the cited passage"]`).count()) === 0);
 await page.screenshot({ path: join(EVIDENCE, "06-datasource.png") });
 
 // 8. A web-page source opens in the OS browser: no Finder tab, no error toast.
 await page.locator(`${EVIDENCE_HALF} .evidence-tab`, { hasText: /^4$/ }).first().click();
-await page.waitForFunction((sel) => document.querySelector(sel)?.textContent?.startsWith("4. "), `${EVIDENCE_HALF} .preview-title`);
+await waitForTitle(4);
 const urlLine = (await page.locator(`${EVIDENCE_HALF} .evidence-url`).textContent()) ?? "";
 check("a web source shows its URL under the title", urlLine === WEB_SOURCE, urlLine);
 const tabsBeforeUrl = await page.locator(".tabs .tab").count();
 // Let any earlier toast expire, so a new toast would be this click's.
 await page.locator(".toast").waitFor({ state: "detached", timeout: 8000 }).catch(() => undefined);
-await page.locator(`${EVIDENCE_HALF} button[title="Open in browser"]`).click();
+await page.locator(`${EVIDENCE_HALF} button.preview-title[title="Open in browser"]`).click();
 await sleep(600);
 const opened = await openedUrls();
 check("the web source title opens the page in the OS browser", JSON.stringify(opened) === JSON.stringify([WEB_SOURCE]), JSON.stringify(opened));
@@ -354,7 +371,7 @@ await page.screenshot({ path: join(EVIDENCE, "07-web-source.png") });
 
 // 9. Chunk formats: HTML cut out of a spreadsheet, a headerless pipe table, hostile HTML.
 await page.locator(`${EVIDENCE_HALF} .evidence-tab`, { hasText: /^5$/ }).first().click();
-await page.waitForFunction((sel) => document.querySelector(sel)?.textContent?.startsWith("5. "), `${EVIDENCE_HALF} .preview-title`);
+await waitForTitle(5);
 const chunk = await page.evaluate((half) => {
 	const root = document.querySelector(`${half} .inspector-body`);
 	const htmlTables = [...root.querySelectorAll(".evidence__block--html table")];

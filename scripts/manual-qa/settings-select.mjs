@@ -13,13 +13,24 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export async function pickSelect(trigger, choice) {
 	await trigger.click();
 	const page = trigger.page();
-	const rows = page.locator('.select-field__positioner [role="option"]');
+	// Lists that were opened before stay mounted, hidden: only the one showing now is this field's.
+	const rows = page.locator('.select-field__positioner:visible [role="option"]');
 	const row =
 		typeof choice === "string"
 			? rows.and(page.locator(`[data-value="${choice.replaceAll('"', '\\"')}"]`))
 			: rows.filter({ hasText: new RegExp(`^\\s*${escapeRegExp(choice.label)}\\s*✓?\\s*$`) });
 	await row.first().click();
-	await page.locator(".select-field__positioner").first().waitFor({ state: "detached", timeout: 5_000 }).catch(() => undefined);
+	await selectListsClosed(page);
+}
+
+/**
+ * Waits until no select list is showing. A closed list stays in the DOM (display: none) rather than detaching, and it
+ * closes with a short exit transition: a click on the field while it is still closing leaves the list shut.
+ */
+export async function selectListsClosed(page) {
+	await page
+		.waitForFunction(() => [...document.querySelectorAll(".select-field__positioner")].every((el) => el.getClientRects().length === 0), null, { timeout: 5_000 })
+		.catch(() => undefined);
 }
 
 /** The value a SelectField shows (what `select.value` read). */

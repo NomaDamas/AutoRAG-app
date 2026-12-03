@@ -93,7 +93,7 @@ export interface AppSettings {
 	readonly osMenuIntegration: boolean;
 	/** Dazzi is registered as the OS default file manager (macOS NSFileViewer + public.folder; Windows Folder/Directory/Win+E). */
 	readonly defaultFileManager: boolean;
-	/** Windows only: run the lightweight Explorer window watcher to intercept `SHOpenFolderAndSelectItems` ("Show in folder") calls. */
+	/** Run the lightweight OS window watcher (macOS Finder windows incl. Desktop folders; Windows Explorer `SHOpenFolderAndSelectItems`). */
 	readonly defaultFileManagerInterceptReveal: boolean;
 	/**
 	 * Disk permission mode for the AI Search agent (librarian v2.15):
@@ -112,6 +112,11 @@ export interface AppSettings {
 	readonly remotePort: number;
 	/** Own Cloudflare domain for the external tunnel (`remote.example.com`); empty uses an account-less Quick Tunnel. */
 	readonly remoteTunnelHostname: string;
+	/**
+	 * Keep this computer from sleeping while remote access is serving, so a paired device can still reach it
+	 * (a host left running as an always-on machine). On by default; the display may still turn off.
+	 */
+	readonly remoteKeepAwake: boolean;
 	/** User customization of sidebar visibility, ordering, and pinned folders (`settings-state.json`). */
 	readonly sidebar: SidebarSettings;
 	/** User customization of the file right-click context menu and custom Magic Actions (`settings-state.json`). */
@@ -120,6 +125,24 @@ export interface AppSettings {
 	readonly shortcuts: ShortcutSettings;
 	/** The system-wide quick-search launcher shortcut (Settings → General). */
 	readonly quickSearch: QuickSearchSettings;
+	/**
+	 * Names people gave their file automations, by rule id (자동화 → 내 자동화 → ⋯ → 이름 바꾸기). The librarian's
+	 * rules file has no name field and refuses unknown ones, so the app keeps them; a rule without one shows the title
+	 * the app derives from its trigger and action.
+	 */
+	readonly automationNames: Readonly<Record<string, string>>;
+}
+
+/** Only non-empty string names, trimmed, under a non-empty id. */
+export function normalizeAutomationNames(value: unknown): Readonly<Record<string, string>> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+	const names: Record<string, string> = {};
+	for (const [id, name] of Object.entries(value as Record<string, unknown>)) {
+		if (id.length === 0 || typeof name !== "string") continue;
+		const trimmed = name.trim();
+		if (trimmed.length > 0) names[id] = trimmed;
+	}
+	return names;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -139,10 +162,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	remoteAccess: false,
 	remotePort: 47833,
 	remoteTunnelHostname: "",
+	remoteKeepAwake: true,
 	sidebar: DEFAULT_SIDEBAR_SETTINGS,
 	contextMenu: DEFAULT_CONTEXT_MENU_SETTINGS,
 	shortcuts: DEFAULT_SHORTCUT_SETTINGS,
 	quickSearch: DEFAULT_QUICK_SEARCH_SETTINGS,
+	automationNames: {},
 };
 
 /** Whether the backend a datasource needs is present on this machine. */
@@ -307,6 +332,8 @@ export interface ModelCatalogEntry {
 	readonly baseUrl: string | null;
 	/** Env var holding this provider's API key, when one is known (never the secret). */
 	readonly apiKeyEnv: string | null;
+	/** True when the model accepts image input (VLM); undefined when modality metadata is unavailable. */
+	readonly supportsImage?: boolean;
 }
 
 export interface ModelCatalogProvider {
@@ -404,12 +431,15 @@ export interface EmbeddingProfile {
 	readonly label: string;
 	readonly description: string;
 	readonly model: string;
-	readonly dimension: number;
+	/** Always null: the size is what the model answers with, written into the config when the profile is applied. */
+	readonly dimension: number | null;
 	readonly queryPrefix: string;
 	readonly passagePrefix: string;
 	readonly baseUrl: string | null;
 	/** Why this machine cannot use the profile (already translated), or null when it can. */
 	readonly unavailable: string | null;
+	/** Something to know before choosing the profile (already translated); absent when there is nothing to say. */
+	readonly note?: string | null;
 }
 
 /** How one configured datasource adopts the selected global embedding profile. */

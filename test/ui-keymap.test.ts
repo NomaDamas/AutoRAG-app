@@ -144,8 +144,8 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("l", { meta: true }), finder)).toEqual({ type: "editPath" });
 		expect(resolveKeyAction(key("L", { ctrl: true }), finder)).toEqual({ type: "editPath" });
 		expect(resolveKeyAction(key("l", { meta: true }), { ...finder, typing: true })).toEqual({ type: "editPath" });
-		const rebound = { overrides: { editPath: "Mod+Shift+P" } };
-		expect(resolveKeyAction(key("p", { meta: true, shift: true }), finder, rebound)).toEqual({ type: "editPath" });
+		const rebound = { overrides: { editPath: "Mod+Shift+U" } };
+		expect(resolveKeyAction(key("u", { meta: true, shift: true }), finder, rebound)).toEqual({ type: "editPath" });
 		expect(resolveKeyAction(key("l", { meta: true }), finder, rebound)).toBeNull();
 		expect(resolveKeyAction(key("g", { meta: true, shift: true }), finder, rebound)).toBeNull();
 		const taken = { overrides: { duplicate: "Mod+L" } };

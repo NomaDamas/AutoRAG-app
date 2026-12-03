@@ -10,8 +10,9 @@
  */
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import { EmbeddingDaemonSection } from "./ToolVersions";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, ExternalLink, Minus, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronRight, ExternalLink, Minus, Plus, RefreshCw } from "lucide-react";
 import type {
 	AutoRagConfigSnapshot,
 	ConfigRefreshResult,
@@ -25,12 +26,13 @@ import type {
 } from "../../../../shared/settings-contract";
 import { isCalendarDatasourceType } from "../../../../shared/calendar-platform";
 import { newDatasourceEntry } from "../../../../shared/datasource-defaults";
+import { canonicalDatasourceTemplate, defaultConnectionAlias } from "../../../../shared/datasource-template";
 import { datasourceSupported } from "../../../../shared/messenger-platform";
 import { t, type LocaleKey } from "../../../../shared/i18n/core";
 import { excludePath, includePath } from "../../../../shared/index-scope-edit";
 import { readScheduleSettings, scheduleUpdates, type ScheduleSettings } from "../../../../shared/refresh-schedule-settings";
 import { hostPlatform } from "../../lib/shortcuts";
-import { ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, type FieldSpec } from "./datasourceTemplates";
+import { ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, templateMeta, type FieldSpec } from "./datasourceTemplates";
 import { ModalShell, ModalActions, Note, PlainRow, PromptModal, Row, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
 import { SelectField } from "./SelectField";
 import { SourceIcon } from "./SourceIcon";
@@ -39,7 +41,7 @@ import { FullDiskAccessDialog } from "../primitives/FullDiskAccessDialog";
 import { Switch } from "../primitives/Switch";
 import { useIndexActivity } from "../../hooks/useIndexActivity";
 import { activityItem } from "../../state/index-activity";
-import { IndexActivityCard } from "./IndexActivityCard";
+import { IndexStatusBanner } from "./IndexStatusBanner";
 import { IndexMapPanel } from "./index-map/IndexMapPanel";
 import { ExclusionsSection, FileNameWatchRow, SearchFoldersSection, useScopeEditor } from "./IndexScope";
 import { cn } from "../../lib/cn";
@@ -55,7 +57,7 @@ const GALLERY_GROUPS: readonly { readonly title: LocaleKey; readonly ids: readon
 	{ title: "settingsSources.apps.groups.aiSessions", ids: ["wombat"] },
 	{ title: "settingsSources.apps.groups.mail", ids: ["mailcrawl"] },
 	{ title: "settingsSources.apps.groups.cloudDev", ids: ["cloud-drive", "github", "github-gist"] },
-	{ title: "settingsSources.apps.groups.newsOther", ids: ["rss", "hister", "calendar", "spotlight"] },
+	{ title: "settingsSources.apps.groups.newsOther", ids: ["rss", "nogon", "calendar", "spotlight"] },
 ];
 
 function sourceAliases(snapshot: AutoRagConfigSnapshot): readonly { readonly alias: string; readonly type: string }[] {
@@ -63,7 +65,7 @@ function sourceAliases(snapshot: AutoRagConfigSnapshot): readonly { readonly ali
 	if (datasources === null) return [];
 	return Object.entries(datasources).map(([alias, raw]) => {
 		const record = asRecord(raw);
-		return { alias, type: record !== null ? stringOf(record.type) || alias : alias };
+		return { alias, type: canonicalDatasourceTemplate(record !== null ? stringOf(record.type) || alias : alias) };
 	});
 }
 
@@ -281,15 +283,21 @@ export function IndexingPage({
 					searchPaths={searchPaths}
 					excludePaths={excludePaths}
 					busy={saving}
+					refreshedKey={`${sources?.local.updatedAt ?? ""}:${sources?.local.documentCount ?? ""}`}
 					onExclude={(path) => void run([listUpdate("excludePaths", excludePath(excludePaths, path))])}
 					onInclude={(path) => void run([listUpdate("excludePaths", includePath(excludePaths, path))])}
 					header={(scope) => <SearchFoldersSection editor={editor} scope={scope} />}
-					progressHead={
+					progressHead={(scope) => (
 						<div className="index-map-head">
 							<h3 className="scope-section-title">{t("settingsSources.indexing.progress")}</h3>
-							<IndexActivityCard snapshot={activity} hideIdle />
+							<IndexStatusBanner
+								snapshot={activity}
+								totals={scope.totals}
+								paused={schedule?.wanted === true ? schedule.paused : null}
+								lastRunAt={latestOf(activity.finishedAt, schedule?.local?.at ?? null)}
+							/>
 						</div>
-					}
+					)}
 				/>
 				<ExclusionsSection editor={editor} snapshot={snapshot} />
 				<hr className="scope-divider" />
@@ -368,7 +376,7 @@ export function IndexingPage({
 								</span>
 								{row.index.state === "live" ? (
 									<span className="settings-sync-live">{t("settingsSources.indexing.liveLabel")}</span>
-								) : TEMPLATE_BY_ID[row.type]?.polling !== false ? (
+								) : templateMeta(row.type)?.polling !== false ? (
 									<SelectField
 										className="settings-select-compact"
 										aria-label={t("settingsSources.indexing.rowIntervalAria", { id: row.id })}
@@ -412,6 +420,8 @@ export function IndexingPage({
 				<ScheduleConditions config={snapshot.config} onApply={(next) => run(scheduleUpdates(next))} />
 				<hr className="scope-divider" />
 				<FileNameWatchRow snapshot={snapshot} run={run} />
+				{/* Once on Settings → 정보: the embedding server search and indexing depend on. */}
+				<EmbeddingDaemonSection />
 			</div>
 			{editor.prompt}
 		</div>
@@ -434,6 +444,13 @@ function agoText(iso: string, now: number): string {
 	if (minutes < 60) return t("settingsSources.common.minutesAgo", { count: minutes });
 	if (minutes < 24 * 60) return t("settingsSources.common.hoursAgo", { count: Math.round(minutes / 60) });
 	return t("settingsSources.common.daysAgo", { count: Math.round(minutes / (24 * 60)) });
+}
+
+/** The later of two ISO times, either of which may be missing. */
+function latestOf(a: string | null, b: string | null): string | null {
+	if (a === null) return b;
+	if (b === null) return a;
+	return Date.parse(a) >= Date.parse(b) ? a : b;
 }
 
 function lastAutoText(record: ScheduledRunRecord | null | undefined, now: number): string | null {
@@ -583,9 +600,9 @@ export function AppsPage({
 								const available = macOnlyKey === null || datasourceSupported(templateId, hostPlatform());
 								return (
 									<div className="settings-list-row" key={templateId}>
-										<SourceIcon type={templateId} label={template.label} />
+										<SourceIcon type={templateId} label={templateLabel(templateId)} />
 										<span className="settings-list-body">
-											<span className="settings-list-title">{template.label}</span>
+											<span className="settings-list-title">{templateLabel(templateId)}</span>
 											<span className="settings-list-meta">{available || macOnlyKey === null ? t(template.summary) : t(macOnlyKey)}</span>
 										</span>
 										<button type="button" className={cn("linear-btn settings-apps-btn", buttonClass({ size: "md" }))} disabled={!available} onClick={() => setAddTemplate(templateId)}>
@@ -600,12 +617,12 @@ export function AppsPage({
 			</Section>
 			</div>
 			{disconnecting !== null ? (
-				<ModalShell onClose={() => setDisconnecting(null)}>
+				<ModalShell className="settings-alert" onClose={() => setDisconnecting(null)}>
 					<h2>{t("settingsSources.sourceDetail.confirmTitle")}</h2>
 					<p>{t("settingsSources.sourceDetail.confirmBody", { alias: disconnecting })}</p>
 					<ModalActions>
 						<button type="button" className="linear-btn" onClick={() => setDisconnecting(null)}>{t("common.cancel")}</button>
-						<button type="button" className="linear-btn is-danger" disabled={busy} onClick={() => void disconnect(disconnecting)}>{t("settingsSources.apps.disconnect")}</button>
+						<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => void disconnect(disconnecting)}>{t("settingsSources.apps.disconnect")}</button>
 					</ModalActions>
 				</ModalShell>
 			) : null}
@@ -614,7 +631,8 @@ export function AppsPage({
 					title={t("settingsSources.apps.promptTitle", { name: templateLabel(addTemplate) })}
 					description={t("settingsSources.apps.promptDesc")}
 					label={t("settingsSources.apps.promptLabel")}
-					placeholder={addTemplate}
+					placeholder={defaultConnectionAlias(addTemplate)}
+					initialValue={defaultConnectionAlias(addTemplate) === addTemplate ? "" : defaultConnectionAlias(addTemplate)}
 					confirmLabel={t("settingsSources.apps.promptConfirm")}
 					onCancel={() => { setAddTemplate(null); setAddError(null); }}
 					onSubmit={(value) => void addConnection(addTemplate, value)}
@@ -625,6 +643,15 @@ export function AppsPage({
 }
 
 /* ======================================================== Source detail == */
+
+/**
+ * Messengers read the desktop app's own data, so their connector fields (a workspace or server id, data and config
+ * paths, a source adapter) are left at the defaults and not shown.
+ */
+const MESSENGER_TYPES: ReadonlySet<string> = new Set(["slack", "discord", "telegram", "whatsapp", "kakao", "lark"]);
+
+/** Field groups only a developer needs (binary paths, timeouts, buffers, environment variables): not shown. */
+const ADVANCED_GROUPS: ReadonlySet<string> = new Set(["settingsSources.groups.advancedRuntime", "settingsSources.groups.advanced"]);
 
 export function SourceDetailPage({
 	snapshot,
@@ -653,12 +680,12 @@ export function SourceDetailPage({
 	const liveSourceState = activityItem(activity, `source:${alias}`)?.state ?? null;
 	const sourceSyncActive = busy || liveSourceState === "running" || liveSourceState === "queued";
 	const entry = asRecord(asRecord(snapshot.config.datasources)?.[alias]);
-	const type = entry !== null ? stringOf(entry.type) || alias : alias;
-	const template = TEMPLATE_BY_ID[type];
+	const type = canonicalDatasourceTemplate(entry !== null ? stringOf(entry.type) || alias : alias);
+	const template = templateMeta(type);
 	const connector = entry !== null ? asRecord(entry.connector) : null;
 	const row = sources?.sources.find((item) => item.id === alias) ?? null;
 	const enabled = entry !== null ? entry.enabled !== false : true;
-	const description = entry !== null ? stringOf(entry.description) : "";
+	const groups = template === undefined || MESSENGER_TYPES.has(type) ? [] : template.groups.filter((group) => !ADVANCED_GROUPS.has(group.title) && group.fields.length > 0);
 	const pollingRaw = entry === null ? undefined : entry.pollingIntervalMs;
 	const polling = typeof pollingRaw === "number" ? pollingRaw : 0;
 
@@ -802,6 +829,8 @@ export function SourceDetailPage({
 					</Row>
 				) : null}
 				<Row name={t("settingsSources.sourceDetail.refreshName")} hint={row !== null && row.index.indexedAt !== null ? t("settingsSources.sourceDetail.refreshLast", { date: new Date(row.index.indexedAt).toLocaleString() }) : t("settingsSources.sourceDetail.refreshNever")}>
+					{/* The count lines up at the right like the rows above; 지금 최신화 sits under it. */}
+					<div className="settings-source-refresh">
 					<span className="settings-status">
 						<StatusDot tone={liveSourceState === "running" ? "run" : liveSourceState === "queued" ? "off" : row === null ? "off" : sourceTone(row)} />
 						{liveSourceState === "running"
@@ -813,6 +842,7 @@ export function SourceDetailPage({
 									: sourceMeta(row)}
 					</span>
 					<button type="button" className="linear-btn settings-btn-quiet" disabled={sourceSyncActive || row === null} onClick={() => void syncNow()}>{t("settingsSources.indexing.rowRefreshTitle")}</button>
+					</div>
 				</Row>
 				{template?.polling !== false ? (
 					<Row name={t("settingsSources.sourceDetail.intervalName")} hint={t("settingsSources.sourceDetail.intervalHint")}>
@@ -826,20 +856,9 @@ export function SourceDetailPage({
 					</Row>
 				) : null}
 			</Section>
-			<Section title={t("settingsSources.sourceDetail.generalSection")}>
-				<Row name={t("settingsSources.sourceDetail.descName")} hint={t("settingsSources.sourceDetail.descHint")} stack>
-					<textarea
-						className="linear-textarea"
-						aria-label={t("settingsSources.sourceDetail.descAria")}
-						rows={2}
-						value={description}
-						onChange={(event) => void run([{ path: ["datasources", alias, "description"], value: event.target.value }])}
-					/>
-				</Row>
-			</Section>
-			{template !== undefined && template.groups.length > 0 ? (
-				<Section title={t("settingsSources.sourceDetail.templateSection", { label: template.label })}>
-					{template.groups.map((group) => (
+			{template !== undefined && groups.length > 0 ? (
+				<Section title={t("settingsSources.sourceDetail.templateSection", { label: templateLabel(type) })}>
+					{groups.map((group) => (
 						<div key={group.title}>
 							{group.fields.map((field) => (
 								<ConnectorFieldRow
@@ -858,18 +877,18 @@ export function SourceDetailPage({
 			) : null}
 			<Section title={t("settingsSources.sourceDetail.removeSection")}>
 				<Row name={t("settingsSources.sourceDetail.removeSection")} hint={t("settingsSources.sourceDetail.removeHint")}>
-					<button type="button" className="linear-btn is-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
-						<Trash2 size={14} aria-hidden="true" focusable="false" />{t("settingsSources.sourceDetail.removeSection")}
+					<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => setConfirmDelete(true)}>
+						{t("settingsSources.sourceDetail.removeSection")}
 					</button>
 				</Row>
 			</Section>
 			{confirmDelete ? (
-				<ModalShell onClose={() => setConfirmDelete(false)}>
+				<ModalShell className="settings-alert" onClose={() => setConfirmDelete(false)}>
 					<h2>{t("settingsSources.sourceDetail.confirmTitle")}</h2>
 					<p>{t("settingsSources.sourceDetail.confirmBody", { alias })}</p>
 					<ModalActions>
 						<button type="button" className="linear-btn" onClick={() => setConfirmDelete(false)}>{t("common.cancel")}</button>
-						<button type="button" className="linear-btn is-danger" disabled={busy} onClick={() => void removeConnection()}>{t("settingsSources.sourceDetail.removeSection")}</button>
+						<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => void removeConnection()}>{t("settingsSources.sourceDetail.removeSection")}</button>
 					</ModalActions>
 				</ModalShell>
 			) : null}

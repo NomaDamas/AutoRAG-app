@@ -2,8 +2,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { t } from "../src/shared/i18n/core";
 import { createProviderAuthService, rankConnectionProbeModels, type ProviderAuthService } from "../src/main/provider-auth-service";
-import { storeDazziPlanCredential } from "../src/main/dazzi-plan-credential";
+import { storeDazziGuestCredential, storeDazziPlanCredential } from "../src/main/dazzi-plan-credential";
 import type { ProviderCredentialService } from "../src/main/provider-credentials";
 import type { ProviderCredentialStatus } from "../src/shared/settings-contract";
 
@@ -161,6 +162,189 @@ describe("AutoRAG plan provider", () => {
 	});
 });
 
+/**
+ * The plan's model list is the server's: like Pi's own providers, it is read again whenever the
+ * picker asks for it (bounded, throttled, and never blocking on a dead network), not only at sign-in.
+ */
+describe("AutoRAG plan provider: live catalog", () => {
+	const savedFetch = globalThis.fetch;
+	afterEach(() => {
+		globalThis.fetch = savedFetch;
+	});
+
+	const entry = (id: string): Record<string, unknown> => ({
+		id,
+		name: id,
+		context_window: 1_000_000,
+		max_output_tokens: 32_000,
+		input_modalities: ["text", "image"],
+		reasoning: true,
+		pricing: { input: 0.15, output: 0.47 },
+	});
+
+	/** A Dazzi `/v1/models` whose answer the test changes between calls. */
+	function server(initial: readonly string[]) {
+		const state = { ids: [...initial], calls: 0, mode: "ok" as "ok" | "down" | "hang" };
+		const fetchImpl = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			if (!String(input).endsWith("/v1/models")) return new Response("not found", { status: 404 });
+			state.calls += 1;
+			if (state.mode === "down") throw new TypeError("fetch failed");
+			if (state.mode === "hang") {
+				await new Promise<never>((_resolve, reject) => {
+					init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")));
+				});
+			}
+			return jsonResponse({ object: "list", data: state.ids.map(entry) });
+		}) as unknown as typeof fetch;
+		return { state, fetchImpl };
+	}
+
+	async function build(
+		fetchImpl: typeof fetch,
+		catalog: { minIntervalMs?: number; timeoutMs?: number; now?: () => number } = { minIntervalMs: 0 },
+		credential: "user" | "guest" | "none" = "user",
+	): Promise<{ service: ProviderAuthService; agentDir: string }> {
+		globalThis.fetch = fetchImpl;
+		const agentDir = await createAgentDir();
+		if (credential === "user") await storeDazziPlanCredential(agentDir, "dz_test");
+		if (credential === "guest") await storeDazziGuestCredential(agentDir, "dzg_test");
+		const env: NodeJS.ProcessEnv = { AUTORAG_BASE_URL: "http://plan.test" };
+		const service = createProviderAuthService({
+			send: () => undefined,
+			env,
+			credentials: fakeCredentials(env),
+			agentDir,
+			fetch: fetchImpl,
+			dazziCatalog: catalog,
+		});
+		services.push(service);
+		return { service, agentDir };
+	}
+
+	const dazzi = async (service: ProviderAuthService) => (await service.list()).find((provider) => provider.id === "dazzi");
+
+	it("shows a model the server added since the last sync, without signing in again", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl);
+		await service.syncAutoragCatalog();
+		expect((await dazzi(service))?.models.map((model) => model.id)).toEqual(["vendor/main"]);
+
+		plan.state.ids = ["vendor/main", "qwen/qwen3.8-flash"];
+		const listed = await dazzi(service);
+
+		expect(listed?.models.map((model) => model.id)).toEqual(["vendor/main", "qwen/qwen3.8-flash"]);
+	});
+
+	it("lists a model the server added as available, not just present", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl);
+		await service.syncAutoragCatalog();
+		plan.state.ids = ["vendor/main", "qwen/qwen3.8-flash"];
+
+		const added = (await dazzi(service))?.models.find((model) => model.id === "qwen/qwen3.8-flash");
+
+		expect(added).toMatchObject({ available: true, baseUrl: "http://plan.test/v1", supportsImage: true });
+	});
+
+	it("drops a model the server no longer serves", async () => {
+		const plan = server(["vendor/main", "vendor/old"]);
+		const { service } = await build(plan.fetchImpl);
+		await service.syncAutoragCatalog();
+		plan.state.ids = ["vendor/main"];
+
+		expect((await dazzi(service))?.models.map((model) => model.id)).toEqual(["vendor/main"]);
+	});
+
+	it("loads the catalog on the first list, with no earlier sync (a fresh start)", async () => {
+		const plan = server(["vendor/main", "qwen/qwen3.8-flash"]);
+		const { service } = await build(plan.fetchImpl);
+
+		expect((await dazzi(service))?.models.map((model) => model.id)).toEqual(["vendor/main", "qwen/qwen3.8-flash"]);
+	});
+
+	it("asks the server once for listings inside the throttle window, again after it", async () => {
+		const plan = server(["vendor/main"]);
+		let clock = 1_000_000;
+		const { service } = await build(plan.fetchImpl, { minIntervalMs: 30_000, now: () => clock });
+
+		await dazzi(service);
+		await dazzi(service);
+		clock += 29_000;
+		await dazzi(service);
+		expect(plan.state.calls).toBe(1);
+
+		plan.state.ids = ["vendor/main", "qwen/qwen3.8-flash"];
+		clock += 2_000;
+		expect((await dazzi(service))?.models.map((model) => model.id)).toEqual(["vendor/main", "qwen/qwen3.8-flash"]);
+		expect(plan.state.calls).toBe(2);
+	});
+
+	it("shares one request between listings that overlap", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl);
+
+		await Promise.all([service.list(), service.list(), service.list()]);
+
+		expect(plan.state.calls).toBe(1);
+	});
+
+	it("a sign-in sync always asks, even inside the throttle window", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl, { minIntervalMs: 3_600_000, now: () => 5 });
+		await dazzi(service);
+		plan.state.ids = ["vendor/main", "qwen/qwen3.8-flash"];
+
+		await service.syncAutoragCatalog();
+
+		expect(plan.state.calls).toBe(2);
+		expect((await dazzi(service))?.models.map((model) => model.id)).toEqual(["vendor/main", "qwen/qwen3.8-flash"]);
+	});
+
+	it("keeps the last catalog when the server is down, and still lists", async () => {
+		const plan = server(["vendor/main", "vendor/cheap"]);
+		const { service } = await build(plan.fetchImpl);
+		await service.syncAutoragCatalog();
+
+		plan.state.mode = "down";
+		const listed = await dazzi(service);
+
+		expect(listed?.models.map((model) => model.id)).toEqual(["vendor/main", "vendor/cheap"]);
+		expect(listed?.authConfigured).toBe(true);
+	});
+
+	it("gives up on a hung server after the timeout and lists the last catalog", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl, { minIntervalMs: 0, timeoutMs: 50 });
+		await service.syncAutoragCatalog();
+
+		plan.state.mode = "hang";
+		const started = Date.now();
+		const listed = await dazzi(service);
+
+		expect(Date.now() - started).toBeLessThan(2_000);
+		expect(listed?.models.map((model) => model.id)).toEqual(["vendor/main"]);
+	});
+
+	it("never calls the server when signed out", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl, { minIntervalMs: 0 }, "none");
+
+		const listed = await dazzi(service);
+
+		expect(plan.state.calls).toBe(0);
+		expect(listed?.models).toEqual([]);
+	});
+
+	it("leaves a guest key alone: a guest is not signed in", async () => {
+		const plan = server(["vendor/main"]);
+		const { service } = await build(plan.fetchImpl, { minIntervalMs: 0 }, "guest");
+
+		await dazzi(service);
+
+		expect(plan.state.calls).toBe(0);
+	});
+});
+
 describe("createProviderAuthService", () => {
 	it("lists runtime providers with auth kinds and OAuth subscription metadata", async () => {
 		const { service } = await fixture(openAiFetch);
@@ -180,7 +364,7 @@ describe("createProviderAuthService", () => {
 		const result = await service.discover({ kind: "local", label: "Remote", baseUrl: "https://api.example.com/v1" });
 
 		expect(result.ok).toBe(false);
-		expect(result.error).toMatch(/this device/);
+		expect(result.error).toBe(t("main.errors.provider.localOnly"));
 	});
 
 	it("discovers models from an OpenAI-compatible server", async () => {
@@ -253,7 +437,7 @@ describe("createProviderAuthService", () => {
 		const { service } = await fixture(openAiFetch);
 
 		await expect(service.start("not-a-provider", "api_key")).rejects.toThrow(/Unknown provider/);
-		await expect(service.respond("missing-session", "x")).rejects.toThrow(/not waiting for input/);
+		await expect(service.respond("missing-session", "x")).rejects.toThrow(t("main.errors.provider.loginNotWaiting"));
 	});
 
 	it("passes a local server only while it answers its model list", async () => {

@@ -27,6 +27,8 @@ export interface VideoPlaybackRequest {
 	readonly signal?: AbortSignal;
 	/** How much of the video is rewritten, 0 to 1; 1 when a copy already exists. */
 	readonly onProgress?: (fraction: number) => void;
+	/** Re-encode the video stream even when it is already 8-bit H.264 (decode-failure fallback). */
+	readonly forceTranscode?: boolean;
 }
 
 export interface VideoPlayback {
@@ -109,8 +111,15 @@ async function removePartial(path: string): Promise<void> {
 	}
 }
 
+/**
+ * Cap transcoded fallback copies to 1080p with even dimensions so hardware decoders
+ * (e.g. macOS VideoToolbox, which fails with -12909 on 4K+/Level 6.1 H.264 streams)
+ * decode every frame cleanly while videos already <= 1080p keep their original size.
+ */
+const TRANSCODE_SCALE_FILTER = "scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
+
 function encodeArgs(source: string, target: string, encode: PlaybackEncode): string[] {
-	const video = encode.video === "copy" ? ["-c:v", "copy"] : ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"];
+	const video = encode.video === "copy" ? ["-c:v", "copy"] : ["-vf", TRANSCODE_SCALE_FILTER, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"];
 	const audio = encode.audio === "none" ? ["-an"] : encode.audio === "copy" ? ["-c:a", "copy"] : ["-af", MIX_FILTER, "-c:a", "aac", "-b:a", "192k"];
 	return [
 		"-hide_banner",
@@ -224,7 +233,7 @@ export function createVideoPlayback(deps: VideoPlaybackDeps): VideoPlayback {
 	};
 
 	async function prepare(path: string, request: VideoPlaybackRequest = {}): Promise<VideoPlaybackPlan> {
-		const { signal, onProgress } = request;
+		const { signal, onProgress, forceTranscode = false } = request;
 		if (signal?.aborted === true) return native;
 		let info;
 		try {
@@ -233,7 +242,8 @@ export function createVideoPlayback(deps: VideoPlaybackDeps): VideoPlayback {
 			if (isEnoent(error)) return native;
 			throw error;
 		}
-		const name = createHash("sha1").update(`${path}\0${info.mtimeMs}\0${info.size}`).digest("hex");
+		const cacheKey = `${path}\0${info.mtimeMs}\0${info.size}${forceTranscode ? "\0transcode-1080p" : ""}`;
+		const name = createHash("sha1").update(cacheKey).digest("hex");
 		const target = join(deps.dir, `${name}${COPY_SUFFIX}`);
 		try {
 			await stat(target);
@@ -248,7 +258,7 @@ export function createVideoPlayback(deps: VideoPlaybackDeps): VideoPlayback {
 		const listing = await ffmpegListing(command, path, PROBE_TIMEOUT_MS);
 		if (listing === null) return native;
 		const probe = parsePlaybackProbe(listing);
-		const encode = planPlaybackEncode(probe);
+		const encode = planPlaybackEncode(probe, { forceTranscode });
 		if (encode === null) return native;
 
 		await prepareDir();

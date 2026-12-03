@@ -1,6 +1,6 @@
 /**
- * Manual QA — Settings → Indexing: the index map under the progress bar, and the search folders it follows (Settings →
- * Search Scope), in the real app.
+ * Manual QA — Settings → Indexing: the index map under the status banner, and the search folders it follows (the
+ * "Folders to search" section above it; there is no separate Search Scope page any more), in the real app.
  *
  * A scope is built the way a person has one (two projects, notes, an archive, a
  * private folder excluded in config, a `node_modules` the refresh never walks,
@@ -14,14 +14,14 @@
  *     excluded folders and unsupported files out of the denominator);
  *   - paths take focus and clicks, a folder click drills into its children, and
  *     the centre brings the whole scope back;
- *   - the details sidebar names the hovered or focused node, and keeps the clicked
- *     one (with its action) after the pointer leaves;
+ *   - pointing at (or focusing) a territory or a row dims everything outside it, and a territory's own label
+ *     names it with its state and counts; the clicked folder is the one in view, with its path as crumbs;
  *   - the legend lists the four colours with no per-state counts;
  *   - a folder-only-in-unsupported files is left off the map entirely;
  *   - the map follows a real refresh started from its own button, by itself;
  *   - editing from the map: a folder is left out (config `excludePaths`, the map grays
  *     it, the target set shrinks) and brought back;
- *   - editing the folder list on Search Scope: a folder picked in the system dialog (stubbed
+ *   - editing the folder list on Indexing: a folder picked in the system dialog (stubbed
  *     here; the dialog itself is the OS's) appears in `searchPaths`, one inside an existing
  *     target is refused with a reason, and Delete takes it off again; the map on Indexing
  *     shows the new root, and loses it again.
@@ -61,7 +61,7 @@ const CONFIG = join(WORK, "config.json");
 const DOCS = join(WORK, "docs");
 const USER_DATA = join(WORK, "user-data");
 for (const dir of [DOCS, join(WORK, "workspace"), join(WORK, "pi-agent"), join(WORK, "home")]) mkdirSync(dir, { recursive: true });
-// The VM runner copies the host's model cache, including the SPLADE weights for this real sparse-only index.
+// The VM runner copies the host's model cache, including the SPLADE weights for this real keyword-only index.
 const MODELS = process.env.INL_CACHE_DIR ?? join(process.env.HOME ?? "", ".cache", "im-not-llm", "models");
 if (!existsSync(MODELS)) {
 	console.log(`SKIP: no on-device sparse model cache at ${MODELS}; real indexing cannot run`);
@@ -106,6 +106,10 @@ writeFileSync(
 			excludePaths: [join(DOCS, "private")],
 			workspacePath: join(WORK, "workspace"),
 			memoryPath: join(WORK, "memory.json"),
+			// Keyword-only is the app's own switch (`appIndexing.semanticSearch`, what the first run writes): the app then
+			// hands MinSync a sparse-only config and never waits for the dense model. The bare `embedder: none` is not enough
+			// any more, the refresh refuses to run until the dense model is downloaded.
+			appIndexing: { semanticSearch: false },
 			minSync: { enabled: true, autoInstall: false, embedder: { id: "none" } },
 			jikji: false,
 			webSearch: { enabled: false },
@@ -153,6 +157,8 @@ const start = async (language) => {
 	await page.waitForSelector(".sidebar__item", { timeout: 30_000 });
 };
 const shot = async (name) => {
+	// Focusing the page's refresh button scrolls the page down to it: show the map the screenshot is evidence of.
+	if ((await page.locator(".index-map-panel").count()) > 0) await page.locator(".index-map-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
 	await page.waitForTimeout(400);
 	await page.screenshot({ path: join(EVIDENCE, `${name}.png`) });
 };
@@ -185,7 +191,10 @@ const legend = () =>
 			text: item.innerText.replace(/\s+/gu, " ").trim(),
 		})),
 	);
-const details = async () => (await page.locator(".index-map-details").innerText()).replace(/\s+/gu, " ").trim();
+/** Territories and rows dimmed because something else is pointed at. */
+const dimmedCount = () => page.locator('.index-map-chart path[data-dimmed="true"]').count();
+/** The folder list's row for the child (of the scope in view) with this name. */
+const rowFor = (name) => page.locator(".index-map-row").filter({ has: page.locator(".index-map-row-main span", { hasText: name }) });
 
 const segments = (path) => (path ?? "").split(/[\\/]/u).filter(Boolean);
 const hasTail = (path, ...tail) => {
@@ -262,6 +271,9 @@ const savedConfig = () => JSON.parse(readFileSync(CONFIG, "utf8"));
 const listed = (key) => (savedConfig()[key] ?? []).map(String);
 const hasEntry = (key, ...tail) => listed(key).some((entry) => hasTail(entry, ...tail));
 
+/** Any page but Indexing: leaving it and coming back remounts the map. */
+const OTHER = "General";
+
 /** Opens Settings if it is not open, then the page with this nav label. */
 const goTo = async (label) => {
 	if ((await page.locator(".settings-panel").count()) === 0) {
@@ -282,7 +294,7 @@ const openMap = async (mapLabel, otherLabel) => {
 	await page.locator(".index-map-chart").waitFor();
 	await page.locator(".index-map-summary").waitFor();
 	await page.locator(".index-map-center").waitFor();
-	await page.locator(".index-map-details").waitFor();
+	await page.locator(".index-map-folders").waitFor();
 	await page.locator(".index-map-chart path[data-node-id]").first().waitFor();
 	// Real pointer input needs the chart on screen: bring the map to the top of the page.
 	await page.locator(".index-map-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
@@ -313,19 +325,24 @@ put("projects/alpha/spec-1.md", "# Alpha spec 1\n\nThe alpha milestone moved: it
 put("notes/note-6.txt", "Note 6: a new figure, 42.\n");
 put("notes/note-7.txt", "Note 7: another new figure, 49.\n");
 
-await openMap("Indexing", "Search Scope");
+await openMap("Indexing", OTHER);
 const placement = await page.evaluate(() => {
 	const panel = document.querySelector(".index-map-panel");
-	const section = panel?.closest(".settings-section") ?? null;
-	const card = section?.querySelector(".settings-activity, [data-testid='index-activity-idle']") ?? null;
+	const page = panel?.closest(".indexing-page") ?? null;
+	const banner = panel?.querySelector("[data-testid='index-status']") ?? null;
+	const folders = page?.querySelector('[data-index-scope="folders"]') ?? null;
+	const follows = (a, b) => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 	return {
 		modal: document.querySelector(".settings-modal-backdrop") !== null,
-		inSection: section !== null,
-		cardAbove: card !== null && panel !== null && (card.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-		folderRows: document.querySelectorAll(".settings-path-line").length,
+		onIndexing: page !== null,
+		// The status banner is the map panel's first block: above the legend and the chart.
+		bannerAbove: follows(banner, panel?.querySelector(".index-map-body") ?? null) && follows(banner, panel?.querySelector(".index-map-legend") ?? null),
+		// The folder list is the section above the map; the map itself lists contents, not the search folders.
+		foldersAbove: follows(folders, panel),
+		folderRowsInMap: panel?.querySelectorAll("[data-scope-root]").length ?? -1,
 	};
 });
-check("the map sits under the progress card on Indexing, not in a dialog, and the folder list stays on Search Scope", !placement.modal && placement.inSection && placement.cardAbove && placement.folderRows === 0, JSON.stringify(placement));
+check("the map sits under the folder list and the status banner on Indexing, not in a dialog", !placement.modal && placement.onIndexing && placement.bannerAbove && placement.foldersAbove && placement.folderRowsInMap === 0, JSON.stringify(placement));
 const geometry = await page.evaluate(() => {
 	const chart = document.querySelector(".index-map-chart").getBoundingClientRect();
 	const stage = document.querySelector(".index-map-stage").getBoundingClientRect();
@@ -403,8 +420,10 @@ check("every excluded folder is drawn wide enough to see", Object.keys(widths).l
 const privatePath = await findPath({ kind: "folder", tail: ["private"] });
 if (privatePath !== null) await hoverPath(privatePath);
 await page.waitForTimeout(300);
-const privateDetails = await details();
-check("hovering an excluded folder names it and says it is excluded", privateDetails.includes("private") && /Excluded/u.test(privateDetails), privateDetails.slice(0, 160));
+// A territory names itself (accessible name and tooltip) with its state; pointing at it lights it and dims the rest.
+const privateLabel = privatePath === null ? "" : (await privatePath.getAttribute("aria-label")) ?? "";
+check("the excluded folder's territory names it and says it is excluded", privateLabel.includes("private") && /Excluded/u.test(privateLabel), privateLabel);
+check("hovering it dims everything outside it", privatePath !== null && (await privatePath.getAttribute("data-dimmed")) === null && (await dimmedCount()) > 0, String(await dimmedCount()));
 
 // The text the person asked to drop stays gone: no label under the percent, no fold note, no bottom hint.
 const chrome = await page.evaluate(() => ({
@@ -421,7 +440,7 @@ const chrome = await page.evaluate(() => ({
 check("the centre shows only the percent and the scope name", !/Indexed$/u.test(chrome.centerText) && /^\d+%/u.test(chrome.centerText), chrome.centerText);
 check("no bottom hint or fold note", !chrome.footer && chrome.note === null && !/Click a folder to zoom/u.test(chrome.modalText) && !/grouped together/u.test(chrome.modalText), String(chrome.note));
 check("the legend sits above the chart", chrome.legendAbove);
-check("no '..' row while the whole scope is shown", (await page.locator('[data-action="index-map-parent"]').count()) === 0);
+check("the whole scope is in view: one crumb, no way further up", (await page.locator(".index-map-crumb").count()) === 1 && (await page.locator(".index-map-center").isDisabled()));
 
 // Hover a folder: the sidebar names it and counts it.
 const alpha = await findPath({ kind: "folder", tail: ["projects", "alpha"] });
@@ -430,13 +449,17 @@ const tabindex = alpha === null ? null : await alpha.getAttribute("tabindex");
 check("a folder path is focusable", tabindex !== null || (alpha !== null && (await alpha.getAttribute("role")) === "button"), String(tabindex));
 if (alpha !== null) await hoverPath(alpha);
 await page.waitForTimeout(300);
-const hovered = await details();
-check("hovering a folder names its path and counts", hovered.includes("alpha") && /5/u.test(hovered) && /6/u.test(hovered), hovered.slice(0, 160));
+const hovered = alpha === null ? "" : (await alpha.getAttribute("aria-label")) ?? "";
+check("a folder's territory names it with its counts (5 of 6 indexed after the drift)", hovered.includes("alpha") && hovered.includes("5 of 6 indexed"), hovered);
+check("hovering a folder lights it and dims the territories outside it", alpha !== null && (await alpha.getAttribute("data-dimmed")) === null && (await dimmedCount()) > 0, String(await dimmedCount()));
 await shot("02-hover");
 
+await page.mouse.move(2, 2);
+await page.waitForTimeout(250);
+check("moving the pointer away lights everything again", (await dimmedCount()) === 0, String(await dimmedCount()));
 if (alpha !== null) await alpha.focus();
 await page.waitForTimeout(250);
-check("focusing a folder keeps its details", (await details()).includes("alpha"), (await details()).slice(0, 160));
+check("focusing a folder from the keyboard lights it like hovering does", alpha !== null && (await alpha.getAttribute("data-dimmed")) === null && (await dimmedCount()) > 0, String(await dimmedCount()));
 
 // Drill into the top-level notes folder: the centre follows and brings the whole scope back. The map has no
 // overview or reload button any more: it keeps itself current (checked below).
@@ -452,21 +475,22 @@ check("the centre moves back up to the whole scope", (await centerPercent()) ===
 check("the overview button is gone", (await page.locator('[data-action="index-map-overview"]').count()) === 0);
 check("there is no reload button either", (await page.locator(".index-map-tools, .index-map-tool").count()) === 0);
 
-// The '..' row at the top of the list goes up one level, like the centre does.
-const notesForParent = await findPath({ kind: "folder", tail: ["notes"] });
-if (notesForParent !== null) await clickPath(notesForParent);
+// The path above the list goes up too: each crumb is a way back, the first one to the whole scope. A row opens a folder.
+const notesRow = rowFor("notes");
+await notesRow.locator(".index-map-row-main").click();
 await page.waitForTimeout(450);
-const parentRow = page.locator('[data-action="index-map-parent"]');
-check("a '..' row heads the list inside a folder", (await parentRow.count()) === 1 && ((await page.locator(".index-map-folders > button").first().getAttribute("data-action")) === "index-map-parent"));
-await parentRow.click();
+const crumbTexts = await page.locator(".index-map-crumb").allInnerTexts();
+check("inside a folder the path names it after the whole scope", crumbTexts.length === 2 && crumbTexts[1].trim() === "notes" && (await page.locator(".index-map-center").isEnabled()), JSON.stringify(crumbTexts));
+check("the list inside the folder holds its own files, not other folders", (await page.locator(".index-map-row[data-kind='file']").count()) > 0 && (await page.locator(".index-map-row[data-kind='folder']").count()) === 0, String(await page.locator(".index-map-row").count()));
+await page.locator('.index-map-crumb[data-crumb=""]').click();
 await page.waitForTimeout(450);
-check("the '..' row goes back up to the whole scope", (await centerPercent()) === PERCENT_DRIFT && (await parentRow.count()) === 0, `${await centerPercent()}`);
+check("the first crumb goes back up to the whole scope", (await centerPercent()) === PERCENT_DRIFT && (await page.locator(".index-map-crumb").count()) === 1, `${await centerPercent()}`);
 
 // Leaving the page and coming back reads the files written meanwhile.
 // ── 2. A folder of brand-new files, and an exclusion toggled while open. ──
 put("incoming/inbox-1.txt", "Inbox one, never indexed.\n");
 put("incoming/inbox-2.txt", "Inbox two, never indexed.\n");
-await openMap("Indexing", "Search Scope");
+await openMap("Indexing", OTHER);
 const withIncoming = await summary();
 log(`summary with incoming: ${JSON.stringify(withIncoming)}`);
 check("a new-only folder widens the target set", withIncoming.indexed === INDEXABLE - 1 && withIncoming.targets === TARGETS_DRIFT + 2, JSON.stringify(withIncoming));
@@ -500,7 +524,8 @@ const REFRESH_LABEL = "Refresh local folders now";
 const refreshButton = page.getByRole("button", { name: REFRESH_LABEL });
 check("the Indexing page has its refresh button, and the map has none of its own", (await refreshButton.count()) === 1 && (await refreshButton.isEnabled()) && (await page.locator('[data-action="index-map-refresh"]').count()) === 0);
 const refreshStartedAt = Date.now();
-await refreshButton.focus();
+// The button is further down the page than the map: focusing it must not scroll, or the pointer would leave the folder it is on.
+await refreshButton.evaluate((button) => button.focus({ preventScroll: true }));
 await page.keyboard.press("Enter");
 const followed = await page
 	.waitForFunction((expected) => Number(document.querySelector(".index-map-summary")?.getAttribute("data-indexed") ?? "-1") === expected, beforeLive.targets, { timeout: 120_000 })
@@ -514,27 +539,32 @@ const watch = await page.evaluate(() => {
 });
 const afterLive = await summary();
 log(`live refresh followed in ${Date.now() - refreshStartedAt} ms, ${watch.samples} samples`);
+// What the index itself says, read straight from the fs worker: tells a stale page from a stale index when the check below fails.
+log(`index map read directly: ${JSON.stringify(await page.evaluate(async () => ({ totals: (await window.autorag.fs.indexMap()).totals, documents: (await window.autorag.settings.sourcesList()).local.documentCount })))}`);
 check("the open map follows a running refresh by itself, with no further input", followed && afterLive.indexed === beforeLive.targets, JSON.stringify({ beforeLive, afterLive }));
 check("the chart never emptied or showed a loading overlay while updating", watch.empty === 0 && watch.overlay === 0 && watch.minPaths > 0 && watch.samples > 20, JSON.stringify(watch));
 const stillHovered = await page.evaluate(() => document.querySelector(".index-map-sector[data-active='true']")?.getAttribute("data-path") ?? null);
 check("the item under the pointer is still the one being shown after the update", stillHovered !== null && hasTail(stillHovered, "incoming"), String(stillHovered));
 await shot("04b-followed-refresh");
+if (!(followed && afterLive.indexed === beforeLive.targets)) {
+	// Tells a map that never re-read from one whose re-read came too early: reopening the page reads the index afresh.
+	await openMap("Indexing", OTHER);
+	log(`after leaving Indexing and coming back the map reads ${JSON.stringify(await summary())}`);
+}
 
-// Excluding the archive from the map: pick the territory, press the action. Its three files leave the index and
+// Excluding the archive from the map: point at its row, press its Exclude. Its three files leave the index and
 // the target set, its territory turns gray, and the exclusion lands in the config the CLI reads.
 check("an idle refresh button is enabled again once the run ends", await page.waitForFunction((label) => document.querySelector(`button[aria-label="${label}"]`)?.disabled === false, REFRESH_LABEL, { timeout: 120_000 }).then(() => true, () => false));
 const archivePick = await findPath({ kind: "folder", tail: ["archive"] });
 check("the archive folder is on the chart", archivePick !== null);
-if (archivePick !== null) await clickPath(archivePick);
-await page.waitForTimeout(400);
-const pickedDetails = await details();
-check("the picked folder is named with an exclude action", pickedDetails.includes("archive") && (await page.locator('[data-action="index-map-exclude"]').count()) === 1, pickedDetails.slice(0, 160));
-// Hovering elsewhere only previews; moving the pointer off the chart returns to the picked folder, action intact.
-await page.mouse.move(2, 2);
+const archiveRow = rowFor("archive");
+check("the archive folder is a row of the list with an exclude action", (await archiveRow.count()) === 1 && (await archiveRow.locator('[data-action="index-map-exclude"]').count()) === 1);
+// Pointing at the row lights what the exclusion would leave out and dims the rest of the chart.
+await archiveRow.hover();
 await page.waitForTimeout(300);
-check("the action is still there after the pointer leaves the chart", (await details()).includes("archive") && (await page.locator('[data-action="index-map-exclude"]').count()) === 1, (await details()).slice(0, 120));
+check("pointing at the row lights its territory and dims the others", archivePick !== null && (await archivePick.getAttribute("data-dimmed")) === null && (await dimmedCount()) > 0 && (await archiveRow.getAttribute("data-hovered")) === "true", String(await dimmedCount()));
 await shot("05a-pick-exclude");
-await page.locator('[data-action="index-map-exclude"]').click();
+await archiveRow.locator('[data-action="index-map-exclude"]').click();
 const settled = await waitForTargets(withIncoming.targets - 3);
 const after = await summary();
 log(`summary after exclusion: ${JSON.stringify(after)}`);
@@ -543,39 +573,33 @@ check("the exclusion is in the saved config", hasEntry("excludePaths", "archive"
 let archive = await findPath({ kind: "folder", tail: ["archive"] });
 check("the excluded archive turns gray", archive !== null && (await archive.getAttribute("data-state")) === "excluded", archive === null ? "absent" : String(await archive.getAttribute("data-state")));
 await shot("05-exclusion");
-// The same entry is in the exclusion list on Search Scope, and the map reads it back gray when it is opened again.
-await goTo("Search Scope");
-check("the exclusion list on Search Scope shows what the map wrote", (await page.locator(".settings-chip", { hasText: "archive" }).count()) === 1);
-await openMap("Indexing", "Search Scope");
+// The same entry is in the "Excluded items" list further down the same page, and the map reads it back gray when it is opened again.
+check("the exclusion list on Indexing shows what the map wrote", (await page.locator('[data-index-scope="exclusions"] .scope-row-path', { hasText: "archive" }).count()) === 1);
+await openMap("Indexing", OTHER);
 archive = await findPath({ kind: "folder", tail: ["archive"] });
 check("opened again, the map still shows the archive gray", archive !== null && (await archive.getAttribute("data-state")) === "excluded", archive === null ? "absent" : String(await archive.getAttribute("data-state")));
 
-// And back in: pick the gray territory, press include.
-if (archive !== null) await clickPath(archive);
-await page.waitForTimeout(400);
-check("the gray archive offers include, not exclude", (await page.locator('[data-action="index-map-include"]').count()) === 1 && (await page.locator('[data-action="index-map-exclude"]').count()) === 0);
-await page.locator('[data-action="index-map-include"]').click();
+// And back in: the gray folder's row offers Include.
+const grayRow = rowFor("archive");
+check("the gray archive offers include, not exclude", (await grayRow.locator('[data-action="index-map-include"]').count()) === 1 && (await grayRow.locator('[data-action="index-map-exclude"]').count()) === 0);
+await grayRow.locator('[data-action="index-map-include"]').click();
 const restored = await waitForTargets(withIncoming.targets);
 check("bringing it back puts its files in the target set again", restored, JSON.stringify(await summary()));
 check("the exclusion is gone from the saved config", !hasEntry("excludePaths", "archive") && hasEntry("excludePaths", "private"), JSON.stringify(listed("excludePaths")));
 const archiveBack = await findPath({ kind: "folder", tail: ["archive"] });
 check("the archive is no longer gray", archiveBack !== null && (await archiveBack.getAttribute("data-state")) !== "excluded", archiveBack === null ? "absent" : String(await archiveBack.getAttribute("data-state")));
 
-// A folder the person did not exclude themselves (the private one is, in config) cannot be undone from a folder inside it.
-// The private folder is excluded directly, so it offers include; a search root offers neither.
-const rootPath = await findPath({ kind: "root" });
-if (rootPath !== null) await clickPath(rootPath);
-await page.waitForTimeout(400);
-check("a search root offers neither exclude nor include: it is removed from the folder list", (await page.locator('[data-action="index-map-exclude"], [data-action="index-map-include"]').count()) === 0);
+// The private folder is excluded directly in config, so its row offers include (checked above through the archive the
+// same way); a folder inside an excluded one could not undo it from there.
 
-// ── Search Scope: add a folder from the system dialog, refuse one already covered; the map on Indexing follows. ──
-await goTo("Search Scope");
+// ── Folders to search: add a folder from the system dialog, refuse one already covered; the map below follows. ──
+const folderRow = (name) => page.locator('[data-index-scope="folders"] .scope-row[data-scope-root]:not([data-scope-root=""])', { hasText: name });
 await answerFolderDialog([EXTRA]);
 await page.getByRole("button", { name: "Add folder" }).click();
-await page.locator(".settings-path-line", { hasText: "extra" }).waitFor();
+await folderRow("extra").waitFor();
 check("a picked folder is written to searchPaths", listed("searchPaths").length === 2 && hasEntry("searchPaths", "extra"), JSON.stringify(listed("searchPaths")));
-check("the folder list shows it", (await page.locator(".settings-path-line", { hasText: "extra" }).count()) === 1);
-check("Search Scope has no map of its own", (await page.locator(".index-map-panel").count()) === 0);
+check("the folder list shows it", (await folderRow("extra").count()) === 1);
+check("the folder list is not part of the map", (await page.locator(".index-map-panel .scope-row").count()) === 0);
 await shot("06a-folder-added");
 
 await answerFolderDialog([join(DOCS, "notes")]);
@@ -586,21 +610,21 @@ check("a folder inside a search folder is refused, with the reason", /notes/u.te
 check("nothing was written for the refused folder", listed("searchPaths").length === 2 && !hasEntry("searchPaths", "notes"), JSON.stringify(listed("searchPaths")));
 await shot("06b-folder-refused");
 
-// The map is where the new folder shows: a new root, its files not indexed yet.
-await openMap("Indexing", "Search Scope");
+// The map is where the new folder shows: a new root, its files not indexed yet. It is on the same page, so it follows by itself.
 const added = await page
 	.waitForFunction((tail) => [...document.querySelectorAll('.index-map-chart path[data-kind="root"]')].some((path) => (path.getAttribute("data-path") ?? "").endsWith(tail)), "extra", { timeout: 30_000 })
 	.then(() => true, () => false);
 check("a picked folder appears as a new root on the map", added);
 check("its files join the target set", await waitForTargets(withIncoming.targets + 2), JSON.stringify(await summary()));
+// With two search roots the list holds the roots themselves; a root is taken out of the folder list above, never excluded from here.
+check("a search root row offers neither exclude nor include: it is removed from the folder list", (await page.locator('.index-map-row[data-kind="root"]').count()) === 2 && (await page.locator('.index-map-row[data-kind="root"] [data-action="index-map-exclude"], .index-map-row[data-kind="root"] [data-action="index-map-include"]').count()) === 0);
 await shot("06c-map-new-root");
 
-// And Delete on Search Scope takes it off the map again.
-await goTo("Search Scope");
-await page.locator(".settings-path-line", { hasText: "extra" }).getByRole("button", { name: "Delete" }).click();
-await page.locator(".settings-path-line", { hasText: "extra" }).waitFor({ state: "detached" });
+// And Delete on its folder row takes it off the map again.
+await folderRow("extra").getByRole("button", { name: "Delete" }).click();
+await folderRow("extra").waitFor({ state: "detached" });
 check("removing it takes the folder out of searchPaths", listed("searchPaths").length === 1 && !hasEntry("searchPaths", "extra"), JSON.stringify(listed("searchPaths")));
-await openMap("Indexing", "Search Scope");
+await openMap("Indexing", OTHER);
 const removed = await page
 	.waitForFunction(() => [...document.querySelectorAll('.index-map-chart path[data-kind="root"]')].length === 1, null, { timeout: 30_000 })
 	.then(() => true, () => false);
@@ -612,7 +636,7 @@ app = undefined;
 // ── 3. Korean: the same map in the second language. ──
 await start("ko");
 log("app ready (ko)");
-await openMap(KO.settingsCore.nav.indexing, KO.settingsCore.nav.scope);
+await openMap(KO.settingsCore.nav.indexing, KO.settingsCore.nav.general);
 const ko = await legend();
 const koTexts = ko.map((item) => item.text);
 const KO_LABELS = ["indexed", "partial", "unindexed", "excluded"].map((state) => KO.settingsSources.indexMap.state[state]);

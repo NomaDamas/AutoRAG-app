@@ -26,6 +26,9 @@
   --bg-subtle-alt: #FAFAFC;
   --bg-input: #F0F0F4;
   --bg-selected-nav: #E5E5EA;
+  /* 채팅 | 내 자동화: the track that holds both sides, and the raised side that is shown. */
+  --bg-segment-track: rgba(29,29,31,0.08);
+  --bg-segment-thumb: #FFFFFF;
   /* v7 Safari-style tab strip (proto:.tabs/.tab). */
   --bg-tabstrip: #D4D4D8;
   --border-tabstrip: #C3C3C7;
@@ -112,6 +115,41 @@
   --ql-badge-archive: #8D6E63;
   --ql-badge-other: #8E8E93;
 
+  /* ------------------------------------------------------- §2a Quick-search glass */
+  /* The launcher (DESIGN.md §2a) is a Tinycast-style Liquid Glass palette. `data-material` on `.qs` says what main
+   * put behind the page: native glass, a blurred vibrancy, or nothing (an opaque window). The page tints only as much
+   * as the material lacks, then adds the specular rim, the rows' washes and the keycaps, all as ink over the glass. */
+  --qs-radius: 26px;
+  --qs-tint-glass: rgba(255,255,255,0.10);
+  --qs-tint-vibrancy: rgba(255,255,255,0.52);
+  --qs-rim: inset 0 0 0 0.5px rgba(255,255,255,0.55), inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -1px 0 rgba(0,0,0,0.04);
+  /* A row is a lighter piece of glass, not a grey slab: white wash with a hairline, so it reads on any backdrop. */
+  --qs-selection: rgba(255,255,255,0.42);
+  --qs-selection-rim: inset 0 0 0 0.5px rgba(255,255,255,0.65), 0 0 0 0.5px rgba(0,0,0,0.05);
+  --qs-hover: rgba(255,255,255,0.22);
+  --qs-divider: rgba(29,29,31,0.10);
+  --qs-control: rgba(29,29,31,0.08);
+  --qs-control-hover: rgba(29,29,31,0.14);
+  --qs-control-border: rgba(29,29,31,0.18);
+  /* The footer capsule, its round button and the menu are small lenses: light from the top edge falls off to a faint fill. */
+  --qs-pill: linear-gradient(to bottom, rgba(255,255,255,0.40), rgba(255,255,255,0.16));
+  --qs-pill-hover: linear-gradient(to bottom, rgba(255,255,255,0.52), rgba(255,255,255,0.26));
+  --qs-pill-rim: inset 0 0 0 0.5px rgba(255,255,255,0.7), inset 0 1px 0 rgba(255,255,255,0.85), 0 1px 3px rgba(0,0,0,0.10);
+  --qs-menu: rgba(255,255,255,0.58);
+  --qs-behind-menu: blur(7px);
+  --qs-fade: 28px;
+  --qs-foot: 52px;
+  --qs-icon: 26px;
+  /* Opaque-window fallbacks (Windows, Linux: `data-material="solid"`): dark-ink washes so selection, hover,
+   * capsule and actions menu stay legible on the solid light background. */
+  --qs-solid-selection: rgba(29,29,31,0.07);
+  --qs-solid-selection-rim: inset 0 0 0 0.5px rgba(29,29,31,0.10);
+  --qs-solid-hover: rgba(29,29,31,0.04);
+  --qs-solid-pill: #F5F5F7;
+  --qs-solid-pill-hover: #EBEBEF;
+  --qs-solid-pill-rim: inset 0 0 0 1px rgba(29,29,31,0.10), 0 1px 2px rgba(0,0,0,0.06);
+  --qs-solid-menu: #FFFFFF;
+
   /* ------------------------------------------------------------ §2.2 Hover washes */
   --bg-hover: rgba(29,29,31,0.05);
   --bg-hover-row: rgba(29,29,31,0.04);
@@ -149,6 +187,8 @@
   --accent-wash: #DBEAFE;
   --accent-drop-hover: rgba(10,100,216,0.07);
   --accent-history-current: rgba(10,100,216,0.08);
+  /* A notice that is new since the panel was last opened (알림 센터). */
+  --notice-unseen: rgba(10,100,216,0.06);
   --accent-soft: rgba(10,100,216,0.12);
   --accent-chat-mark: rgba(10,100,216,0.14);
   --accent-chip: rgba(10,100,216,0.16);
@@ -214,9 +254,13 @@
   --info-bg: rgba(59,130,246,0.12);
 
   --danger-dot: #FF3B30;
-  /* Notice badges and surfaces (Figma 548:14204 notice card, 554:7353 toast). */
-  --notice-warn-badge: #FFCC00;
+  /* Notice badges and surfaces (Figma 548:14204 notice card, 554:7353 toast; warning badge 556:7347). */
+  --notice-warn-badge: #F5A623;
   --shadow-notice: 0 12px 32px rgba(0,0,0,0.18);
+  /* A modal narrows with the window only down to the AI sidebar's minimum width (INSPECTOR_MIN in App.tsx); below that it is cut, not squeezed. */
+  --modal-min-width: 300px;
+  /* The AI agent's question card fills the composer slot, 12px in from each side of the sidebar; at the sidebar's minimum it stops narrowing. */
+  --dock-card-min-width: calc(var(--modal-min-width) - 24px);
   --shadow-toast: 0 6px 20px rgba(0,0,0,0.14);
   --danger-text: #FF3B30;
   --danger-bg: rgba(239,68,68,0.12);
@@ -389,6 +433,18 @@
    * the disclosure triangle turns over the same time. useDisclosureMotion reads both values. */
   --dur-disclosure: 220ms;
   --ease-disclosure: var(--ease-pane);
+  /* A tab opening or closing in its strip: it grows in from nothing while its neighbours give up the room, and
+   * shrinks away the same way. 0.25s with ease-in-ease-out is AppKit's default animation timing, chosen to sit
+   * close to Finder's tab bar; Finder's own curve was not measured. The curve must stay symmetric: a tab closed
+   * while it is still opening turns around where it is (closeHeadStart, state/tab-strip-motion.ts). TabStrip
+   * reads --dur-tab. */
+  --dur-tab: 250ms;
+  --ease-tab: cubic-bezier(0.42, 0, 0.58, 1);
+  /* A sidebar (left, or the inspector on the right) shown or hidden: the window grid slides its column to or
+   * from zero and the content takes or gives the room. The same AppKit default timing as a tab, as an
+   * approximation of Finder's sidebar; Finder's own curve was not measured. */
+  --dur-sidebar: 250ms;
+  --ease-sidebar: cubic-bezier(0.42, 0, 0.58, 1);
   --dur-color: 150ms;
   --dur-color-slow: 200ms;
   --dur-knob: 200ms;
@@ -439,6 +495,7 @@
   --shadow-dropdown: 0 4px 12px rgba(0,0,0,0.1);
   --shadow-ql-panel: inset 0 0 0 0.5px var(--ql-hairline), inset 0 0.5px 0 var(--ql-highlight);
   --shadow-ql-segment: 0 0.5px 1.5px rgba(0,0,0,0.18);
+  --shadow-segment-thumb: 0 1px 2px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.08);
   --shadow-ql-float: 0 0 0 0.5px var(--ql-hairline), 0 4px 14px rgba(0,0,0,0.16);
   --shadow-ql-hud: 0 0 0 0.5px rgba(255,255,255,0.14), 0 10px 30px rgba(0,0,0,0.35);
   --shadow-ql-knob: 0 1px 3px rgba(0,0,0,0.4);
@@ -461,10 +518,31 @@
   --radius-11: 11px;
   --radius-12: 12px;
   --radius-14: 14px;
+  /* A modal's corner grows with the modal, so a small confirm and a wide panel read equally round:
+   * under 400px wide 14, 400-499px 16 (the Figma modal template, 111:3985), 500px and wider 18. */
+  --radius-modal-sm: 14px;
+  --radius-modal-md: 16px;
+  --radius-modal-lg: 18px;
   --radius-full: 50%;
 
   /* --------------------------------------------------------------- §7 Scrollbars */
   /* (none — native overlay scrollbars; see base.css §7) */
+
+  /* ------------------------------------------------------------ §8 AI glow */
+  /* The soft aurora behind an AI input (the 자동화 tab's 새 자동화 card): blue, violet, pink and mint, blurred far
+   * enough to read as light rather than colour, and a little stronger while the card has focus. */
+  --ai-glow: conic-gradient(from 210deg, #7AA7FF, #B08CFF, #FF9AD5, #7FE0D6, #7AA7FF);
+  --ai-glow-blur: 22px;
+  --ai-glow-opacity: 0.28;
+  --ai-glow-opacity-focus: 0.45;
+  /* A recommendation's light: the Settings sidebar AI card's yellow and blue (settings.css .sidebar-ai-hero), wide
+   * enough to drift slowly from side to side. */
+  --ai-glow-warm: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--tag-yellow) 70%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 50%,
+    color-mix(in srgb, var(--tag-yellow) 70%, transparent) 100%
+  );
 }
 
 /* The persisted app appearance drives Electron's nativeTheme.themeSource. Both
@@ -472,13 +550,18 @@
  * renderer-only theme flag or a preview-specific setting. */
 html[data-appearance="dark"] {
 	color-scheme: dark;
+	/* On a dark stage the same aurora would glare: it keeps its colours at half the strength. */
+	--ai-glow-opacity: 0.14;
+	--ai-glow-opacity-focus: 0.24;
     /* ----------------------------------------------------------- App surfaces */
     --bg-desk: #1C1C1E;
     --bg-window: #1E1E20;
     --bg-sidebar: rgba(44,44,46,0.92);
     --bg-chrome: #2C2C2E;
-    --bg-subtle: #242426;
-    --bg-subtle-alt: #202022;
+    /* Dark: the cards on the window (settings groups, 추천 자동화) are lifted about 8 steps over --bg-window;
+       at #242426 / #202022 they were 2-6 steps off and read as the same grey. */
+    --bg-subtle: #2A2A2D;
+    --bg-subtle-alt: #27272A;
     --index-map-done: #EF9F27;
     --index-map-partial: #FAC775;
     --index-map-pending: #3A3A3D;
@@ -493,6 +576,9 @@ html[data-appearance="dark"] {
     --source-new-text: #4A2F00;
     --bg-input: #3A3A3C;
     --bg-selected-nav: #48484A;
+    --bg-segment-track: rgba(255,255,255,0.07);
+    --bg-segment-thumb: #5A5A5E;
+    --shadow-segment-thumb: 0 1px 2px rgba(0,0,0,0.4);
     --bg-tabstrip: #38383A;
     --border-tabstrip: #48484A;
     --tab-grad-from: #414143;
@@ -504,6 +590,29 @@ html[data-appearance="dark"] {
     --text-tab: #D1D1D6;
     --bg-code: #2C2C2E;
     --bg-chip-sent: #343438;
+
+    /* ------------------------------------------------------- Quick-search glass */
+    --qs-tint-glass: rgba(30,30,32,0.18);
+    --qs-tint-vibrancy: rgba(30,30,32,0.56);
+    --qs-rim: inset 0 0 0 0.5px rgba(255,255,255,0.22), inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(0,0,0,0.3);
+    --qs-selection: rgba(255,255,255,0.13);
+    --qs-selection-rim: inset 0 0 0 0.5px rgba(255,255,255,0.14);
+    --qs-hover: rgba(255,255,255,0.06);
+    --qs-divider: rgba(255,255,255,0.10);
+    --qs-control: rgba(255,255,255,0.10);
+    --qs-control-hover: rgba(255,255,255,0.16);
+    --qs-control-border: rgba(255,255,255,0.20);
+    --qs-pill: linear-gradient(to bottom, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+    --qs-pill-hover: linear-gradient(to bottom, rgba(255,255,255,0.24), rgba(255,255,255,0.11));
+    --qs-pill-rim: inset 0 0 0 0.5px rgba(255,255,255,0.24), inset 0 1px 0 rgba(255,255,255,0.32), 0 1px 3px rgba(0,0,0,0.35);
+    --qs-menu: rgba(58,58,64,0.56);
+    --qs-solid-selection: rgba(255,255,255,0.11);
+    --qs-solid-selection-rim: inset 0 0 0 0.5px rgba(255,255,255,0.14);
+    --qs-solid-hover: rgba(255,255,255,0.06);
+    --qs-solid-pill: #2C2C2E;
+    --qs-solid-pill-hover: #36363A;
+    --qs-solid-pill-rim: inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.35);
+    --qs-solid-menu: #2C2C2E;
 
     /* --------------------------------------------------------------- Hovers */
     --bg-hover: rgba(255,255,255,0.08);
@@ -533,6 +642,7 @@ html[data-appearance="dark"] {
     --accent-wash: rgba(10,132,255,0.22);
     --accent-drop-hover: rgba(10,132,255,0.14);
     --accent-history-current: rgba(10,132,255,0.16);
+    --notice-unseen: rgba(10,132,255,0.12);
     --accent-soft: rgba(10,132,255,0.2);
     --accent-chat-mark: rgba(10,132,255,0.22);
     --accent-chip: rgba(10,132,255,0.24);

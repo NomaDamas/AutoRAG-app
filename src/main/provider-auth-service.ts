@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { getAgentDir, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { findEnvKeys } from "@earendil-works/pi-ai/compat";
 import type { AuthEvent, AuthPrompt, AuthType, Provider } from "@earendil-works/pi-ai";
@@ -20,9 +20,18 @@ import type {
 import { isJsonObject } from "../shared/settings-contract";
 import { ALLOWED_AGENT_APIS, isAllowedAgentApi } from "../shared/model-config";
 import type { ProviderCredentialService } from "./provider-credentials";
-import { registerDazziProvider } from "@autorag/librarian";
+import {
+	OPENROUTER_PROVIDER_ID,
+	refreshOpenRouterCatalog,
+	registerDazziProvider,
+	registerOpenRouterDynamicCatalog,
+	registerUpstageProvider,
+	UPSTAGE_API_KEY_ENV,
+	UPSTAGE_PROVIDER_ID,
+} from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
-import { readDazziPlanCredential } from "./dazzi-plan-credential";
+import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
+import { t } from "../shared/i18n/core";
 
 /**
  * Real Pi provider authentication: `/login` OAuth and API-key flows driven by
@@ -71,6 +80,8 @@ export interface ProviderAuthServiceDeps {
 	readonly fetch?: typeof globalThis.fetch;
 	/** Discovery/probe timeout in ms. */
 	readonly timeoutMs?: number;
+	/** How the hosted plan's model list is re-read from the server; the defaults suit the app, tests tighten them. */
+	readonly dazziCatalog?: Pick<DazziCatalogRefreshOptions, "minIntervalMs" | "timeoutMs" | "now">;
 }
 
 /**
@@ -144,11 +155,22 @@ export function rankConnectionProbeModels<T extends { readonly cost: { readonly 
 /** Hosts that mean "this device" for local-server validation. */
 const LOOPBACK_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "::1": true, "[::1]": true };
 
-/** Providers whose resolved key also feeds the env-driven Jev/rerank backends. */
+/** Providers whose resolved key also feeds the env-driven Jev/rerank/OCR backends. */
 const ENV_BRIDGES: ReadonlyArray<{ readonly providerId: string; readonly envName: string }> = [
 	{ providerId: "openrouter", envName: "OPENROUTER_API_KEY" },
 	{ providerId: "vercel-ai-gateway", envName: "AI_GATEWAY_API_KEY" },
+	{ providerId: "mistral", envName: "MISTRAL_API_KEY" },
+	{ providerId: "nvidia", envName: "NVIDIA_API_KEY" },
+	{ providerId: UPSTAGE_PROVIDER_ID, envName: UPSTAGE_API_KEY_ENV },
+	{ providerId: "zai", envName: "ZAI_API_KEY" },
 ];
+
+const CREDENTIAL_ONLY_PROVIDERS: ReadonlyArray<{
+	readonly id: string;
+	readonly name: string;
+	readonly baseUrl: string;
+	readonly apiKeyEnv: string;
+}> = [];
 
 function authKinds(provider: Provider): ProviderAuthKind[] {
 	const kinds: ProviderAuthKind[] = [];
@@ -204,17 +226,17 @@ function slugify(label: string): string {
 /** Validate and normalize a local/custom server URL. Throws with a precise reason. */
 function normalizeServerUrl(input: ProviderServerInput): { readonly baseUrl: string; readonly url: URL } {
 	const label = input.label?.trim() ?? "";
-	if (label.length === 0) throw new Error("Provider name must not be empty");
-	if (typeof input.baseUrl !== "string" || input.baseUrl.trim().length === 0) throw new Error("Server address must not be empty");
+	if (label.length === 0) throw new Error(t("main.errors.provider.nameEmpty"));
+	if (typeof input.baseUrl !== "string" || input.baseUrl.trim().length === 0) throw new Error(t("main.errors.provider.addressEmpty"));
 	let url: URL;
 	try {
 		url = new URL(input.baseUrl.trim());
 	} catch {
-		throw new Error("Server address must be a valid URL");
+		throw new Error(t("main.errors.provider.addressInvalid"));
 	}
-	if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Server address must use http or https");
+	if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(t("main.errors.provider.addressInvalid"));
 	if (input.kind === "local" && LOOPBACK_HOSTS[url.hostname.toLowerCase()] !== true) {
-		throw new Error("Local servers must be on this device (localhost or 127.0.0.1)");
+		throw new Error(t("main.errors.provider.localOnly"));
 	}
 	const baseUrl = input.baseUrl.trim().replace(/\/+$/u, "");
 	return { baseUrl, url };
@@ -226,7 +248,8 @@ async function readModelsJson(path: string): Promise<Record<string, unknown>> {
 		const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
 		return isJsonObject(parsed) ? { ...parsed } : {};
 	} catch (error) {
-		throw new Error(`models.json is unreadable; refusing to overwrite it (${String(error)})`);
+		console.warn(`[providers] ${path} is unreadable: ${String(error)}`);
+		throw new Error(t("main.errors.provider.modelsFileUnreadable", { name: basename(path) }));
 	}
 }
 
@@ -252,6 +275,8 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 	// for `/login`, the provider list, and its persisted model catalog.
 	const runtimePromise = ModelRuntime.create({ authPath, modelsPath, allowModelNetwork: false }).then(async (created) => {
 		await registerDazziProvider(created, deps.env);
+		await registerOpenRouterDynamicCatalog(created);
+		await registerUpstageProvider(created, deps.env);
 		return created;
 	});
 	/** Process env values this service injected, keyed by env name. */
@@ -357,10 +382,19 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 
 	async function list(): Promise<readonly ProviderSummary[]> {
 		const runtime = await runtimePromise;
+		// The plan's list is the server's: read it again (bounded and throttled) before the picker draws it,
+		// so a model added since sign-in shows up. Offline or signed out, the last catalog is listed as is.
+		await refreshDazziCatalog(runtime, agentDir, deps.dazziCatalog);
+		if (
+			runtime.getProviderAuthStatus(OPENROUTER_PROVIDER_ID).source === "stored" ||
+			Boolean(deps.env.OPENROUTER_API_KEY)
+		) {
+			await refreshOpenRouterCatalog(runtime);
+		}
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);
 		const available = new Set(runtime.getAvailableSnapshot().map((model) => `${model.provider}/${model.id}`));
-		return autoragFirst(runtime.getProviders().map((provider): ProviderSummary => {
+		const runtimeProviders = runtime.getProviders().map((provider): ProviderSummary => {
 			const status = runtime.getProviderAuthStatus(provider.id);
 			const rawCustom = customProviders[provider.id];
 			const custom = isJsonObject(rawCustom) ? rawCustom : undefined;
@@ -377,7 +411,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			}
 			const apiKeyEnv =
 				kind === "runtime"
-					? (findEnvKeys(provider.id)?.[0] ?? null)
+					? (findEnvKeys(provider.id)?.[0] ?? ENV_BRIDGES.find((entry) => entry.providerId === provider.id)?.envName ?? null)
 					: configValueEnvName(typeof custom?.apiKey === "string" ? custom.apiKey : undefined) ?? providerEnvName(provider.id);
 			return {
 				id: provider.id,
@@ -397,9 +431,35 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 					available: available.has(`${model.provider}/${model.id}`),
 					baseUrl: model.baseUrl ?? baseUrl,
 					apiKeyEnv,
+					...(Array.isArray(model.input) ? { supportsImage: model.input.includes("image") } : {}),
 				})),
 			};
-		}));
+		});
+		const seenIds = new Set(runtimeProviders.map((provider) => provider.id));
+		const storedStatuses = await deps.credentials.list(CREDENTIAL_ONLY_PROVIDERS.map((entry) => entry.apiKeyEnv));
+		const statusByEnv = new Map(storedStatuses.map((entry) => [entry.envName, entry]));
+		const extraProviders: ProviderSummary[] = [];
+		for (const spec of CREDENTIAL_ONLY_PROVIDERS) {
+			if (seenIds.has(spec.id)) continue;
+			const cred = statusByEnv.get(spec.apiKeyEnv);
+			const ambient = deps.env[spec.apiKeyEnv];
+			const hasAmbient = typeof ambient === "string" && ambient.length > 0;
+			const authSource: ProviderSummary["authSource"] =
+				cred?.source === "stored" ? "stored" : cred?.source === "env" || hasAmbient ? "environment" : "none";
+			extraProviders.push({
+				id: spec.id,
+				name: spec.name,
+				baseUrl: spec.baseUrl,
+				kind: "runtime",
+				authKinds: ["api_key"],
+				subscription: false,
+				authConfigured: authSource !== "none",
+				authSource,
+				apiKeyEnv: spec.apiKeyEnv,
+				models: [],
+			});
+		}
+		return autoragFirst([...runtimeProviders, ...extraProviders]);
 	}
 
 	async function start(providerId: string, authType: ProviderAuthKind): Promise<ProviderLoginStartResult> {
@@ -407,7 +467,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		const provider = runtime.getProvider(providerId);
 		if (provider === undefined) throw new Error(`Unknown provider: ${providerId}`);
 		if (authType === "oauth" && provider.auth.oauth === undefined) {
-			throw new Error(`${provider.name} does not support browser login`);
+			throw new Error(t("main.errors.provider.noBrowserLogin", { name: provider.name }));
 		}
 		if (authType === "api_key" && provider.auth.apiKey?.login === undefined) {
 			throw new Error(`${provider.name} does not support interactive API-key login here`);
@@ -442,7 +502,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 
 	async function respond(sessionId: string, value: string): Promise<void> {
 		const session = sessions.get(sessionId);
-		if (session?.pending === undefined) throw new Error("Login is not waiting for input");
+		if (session?.pending === undefined) throw new Error(t("main.errors.provider.loginNotWaiting"));
 		session.pending.resolve(value);
 	}
 
@@ -458,8 +518,16 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		for (const [sessionId, session] of sessions) {
 			if (session.providerId === providerId) await cancel(sessionId);
 		}
+		const credentialOnly = CREDENTIAL_ONLY_PROVIDERS.find((entry) => entry.id === providerId);
+		if (credentialOnly !== undefined) {
+			await deps.credentials.remove(credentialOnly.apiKeyEnv);
+			return;
+		}
 		await (await runtimePromise).logout(providerId);
 		releaseEnv(providerId);
+		if (providerId === UPSTAGE_PROVIDER_ID) {
+			await deps.credentials.remove(UPSTAGE_API_KEY_ENV).catch(() => undefined);
+		}
 	}
 
 	async function fetchJson(target: string, headers: Record<string, string>): Promise<unknown> {
@@ -519,7 +587,11 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		const existing = isJsonObject(rawExisting) ? rawExisting : undefined;
 
 		const discovery = await probe(normalized.baseUrl, input.apiKey);
-		if (!discovery.ok) throw new Error(`Could not reach the server: ${discovery.error ?? "unknown error"}`);
+		if (!discovery.ok) {
+			// The probe's raw detail goes to the log; the person gets what to check. A 401/403 means the key, not the address.
+			console.warn(`[providers] ${normalized.baseUrl}: ${discovery.error ?? "unknown error"}`);
+			throw new Error(t(/\b(?:401|403)\b/u.test(discovery.error ?? "") ? "main.errors.provider.serverKeyRefused" : "main.errors.provider.serverUnreachable"));
+		}
 		if (discovery.models.length === 0) throw new Error("The server reported no models");
 
 		const envName = existing?.apiKey !== undefined ? configValueEnvName(typeof existing.apiKey === "string" ? existing.apiKey : undefined) : null;
@@ -551,7 +623,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 	 */
 	async function importCustom(input: CustomProviderImport): Promise<{ readonly id: string; readonly providers: readonly ProviderSummary[] }> {
 		const label = input.label.trim();
-		if (label.length === 0) throw new Error("Provider name must not be empty");
+		if (label.length === 0) throw new Error(t("main.errors.provider.nameEmpty"));
 		if (!isAllowedAgentApi(input.api)) {
 			throw new Error(`Unsupported API "${input.api}"; expected one of: ${ALLOWED_AGENT_APIS.join(", ")}`);
 		}
@@ -641,6 +713,11 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 				const stored = summary.apiKeyEnv === null ? undefined : deps.env[summary.apiKeyEnv];
 				return { ok: (await probe(summary.baseUrl, stored === undefined || stored.length === 0 ? undefined : stored)).ok };
 			}
+			const credentialOnly = CREDENTIAL_ONLY_PROVIDERS.find((entry) => entry.id === id);
+			if (credentialOnly !== undefined) {
+				const key = deps.env[credentialOnly.apiKeyEnv];
+				return { ok: typeof key === "string" && key.trim().length > 0 };
+			}
 			const runtime = await runtimePromise;
 			if ((await runtime.getAuth(id)) === undefined) return { ok: false };
 			const models = rankConnectionProbeModels(runtime.getModels(id)).slice(0, CONNECTION_PROBE_ATTEMPTS);
@@ -681,18 +758,11 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			for (const bridge of ENV_BRIDGES) await injectEnv(bridge.providerId);
 		},
 		syncAutoragCatalog: async () => {
-			// Only with an account key: a signed-out provider must make no network call.
-			const key = await readDazziPlanCredential(agentDir);
-			if (key === null) return;
-			const runtime = await runtimePromise;
-			try {
-				// One provider, with the network on: the librarian provider fetches
-				// `/v1/models` with the plan credential the account sign-in stored
-				// in `auth.json` and persists the snapshot; a failure keeps the old one.
-				await runtime.refresh({ allowNetwork: true, providers: [AUTORAG_PROVIDER_ID], force: true });
-			} catch (error) {
-				console.warn("[providers] could not refresh the AutoRAG catalog:", error);
-			}
+			// Only with an account key (a signed-out provider makes no network call). One provider, with the
+			// network on: the librarian provider fetches `/v1/models` with the plan credential the sign-in
+			// stored in `auth.json` and persists the snapshot; a failure keeps the old one. Sign-in asks even
+			// inside the throttle window.
+			await refreshDazziCatalog(await runtimePromise, agentDir, { ...deps.dazziCatalog, force: true });
 		},
 		dispose: async () => {
 			for (const sessionId of [...sessions.keys()]) await cancel(sessionId);

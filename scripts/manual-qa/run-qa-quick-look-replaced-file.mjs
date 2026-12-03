@@ -80,11 +80,14 @@ async function poll(read, accept, timeoutMs) {
 
 const root = mkdtempSync(join(tmpdir(), "autorag-ql-replaced-"));
 const home = mkdtempSync(join(tmpdir(), "autorag-ql-replaced-home-"));
-for (const name of SCENARIOS) writeFileSync(join(root, `${name}.png`), solidPng(RED.width, RED.height, RED.rgb));
+// Byte-identical files fold into one version stack in the list (only the newest row stays visible), so every scenario's
+// picture gets its own shade: a nudge of the green channel, far inside the colour tolerance the checks allow.
+const shade = (name, rgb) => [rgb[0], rgb[1] + SCENARIOS.indexOf(name) * 4, rgb[2]];
+for (const name of SCENARIOS) writeFileSync(join(root, `${name}.png`), solidPng(RED.width, RED.height, shade(name, RED.rgb)));
 
 /** Rewrites `<name>.png` in place as the blue version. */
 function replace(name) {
-	writeFileSync(join(root, `${name}.png`), solidPng(BLUE.width, BLUE.height, BLUE.rgb));
+	writeFileSync(join(root, `${name}.png`), solidPng(BLUE.width, BLUE.height, shade(name, BLUE.rgb)));
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

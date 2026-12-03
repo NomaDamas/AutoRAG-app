@@ -1,8 +1,6 @@
 import { stat } from "node:fs/promises";
 import { defineTool, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import type { AgentProfile } from "@autorag/librarian/profiles";
-import type { AppCustomizerSurface } from "../../../shared/app-customizer-contract";
 import {
 	addSearchRoots,
 	excludePath,
@@ -19,14 +17,17 @@ import {
 	type JsonValue,
 } from "../../../shared/settings-contract";
 import { evaluateRefreshScheduleHealth } from "../../../shared/refresh-schedule-health";
-import { DUPEY_SCAN_INTERVALS, REFRESH_INTERVALS } from "../../../shared/settings-options";
-import { intentPromptLine, withIntentTools, type ReplyLanguage } from "../profile-progress";
+import {
+	DUPEY_SCAN_INTERVALS,
+	formatRefreshIntervalHint,
+	REFRESH_INTERVAL_CHOICES,
+	REFRESH_INTERVALS,
+} from "../../../shared/settings-options";
+import type { ReplyLanguage } from "../profile-progress";
 import {
 	createCustomizerKit,
-	REPLY_LANGUAGE_NAME,
 	textResult,
 	type ConfigCustomizerDeps,
-	type ConfigCustomizerProfileInput,
 	type CustomizerToolkit,
 	type Localized,
 } from "./customizer-kit";
@@ -82,11 +83,6 @@ const REJECTION_LABEL: Readonly<Record<RejectedRoot["reason"], string>> = {
 	"not-absolute": "is not an absolute path",
 };
 
-const SURFACE_FOCUS: Readonly<Record<string, string>> = {
-	indexing: "which folders are indexed and what is left out, the keep-up-to-date cadence, file-name watching, and automatic code-folder exclusion",
-	duplicates: "how identical and similar duplicate files are handled and how often the version scan runs",
-};
-
 export function createSearchCustomizerToolkit(deps: SearchCustomizerToolkitDeps): CustomizerToolkit {
 	const kit = createCustomizerKit({
 		...(deps.language === undefined ? {} : { language: deps.language }),
@@ -116,6 +112,7 @@ export function createSearchCustomizerToolkit(deps: SearchCustomizerToolkitDeps)
 				exclusions: excludePaths.map((entry) => ({ path: entry, glob: isGlobExclusion(entry) })),
 				refreshIntervalMs: numberOf(appIndexing.refreshIntervalMs) ?? 0,
 				refreshIntervalOptionsMs: [0, ...REFRESH_INTERVALS.map((option) => option.ms)],
+				refreshIntervalChoices: REFRESH_INTERVAL_CHOICES,
 				fileNameWatch: boolOf(asRecord(fsearch)?.watch) ?? true,
 				fsearchFalse: fsearch === false,
 				excludeCodeFolders: boolOf(appIndexing.excludeCodeFolders) ?? true,
@@ -220,10 +217,13 @@ export function createSearchCustomizerToolkit(deps: SearchCustomizerToolkitDeps)
 	const updateIndexOptions = defineTool({
 		name: "update_index_options",
 		label: "Update Indexing Options",
-		description:
-			"Set the local refresh cadence (`appIndexing.refreshIntervalMs`; 0 = manual, otherwise one of the offered millisecond values), file-name watching (`fsearch.watch`), and automatic code-folder exclusion (`appIndexing.excludeCodeFolders`). Changing the cadence also nudges the OS background job to match.",
+		description: `Set the local refresh cadence (\`appIndexing.refreshIntervalMs\`: ${formatRefreshIntervalHint()}), file-name watching (\`fsearch.watch\`), and automatic code-folder exclusion (\`appIndexing.excludeCodeFolders\`). Changing the cadence also nudges the OS background job to match.`,
 		parameters: Type.Object({
-			refreshIntervalMs: Type.Optional(Type.Number({ description: "0 for manual, or one of the offered periodic refresh intervals in milliseconds." })),
+			refreshIntervalMs: Type.Optional(
+				Type.Number({
+					description: `Exact millisecond value from the offered intervals: ${formatRefreshIntervalHint()}. Double-check the unit (5 min = 300000, 15 min = 900000, 30 min = 1800000, 1 hour = 3600000, 6 hours = 21600000, 24 hours = 86400000).`,
+				}),
+			),
 			fileNameWatch: Type.Optional(Type.Boolean({ description: "Keep the name search current as files change (`fsearch.watch`)." })),
 			excludeCodeFolders: Type.Optional(Type.Boolean({ description: "Skip dependency/code folders like node_modules (`appIndexing.excludeCodeFolders`)." })),
 		}),
@@ -389,44 +389,4 @@ export function createSearchCustomizerToolkit(deps: SearchCustomizerToolkitDeps)
 		updateDuplicates,
 	];
 	return kit.toolkit(tools);
-}
-
-function systemPrompt(language: ReplyLanguage, surface: AppCustomizerSurface): string {
-	const replyLang = REPLY_LANGUAGE_NAME[language];
-	const focus = SURFACE_FOCUS[surface] ?? SURFACE_FOCUS.indexing;
-	return [
-		"You are Dazzi's Search & Indexing Customization Assistant (`search-customizer`), embedded in Settings.",
-		`Reply in the language the person writes in (their latest message decides); if it is unclear, reply in ${replyLang}. Be concise and warm.`,
-		"",
-		"## Role & Scope",
-		`- This session is about: ${focus}.`,
-		"- `get_refresh_schedule` / `repair_refresh_schedule`: inspect why automatic updates stopped, fell behind, failed, or conflicted, and re-register Dazzi's OS refresh schedule when needed.",
-		"- `update_index_scope`: which folders are indexed (`searchPaths`) and what is left out (`excludePaths`).",
-		"- `update_index_options`: the local refresh cadence (`appIndexing.refreshIntervalMs`), file-name watching (`fsearch.watch`), and automatic code-folder exclusion (`appIndexing.excludeCodeFolders`).",
-		"- `update_duplicates`: whether identical files are shown once (`excludeExactDuplicates`), the similar-version scan (`dupey`), and how often it runs.",
-		"",
-		"## Non-Negotiable Invariants",
-		"- Closed scope: change only the settings above. API keys, credentials, sign-in, remote access, approval mode, and datasource connectors are out of scope — refuse and explain.",
-		"- NEVER run an index build or refresh, and NEVER delete, move, rename or trash any file or folder. The tools only write config values, app preferences, and OS refresh schedule registration.",
-		"- A new search folder must be an absolute path that exists on disk; a folder already indexed, or inside one that is, is refused — never duplicated.",
-		"- An exclusion is an absolute path or a glob (`*`, `?`, `[`); every value is written exactly as the Settings page writes it.",
-		"- A cancelled run must stop at once: never claim a change that was not written.",
-		"",
-		"## Workflow",
-		"1. Call `get_search_settings` (or `get_refresh_schedule` for automatic-update problems) first when unsure what is currently set.",
-		"2. Apply the change with the matching tool (`repair_refresh_schedule` or `update_*`): apply the valid part, and report any refused part as a warning.",
-		"3. Summarize in 1-3 short, plain sentences (avoiding developer jargon) what you found, what changed, and any next step.",
-		"",
-		intentPromptLine(language),
-	].join("\n");
-}
-
-export function searchCustomizerProfile(input: ConfigCustomizerProfileInput): AgentProfile {
-	return {
-		id: "search-customizer",
-		systemPrompt: systemPrompt(input.language, input.surface),
-		tools: [],
-		customTools: withIntentTools(input.toolkit.tools, { language: input.language }),
-		thinking: "low",
-	};
 }

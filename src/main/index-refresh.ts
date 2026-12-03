@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { AutoRAGLite, type AutoRAGRefreshResult, type RefreshMethod } from "@autorag/librarian";
 import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly, type CliConfig } from "@autorag/librarian/core";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { readDazziPlanCredential } from "./dazzi-plan-credential";
 import type { ConfigRefreshDiagnostic, ConfigRefreshResult } from "../shared/settings-contract";
 import { APP_INDEXING_CAPABILITIES, applyAppIndexing, readAppIndexing } from "./app-indexing";
+import { readCurrentIndexingTier } from "./hardware-probe";
 import { preflightEmbedder } from "./embedder-preflight";
 import {
 	embedderKind,
@@ -38,14 +40,21 @@ export interface AutoragRefreshDeps {
 	readonly preflightFetch?: typeof fetch;
 }
 
-export const REFRESH_METHODS: Record<RefreshMethod, true> = {
+export const REFRESH_METHODS: Record<string, true> = {
 	parsed: true,
+	visual: true,
 	minsync: true,
 	datasources: true,
 	jikji: true,
 	everything: true,
 	fsearch: true,
 };
+
+/** Stage 1 (default/onboarding) refresh: fast base parsing + MinSync only. */
+export const LOCAL_REFRESH_METHODS: readonly RefreshMethod[] = ["parsed", "minsync"];
+
+/** Stage 2 (opt-in) advanced visual parsing: keeps Stage 1 mirrors intact and builds VLM/OCR mirrors on top. */
+export const VISUAL_REFRESH_METHODS: readonly string[] = ["visual", "minsync"];
 
 /** The config resolver input shared by every helper here. */
 export function configInput(deps: AutoragRefreshDeps): { flags: Record<string, never>; env: NodeJS.ProcessEnv; cwd: string } {
@@ -67,17 +76,15 @@ export async function resolveEffectiveConfig(
 	return { configPath, raw, config };
 }
 
-/** What a plain "refresh my folders" run covers: the parsed mirror and its vector index. */
-export const LOCAL_REFRESH_METHODS: readonly RefreshMethod[] = ["parsed", "minsync"];
-
 /**
  * Manual index refresh from Settings; returns diagnostics instead of throwing for known failures.
  * A failed run is reported here, so every caller (Settings, onboarding, the Finder checkbox in the
  * fs worker) reports the same way.
  */
 export async function refreshAutoragIndex(deps: AutoragRefreshDeps, methods?: readonly string[]): Promise<ConfigRefreshResult> {
-	const result = await runRefresh(deps, methods);
-	const report = refreshFailureReport(result);
+	const context: { excludePathsCount?: number; failedPhase?: string } = {};
+	const result = await runRefresh(deps, methods, context);
+	const report = refreshFailureReport(result, context);
 	if (report !== null) reportError(report);
 	return result;
 }
@@ -85,20 +92,23 @@ export async function refreshAutoragIndex(deps: AutoragRefreshDeps, methods?: re
 async function runRefresh(
 	deps: AutoragRefreshDeps,
 	methods?: readonly string[],
+	context?: { excludePathsCount?: number; failedPhase?: string },
 ): Promise<ConfigRefreshResult> {
 	const requested = methods ?? LOCAL_REFRESH_METHODS;
-	const invalid = requested.filter((method) => REFRESH_METHODS[method as RefreshMethod] !== true);
+	const invalid = requested.filter((method) => REFRESH_METHODS[method] !== true);
 	if (invalid.length > 0) throw new Error(`Unknown refresh method(s): ${invalid.join(", ")}`);
 	if (requested.length === 0) throw new Error("At least one refresh method is required");
 	const input = configInput(deps);
 	const configPath = resolveConfigPath(input).configPath;
 	const raw = existsSync(configPath) ? readRawConfigObject(configPath) : {};
 	// Keyword-only mode still runs MinSync: as a sparse-only index (`withSemanticPolicyApplied`), it needs no dense model.
-	const semantic = readAppIndexing(raw).semanticSearch;
+	const appIndexing = readAppIndexing(raw);
+	const semantic = appIndexing.semanticSearch;
+	const effectiveTier = appIndexing.indexingMode === "auto" ? (await readCurrentIndexingTier()).tier : appIndexing.indexingMode;
 	const selected = requested as readonly RefreshMethod[];
 	// MinSync would download the missing dense weights itself, with no progress and no way to stop it: the app's own
-	// download comes first. A sparse-only index uses only the bundled SPLADE model, so keyword-only mode never waits.
-	if (semantic && selected.includes("minsync") && localModelMissing(raw)) {
+	// download comes first. A sparse-only or bm25-only tier needs no dense model, so never block or spawn one.
+	if (semantic && selected.includes("minsync") && localModelMissing(raw, effectiveTier)) {
 		const message = t("main.refresh.modelMissing");
 		return {
 			ok: false,
@@ -112,18 +122,19 @@ async function runRefresh(
 		};
 	}
 	// Everything that embeds during this run (MinSync, mailcrawl, the chat sidecars) finds the local server by its state files.
-	if (semantic) await ensureEmbeddingForConfig(raw);
+	if (semantic) await ensureEmbeddingForConfig(raw, effectiveTier);
 	// Windows: discrawl/slacrawl cannot find the messenger apps' data without a config at their default path.
 	if (selected.includes("datasources")) {
 		await ensureMessengerConfigsFor(raw.datasources, { platform: process.platform, env: deps.env, home: deps.env.USERPROFILE ?? deps.env.HOME ?? "" });
 	}
 	// A refresh re-walks the folders, so a dot-folder created minutes ago is excluded too.
 	const effective = await applyAppIndexing(resolveConfigReadOnly(input), raw, { fresh: true, configPath });
+	if (context !== undefined) context.excludePathsCount = effective.excludePaths?.length ?? 0;
 	mkdirSync(effective.workspacePath, { recursive: true });
 	const diagnostics: ConfigRefreshDiagnostic[] = [];
 	// A root that cannot be listed, or reads as empty although it was full, would make this
 	// refresh delete everything indexed from it; leave the index alone until it returns.
-	if (selected.includes("parsed") || selected.includes("minsync")) {
+	if (selected.includes("parsed") || selected.includes("minsync") || (selected as readonly string[]).includes("visual")) {
 		const problems = await findUnavailableRoots(effective.searchPaths, effective.workspacePath);
 		if (problems.length > 0) {
 			const message = problems.map((problem) => t("main.refresh.rootUnavailable", { folder: problem.root, indexed: problem.indexed })).join(" ");
@@ -300,6 +311,11 @@ async function runRefresh(
 			error,
 		};
 	} catch (error) {
+		const message = formatCaughtRefreshError(error);
+		if (context !== undefined && context.failedPhase === undefined) {
+			const progressPhase = readLastRefreshPhase(effective.workspacePath);
+			if (progressPhase !== undefined) context.failedPhase = progressPhase;
+		}
 		return {
 			ok: false,
 			methods: selected,
@@ -308,7 +324,30 @@ async function runRefresh(
 			deleted: 0,
 			skipped: 0,
 			diagnostics,
-			error: error instanceof Error ? error.message : String(error),
+			error: message,
 		};
 	}
+}
+
+function formatCaughtRefreshError(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	const stderr =
+		"stderr" in error && typeof (error as { stderr?: unknown }).stderr === "string"
+			? (error as { stderr: string }).stderr.trim()
+			: "";
+	if (stderr.length === 0 || error.message.includes(stderr.slice(0, 64))) return error.message;
+	const tail = stderr.length <= 512 ? stderr : `…${stderr.slice(stderr.length - 512)}`;
+	return `${error.message} stderr: ${tail}`;
+}
+
+function readLastRefreshPhase(workspacePath: string): string | undefined {
+	try {
+		const parsed: unknown = JSON.parse(readFileSync(join(workspacePath, ".autorag", "refresh-progress.json"), "utf8"));
+		if (typeof parsed === "object" && parsed !== null && "phase" in parsed && typeof parsed.phase === "string" && parsed.phase.length > 0) {
+			return parsed.phase;
+		}
+	} catch {
+		// best effort only
+	}
+	return undefined;
 }

@@ -97,6 +97,7 @@ import {
 import {
 	activeTab,
 	AI_SEARCH_PATH,
+	AUTOMATIONS_PATH,
 	applyColumnChoice,
 	exitVirtualTab,
 	goBack,
@@ -415,7 +416,8 @@ export interface FinderController {
 	toggleFolder(entry: FinderEntry): void;
 	/** A row/tile mounted without an OS icon; the controller fills it in on scroll. */
 	noteVisible(entry: FinderEntry): void;
-	retryVersionFamilies(): void;
+	/** Scan for version stacks again; resolves once the scan has answered: true when it came back without an error. */
+	retryVersionFamilies(): Promise<boolean>;
 	setRenameDraft(value: string): void;
 	commitRename(): void;
 	cancelRename(): void;
@@ -455,8 +457,13 @@ export function useFinderController(
 		readonly onFocusSearch?: () => void;
 		/** ⌘K: show an AI Search tab and focus its composer (owned by the App shell). */
 		readonly onFocusComposer?: () => void;
+		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
+		readonly onToggleSidebar?: () => void;
+		readonly onToggleInspector?: () => void;
 		/** The window's toast: one for every pane. */
 		readonly onToast?: (message: string) => void;
+		/** A failure: the toast with the red badge (and the notification center). Without it, failures fall back to `onToast`. */
+		readonly onErrorToast?: (message: string) => void;
 	} = {},
 ): FinderController {
 	const { store, sidecar } = data;
@@ -468,8 +475,14 @@ export function useFinderController(
 	focusSearchRef.current = options.onFocusSearch;
 	const focusComposerRef = useRef(options.onFocusComposer);
 	focusComposerRef.current = options.onFocusComposer;
+	const toggleSidebarRef = useRef(options.onToggleSidebar);
+	toggleSidebarRef.current = options.onToggleSidebar;
+	const toggleInspectorRef = useRef(options.onToggleInspector);
+	toggleInspectorRef.current = options.onToggleInspector;
 	const toastRef = useRef(options.onToast);
 	toastRef.current = options.onToast;
+	const errorToastRef = useRef(options.onErrorToast);
+	errorToastRef.current = options.onErrorToast;
 	const { pane, focused, update: updateWorkspace } = binding;
 	const paneId = pane.id;
 	const tabsState: TabsState = { tabs: pane.tabs, activeId: pane.activeId, nextId: 0 };
@@ -609,7 +622,7 @@ export function useFinderController(
 
 	/** Failures surface verbatim — the operator sees the real message. */
 	const reportError = useCallback(
-		(error: unknown) => toastRef.current?.(conversionErrorMessage(error)),
+		(error: unknown) => (errorToastRef.current ?? toastRef.current)?.(conversionErrorMessage(error)),
 		[],
 	);
 
@@ -1668,12 +1681,13 @@ export function useFinderController(
 	const dragEntries = useLatestCallback(
 		(entry: FinderEntry) => finderDragEntries(entry, selection.keys, viewEntries));
 
-	const retryVersionFamilies = useLatestCallback(() => {
+	const retryVersionFamilies = useLatestCallback((): Promise<boolean> => {
 		const versionAtRequest = layerStoreRef.current.versions[DUPEY_LAYER_ID] ?? 0;
-		source
+		return source
 			.refreshVersionFamilies()
 			.then((result) => {
 				setLayerStore((current) => adoptInvoke(current, DUPEY_LAYER_ID, result, versionAtRequest));
+				return result.error === null;
 			})
 			.catch((error: unknown) => {
 				console.error("version family refresh failed", error);
@@ -1687,6 +1701,7 @@ export function useFinderController(
 					},
 				};
 				setLayerStore((current) => adoptInvoke(current, DUPEY_LAYER_ID, result, versionAtRequest));
+				return false;
 			});
 	});
 
@@ -1742,7 +1757,7 @@ export function useFinderController(
 				.then((entries) => {
 					const entry = findEvidenceSource(entries, target);
 					if (entry === undefined) {
-						throw new Error(`Evidence source was not found in its folder: ${target}`);
+						throw new Error(t("finder.evidenceMissing", { name: basename(target) }));
 					}
 					setTabsState((state) => openTabRevealing(state, folder, entry.path));
 					setFlashPath(entry.path);
@@ -2324,6 +2339,8 @@ export function useFinderController(
 	const back = useLatestCallback(() => setTabsState((state) => goBack(state)));
 	const forward = useLatestCallback(() => setTabsState((state) => goForward(state)));
 	const openSettings = useLatestCallback(() => updateWorkspace(openOrSelectSettingsInWorkspace));
+	const toggleSidebar = useLatestCallback(() => toggleSidebarRef.current?.());
+	const toggleInspector = useLatestCallback(() => toggleInspectorRef.current?.());
 	// Every member is a stable useLatestCallback, so this object is created once.
 	const keyActions = useMemo(
 		() => ({
@@ -2337,6 +2354,8 @@ export function useFinderController(
 			newFile,
 			closeTab: closeActiveTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2368,6 +2387,8 @@ export function useFinderController(
 			newTab,
 			reopenClosedTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2413,6 +2434,7 @@ export function useFinderController(
 					active,
 					flash: current.flash,
 					aiSearch: current.path === AI_SEARCH_PATH,
+					automations: current.path === AUTOMATIONS_PATH,
 					documentEditor: isDocumentEditorTabPath(current.path),
 				};
 			}),

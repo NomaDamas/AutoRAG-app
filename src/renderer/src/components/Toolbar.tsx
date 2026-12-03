@@ -4,8 +4,10 @@ import type { ActionAnchor } from "../../../shared/actions-contract";
 import { formatShortcutChord, resolveEffectiveShortcuts, type ShortcutId } from "../../../shared/shortcuts-contract";
 import type { GroupKey } from "../state/grouping";
 import type { ViewMode } from "../state/view-mode";
+import { DEFAULT_SIDEBAR_MS } from "../state/window-layout";
 import type { SortDirection, SortKey, SortState } from "../state/sort";
 import { anchorOf } from "../lib/anchor";
+import { useLingering } from "../hooks/useLingering";
 import { useShortcutSettings } from "../hooks/useShortcutSettings";
 import { hostPlatform } from "../lib/shortcuts";
 import {
@@ -34,6 +36,9 @@ const VIEW_OPTIONS: readonly { readonly mode: ViewMode; readonly shortcutId: Sho
 
 const NAV_BUTTON =
 	"flex flex-none items-center justify-center size-toolbar-icon p-0 border-0 rounded-6 bg-transparent text-ink-body transition-[background,color] duration-(--dur-color) ease-[ease] enabled:hover:bg-hover-icon enabled:hover:text-ink disabled:text-ink-faint disabled:cursor-default";
+
+/** The toolbar's edges follow a sidebar sliding in or out: the same time and curve as the window grid (`App`). */
+const EDGE_MOTION = "duration-(--dur-sidebar) ease-(--ease-sidebar) motion-reduce:transition-none";
 
 /** The right cluster's actions (Share, Put Back, 휴지통 비우기): the view and Sort/Group controls' muted ink, so no action outranks them. */
 const ACTION_BUTTON =
@@ -72,6 +77,7 @@ export function Toolbar({
 	onEmptyTrash,
 	sidebarHidden,
 	onShowSidebar,
+	fileControls = true,
 }: {
 	readonly title: string;
 	readonly canGoBack: boolean;
@@ -104,6 +110,8 @@ export function Toolbar({
 	readonly onEmptyTrash: () => void;
 	readonly sidebarHidden: boolean;
 	readonly onShowSidebar: () => void;
+	/** False on a tab that lists no files (자동화, AI 에이전트): the view, sort and group controls are not shown. */
+	readonly fileControls?: boolean;
 }): ReactElement {
 	const { t } = useTranslation();
 	const shortcutSettings = useShortcutSettings();
@@ -132,22 +140,36 @@ export function Toolbar({
 	};
 	// macOS keeps room for the traffic lights before the icons; Windows has none, so they start at the left edge.
 	const trafficLights = hostPlatform() !== "win32";
+	// A show button stays drawn (inert) while its sidebar slides back over it, and is gone once the slide is over.
+	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
+	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	return (
-		<div className={`toolbar flex flex-none items-center gap-6 h-toolbar ${sidebarHidden && !trafficLights ? "pl-10" : "pl-12"} ${inspectorHidden ? "pr-[calc(12px+var(--window-controls-gutter))]" : "pr-12"} bg-linear-to-b from-window to-subtle-alt [-webkit-app-region:drag]`}>
-			{sidebarHidden ? (
-				<>
-					{trafficLights ? <span className="w-[70px] flex-none" aria-hidden="true" /> : null}
+		<div className={`toolbar flex flex-none items-center gap-6 h-toolbar ${sidebarHidden && !trafficLights ? "pl-10" : "pl-12"} ${inspectorHidden ? "pr-[calc(12px+var(--window-controls-gutter))]" : "pr-12"} ${EDGE_MOTION} transition-[padding] bg-linear-to-b from-window to-subtle-alt [-webkit-app-region:drag]`}>
+			{/* The room a hidden left sidebar leaves the toolbar: the traffic lights' (macOS) and the show button's. It opens
+			 * and closes over the time the window grid slides the sidebar's column, so the controls after it move straight
+			 * from one resting place to the other. The negative margin takes back the toolbar's gap, so an empty lead adds
+			 * nothing; the button's own trailing gap is the lead's padding. */}
+			<div
+				className={cn(
+					"toolbar-lead flex flex-none self-stretch items-center justify-end overflow-hidden -mr-6 transition-[width]",
+					EDGE_MOTION,
+					!sidebarHidden ? "w-0" : trafficLights ? "w-[calc(70px+var(--size-toolbar-icon)+12px)]" : "w-[calc(var(--size-toolbar-icon)+6px)]",
+				)}
+				inert={!sidebarHidden}
+				aria-hidden={!sidebarHidden}
+			>
+				{showSidebarDrawn ? (
 					<button
 						type="button"
-						className={`${NAV_BUTTON} [-webkit-app-region:no-drag]`}
+						className={`${NAV_BUTTON} mr-6 [-webkit-app-region:no-drag]`}
 						title={t("toolbar.showSidebar")}
 						aria-label={t("toolbar.showSidebar")}
 						onClick={onShowSidebar}
 					>
 						<PanelLeftIcon size={18} />
 					</button>
-				</>
-			) : null}
+				) : null}
+			</div>
 			<button
 				type="button"
 				className={`${NAV_BUTTON} [-webkit-app-region:no-drag]`}
@@ -172,39 +194,43 @@ export function Toolbar({
 				{title}
 			</strong>
 			<span className="toolbar-spacer flex-1" />
-			<div className="seg flex flex-none items-center p-2 rounded-10 bg-subtle-alt [-webkit-app-region:no-drag]" role="group" aria-label={t("toolbar.view")}>
-				{VIEW_OPTIONS.map(({ mode, shortcutId, Icon }) => (
-					<button
-						key={mode}
-						type="button"
-						className={[
-							`seg__button${mode === viewMode ? " seg__button--active" : ""}`,
-							"flex items-center justify-center size-toolbar-icon p-0 border-0 rounded-7 transition-[background,color] duration-(--dur-color) ease-[ease]",
-							mode === viewMode ? "bg-sel-mute text-ink" : "bg-transparent text-ink-muted hover:text-ink",
-						].join(" ")}
-						title={t("toolbar.viewAs", { label: viewLabel(mode), shortcut: formatShortcutChord(effectiveShortcuts[shortcutId], platform) })}
-						aria-label={viewLabel(mode)}
-						aria-pressed={mode === viewMode}
-						onClick={() => onViewModeChange(mode)}
-					>
-						<Icon size={18} />
-					</button>
-				))}
-			</div>
-			<ToolbarControl
-				label={t("toolbar.sort")}
-				active={sort !== null}
-				open={menu?.kind === "sort"}
-				icon={<SortIcon size={14} />}
-				onClick={(event) => openMenu("sort", event)}
-			/>
-			<ToolbarControl
-				label={t("toolbar.group")}
-				active={grouping !== "none"}
-				open={menu?.kind === "group"}
-				icon={<GroupIcon size={14} />}
-				onClick={(event) => openMenu("group", event)}
-			/>
+			{fileControls ? (
+				<>
+					<div className="seg flex flex-none items-center p-2 rounded-9 bg-subtle-alt [-webkit-app-region:no-drag]" role="group" aria-label={t("toolbar.view")}>
+						{VIEW_OPTIONS.map(({ mode, shortcutId, Icon }) => (
+							<button
+								key={mode}
+								type="button"
+								className={[
+									`seg__button${mode === viewMode ? " seg__button--active" : ""}`,
+									"flex items-center justify-center size-toolbar-icon p-0 border-0 rounded-7 transition-[background,color] duration-(--dur-color) ease-[ease]",
+									mode === viewMode ? "bg-sel-mute text-ink" : "bg-transparent text-ink-muted hover:text-ink",
+								].join(" ")}
+								title={t("toolbar.viewAs", { label: viewLabel(mode), shortcut: formatShortcutChord(effectiveShortcuts[shortcutId], platform) })}
+								aria-label={viewLabel(mode)}
+								aria-pressed={mode === viewMode}
+								onClick={() => onViewModeChange(mode)}
+							>
+								<Icon size={18} />
+							</button>
+						))}
+					</div>
+					<ToolbarControl
+						label={t("toolbar.sort")}
+						active={sort !== null}
+						open={menu?.kind === "sort"}
+						icon={<SortIcon size={14} />}
+						onClick={(event) => openMenu("sort", event)}
+					/>
+					<ToolbarControl
+						label={t("toolbar.group")}
+						active={grouping !== "none"}
+						open={menu?.kind === "group"}
+						icon={<GroupIcon size={14} />}
+						onClick={(event) => openMenu("group", event)}
+					/>
+				</>
+			) : null}
 			<div className="tgroup flex flex-none items-center gap-2 [-webkit-app-region:no-drag]">
 				{trashActive ? (
 					<>
@@ -242,18 +268,29 @@ export function Toolbar({
 					</button>
 				) : null}
 			</div>
-			{inspectorHidden ? (
-				<button
-					type="button"
-					className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group [-webkit-app-region:no-drag]")}
-					title={t("toolbar.showInspector")}
-					aria-label={t("toolbar.showInspector")}
-					onClick={onShowInspector}
-				>
-					<InspectorToggleIcon open={false} />
-				</button>
-			) : null}
-			{menu === null ? null : (
+			{/* The show button's room at the toolbar's end, the mirror of the lead. */}
+			<div
+				className={cn(
+					"toolbar-trail flex flex-none self-stretch items-center justify-start overflow-hidden -ml-6 transition-[width]",
+					EDGE_MOTION,
+					inspectorHidden ? "w-[calc(var(--size-toolbar-icon)+6px)]" : "w-0",
+				)}
+				inert={!inspectorHidden}
+				aria-hidden={!inspectorHidden}
+			>
+				{showInspectorDrawn ? (
+					<button
+						type="button"
+						className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group ml-6 [-webkit-app-region:no-drag]")}
+						title={t("toolbar.showInspector")}
+						aria-label={t("toolbar.showInspector")}
+						onClick={onShowInspector}
+					>
+						<InspectorToggleIcon open={false} />
+					</button>
+				) : null}
+			</div>
+			{menu === null || !fileControls ? null : (
 				<ToolbarMenu
 					kind={menu.kind}
 					trigger={menu.trigger}

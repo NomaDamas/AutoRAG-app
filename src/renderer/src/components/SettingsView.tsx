@@ -8,13 +8,14 @@
  * page the writers it needs, so a write from one page reconciles the others.
  */
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { LocaleKey } from "../../../shared/i18n/core";
-import { ChartNoAxesColumn, Copy, FileText, Globe, Info, Keyboard, ListOrdered, MonitorSmartphone, MousePointerClick, PanelLeft, Plug, RefreshCw, Server, Settings, Sparkles, User, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Copy, FileText, Globe, Keyboard, ListOrdered, MonitorSmartphone, MousePointerClick, PanelLeft, Plug, RefreshCw, Server, Settings, Sparkles, User, type LucideIcon } from "lucide-react";
 import type { AppSettings, AutoRagConfigSnapshot, DataSourcesSnapshot } from "../../../shared/settings-contract";
 import { isAppCustomizerSurface, type AppCustomizerSurface } from "../../../shared/app-customizer-contract";
+import { canonicalDatasourceTemplate } from "../../../shared/datasource-template";
 import { isJsonObject } from "../../../shared/settings-contract";
 import { AccountPage, PlanPage } from "./settings/AccountPlanPages";
 import { AiPage } from "./settings/AiPage";
@@ -22,16 +23,14 @@ import { LtrPage } from "./settings/LtrPage";
 import { AppsPage, IndexingPage, SourceDetailPage } from "./settings/AppsPages";
 import { DuplicatesPage, WebPage } from "./settings/ConfigPages";
 import { GeneralPage } from "./settings/GeneralPage";
-import { AboutPage } from "./settings/AboutPage";
 import { AppCustomizerPanel } from "./settings/AppCustomizerPanel";
 import { SettingsAssistantContext, type SettingsAssistantDock } from "./settings/SettingsAssistantDock";
-import { SettingsAssistantHeroContext, type SettingsAssistantHero } from "./settings/SettingsKit";
 import { McpPage } from "./settings/McpPage";
 import { SidebarPage } from "./settings/SidebarPage";
 import { RemoteAccessPage } from "./settings/RemoteAccessPage";
 import { ContextMenuPage } from "./settings/ContextMenuPage";
 import { ShortcutsPage } from "./settings/ShortcutsPage";
-import { TEMPLATE_BY_ID } from "./settings/datasourceTemplates";
+import { sourceTitle } from "./settings/datasourceTemplates";
 import { SourceIcon } from "./settings/SourceIcon";
 import { settings } from "../settings-runtime";
 import { attachSettingsNavigation } from "../state/settings-navigation";
@@ -57,7 +56,6 @@ type NavLabelKey =
 	| "settingsCore.nav.contextMenu"
 	| "settingsCore.nav.shortcuts"
 	| "settingsCore.nav.remote"
-	| "settingsCore.nav.about"
 	| "settingsCore.nav.ai"
 	| "settingsCore.nav.web"
 	| "settingsCore.nav.indexing"
@@ -94,7 +92,6 @@ export const PAGES = [
 	{ id: "contextMenu", labelKey: "settingsCore.nav.contextMenu", icon: MousePointerClick, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.contextMenu" },
 	{ id: "shortcuts", labelKey: "settingsCore.nav.shortcuts", icon: Keyboard, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.shortcuts" },
 	{ id: "remote", labelKey: "settingsCore.nav.remote", icon: MonitorSmartphone, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.remote" },
-	{ id: "about", labelKey: "settingsCore.nav.about", icon: Info, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.about" },
 	{ id: "ai", labelKey: "settingsCore.nav.ai", icon: Sparkles, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.ai" },
 	{ id: "web", labelKey: "settingsCore.nav.web", icon: Globe, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.web" },
 	{ id: "ltr", labelKey: "settingsCore.nav.ltr", icon: ListOrdered, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.ltr" },
@@ -133,10 +130,8 @@ function datasourceEntries(snapshot: AutoRagConfigSnapshot | null): readonly Sou
 	return Object.keys(snapshot.config.datasources)
 		.sort((a, b) => a.localeCompare(b))
 		.map((alias) => {
-			const type = sourceType((snapshot.config.datasources as Record<string, unknown>)[alias], alias);
-			const template = TEMPLATE_BY_ID[type];
-			const kind = template?.label ?? type;
-			return { alias, type, label: alias === type ? kind : `${kind} · ${alias}` };
+			const type = canonicalDatasourceTemplate(sourceType((snapshot.config.datasources as Record<string, unknown>)[alias], alias));
+			return { alias, type, label: sourceTitle({ id: alias, type }) };
 		});
 }
 
@@ -145,15 +140,15 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Settings pages whose AI assistant fills the window's right sidebar; each page is its own surface. 사이드바 and
- * 단축키 are surfaces of the main-process profiles but have no assistant in the UI, so their right sidebar stays the Inspector's.
+ * Every Settings page docks an AI assistant in the window's right sidebar so settings can be edited
+ * immediately from any tab. Individual datasource detail pages (`source:<alias>`) dock the dedicated
+ * `source` surface.
  */
-function customizerSurfaceOf(page: SettingsCategory): AppCustomizerSurface | null {
-	return isAppCustomizerSurface(page) && page !== "sidebar" && page !== "shortcuts" ? page : null;
+function customizerSurfaceOf(page: SettingsCategory): AppCustomizerSurface {
+	if (sourceAliasOf(page) !== null) return "source";
+	return isAppCustomizerSurface(page) ? page : "all";
 }
 
-/** The pages that draw their own invitation to the assistant; every other assistant page gets it from its head. */
-const SELF_INVITING_SURFACES: readonly AppCustomizerSurface[] = ["sidebar", "contextMenu", "shortcuts"];
 
 /**
  * What every settings page reads and writes: the app settings, the config
@@ -287,12 +282,15 @@ export function SettingsPageContent({
 	onNavigate,
 	customizerOpen = true,
 	onOpenCustomizer = () => undefined,
+	onStartMagicAction,
 }: {
 	readonly data: SettingsData;
 	readonly category: SettingsCategory;
 	readonly onNavigate: (category: SettingsCategory) => void;
 	readonly customizerOpen?: boolean;
 	readonly onOpenCustomizer?: () => void;
+	/** 우클릭 메뉴's 매직 액션 만들기: open the new-action card in the assistant beside the page. Without it, the modal makes it. */
+	readonly onStartMagicAction?: (() => void) | undefined;
 }): ReactElement {
 	const { t } = useTranslation();
 	const { appSettings, snapshot, sources, sourcesReady, saveSnapshot, setSources, setError, changeAppSettings } = data;
@@ -305,22 +303,22 @@ export function SettingsPageContent({
 			return <AccountPage />;
 		case "plan":
 			return <PlanPage />;
+		// 정보 is now part of 일반 (versions) and 인덱싱 (the embedding server); an old link to it lands on 일반.
+		case "about":
 		case "general":
 			return <GeneralPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} snapshot={snapshot} onSaved={saveSnapshot} />;
 		case "sidebar":
 			return <SidebarPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
 		case "contextMenu":
-			return <ContextMenuPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} customizerOpen={customizerOpen} onOpenCustomizer={onOpenCustomizer} />;
+			return <ContextMenuPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} customizerOpen={customizerOpen} onOpenCustomizer={onOpenCustomizer} onStartMagicAction={onStartMagicAction} />;
 		case "shortcuts":
 			return <ShortcutsPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
 		case "remote":
 			return <RemoteAccessPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
-		case "about":
-			return <AboutPage />;
 		case "ai":
 			return <AiPage snapshot={snapshot} onSaved={saveSnapshot} assistantRevision={data.assistantRevision} />;
 		case "ltr":
-			return <LtrPage snapshot={snapshot} onSaved={saveSnapshot} onOpenAi={() => onNavigate("ai")} />;
+			return <LtrPage snapshot={snapshot} onSaved={saveSnapshot} onOpenAi={() => onNavigate("ai")} assistantRevision={data.assistantRevision} />;
 		case "web":
 			return <WebPage snapshot={snapshot} onSaved={saveSnapshot} />;
 		case "indexing":
@@ -399,20 +397,24 @@ export function SettingsView({
 		setCustomizerFocus((count) => count + 1);
 	}, [showAssistant]);
 	const openAiSettings = useCallback((): void => setCategory("ai"), []);
+	// 매직 액션 만들기 opens a new-action card in the 우클릭 메뉴 assistant, as 새 자동화 does in the AI column.
+	const [magicStarter, setMagicStarter] = useState(0);
+	const startMagicAction = useCallback((): void => {
+		showAssistant?.();
+		setMagicStarter((count) => count + 1);
+	}, [showAssistant]);
 
 	const applyNavigationRequest = useCallback(
 		(request: { readonly category: SettingsCategory; readonly assistantPrompt?: string }): void => {
 			const next = normalizeCategory(request.category);
 			setCategory(next);
 			if (request.assistantPrompt !== undefined && request.assistantPrompt.trim().length > 0) {
-				const targetSurface = sourceAliasOf(next) === null ? customizerSurfaceOf(next) : null;
-				if (targetSurface !== null) {
-					showAssistant?.();
-					setMountedSurfaces((current) => (current.includes(targetSurface) ? current : [...current, targetSurface]));
-					prefillSeq.current += 1;
-					setAssistantPrefill({ surface: targetSurface, text: request.assistantPrompt, nonce: prefillSeq.current });
-					setCustomizerFocus((count) => count + 1);
-				}
+				const targetSurface = customizerSurfaceOf(next);
+				showAssistant?.();
+				setMountedSurfaces((current) => (current.includes(targetSurface) ? current : [...current, targetSurface]));
+				prefillSeq.current += 1;
+				setAssistantPrefill({ surface: targetSurface, text: request.assistantPrompt, nonce: prefillSeq.current });
+				setCustomizerFocus((count) => count + 1);
 			}
 		},
 		[showAssistant],
@@ -436,6 +438,12 @@ export function SettingsView({
 		void data.refresh();
 	}, [category]);
 
+	// Every page opens at its top, not at wherever the last page was scrolled to.
+	const contentRef = useRef<HTMLElement>(null);
+	useLayoutEffect(() => {
+		if (contentRef.current !== null) contentRef.current.scrollTop = 0;
+	}, [category]);
+
 	// Usage analytics: which page is open. A `source:<alias>` page counts as `source`, so a user-chosen alias is never sent.
 	useEffect(() => {
 		const page = normalizeCategory(category);
@@ -447,7 +455,7 @@ export function SettingsView({
 	useEffect(() => {
 		if (sourceAlias !== null && snapshot !== null && entries.every((entry) => entry.alias !== sourceAlias)) setCategory("apps");
 	}, [sourceAlias, snapshot, entries]);
-	const activeSurface = sourceAlias === null && assistant !== null ? customizerSurfaceOf(normalizeCategory(category)) : null;
+	const activeSurface = assistant !== null ? customizerSurfaceOf(normalizeCategory(category)) : null;
 	/** Without a right sidebar to host it (no window shell) there is no assistant, so the page hero never offers it. */
 	const customizerShown = assistant === null || assistant.shown;
 	useEffect(() => {
@@ -483,20 +491,15 @@ export function SettingsView({
 		return order.map((groupKey) => ({ groupKey, pages: map.get(groupKey) ?? [] }));
 	}, [filteredPages]);
 
-	const hero = useMemo<SettingsAssistantHero | null>(
-		() => (activeSurface === null || customizerShown || SELF_INVITING_SURFACES.includes(activeSurface) ? null : { surface: activeSurface, onOpen: openCustomizer }),
-		[activeSurface, customizerShown, openCustomizer],
-	);
 	const content = (
-		<SettingsAssistantHeroContext value={hero}>
-			<SettingsPageContent
-				data={data}
-				category={category}
-				onNavigate={setCategory}
-				customizerOpen={customizerShown}
-				onOpenCustomizer={openCustomizer}
-			/>
-		</SettingsAssistantHeroContext>
+		<SettingsPageContent
+			data={data}
+			category={category}
+			onNavigate={setCategory}
+			customizerOpen={customizerShown}
+			onOpenCustomizer={openCustomizer}
+			onStartMagicAction={assistant === null ? undefined : startMagicAction}
+		/>
 	);
 
 	const sourceButtons = filteredSources.map((entry) => {
@@ -524,7 +527,7 @@ export function SettingsView({
 					)}
 				</div>
 				<div className="sidebar-search flex-none px-10 pt-2 pb-8">
-					<label className="side-search settings-search flex items-center gap-7 h-30 pl-9 pr-6 border border-transparent rounded-8 bg-hover text-ink-muted transition-[background,border-color,box-shadow,color] duration-(--dur-color) ease-[ease] hover:bg-hover-strong focus-within:bg-window focus-within:border-accent focus-within:text-accent-hover focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
+					<label className="side-search settings-search flex items-center gap-7 h-30 pl-9 pr-6 border border-transparent rounded-8 bg-hover text-ink-muted transition-[background,border-color,box-shadow,color] duration-(--dur-color) ease-[ease] hover:bg-hover-strong focus-within:border-accent">
 						<SearchIcon className="flex-none" />
 						<input
 							ref={searchRef}
@@ -603,7 +606,7 @@ export function SettingsView({
 						</button>
 					) : null}
 				</div>
-				<main className="settings-content" aria-label={t("settingsCore.view.contentAria", { name: sourceAlias ?? normalizeCategory(category) })}>
+				<main ref={contentRef} className="settings-content" aria-label={t("settingsCore.view.contentAria", { name: sourceAlias ?? normalizeCategory(category) })}>
 					<div className="settings-content-wrap">
 						{error !== null ? <div className="settings-error" role="alert">{error}</div> : null}
 						{content}
@@ -615,9 +618,11 @@ export function SettingsView({
 					<AppCustomizerPanel
 						key={surface}
 						surface={surface}
+						sourceAlias={surface === "source" ? sourceAlias : null}
 						hidden={surface !== activeSurface}
 						focusRequest={surface === activeSurface ? customizerFocus : 0}
 						prefill={assistantPrefill !== null && assistantPrefill.surface === surface ? assistantPrefill : null}
+						starterRequest={surface === "contextMenu" ? magicStarter : 0}
 						onSettingsUpdated={changeAppSettings}
 						onChangesApplied={data.reloadAfterAssistant}
 						onOpenAiSettings={openAiSettings}

@@ -64,7 +64,9 @@ export type KeyAction =
 	| { readonly type: "closeTab" }
 	| { readonly type: "newFolder" }
 	| { readonly type: "newFile"; readonly format: NewFileFormatId }
-	| { readonly type: "openSettings" };
+	| { readonly type: "openSettings" }
+	| { readonly type: "toggleSidebar" }
+	| { readonly type: "toggleInspector" };
 
 const FINDER_ZONE_ONLY: Readonly<Partial<Record<ShortcutId, true>>> = {
 	parentFolder: true,
@@ -108,6 +110,10 @@ function actionForShortcutId(id: ShortcutId): KeyAction | null {
 			return { type: "setViewMode", mode: "columns" };
 		case "quickLook":
 			return { type: "quickLook" };
+		case "toggleSidebar":
+			return { type: "toggleSidebar" };
+		case "toggleInspector":
+			return { type: "toggleInspector" };
 		case "openItem":
 			return { type: "open" };
 		case "newFolder":
@@ -181,6 +187,20 @@ export function resolveKeyAction(
 				return null;
 			}
 			return actionForShortcutId(item.id);
+		}
+
+		// Finder's View menu shows ⌃⌘S for the sidebar. The chord grammar has a single Mod (⌃ and ⌘ are one key to
+		// it), so ⌃⌘S cannot be a binding of its own: it decodes as `Mod+S`. It is answered here as a second key for
+		// the sidebar, like Delete for the Trash: only while the sidebar keeps its default chord, and only because no
+		// action is bound to `Mod+S` (one that is was matched above).
+		if (
+			platform === "darwin" &&
+			event.meta &&
+			event.ctrl === true &&
+			recorded.chord === "Mod+S" &&
+			effective.toggleSidebar === SHORTCUT_BY_ID.toggleSidebar.defaultChord
+		) {
+			return { type: "toggleSidebar" };
 		}
 
 		// ⌘L keeps opening the path bar while ⇧⌘G is still the default and nothing else owns ⌘L.
