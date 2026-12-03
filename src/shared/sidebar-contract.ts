@@ -405,3 +405,33 @@ export function isDefaultSidebarSettings(sidebar: SidebarSettings | undefined): 
 		norm.sectionOrder.every((section, index) => section === DEFAULT_SIDEBAR_SETTINGS.sectionOrder[index])
 	);
 }
+
+/**
+ * What a phone hides from 둘러보기, on top of the desktop sidebar's own layout. The phone's list is the sidebar's
+ * list minus these, so a folder pinned on the desktop shows up on the phone too, and hiding one on the phone
+ * leaves the desktop sidebar as it was.
+ */
+export interface MobileBrowseSettings {
+	/** Favorites rows hidden on the phone only (`place:<kind>`, `custom:<path>`). */
+	readonly hiddenItems: readonly string[];
+	/** Sections hidden on the phone only. */
+	readonly hiddenSections: readonly HideableSidebarSectionId[];
+}
+
+export const DEFAULT_MOBILE_BROWSE_SETTINGS: MobileBrowseSettings = { hiddenItems: [], hiddenSections: [] };
+
+export function normalizeMobileBrowseSettings(raw: unknown): MobileBrowseSettings {
+	if (typeof raw !== "object" || raw === null) return DEFAULT_MOBILE_BROWSE_SETTINGS;
+	const candidate = raw as Partial<Record<keyof MobileBrowseSettings, unknown>>;
+	const { hiddenItems, hiddenSections } = normalizeSidebarSettings({ hiddenItems: candidate.hiddenItems, hiddenSections: candidate.hiddenSections });
+	return { hiddenItems, hiddenSections };
+}
+
+/** The sidebar layout a phone draws 둘러보기 from: the desktop's, with the phone's own hidden rows and sections added. */
+export function mobileSidebarOf(sidebar: SidebarSettings, mobile: MobileBrowseSettings): SidebarSettings {
+	return {
+		...sidebar,
+		hiddenItems: uniqueStrings([...sidebar.hiddenItems, ...mobile.hiddenItems]),
+		hiddenSections: uniqueStrings([...sidebar.hiddenSections, ...mobile.hiddenSections]) as HideableSidebarSectionId[],
+	};
+}

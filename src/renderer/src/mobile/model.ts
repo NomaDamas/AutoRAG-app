@@ -252,6 +252,12 @@ export const MOBILE_TABS: readonly MobileTab[] = ["browse", "ai", "automations",
 /** The bottom bar's buttons. 자동화 has no button: it is the second half of the AI 에이전트 tab's 채팅 | 자동화 switch. */
 export const MOBILE_BAR_TABS: readonly MobileTab[] = ["browse", "ai", "settings"];
 
+/**
+ * The settings pages the phone's 설정 lists: the ones a person opens away from the desk. The rest (단축키, 우클릭 메뉴,
+ * 원격 접속, 검색 순위 학습, 중복 파일, MCP, 앱 연결) stay on the desktop; a link that names one still opens it.
+ */
+export const MOBILE_SETTINGS_PAGES: readonly string[] = ["account", "plan", "general", "sidebar", "ai", "web", "indexing"];
+
 /** The bottom-bar button that is lit while `tab` is shown. */
 export function barTabOf(tab: MobileTab): MobileTab {
 	return tab === "automations" ? "ai" : tab;

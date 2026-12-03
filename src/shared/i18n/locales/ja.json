@@ -3623,6 +3623,12 @@
       "connection": "リモートアクセス · {{address}} · Dazzi {{version}}",
       "signedOut": "サインインしていません"
     },
+    "browseSettings": {
+      "hint": "「ブラウズ」タブに表示する項目を選びます。ここで隠しても{{machine}}のサイドバーは変わりません。",
+      "sections": "セクション",
+      "showAll": "隠した{{count}}件を再表示",
+      "note": "{{machine}}のサイドバーにフォルダを追加すると、ここにも表示されます。順序は{{machine}}のサイドバーに従います。"
+    },
     "create": {
       "newFolder": "新規フォルダ",
       "newText": "新規テキスト書類",

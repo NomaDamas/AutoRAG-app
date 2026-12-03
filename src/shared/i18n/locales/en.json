@@ -3623,6 +3623,12 @@
       "connection": "Remote access · {{address}} · Dazzi {{version}}",
       "signedOut": "Not signed in"
     },
+    "browseSettings": {
+      "hint": "Choose what the Browse tab shows. Hiding an item here leaves the sidebar on your {{machine}} as it is.",
+      "sections": "Sections",
+      "showAll": "Show {{count}} hidden again",
+      "note": "A folder you add to the sidebar on your {{machine}} appears here too. The order follows the {{machine}} sidebar."
+    },
     "create": {
       "newFolder": "New folder",
       "newText": "New text document",

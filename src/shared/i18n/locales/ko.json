@@ -3623,6 +3623,12 @@
       "connection": "원격 접속 · {{address}} · Dazzi {{version}}",
       "signedOut": "로그인하지 않음"
     },
+    "browseSettings": {
+      "hint": "둘러보기 탭에 표시할 항목을 고릅니다. 여기서 숨겨도 {{machine}}의 사이드바는 그대로입니다.",
+      "sections": "섹션",
+      "showAll": "숨긴 항목 {{count}}개 다시 표시",
+      "note": "{{machine}} 사이드바에 폴더를 추가하면 여기에도 나타납니다. 순서는 {{machine}}의 사이드바를 따릅니다."
+    },
     "create": {
       "newFolder": "새 폴더",
       "newText": "새 텍스트 문서",

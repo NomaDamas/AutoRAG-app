@@ -64,7 +64,7 @@ import { setAppLanguage } from "../../../shared/i18n";
 import { REMOTE_ROUTES } from "../../../shared/remote-contract";
 import type { CitationEvidence, ChatAttachment } from "../../../shared/search-contract";
 import { DEFAULT_SETTINGS, type AppSettings } from "../../../shared/settings-contract";
-import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from "../../../shared/sidebar-contract";
+import { DEFAULT_MOBILE_BROWSE_SETTINGS, DEFAULT_SIDEBAR_SETTINGS, mobileSidebarOf, type MobileBrowseSettings, type SidebarSettings } from "../../../shared/sidebar-contract";
 import { AiSearchPanel, type AiDockHandle } from "../components/AiSearchPanel";
 import { ErrorFixDialog } from "../components/ErrorFixDialog";
 import { MagicActionDialog } from "../components/MagicActionDialog";
@@ -94,7 +94,7 @@ import { familyViewFor } from "../state/version-family";
 import {
 	DEFAULT_MOBILE_SORT,
 	INITIAL_STACKS,
-	MOBILE_BAR_TABS,
+	MOBILE_BAR_TABS, MOBILE_SETTINGS_PAGES,
 	MOBILE_SORT_KEYS,
 	ancestorPaths,
 	barTabOf,
@@ -115,7 +115,7 @@ import {
 } from "./model";
 import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type MenuHead } from "./overlays";
 import { Cell, GlassButton, GlassText, NavTitle, ProgressRing, Section, Segment } from "./parts";
-import { EntryList, PlacesBody, RecentsBody, RowMeta, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
+import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, RowMeta, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
 import { ActivitySheet, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
 import { RuleBody, RulesBody } from "./rules";
 import { useMobileFiles } from "./useMobileFiles";
@@ -234,7 +234,14 @@ export function MobileApp(): ReactElement {
 	const sidebar: SidebarSettings = appSettings.sidebar ?? DEFAULT_SIDEBAR_SETTINGS;
 	const contextMenu: ContextMenuSettings = appSettings.contextMenu ?? DEFAULT_CONTEXT_MENU_SETTINGS;
 	const magicActions: readonly MagicAction[] = useMemo(() => contextMenu.magicActions.filter((action) => action.enabled), [contextMenu.magicActions]);
-	const groups = useMemo(() => navGroups(files.locations, sidebarTags(files.tagCatalog), sidebar), [files.locations, files.tagCatalog, sidebar]);
+	// 둘러보기 is the desktop sidebar minus what this phone layout hides; hiding here never touches the desktop's own layout.
+	const mobileBrowse: MobileBrowseSettings = appSettings.mobileBrowse ?? DEFAULT_MOBILE_BROWSE_SETTINGS;
+	const desktopGroups = useMemo(() => navGroups(files.locations, sidebarTags(files.tagCatalog), sidebar), [files.locations, files.tagCatalog, sidebar]);
+	const groups = useMemo(() => navGroups(files.locations, sidebarTags(files.tagCatalog), mobileSidebarOf(sidebar, mobileBrowse)), [files.locations, files.tagCatalog, sidebar, mobileBrowse]);
+	const setMobileBrowse = useCallback((next: MobileBrowseSettings) => {
+		setAppSettings((current) => ({ ...current, mobileBrowse: next }));
+		void window.autorag.settings.set({ mobileBrowse: next }).then(setAppSettings, (error: unknown) => showError(error instanceof Error ? error.message : String(error)));
+	}, [showError]);
 	const tagColors = useMemo(() => tagColorsOf(files.tagCatalog), [files.tagCatalog]);
 	const machine = window.autorag.platform === "darwin" ? "Mac" : "PC";
 
@@ -772,7 +779,7 @@ export function MobileApp(): ReactElement {
 	} else if (route.kind === "settings") {
 		nav = <NavTitle title={t("mobile.settingsHub.title")} />;
 		const snapshot = account?.account ?? null;
-		const pagesByGroup = PAGES.reduce<Map<string, (typeof PAGES)[number][]>>((map, page) => {
+		const pagesByGroup = PAGES.filter((page) => MOBILE_SETTINGS_PAGES.includes(page.id)).reduce<Map<string, (typeof PAGES)[number][]>>((map, page) => {
 			map.set(page.groupKey, [...(map.get(page.groupKey) ?? []), page]);
 			return map;
 		}, new Map());
@@ -790,12 +797,21 @@ export function MobileApp(): ReactElement {
 					<Section key={groupKey} title={t(groupKey as (typeof PAGES)[number]["groupKey"])}>
 						{pages.map((page) => {
 							const Icon = page.icon;
-							return <Cell key={page.id} icon={<Icon size={22} strokeWidth={1.6} />} title={t(page.labelKey)} onClick={() => go({ kind: "settingsPage", category: page.id })} testId="phone-settings-page" />;
+							return <Cell key={page.id} icon={<Icon size={22} strokeWidth={1.6} />} title={page.id === "sidebar" ? t("mobile.tabs.browse") : t(page.labelKey)} onClick={() => go({ kind: "settingsPage", category: page.id })} testId="phone-settings-page" />;
 						})}
 					</Section>
 				))}
 			</>
 		);
+	} else if (route.kind === "settingsPage" && normalizeCategory(route.category as SettingsCategory) === "sidebar") {
+		// The desktop page arranges the sidebar; a phone only chooses what 둘러보기 leaves out.
+		nav = (
+			<>
+				{backButton}
+				<NavTitle title={t("mobile.tabs.browse")} />
+			</>
+		);
+		body = <BrowseSettingsBody groups={desktopGroups} hidden={mobileBrowse} groupLabel={(label) => placeGroupLabel(t, label)} itemLabel={(item) => placeItemLabel(t, item)} machine={machine} onChange={setMobileBrowse} />;
 	} else if (route.kind === "settingsPage") {
 		hosted = "settings";
 		const page = PAGES.find((meta) => meta.id === normalizeCategory(route.category as SettingsCategory));

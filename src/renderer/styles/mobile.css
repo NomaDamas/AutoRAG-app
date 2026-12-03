@@ -211,6 +211,10 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 
 /* ------------------------------------------------------------ Listing -- */
 
+/* 설정 → 둘러보기: a line of help above the switches, a way back, and a note on what still follows the desktop. */
+.phone-set-hint { margin: 0; padding: 6px 16px 4px; font-size: 13px; line-height: 20px; color: var(--phone-label-2); word-break: keep-all; }
+.phone-set-reset { display: block; width: calc(100% - 32px); height: 44px; margin: 12px 16px 0; border: 0; border-radius: 12px; background: var(--phone-fill); color: var(--phone-label); font-size: 15px; font-weight: 600; }
+.phone-set-note { margin: 12px 16px 0; padding: 10px 12px; border-radius: 12px; background: var(--phone-fill); font-size: 13px; line-height: 20px; color: var(--phone-body); word-break: keep-all; }
 .phone-chips { display: flex; align-items: center; gap: 8px; padding: 2px 16px 10px; overflow-x: auto; scrollbar-width: none; }
 .phone-chips::-webkit-scrollbar { display: none; }
 .phone-chip { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--phone-fill); color: var(--phone-body); font-size: 14px; font-weight: 500; }

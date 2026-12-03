@@ -3623,6 +3623,12 @@
       "connection": "远程访问 · {{address}} · Dazzi {{version}}",
       "signedOut": "未登录"
     },
+    "browseSettings": {
+      "hint": "选择“浏览”标签页中显示的项目。在这里隐藏不会改变 {{machine}} 的边栏。",
+      "sections": "分区",
+      "showAll": "重新显示已隐藏的 {{count}} 项",
+      "note": "在 {{machine}} 的边栏中添加文件夹后，这里也会显示。顺序与 {{machine}} 的边栏一致。"
+    },
     "create": {
       "newFolder": "新建文件夹",
       "newText": "新建文本文稿",
