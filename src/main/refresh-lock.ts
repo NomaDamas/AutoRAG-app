@@ -163,3 +163,11 @@ export function acquireRefreshLock(path: string, options: RefreshLockOptions): R
 export function isLockHeld(result: RefreshLock | { readonly heldBy: RefreshLockHolder }): result is { readonly heldBy: RefreshLockHolder } {
 	return "heldBy" in result;
 }
+
+/** Whether a live, recently beating holder owns the lock at `path`. Reads only: it never takes or clears the lock. */
+export function isRefreshLockHeld(path: string, options: Pick<RefreshLockOptions, "now" | "isAlive" | "staleMs" | "heartbeatStaleMs"> = {}): boolean {
+	const holder = readHolder(path)?.holder;
+	if (holder === null || holder === undefined) return false;
+	const isAlive = options.isAlive ?? processAlive;
+	return holderIsFresh(holder, (options.now ?? Date.now)(), options.staleMs ?? REFRESH_LOCK_STALE_MS, options.heartbeatStaleMs ?? REFRESH_LOCK_HEARTBEAT_STALE_MS) && isAlive(holder.pid);
+}
