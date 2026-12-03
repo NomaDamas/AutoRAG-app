@@ -51,6 +51,7 @@ import {
 	HardDrive,
 	History,
 	Image as ImageGlyph,
+	Laptop,
 	Layers,
 	LayoutGrid,
 	Link2,
@@ -317,6 +318,11 @@ export const DocumentsFolderIcon = glyph(File, 15, 2);
 export const DownloadsFolderIcon = glyph(Download, 15, 2);
 export const CloudFolderIcon = glyph(Cloud, 15, 2);
 export const DriveFolderIcon = glyph(HardDrive, 15, 2);
+
+/** First-run AI choice (Figma 762:138): where answers are made; and the model screen's search (762:224). */
+export const AiCloudIcon = glyph(Cloud, 20, 1.6);
+export const AiLocalIcon = glyph(Laptop, 20, 1.6);
+export const ModelSearchIcon = glyph(Search, 16, 1.8);
 
 /**
  * The potted flower (Figma 491:12956): a filled flower on a stem in a pot. Its centre is cut out (even-odd), not

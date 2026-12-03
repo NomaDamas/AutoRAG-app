@@ -3665,9 +3665,39 @@
     "defaultFileManagerOpenSettings": "Open Settings"
   },
   "firstRun": {
+    "back": "Back",
+    "ai": {
+      "title": "Where should AI run?",
+      "lead": "Choose where answers are made. You can change this later in Settings.",
+      "recommended": "Recommended",
+      "continue": "Continue",
+      "cloud": {
+        "title": "{{app}} Cloud",
+        "body": "Only the parts an answer needs are processed on {{app}}'s servers. Files it reads are never collected."
+      },
+      "local": {
+        "title": "This computer",
+        "body": "Connect a local AI such as Ollama or LM Studio. Everything is processed on this computer."
+      }
+    },
+    "server": {
+      "title": "Connect your server",
+      "lead": "Only a server running on this computer, such as Ollama or LM Studio, can be connected.",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "later": "Connect later"
+    },
+    "model": {
+      "title": "Choose a model",
+      "connected": "✓ Connected to {{name}}.",
+      "search": "Search models",
+      "none": "No models found.",
+      "hint": "You can change this later in Settings.",
+      "done": "Done"
+    },
     "folders": {
       "title": "{{app}} will read these folders",
-      "lead": "Their files will be searchable right away. Click a folder to leave it out.",
+      "lead": "Once they're read, you can find files by what's in them. Click a folder you don't need to leave it out.",
       "groupLabel": "Folders to read",
       "kind": {
         "desktop": "Desktop",

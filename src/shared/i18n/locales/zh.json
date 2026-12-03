@@ -3665,9 +3665,39 @@
     "defaultFileManagerOpenSettings": "查看设置"
   },
   "firstRun": {
+    "back": "返回",
+    "ai": {
+      "title": "要在哪里使用 AI？",
+      "lead": "选择在哪里生成回答。之后可以在设置中更改。",
+      "recommended": "推荐",
+      "continue": "继续",
+      "cloud": {
+        "title": "{{app}} 云",
+        "body": "只有生成回答所需的部分会在 {{app}} 服务器上处理。不会收集读取的文件。"
+      },
+      "local": {
+        "title": "本机",
+        "body": "连接 Ollama、LM Studio 等本地 AI。所有处理都在这台电脑上进行。"
+      }
+    },
+    "server": {
+      "title": "请连接服务器",
+      "lead": "只能连接在这台电脑上运行的服务器，例如 Ollama、LM Studio。",
+      "connect": "连接",
+      "connecting": "正在连接…",
+      "later": "稍后连接"
+    },
+    "model": {
+      "title": "请选择模型",
+      "connected": "✓ 已连接到 {{name}}。",
+      "search": "搜索模型",
+      "none": "未找到模型。",
+      "hint": "之后可以在设置中更改。",
+      "done": "完成"
+    },
     "folders": {
       "title": "{{app}} 将读取这些文件夹",
-      "lead": "这里的文件马上就能搜索。不想包含的文件夹，点一下即可关闭。",
+      "lead": "读取完成后，就能按内容查找文件。不需要的文件夹点一下即可移除。",
       "groupLabel": "要读取的文件夹",
       "kind": {
         "desktop": "桌面",

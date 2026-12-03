@@ -80,6 +80,9 @@ html[data-first-run="rise"] .desk {
 }
 
 .fr-root[data-screen="loading"],
+.fr-root[data-screen="ai"],
+.fr-root[data-screen="server"],
+.fr-root[data-screen="model"],
 .fr-root[data-screen="folders"],
 .fr-root[data-screen="setup"],
 .fr-root[data-screen="ready"] {
@@ -1004,8 +1007,298 @@ html[data-appearance="dark"] .fr-reveal-base {
 	animation: none;
 }
 
-.fr-folders .fr-btn--stage {
+/* ------------------------------------------- AI choice, server, model (Figma 762:138, 762:181, 762:224, 762:271) */
+
+.fr-ai,
+.fr-server,
+.fr-model {
+	width: min(760px, calc(100vw - 64px));
+}
+
+/* These four screens carry a card or chips under the title, so the sunflower is the smaller 60px of Figma 762:138–762:271. */
+:is(.fr-ai, .fr-server, .fr-model, .fr-folders) .fr-logo--stage {
+	width: 60px;
+	height: 60px;
+	margin-bottom: 12px;
+}
+
+.fr-panel .fr-actions--stage {
+	justify-content: center;
+	gap: 12px;
+	margin-top: 30px;
+}
+
+.fr-ai .fr-actions--stage,
+.fr-folders .fr-actions--stage {
 	margin-top: 36px;
+}
+
+/* A step below the ready screen's 48px hero: these screens put a card above the buttons. */
+.fr-panel .fr-actions--stage .fr-btn--stage,
+.fr-panel .fr-actions--stage .fr-btn--stage:hover:not(:disabled) {
+	gap: 6px;
+	height: 42px;
+	margin-top: 0;
+	padding: 0 22px;
+	border-radius: 12px;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.fr-actions--stage .fr-kbd {
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	font-size: 11px;
+}
+
+.fr-panel .fr-actions--stage .fr-btn--back,
+.fr-panel .fr-actions--stage .fr-btn--back:hover:not(:disabled) {
+	padding: 0 16px;
+	border-color: transparent;
+	background: none;
+	color: var(--fr-muted);
+}
+
+.fr-panel .fr-actions--stage .fr-btn--back:hover:not(:disabled) {
+	color: var(--fr-ink);
+}
+
+.fr-actions--stage .fr-kbd--faint {
+	min-width: 0;
+	height: 16px;
+	padding: 0 4px;
+	border: 1px solid var(--text-faint);
+	border-radius: 4px;
+	background: none;
+	color: var(--text-faint);
+	font-size: 10px;
+	line-height: 14px;
+}
+
+.fr-ai-tiles {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+	width: min(712px, 100%);
+	margin-top: 28px;
+}
+
+.fr-ai-tile {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 22px 26px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--bg-window);
+	font: inherit;
+	color: var(--fr-ink);
+	text-align: left;
+	cursor: pointer;
+	transition: border-color 150ms ease, box-shadow 150ms ease;
+	-webkit-app-region: no-drag;
+}
+
+.fr-ai-tile[data-state="on"] {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.fr-ai-tile:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.fr-ai-tile-icon {
+	display: inline-flex;
+	margin-bottom: 8px;
+	color: var(--fr-ink);
+}
+
+.fr-ai-tile-radio,
+.fr-row-radio {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	border: 1.5px solid var(--border);
+	border-radius: 50%;
+	background: var(--bg-window);
+}
+
+.fr-ai-tile-radio {
+	position: absolute;
+	top: 24px;
+	right: 20px;
+}
+
+.fr-ai-tile[data-state="on"] .fr-ai-tile-radio,
+.fr-row--model[data-state="on"] .fr-row-radio {
+	border: 4.5px solid var(--accent);
+}
+
+.fr-ai-tile-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+	line-height: 20px;
+	font-weight: 700;
+}
+
+.fr-ai-tile-badge {
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--warn-bg);
+	color: var(--warn-text);
+	font-size: 12px;
+	line-height: 16px;
+	font-style: normal;
+	font-weight: 500;
+}
+
+.fr-ai-tile-body {
+	margin-top: 6px;
+	color: var(--text-body);
+	font-size: 14px;
+	line-height: 1.4;
+	word-break: keep-all;
+}
+
+/* One card of rows, label left (server) or one radio row per model; a hairline between rows is the field's underline. */
+.fr-rows {
+	width: min(400px, 100%);
+	margin-top: 28px;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--bg-window);
+	text-align: left;
+}
+
+.fr-row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 116px 1fr;
+	align-items: center;
+	width: 100%;
+	min-height: 52px;
+	margin: 0;
+	padding: 0 20px;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: var(--fr-ink);
+	text-align: left;
+	-webkit-app-region: no-drag;
+}
+
+.fr-row + .fr-row::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 20px;
+	left: 20px;
+	height: 1px;
+	background: var(--border-divider);
+}
+
+.fr-row-label {
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 500;
+	color: var(--fr-muted);
+}
+
+.fr-row-input {
+	min-width: 0;
+	height: 52px;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-size: 14px;
+	line-height: 20px;
+	color: var(--fr-ink);
+	outline: none;
+}
+
+.fr-row-input::placeholder {
+	color: var(--text-faint);
+}
+
+.fr-row:focus-within {
+	background: var(--accent-drop-hover);
+}
+
+.fr-row:focus-within .fr-row-label,
+.fr-row--search:focus-within .fr-row-icon {
+	color: var(--accent);
+}
+
+.fr-row--search,
+.fr-row--model {
+	display: flex;
+	gap: 10px;
+}
+
+.fr-row--search .fr-row-input {
+	flex: 1;
+}
+
+.fr-row-icon {
+	flex: none;
+	color: var(--text-faint);
+}
+
+.fr-row--model {
+	gap: 12px;
+	cursor: pointer;
+}
+
+.fr-row--model:hover {
+	background: var(--bg-hover-row);
+}
+
+.fr-row--model[data-state="on"] {
+	background: var(--accent-drop-hover);
+}
+
+.fr-row-model {
+	flex: 1;
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 500;
+}
+
+.fr-row--empty {
+	font-size: 13px;
+	color: var(--fr-muted);
+}
+
+.fr-row-hint,
+.fr-row-error {
+	margin: 12px 0 0;
+	font-size: 13px;
+	line-height: 21px;
+	color: var(--fr-muted);
+}
+
+.fr-row-error {
+	max-width: 400px;
+	color: var(--danger-text);
+}
+
+.fr-server .fr-link {
+	margin-top: 8px;
+	text-decoration: underline;
+}
+
+.fr-lead--ok {
+	font-size: 15px;
+	color: var(--ok-text);
 }
 
 .fr-ready .fr-btn--stage {
