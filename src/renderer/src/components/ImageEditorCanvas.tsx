@@ -354,7 +354,7 @@ export function ImageEditorCanvas({
 						height={Math.abs(item.height)}
 						stroke={item.color}
 						strokeWidth={item.strokeWidth}
-						fill={item.fill ? item.color : undefined}
+						{...(item.fill ? { fill: item.color } : {})}
 						onDragEnd={(e) => {
 							onUpdateAnnotation(item.id, (prev) =>
 								prev.kind === "rect" ? { ...prev, x: e.target.x(), y: e.target.y() } : prev,
@@ -377,7 +377,7 @@ export function ImageEditorCanvas({
 						radiusY={Math.max(1, ry)}
 						stroke={item.color}
 						strokeWidth={item.strokeWidth}
-						fill={item.fill ? item.color : undefined}
+						{...(item.fill ? { fill: item.color } : {})}
 						onDragEnd={(e) => {
 							onUpdateAnnotation(item.id, (prev) =>
 								prev.kind === "ellipse"

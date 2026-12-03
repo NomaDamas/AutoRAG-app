@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Lock, RotateCcw, Unlock } from "lucide-react";
+import { Check, Lock, RotateCcw, Unlock } from "lucide-react";
 import type { ImageSaveFormat } from "../../../shared/document-editor-contract";
 import { DEFAULT_ADJUSTMENTS, type ImageAdjustments } from "../lib/image-editor-state";
 import { cn } from "../lib/cn";
@@ -42,20 +42,23 @@ export function ColorStrokePopover({
 			data-image-popover="color"
 		>
 			<div className="mb-8 grid grid-cols-4 gap-6">
-				{SWATCH_COLORS.map((hex) => (
-					<button
-						key={hex}
-						type="button"
-						aria-label={hex}
-						aria-pressed={color.toLowerCase() === hex}
-						className={cn(
-							"flex size-28 items-center justify-center rounded-6 border transition-transform hover:scale-105",
-							color.toLowerCase() === hex ? "border-accent ring-2 ring-accent/40" : "border-border",
-						)}
-						style={{ backgroundColor: hex }}
-						onClick={() => onColorChange(hex)}
-					/>
-				))}
+				{SWATCH_COLORS.map((hex) => {
+					const selected = color.toLowerCase() === hex;
+					const lightSwatch = hex === "#ffffff" || hex === "#eab308";
+					return (
+						<button
+							key={hex}
+							type="button"
+							aria-label={hex}
+							aria-pressed={selected}
+							className="flex size-28 items-center justify-center rounded-6 border border-border transition-transform hover:scale-105"
+							style={{ backgroundColor: hex }}
+							onClick={() => onColorChange(hex)}
+						>
+							{selected ? <Check size={13} strokeWidth={2.5} className={lightSwatch ? "text-black" : "text-white"} /> : null}
+						</button>
+					);
+				})}
 			</div>
 			<div className="mb-10 flex items-center justify-between gap-8">
 				<label className="text-badge text-ink-muted" htmlFor="img-custom-color">
