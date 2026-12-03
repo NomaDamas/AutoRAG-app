@@ -36,7 +36,7 @@ import { SourceIcon } from "./settings/SourceIcon";
 import { settings } from "../settings-runtime";
 import { attachSettingsNavigation } from "../state/settings-navigation";
 import { cn } from "../lib/cn";
-import { useFormattedShortcut } from "../hooks/useShortcutSettings";
+import { useFormattedShortcut, useShortcutTitle } from "../hooks/useShortcutSettings";
 import { useLingering } from "../hooks/useLingering";
 import { DEFAULT_SIDEBAR_MS } from "../state/window-layout";
 import { hostPlatform } from "../lib/shortcuts";
@@ -521,6 +521,9 @@ export function SettingsView({
 
 	const [searchFocused, setSearchFocused] = useState(false);
 	const focusSearchShortcut = useFormattedShortcut("focusSearch");
+	const hideSidebarTitle = useShortcutTitle("toggleSidebar", t("toolbar.hideSidebar"));
+	const showSidebarTitle = useShortcutTitle("toggleSidebar", t("toolbar.showSidebar"));
+	const showInspectorTitle = useShortcutTitle("toggleInspector", t("toolbar.showInspector"));
 
 	// Settings' sidebar slides like the Finder's (DESIGN.md "Showing and hiding a sidebar"). The window's left column keeps
 	// its width while Settings is open, so the slide is this slot's: its width runs to or from zero while the sidebar keeps
@@ -548,7 +551,7 @@ export function SettingsView({
 				{/* Level with the Finder sidebar's head: room for the traffic lights, the sidebar toggle at the right, and the window drags from it. */}
 				<div className="settings-sidebar-head">
 					{onHideSidebar === undefined ? null : (
-						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "settings-sidebar-toggle")} title={t("toolbar.hideSidebar")} aria-label={t("toolbar.hideSidebar")} onClick={onHideSidebar}>
+						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "settings-sidebar-toggle")} title={hideSidebarTitle} aria-label={t("toolbar.hideSidebar")} onClick={onHideSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					)}
@@ -624,12 +627,12 @@ export function SettingsView({
 			<div className="settings-main">
 				<div className="settings-main-head">
 					{showSidebarDrawn && onShowSidebar !== undefined ? (
-						<button type="button" inert={!sidebarHidden} aria-hidden={!sidebarHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
+						<button type="button" inert={!sidebarHidden} aria-hidden={!sidebarHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={showSidebarTitle} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					) : null}
 					{showInspectorDrawn ? (
-						<button type="button" inert={!inspectorHidden} aria-hidden={!inspectorHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} title={t("toolbar.showInspector")} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
+						<button type="button" inert={!inspectorHidden} aria-hidden={!inspectorHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} title={showInspectorTitle} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
 							<InspectorToggleIcon open={false} />
 						</button>
 					) : null}

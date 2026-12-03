@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLingering } from "../hooks/useLingering";
+import { useShortcutTitle } from "../hooks/useShortcutSettings";
 import { cn } from "../lib/cn";
 import { DEFAULT_SIDEBAR_MS } from "../state/window-layout";
 import { InspectorToggleIcon } from "./icons";
@@ -32,6 +33,7 @@ export function InspectorColumn({
 	readonly children: ReactNode;
 }): ReactElement {
 	const { t } = useTranslation();
+	const hideTitle = useShortcutTitle("toggleInspector", t("toolbar.hideInspector"));
 	// The body stays drawn while the column slides shut, so it is not an empty column that leaves.
 	const drawn = useLingering(visible, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	return (
@@ -42,7 +44,7 @@ export function InspectorColumn({
 					<button
 						type="button"
 						className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "[-webkit-app-region:no-drag]")}
-						title={t("toolbar.hideInspector")}
+						title={hideTitle}
 						aria-label={t("toolbar.hideInspector")}
 						onClick={onHide}
 					>
