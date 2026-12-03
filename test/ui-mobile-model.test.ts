@@ -3,6 +3,9 @@ import type { MagicAction } from "../src/shared/context-menu-contract";
 import type { FinderEntry } from "../src/renderer/src/data/entries";
 import {
 	INITIAL_STACKS,
+	MOBILE_BAR_TABS,
+	MOBILE_TABS,
+	barTabOf,
 	ancestorPaths,
 	groupRecents,
 	itemMenu,
@@ -182,5 +185,19 @@ describe("navigation stacks", () => {
 			{ kind: "folder", path: "/a" },
 			{ kind: "folder", path: "/a/b" },
 		]);
+	});
+});
+
+describe("the bottom bar", () => {
+	it("has three buttons, with 자동화 inside the AI 에이전트 tab", () => {
+		expect(MOBILE_BAR_TABS).toEqual(["browse", "ai", "settings"]);
+		expect(MOBILE_TABS.filter((tab) => !MOBILE_BAR_TABS.includes(tab))).toEqual(["automations"]);
+	});
+
+	it("lights AI 에이전트 while 자동화 is shown", () => {
+		expect(barTabOf("automations")).toBe("ai");
+		expect(barTabOf("ai")).toBe("ai");
+		expect(barTabOf("browse")).toBe("browse");
+		expect(barTabOf("settings")).toBe("settings");
 	});
 });

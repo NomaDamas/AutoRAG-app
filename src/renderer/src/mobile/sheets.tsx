@@ -66,18 +66,18 @@ export function InfoSheet({ entry, details, status, family, rules, tagColors, pr
 			</div>
 			<div className="phone-quick">
 				{folder ? null : previewKind(entry) === null ? (
-					<button type="button" onClick={onDownload}><Download size={22} strokeWidth={2} />{t("mobile.info.download")}</button>
+					<button type="button" onClick={onDownload}><Download size={22} strokeWidth={1.6} />{t("mobile.info.download")}</button>
 				) : (
-					<button type="button" onClick={onQuickLook}><Eye size={22} strokeWidth={2} />{t("mobile.info.quickLook")}</button>
+					<button type="button" onClick={onQuickLook}><Eye size={22} strokeWidth={1.6} />{t("mobile.info.quickLook")}</button>
 				)}
-				<button type="button" className="is-ai" onClick={onAsk}><Sparkles size={22} strokeWidth={2} />{folder ? t("mobile.info.askFolder") : t("mobile.info.ask")}</button>
-				<button type="button" onClick={onMove}><FolderInput size={22} strokeWidth={2} />{t("mobile.info.move")}</button>
-				{folder ? null : <button type="button" onClick={onDownload}><Download size={22} strokeWidth={2} />{t("mobile.info.download")}</button>}
+				<button type="button" className="is-ai" onClick={onAsk}><Sparkles size={22} strokeWidth={1.6} />{folder ? t("mobile.info.askFolder") : t("mobile.info.ask")}</button>
+				<button type="button" onClick={onMove}><FolderInput size={22} strokeWidth={1.6} />{t("mobile.info.move")}</button>
+				{folder ? null : <button type="button" onClick={onDownload}><Download size={22} strokeWidth={1.6} />{t("mobile.info.download")}</button>}
 			</div>
 			{status === undefined || status.kind === "outside" ? null : (
 				<Section foot={toggleable ? undefined : t("mobile.info.indexLocked")}>
 					<Cell
-						icon={<Sparkles size={20} strokeWidth={2.1} />}
+						icon={<Sparkles size={20} strokeWidth={1.6} />}
 						title={t("mobile.info.indexed")}
 						subtitle={included ? t("mobile.info.indexedOn") : t("mobile.info.indexedOff")}
 						tail={<Switch checked={included} label={t("mobile.info.indexed")} disabled={!toggleable} onChange={onToggleIndex} />}
@@ -189,7 +189,7 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 						source.createFolder(path).then(() => setTick((value) => value + 1), (cause: unknown) => onError(cause instanceof Error ? cause.message : String(cause)));
 					}}
 				>
-					<FolderPlus size={20} strokeWidth={2.1} />
+					<FolderPlus size={20} strokeWidth={1.6} />
 				</button>
 			}
 			foot={
@@ -255,7 +255,7 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 			</div>
 			<div className="phone-excerpt" data-testid="phone-excerpt">
 				<div className="phone-ev-where">
-					<span className="phone-ev-kind" aria-hidden="true">{url === null ? <FileText size={20} strokeWidth={2} /> : <Globe size={20} strokeWidth={2} />}</span>
+					<span className="phone-ev-kind" aria-hidden="true">{url === null ? <FileText size={20} strokeWidth={1.6} /> : <Globe size={20} strokeWidth={1.6} />}</span>
 					<div>
 						<b className="phone-selectable">{evidenceHeading(item.title, item.source)}</b>
 						<small>{url ?? (local ? dirname(source) : source) ?? ""}</small>
@@ -274,9 +274,9 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 			</div>
 			{source === null || (!local && url === null) ? null : (
 				<div className="phone-btn-row">
-					{local ? <button type="button" onClick={() => onShowInFolder(source)}><FolderOpen size={18} strokeWidth={2.2} />{t("mobile.evidence.showInFolder")}</button> : null}
+					{local ? <button type="button" onClick={() => onShowInFolder(source)}><FolderOpen size={18} strokeWidth={1.6} />{t("mobile.evidence.showInFolder")}</button> : null}
 					<button type="button" className="is-primary" onClick={() => onReveal(source, local ? excerpts : undefined)}>
-						{url === null ? <Eye size={18} strokeWidth={2.2} /> : <Globe size={18} strokeWidth={2.2} />}
+						{url === null ? <Eye size={18} strokeWidth={1.6} /> : <Globe size={18} strokeWidth={1.6} />}
 						{url === null ? t("mobile.evidence.preview") : t("inspector.evidencePanel.openInBrowser")}
 					</button>
 				</div>
@@ -298,7 +298,7 @@ export function ActivitySheet({ entries, onClose }: { readonly entries: readonly
 					{entries.map((entry) => (
 						<Cell
 							key={entry.id}
-							icon={<ProgressRing percent={entry.tone === "queued" ? 0 : entry.percent} tone={entry.tone === "error" ? "error" : undefined}>{entry.sparkle === true ? <Sparkles size={13} strokeWidth={2.4} /> : <Copy size={12} strokeWidth={2.4} />}</ProgressRing>}
+							icon={<ProgressRing percent={entry.tone === "queued" ? 0 : entry.percent} tone={entry.tone === "error" ? "error" : undefined}>{entry.sparkle === true ? <Sparkles size={13} strokeWidth={1.6} /> : <Copy size={12} strokeWidth={1.6} />}</ProgressRing>}
 							title={entry.headline}
 							subtitle={entry.title}
 							onClick={entry.onSelect === undefined ? undefined : () => { onClose(); entry.onSelect?.(); }}

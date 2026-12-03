@@ -1,12 +1,11 @@
 /**
- * What floats over a phone screen: the anchored menu (and the lifted row of a
- * long-press), sheets, the alert, and full-screen Quick Look. Each takes the
+ * What floats over a phone screen: the menu sheet, sheets, the alert, and full-screen Quick Look. Each takes the
  * data it shows and callbacks; the shell owns the state.
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Check as CheckGlyph, ChevronRight, Download, Ellipsis, ExternalLink, House, Info, Music, Sparkles, Trash2, X } from "lucide-react";
+import { Check as CheckGlyph, ChevronLeft, ChevronRight, Download, Ellipsis, ExternalLink, House, Info, Music, Sparkles, Trash2, X } from "lucide-react";
 import { locateLines } from "../../../preview/shared/text-marks";
 import type { FinderEntry } from "../data/entries";
 import { cn } from "../lib/cn";
@@ -15,14 +14,15 @@ import { EntryName, GlassButton, GlassText, NavTitle, Thumb } from "./parts";
 
 /* ------------------------------------------------------------------ Menu -- */
 
-export interface MenuAnchor {
-	/** CSS position inside the phone frame (`top`/`bottom`, `right`, `max-height`). */
-	readonly style: React.CSSProperties;
-	/** The lifted row of a long-press, drawn above the scrim. */
-	readonly lift?: { readonly entry: FinderEntry; readonly top: number; readonly count: number; readonly previewUrl: string | null; readonly meta: ReactNode } | undefined;
+export interface MenuHead {
+	readonly entry: FinderEntry;
+	readonly count: number;
+	readonly previewUrl: string | null;
+	readonly meta: ReactNode;
 }
 
-export function MenuLayer({ anchor, label, onDismiss, children }: { readonly anchor: MenuAnchor; readonly label: string; readonly onDismiss: () => void; readonly children: ReactNode }): ReactElement {
+/** A menu as a bottom sheet, headed by the row it acts on when it acts on files. */
+export function MenuLayer({ head, label, onDismiss, children }: { readonly head?: MenuHead | undefined; readonly label: string; readonly onDismiss: () => void; readonly children: ReactNode }): ReactElement {
 	const menuRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent): void => {
@@ -32,19 +32,21 @@ export function MenuLayer({ anchor, label, onDismiss, children }: { readonly anc
 		menuRef.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
 		return () => window.removeEventListener("keydown", onKey);
 	}, [onDismiss]);
-	const lift = anchor.lift;
 	return (
 		<>
-			<button type="button" className={cn("phone-scrim", lift === undefined ? "is-clear" : "is-blur")} aria-label={label} onClick={onDismiss} />
-			{lift === undefined ? null : (
-				<div className="phone-lift" style={{ top: lift.top }} aria-hidden="true">
-					<Thumb entry={lift.entry} previewUrl={lift.previewUrl} />
-					<div className="phone-row-main"><EntryName entry={lift.entry} />{lift.meta}</div>
-					{lift.count > 1 ? <span className="phone-lift-count">{lift.count}</span> : null}
+			<button type="button" className="phone-scrim" aria-label={label} onClick={onDismiss} />
+			<div className="phone-menu">
+				<span className="phone-grabber" aria-hidden="true" />
+				{head === undefined ? null : (
+					<div className="phone-menu-head" aria-hidden="true">
+						<Thumb entry={head.entry} previewUrl={head.previewUrl} />
+						<div className="phone-row-main"><EntryName entry={head.entry} />{head.meta}</div>
+						{head.count > 1 ? <span className="phone-lift-count">{head.count}</span> : null}
+					</div>
+				)}
+				<div ref={menuRef} className="phone-menu-body" role="menu" aria-label={label}>
+					{children}
 				</div>
-			)}
-			<div ref={menuRef} className="phone-menu" role="menu" aria-label={label} style={anchor.style}>
-				{children}
 			</div>
 		</>
 	);
@@ -77,7 +79,7 @@ export function MenuItem({ icon, label, hint, onClick, tone, checked = false, su
 				{label}
 				{hint === undefined ? null : <small>{hint}</small>}
 			</span>
-			{submenu === true ? <ChevronRight className="phone-mi-tail" size={16} strokeWidth={2.4} aria-hidden="true" /> : null}
+			{submenu === true ? <ChevronRight className="phone-mi-tail" size={16} strokeWidth={1.6} aria-hidden="true" /> : null}
 		</button>
 	);
 }
@@ -149,7 +151,7 @@ export function Sheet({ title, subtitle, onClose, closeLabel, left, right, mediu
 				<div className="phone-sheet-head" {...handlers}>
 					{left ?? (
 						<GlassButton label={closeLabel} onClick={onClose}>
-							<X size={20} strokeWidth={2.2} />
+							<X size={20} strokeWidth={1.6} />
 						</GlassButton>
 					)}
 					<h3>
@@ -260,10 +262,10 @@ export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo
 			data-testid="phone-quicklook"
 		>
 			<div className="phone-ql-top">
-				<GlassText onClick={onClose}>{t("mobile.ql.done")}</GlassText>
-				<NavTitle always title={entry.name} subtitle={t("mobile.ql.position", { index: index + 1, total: entries.length })} />
+				<GlassButton label={t("mobile.ql.done")} onClick={onClose}><ChevronLeft size={22} strokeWidth={1.6} /></GlassButton>
+				<NavTitle center title={entry.name} subtitle={t("mobile.ql.position", { index: index + 1, total: entries.length })} />
 				<span className="phone-spacer" />
-				<GlassButton label={t("mobile.info.title")} onClick={() => onInfo(entry)}><Info size={20} strokeWidth={2.1} /></GlassButton>
+				<GlassButton label={t("mobile.info.title")} onClick={() => onInfo(entry)}><Info size={22} strokeWidth={1.6} /></GlassButton>
 			</div>
 			<div
 				className="phone-ql-stage"
@@ -302,14 +304,14 @@ export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo
 				</div>
 			</div>
 			<div className="phone-ql-bottom">
-				<div className="phone-ggroup phone-glass">
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.menu.download")} onClick={() => onDownload(entry)}><Download size={22} strokeWidth={2} /></button>
+				<div className="phone-ggroup">
+					<button type="button" className="phone-gbtn" aria-label={t("mobile.menu.download")} onClick={() => onDownload(entry)}><Download size={22} strokeWidth={1.6} /><span>{t("mobile.menu.download")}</span></button>
 					{previewUrl(entry) === null ? null : (
-						<button type="button" className="phone-gbtn" aria-label={t("mobile.ql.openTab")} title={t("mobile.ql.openTab")} data-testid="phone-ql-open-tab" onClick={() => openInTab(previewUrl(entry))}><ExternalLink size={22} strokeWidth={2} /></button>
+						<button type="button" className="phone-gbtn" aria-label={t("mobile.ql.openTab")} title={t("mobile.ql.openTab")} data-testid="phone-ql-open-tab" onClick={() => openInTab(previewUrl(entry))}><ExternalLink size={22} strokeWidth={1.6} /><span>{t("mobile.ql.openTab")}</span></button>
 					)}
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.menu.askOne")} onClick={() => onAsk(entry)}><Sparkles size={22} strokeWidth={2} /></button>
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.more")} onClick={(event) => onMore(entry, event.currentTarget)}><Ellipsis size={22} strokeWidth={2} /></button>
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.select.trash")} onClick={() => onTrash(entry)}><Trash2 size={22} strokeWidth={2} /></button>
+					<button type="button" className="phone-gbtn" aria-label={t("mobile.menu.askOne")} onClick={() => onAsk(entry)}><Sparkles size={22} strokeWidth={1.6} /><span>{t("mobile.menu.askOne")}</span></button>
+					<button type="button" className="phone-gbtn" aria-label={t("mobile.more")} onClick={(event) => onMore(entry, event.currentTarget)}><Ellipsis size={22} strokeWidth={1.6} /><span>{t("mobile.more")}</span></button>
+					<button type="button" className="phone-gbtn" aria-label={t("mobile.select.trash")} onClick={() => onTrash(entry)}><Trash2 size={22} strokeWidth={1.6} /><span>{t("mobile.select.trash")}</span></button>
 				</div>
 			</div>
 		</div>
@@ -402,10 +404,10 @@ export function Crumbs({ trail, onPick, homeLabel }: { readonly trail: readonly 
 	}, [current]);
 	return (
 		<nav ref={ref} className="phone-crumbs" aria-label={homeLabel}>
-			<button type="button" aria-label={homeLabel} onClick={() => onPick(null)}><House size={16} strokeWidth={2.2} /></button>
+			<button type="button" aria-label={homeLabel} onClick={() => onPick(null)}><House size={16} strokeWidth={1.6} /></button>
 			{trail.map((crumb, index) => (
 				<span key={crumb.path} style={{ display: "contents" }}>
-					<ChevronRight size={14} strokeWidth={2.4} aria-hidden="true" />
+					<ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
 					<button type="button" aria-current={index === trail.length - 1 ? "true" : undefined} onClick={() => onPick(crumb.path)}>{crumb.label}</button>
 				</span>
 			))}

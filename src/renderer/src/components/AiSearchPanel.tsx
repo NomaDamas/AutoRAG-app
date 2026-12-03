@@ -53,6 +53,7 @@ import { SeedLoader } from "./SeedLoader";
 import { PipeTable } from "./PipeTable";
 import { handleChatBodyScroll, smoothScrollChatToBottom, syncChatScrollToBottom } from "../state/chat-scroll";
 import dazziLogo from "../assets/dazzi-logo.png";
+import dazziMark from "../assets/dazzi-mark.png";
 import {
 	collectSessionEvidence,
 	evidenceDetail,
@@ -186,6 +187,8 @@ export interface AiSearchPanelProps {
 	 * keyboard hints go. The desktop window never sets it.
 	 */
 	readonly phone?: boolean | undefined;
+	/** The shown chat's title (null for a new chat): the phone shell draws it in its own nav bar. */
+	readonly onTitle?: ((title: string | null) => void) | undefined;
 }
 
 /** The parent folder of a local attachment, derived from its absolute path. */
@@ -200,7 +203,7 @@ export function formatElapsed(ms: number): string {
 }
 
 export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(function AiSearchPanel(
-	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations },
+	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations, onTitle },
 	ref,
 ): ReactElement {
 	const { t } = useTranslation();
@@ -246,6 +249,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const chatIdRef = useRef(chatId);
 	/** The head's title: the chat's model-written title, its first question until that arrives, or null for a new chat. */
 	const [chatTitle, setChatTitle] = useState<string | null>(null);
+	useEffect(() => onTitle?.(chatTitle), [chatTitle, onTitle]);
 	/** Which turn and phase's citation chip the user clicked last; null uses the newest non-empty turn. */
 	const [evidenceSource, setEvidenceSource] = useState<EvidenceSelectionSource | null>(null);
 	chatIdRef.current = chatId;
@@ -1314,7 +1318,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 					{showEmpty ? (
 						phone ? (
 							<div className="ai-empty ai-empty-phone">
-								<img className="ai-empty-logo" src={dazziLogo} alt="" />
+								<img className="ai-empty-logo" src={dazziMark} alt="" />
 								<strong>{t("aiSearch.emptyPromptTitle")}</strong>
 								<p>{t("aiSearch.emptyPromptDesc")}</p>
 								<div className="ai-suggest" role="list" aria-label={t("mobile.ai.suggestions")}>

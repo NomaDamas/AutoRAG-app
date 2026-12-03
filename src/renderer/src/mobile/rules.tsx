@@ -1,6 +1,6 @@
 /**
- * 자동화 on a phone: the rules as an inset list with the background switch on
- * top, and one page per rule (언제 · 무엇을 · 마지막 실행) — the desktop's
+ * 자동화 on a phone (the second half of the AI 에이전트 tab): the rules as a
+ * list with the background switch on top, and one page per rule (언제 · 무엇을 · 마지막 실행) — the desktop's
  * table, inspector and Quick Look folded into the iOS list/detail pattern
  * of iPhone Settings. Every word comes from the same
  * `state/automations.ts` helpers the desktop surfaces use, and every action
@@ -32,7 +32,6 @@ export function RulesBody({ state, daemonBusy, onSetDaemon, onOpen, onAdd }: {
 	const daemonText = state.daemon === null ? t("automations.daemon.unknown") : running ? t("automations.daemon.on") : t("automations.daemon.off");
 	return (
 		<>
-			<LargeTitle title={t("mobile.tabs.automations")} />
 			{state.rules.length === 0 && state.daemon === null ? null : (
 				<div className="phone-daemon" data-testid="phone-daemon">
 					<div>
@@ -69,7 +68,7 @@ export function RulesBody({ state, daemonBusy, onSetDaemon, onOpen, onAdd }: {
 							testId="phone-rule"
 						/>
 					))}
-					<Cell icon={<Plus size={20} strokeWidth={2.2} />} title={t("automations.menu.add")} tone="accent" chevron={false} onClick={onAdd} />
+					<Cell icon={<Plus size={20} strokeWidth={1.6} />} title={t("automations.menu.add")} tone="accent" chevron={false} onClick={onAdd} />
 				</Section>
 			)}
 		</>
@@ -93,13 +92,13 @@ export function RuleBody({ rule, onOpenFolder, onEdit, onDelete }: {
 			<LargeTitle wrap title={ruleTitle(rule)} subtitle={<><StatusDot rule={rule} />{lastRunText(rule)}</>} />
 			<Section title={t("automations.inspector.when")}>
 				{rule.paths.map((path) => (
-					<Cell key={path} icon={<FolderOpen size={20} strokeWidth={2} />} title={folderLabel(path)} subtitle={path} onClick={() => onOpenFolder(path)} />
+					<Cell key={path} icon={<FolderOpen size={20} strokeWidth={1.6} />} title={folderLabel(path)} subtitle={path} onClick={() => onOpenFolder(path)} />
 				))}
-				<Cell icon={<Zap size={20} strokeWidth={2} />} title={triggerText(rule)} subtitle={rule.include.length === 0 ? undefined : rule.include.join(", ")} />
+				<Cell icon={<Zap size={20} strokeWidth={1.6} />} title={triggerText(rule)} subtitle={rule.include.length === 0 ? undefined : rule.include.join(", ")} />
 				{rule.exclude.length === 0 ? null : <Cell title={t("automations.inspector.excluded")} subtitle={rule.exclude.join(", ")} />}
 			</Section>
 			<Section title={t("automations.inspector.what")}>
-				<Cell icon={rule.agent === undefined ? <Zap size={20} strokeWidth={2} /> : <Bot size={20} strokeWidth={2} />} title={whatText(rule, { full: true })} subtitle={access ?? undefined} />
+				<Cell icon={rule.agent === undefined ? <Zap size={20} strokeWidth={1.6} /> : <Bot size={20} strokeWidth={1.6} />} title={whatText(rule, { full: true })} subtitle={access ?? undefined} />
 				{command === null || command.length === 0 ? null : <div className="phone-mono">{command}</div>}
 			</Section>
 			<Section title={t("automations.columns.lastRun")}>
@@ -114,8 +113,8 @@ export function RuleBody({ rule, onOpenFolder, onEdit, onDelete }: {
 				)}
 			</Section>
 			<div className="phone-btn-row">
-				<button type="button" className="is-primary" onClick={onEdit}><MessageCircle size={18} strokeWidth={2.2} />{t("automations.quickLook.edit")}</button>
-				<button type="button" className="is-danger" onClick={onDelete}><Trash2 size={18} strokeWidth={2.2} />{t("automations.inspector.delete")}</button>
+				<button type="button" className="is-primary" onClick={onEdit}><MessageCircle size={18} strokeWidth={1.6} />{t("automations.quickLook.edit")}</button>
+				<button type="button" className="is-danger" onClick={onDelete}><Trash2 size={18} strokeWidth={1.6} />{t("automations.inspector.delete")}</button>
 			</div>
 			<div className="phone-list-foot phone-selectable">{t("automations.inspector.ruleId")} · {rule.id}</div>
 		</>

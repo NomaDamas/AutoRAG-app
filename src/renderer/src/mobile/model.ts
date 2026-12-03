@@ -249,6 +249,14 @@ export function toolItems(entries: readonly FinderEntry[], archive: boolean): re
 export type MobileTab = "browse" | "ai" | "automations" | "settings";
 export const MOBILE_TABS: readonly MobileTab[] = ["browse", "ai", "automations", "settings"];
 
+/** The bottom bar's buttons. 자동화 has no button: it is the second half of the AI 에이전트 tab's 채팅 | 자동화 switch. */
+export const MOBILE_BAR_TABS: readonly MobileTab[] = ["browse", "ai", "settings"];
+
+/** The bottom-bar button that is lit while `tab` is shown. */
+export function barTabOf(tab: MobileTab): MobileTab {
+	return tab === "automations" ? "ai" : tab;
+}
+
 export type MobileRoute =
 	| { readonly kind: "places" }
 	| { readonly kind: "folder"; readonly path: string }

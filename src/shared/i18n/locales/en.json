@@ -3489,6 +3489,10 @@
       "trash": "Trash",
       "restore": "Restore"
     },
+    "index": {
+      "ready": "AI searchable",
+      "reading": "Reading"
+    },
     "swipe": {
       "trash": "Trash",
       "more": "More"

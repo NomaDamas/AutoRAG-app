@@ -1,16 +1,17 @@
 /**
  * The phone shell's file screens: the places root (둘러보기), one folder
  * listing, Recents, and filename search. Each is a full-width page under the
- * transparent bar; rows open on tap, lift on long-press, and swipe left for
+ * top bar; rows open on tap, long-press opens their menu, and a left swipe shows
  * 휴지통 · 더보기. The shell owns navigation, selection and overlays, and
  * passes the callbacks in.
  */
 
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Ellipsis, HardDrive, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Ellipsis, HardDrive, Search, Trash2, X } from "lucide-react";
 import type { FsTagColor } from "../../../shared/fs-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
+import { SeedLoader } from "../components/SeedLoader";
 import type { FinderEntry } from "../data/entries";
 import type { NavGroup, NavItem } from "../data/places";
 import { cn } from "../lib/cn";
@@ -63,7 +64,8 @@ export function RowMeta({ entry, ctx }: { readonly entry: FinderEntry; readonly 
 					{dots.map((dot) => <i key={dot.name} style={{ background: tagCss(dot.color) }} />)}
 				</span>
 			)}
-			{status?.kind === "included" ? <span className="phone-ix" aria-label={t("mobile.info.indexed")}><Sparkles size={11} strokeWidth={2.4} /></span> : null}
+			{status?.kind === "included" ? <span className="phone-ix is-ready">{t("mobile.index.ready")}</span> : null}
+			{status?.kind === "pending" && !status.excluded ? <span className="phone-ix"><SeedLoader size={10} />{t("mobile.index.reading")}</span> : null}
 			<span className="phone-meta-text">{parts.join(" · ")}</span>
 		</div>
 	);
@@ -139,11 +141,11 @@ export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry;
 		>
 			<div className="phone-swipe" style={{ width: SWIPE_OPEN }}>
 				<button type="button" className="is-more" onClick={(event) => { setOffset(0); actions.onMore(entry, event.currentTarget); }}>
-					<Ellipsis size={20} strokeWidth={2.2} />
+					<Ellipsis size={20} strokeWidth={1.6} />
 					{t("mobile.swipe.more")}
 				</button>
 				<button type="button" className="is-trash" onClick={() => { setOffset(0); actions.onTrash(entry); }}>
-					<Trash2 size={20} strokeWidth={2.2} />
+					<Trash2 size={20} strokeWidth={1.6} />
 					{ctx.inTrash ? t("mobile.select.restore") : t("mobile.swipe.trash")}
 				</button>
 			</div>
@@ -189,7 +191,7 @@ export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry;
 							}
 						}}
 					>
-						<Ellipsis size={20} strokeWidth={2.2} />
+						<Ellipsis size={20} strokeWidth={1.6} />
 					</span>
 				)}
 			</button>
@@ -284,7 +286,7 @@ export function PlacesBody({ groups, groupLabel, itemLabel, onOpen, collapsed, o
 							return (
 								<Cell
 									key={item.path}
-									icon={item.tag === undefined ? <Icon size={22} strokeWidth={2} /> : <span className="phone-tagdot" style={{ background: tagCss(item.tag.color) }} />}
+									icon={item.tag === undefined ? <Icon size={22} strokeWidth={1.4} /> : <span className="phone-tagdot" style={{ background: tagCss(item.tag.color) }} />}
 									title={itemLabel(item)}
 									subtitle={free?.(item)}
 									onClick={item.available ? () => onOpen(item) : undefined}
@@ -324,12 +326,24 @@ export function RecentsBody({ groups, ctx, actions, grid, bucketLabel }: {
 
 /* ---------------------------------------------------------------- Search -- */
 
-export function SearchField({ value, onChange, onClose, inputRef }: { readonly value: string; readonly onChange: (value: string) => void; readonly onClose: () => void; readonly inputRef: React.RefObject<HTMLInputElement | null> }): ReactElement {
+/** The search field that heads 둘러보기 and each folder; tapping it opens filename search. */
+export function SearchButton({ onClick }: { readonly onClick: () => void }): ReactElement {
 	const { t } = useTranslation();
 	return (
-		<div className="phone-bar-row is-search">
-			<label className="phone-search-field phone-glass">
-				<Search size={18} strokeWidth={2.2} aria-hidden="true" />
+		<button type="button" className="phone-search-field is-button" onClick={onClick} data-testid="phone-tab-search">
+			<Search size={18} strokeWidth={1.6} aria-hidden="true" />
+			<span>{t("mobile.search.placeholder")}</span>
+		</button>
+	);
+}
+
+/** Search mode's top bar: the field and 취소, in place of the nav bar. */
+export function SearchHead({ value, onChange, onClose, inputRef }: { readonly value: string; readonly onChange: (value: string) => void; readonly onClose: () => void; readonly inputRef: React.RefObject<HTMLInputElement | null> }): ReactElement {
+	const { t } = useTranslation();
+	return (
+		<div className="phone-search-head">
+			<label className="phone-search-field">
+				<Search size={18} strokeWidth={1.6} aria-hidden="true" />
 				<input
 					ref={inputRef}
 					type="search"
@@ -346,12 +360,12 @@ export function SearchField({ value, onChange, onClose, inputRef }: { readonly v
 				/>
 				{value.length === 0 ? null : (
 					<button type="button" className="phone-acc-x" aria-label={t("mobile.search.clear")} onClick={() => onChange("")}>
-						<X size={16} strokeWidth={2.4} />
+						<X size={16} strokeWidth={1.6} />
 					</button>
 				)}
 			</label>
-			<button type="button" className="phone-gbtn phone-glass" aria-label={t("mobile.search.exit")} onClick={onClose}>
-				<X size={20} strokeWidth={2.2} />
+			<button type="button" className="phone-gtext is-prominent" aria-label={t("mobile.search.exit")} onClick={onClose}>
+				{t("common.cancel")}
 			</button>
 		</div>
 	);

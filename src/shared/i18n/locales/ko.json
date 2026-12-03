@@ -3489,6 +3489,10 @@
       "trash": "휴지통",
       "restore": "복원"
     },
+    "index": {
+      "ready": "AI 검색 가능",
+      "reading": "읽는 중"
+    },
     "swipe": {
       "trash": "휴지통",
       "more": "더보기"

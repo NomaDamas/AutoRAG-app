@@ -1,11 +1,11 @@
 /**
- * Small building blocks the phone shell's screens share: glass buttons, the
- * large title, inset list cells, a switch, thumbnails, and the progress ring.
+ * Small building blocks the phone shell's screens share: bar buttons, the
+ * bar title, the segment, inset list cells, a switch, thumbnails, and the progress ring.
  * Pure presentation; every string arrives translated from the caller.
  */
 
 import type { ReactElement, ReactNode } from "react";
-import { ChevronRight, Music, Play } from "lucide-react";
+import { ChevronDown, ChevronRight, Music, Play } from "lucide-react";
 import type { FinderEntry } from "../data/entries";
 import { fileKindOf } from "../state/entry-values";
 import { kindMeta } from "../state/kinds";
@@ -21,7 +21,7 @@ export function GlassButton({ label, onClick, children, prominent = false, disab
 	readonly className?: string;
 }): ReactElement {
 	return (
-		<button type="button" className={cn("phone-gbtn phone-glass", prominent && "is-prominent", className)} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+		<button type="button" className={cn("phone-gbtn", prominent && "is-prominent", className)} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
 			{children}
 		</button>
 	);
@@ -29,24 +29,44 @@ export function GlassButton({ label, onClick, children, prominent = false, disab
 
 export function GlassText({ children, onClick, prominent = false, disabled = false }: { readonly children: ReactNode; readonly onClick: () => void; readonly prominent?: boolean; readonly disabled?: boolean }): ReactElement {
 	return (
-		<button type="button" className={cn("phone-gtext phone-glass", prominent && "is-prominent")} disabled={disabled} onClick={onClick}>
+		<button type="button" className={cn("phone-gtext", prominent && "is-prominent")} disabled={disabled} onClick={onClick}>
 			{children}
 		</button>
 	);
 }
 
-/** The centered compact title that fades in once the large title scrolls under the bar. */
-export function NavTitle({ title, subtitle, always = false, onClick }: { readonly title: string; readonly subtitle?: string; readonly always?: boolean; readonly onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void }): ReactElement {
+/**
+ * The screen's name in the top bar: left-aligned beside the back button, or
+ * centred (selection count, Quick Look). With `onClick` it is a button that
+ * shows a chevron (a folder's parents).
+ */
+export function NavTitle({ title, subtitle, center = false, onClick, label }: { readonly title: string; readonly subtitle?: string; readonly center?: boolean; readonly onClick?: ((event: React.MouseEvent<HTMLButtonElement>) => void) | undefined; readonly label?: string | undefined }): ReactElement {
 	const inner = (
 		<>
-			<b><span>{title}</span></b>
+			<b>
+				<span>{title}</span>
+				{onClick === undefined ? null : <ChevronDown size={16} strokeWidth={1.6} aria-hidden="true" />}
+			</b>
 			{subtitle === undefined ? null : <small>{subtitle}</small>}
 		</>
 	);
 	return onClick === undefined ? (
-		<div className={cn("phone-nav-title", always && "is-always")}>{inner}</div>
+		<div className={cn("phone-nav-title", center && "is-center")} title={title}>{inner}</div>
 	) : (
-		<button type="button" className={cn("phone-nav-title", always && "is-always")} onClick={onClick}>{inner}</button>
+		<button type="button" className={cn("phone-nav-title", center && "is-center")} onClick={onClick} aria-label={label}>{inner}</button>
+	);
+}
+
+/** Two halves of one tab, underlined: the AI 에이전트 tab's 채팅 | 자동화. */
+export function Segment<T extends string>({ label, value, options, onChange }: { readonly label: string; readonly value: T; readonly options: readonly { readonly value: T; readonly label: string }[]; readonly onChange: (value: T) => void }): ReactElement {
+	return (
+		<div className="phone-segment" role="tablist" aria-label={label}>
+			{options.map((option) => (
+				<button key={option.value} type="button" role="tab" aria-selected={option.value === value} data-testid={`phone-segment-${option.value}`} onClick={() => option.value !== value && onChange(option.value)}>
+					{option.label}
+				</button>
+			))}
+		</div>
 	);
 }
 
@@ -59,7 +79,7 @@ export function LargeTitle({ title, subtitle, onTitle, titleLabel, wrap = false 
 				) : (
 					<button type="button" onClick={onTitle} aria-label={titleLabel}>
 						<span className="phone-h1-text">{title}</span>
-						<svg className="phone-chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+						<svg className="phone-chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 					</button>
 				)}
 			</h1>
@@ -88,7 +108,7 @@ export function Cell({ icon, title, subtitle, value, tail, chevron = true, onCli
 			</span>
 			{value === undefined ? null : <span className="phone-cell-value">{value}</span>}
 			{tail}
-			{chevron && onClick !== undefined ? <ChevronRight className="phone-chev-r" size={18} strokeWidth={2.4} aria-hidden="true" /> : null}
+			{chevron && onClick !== undefined ? <ChevronRight className="phone-chev-r" size={16} strokeWidth={1.6} aria-hidden="true" /> : null}
 		</>
 	);
 	const className = cn("phone-cell", tone === "accent" && "is-accent", tone === "danger" && "is-danger");
@@ -114,7 +134,7 @@ export function Section({ title, children, foot, collapsed, onToggle, toggleLabe
 					<span>{title}</span>
 					{onToggle === undefined ? null : (
 						<button type="button" aria-label={toggleLabel} aria-expanded={collapsed !== true} onClick={onToggle}>
-							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 						</button>
 					)}
 				</div>
@@ -187,7 +207,7 @@ export function Thumb({ entry, previewUrl, tagColor, large = false }: { readonly
 		return (
 			<span className="phone-thumb">
 				<span className="phone-tile-icon" style={{ width: large ? 64 : 44, height: large ? 64 : 44, borderRadius: large ? 13 : 9, background: kind === "audio" ? "linear-gradient(140deg, #FF7FA8, #B23A8A)" : "linear-gradient(140deg, #5B6B8C, #20283C)" }}>
-					{kind === "audio" ? <Music size={20} strokeWidth={2.2} /> : <Play size={16} fill="currentColor" strokeWidth={0} />}
+					{kind === "audio" ? <Music size={20} strokeWidth={1.6} /> : <Play size={16} fill="currentColor" strokeWidth={0} />}
 				</span>
 			</span>
 		);

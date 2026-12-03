@@ -3489,6 +3489,10 @@
       "trash": "废纸篓",
       "restore": "还原"
     },
+    "index": {
+      "ready": "可用 AI 搜索",
+      "reading": "读取中"
+    },
     "swipe": {
       "trash": "废纸篓",
       "more": "更多"
