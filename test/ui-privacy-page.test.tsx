@@ -68,13 +68,13 @@ describe("PrivacyPage defaults", () => {
 	});
 
 	it("reads both values from the privacy section", async () => {
-		await render({ privacy: { redactSecrets: true, redactSecretsMcp: false } });
+		await render({ privacy: { redact: true, redactMcp: false } });
 		expect(state(REDACT())).toBe("checked");
 		expect(state(MCP())).toBe("unchecked");
 	});
 
 	it("ignores a value that is not a boolean and shows the default", async () => {
-		await render({ privacy: { redactSecrets: "yes", redactSecretsMcp: 0 } });
+		await render({ privacy: { redact: "yes", redactMcp: 0 } });
 		expect(state(REDACT())).toBe("unchecked");
 		expect(state(MCP())).toBe("checked");
 	});
@@ -86,36 +86,36 @@ describe("PrivacyPage defaults", () => {
 });
 
 describe("PrivacyPage writes", () => {
-	it("turning masking on writes privacy.redactSecrets true", async () => {
+	it("turning masking on writes privacy.redact true", async () => {
 		await render({});
 		await act(async () => byLabel(REDACT()).click());
-		expect(writes()).toEqual([[{ path: ["privacy", "redactSecrets"], value: true }]]);
+		expect(writes()).toEqual([[{ path: ["privacy", "redact"], value: true }]]);
 		expect(saved).toHaveBeenCalledTimes(1);
 	});
 
 	it("turning masking off again removes the key so the default applies", async () => {
-		await render({ privacy: { redactSecrets: true } });
+		await render({ privacy: { redact: true } });
 		await act(async () => byLabel(REDACT()).click());
-		expect(writes()).toEqual([[{ path: ["privacy", "redactSecrets"], remove: true }]]);
+		expect(writes()).toEqual([[{ path: ["privacy", "redact"], remove: true }]]);
 	});
 
-	it("turning the MCP server's masking off writes privacy.redactSecretsMcp false", async () => {
+	it("turning the MCP server's masking off writes privacy.redactMcp false", async () => {
 		await render({});
 		await act(async () => byLabel(MCP()).click());
-		expect(writes()).toEqual([[{ path: ["privacy", "redactSecretsMcp"], value: false }]]);
+		expect(writes()).toEqual([[{ path: ["privacy", "redactMcp"], value: false }]]);
 	});
 
 	it("turning it back on removes the key so the default applies", async () => {
-		await render({ privacy: { redactSecretsMcp: false } });
+		await render({ privacy: { redactMcp: false } });
 		await act(async () => byLabel(MCP()).click());
-		expect(writes()).toEqual([[{ path: ["privacy", "redactSecretsMcp"], remove: true }]]);
+		expect(writes()).toEqual([[{ path: ["privacy", "redactMcp"], remove: true }]]);
 	});
 
 	it("shows the backend's message when a write fails", async () => {
-		bridge.settings.configPatch.mockRejectedValue(new Error("Error invoking remote method 'x': Error: privacy.redactSecrets must be true or false"));
+		bridge.settings.configPatch.mockRejectedValue(new Error("Error invoking remote method 'x': Error: privacy.redact must be true or false"));
 		await render({});
 		await act(async () => byLabel(REDACT()).click());
-		expect(host.querySelector('[role="alert"]')?.textContent).toBe("privacy.redactSecrets must be true or false");
+		expect(host.querySelector('[role="alert"]')?.textContent).toBe("privacy.redact must be true or false");
 		expect(saved).not.toHaveBeenCalled();
 	});
 });
