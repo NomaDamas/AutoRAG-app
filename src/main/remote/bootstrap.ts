@@ -251,6 +251,82 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 	// preview tab, so closed fires at once instead of leaving preview open
 	// and spawning a new tab on every later selection or context-menu click.
 	const previewClosed = new Set();
+	let previewOverlay = null;
+	const closeEmbeddedPreview = () => {
+		if (previewOverlay !== null) {
+			previewOverlay.remove();
+			previewOverlay = null;
+			for (const listener of previewClosed) listener();
+		}
+	};
+	const openEmbeddedPreview = (previewUrl, mime, name) => {
+		closeEmbeddedPreview();
+		const overlay = document.createElement("div");
+		overlay.setAttribute("data-testid", "remote-quicklook-overlay");
+		overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.58);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:32px;";
+		const panel = document.createElement("div");
+		panel.style.cssText = "width:min(900px,90vw);max-height:85vh;background:var(--bg-window,#fff);color:var(--text-ink,#111);border:1px solid var(--border,#d9dadd);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,0.32);display:flex;flex-direction:column;overflow:hidden;";
+		const bar = document.createElement("div");
+		bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border,#e3e3ea);font:600 13px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;";
+		const title = document.createElement("span");
+		title.textContent = name || "Preview";
+		const closeBtn = document.createElement("button");
+		closeBtn.type = "button";
+		closeBtn.textContent = "✕";
+		closeBtn.setAttribute("data-testid", "remote-quicklook-close");
+		closeBtn.style.cssText = "border:0;background:transparent;color:inherit;cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px;";
+		closeBtn.onclick = closeEmbeddedPreview;
+		bar.append(title, closeBtn);
+		const body = document.createElement("div");
+		body.style.cssText = "flex:1;min-height:220px;overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg-sidebar,#f6f6f8);";
+		if (mime.startsWith("image/")) {
+			const img = document.createElement("img");
+			img.src = previewUrl;
+			img.alt = name || "";
+			img.style.cssText = "max-width:100%;max-height:72vh;border-radius:6px;display:block;";
+			body.append(img);
+		} else if (mime.startsWith("video/")) {
+			const video = document.createElement("video");
+			video.src = previewUrl;
+			video.controls = true;
+			video.autoplay = true;
+			video.muted = true;
+			video.playsInline = true;
+			video.style.cssText = "max-width:100%;max-height:72vh;border-radius:6px;background:#000;display:block;";
+			body.append(video);
+		} else if (mime.startsWith("audio/")) {
+			const audio = document.createElement("audio");
+			audio.src = previewUrl;
+			audio.controls = true;
+			audio.autoplay = true;
+			audio.style.cssText = "width:min(520px,100%);";
+			body.append(audio);
+		} else if (mime.startsWith("text/")) {
+			const pre = document.createElement("pre");
+			pre.style.cssText = "margin:0;width:100%;max-height:70vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:left;padding:8px;";
+			pre.textContent = "Loading…";
+			body.append(pre);
+			void fetch(previewUrl).then((r) => r.text()).then((txt) => { pre.textContent = txt; }).catch((e) => { pre.textContent = String(e); });
+		} else {
+			const iframe = document.createElement("iframe");
+			iframe.src = previewUrl;
+			iframe.style.cssText = "width:100%;height:70vh;border:0;background:#fff;";
+			body.append(iframe);
+		}
+		panel.append(bar, body);
+		overlay.append(panel);
+		overlay.addEventListener("click", (ev) => { if (ev.target === overlay) closeEmbeddedPreview(); });
+		const onKey = (ev) => {
+			if (ev.key === "Escape" || ev.key === " ") {
+				ev.preventDefault();
+				document.removeEventListener("keydown", onKey, true);
+				closeEmbeddedPreview();
+			}
+		};
+		document.addEventListener("keydown", onKey, true);
+		document.body.append(overlay);
+		previewOverlay = overlay;
+	};
 	const preview = {
 		show: async (target) => {
 			const close = () => {
@@ -264,16 +340,23 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 				error.code = ${JSON.stringify(REMOTE_PREVIEW_FOLDER_CODE)};
 				throw error;
 			}
-			if (remotePreviewMime(target?.path ?? "") === null) {
+			const mime = remotePreviewMime(target?.path ?? "");
+			if (mime === null) {
 				close();
 				const error = new Error("This file format cannot be previewed in the browser");
 				error.code = ${JSON.stringify(REMOTE_PREVIEW_UNSUPPORTED_CODE)};
 				throw error;
 			}
-			window.open(url(routes.preview, { path: target.path }), "_blank", "noopener");
+			const previewUrl = url(routes.preview, { path: target.path });
+			if (window.parent !== window) {
+				const baseName = String(target.path).split(/[\\\\/]/).pop() || "Preview";
+				openEmbeddedPreview(previewUrl, mime, baseName);
+				return;
+			}
+			window.open(previewUrl, "_blank", "noopener");
 			close();
 		},
-		hide: async () => {},
+		hide: async () => { closeEmbeddedPreview(); },
 		prefetch: () => {},
 		onClosed: (listener) => {
 			previewClosed.add(listener);
