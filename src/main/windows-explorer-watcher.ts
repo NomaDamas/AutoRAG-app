@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { isWindowsVirtualShellPath } from "../shared/default-file-manager-contract";
+import { isWindowsExplorerArchivePath, isWindowsVirtualShellPath } from "../shared/default-file-manager-contract";
 
 /**
  * Windows Explorer window watcher that intercepts `SHOpenFolderAndSelectItems`
@@ -77,6 +77,14 @@ while ($true) {
 		[void]$current.Add($hwnd)
 		if ($seen.Contains($hwnd)) { continue }
 
+		# Only inspect real Windows File Explorer windows (never IE/WebBrowser COM hosts).
+		$fullName = ''
+		try { $fullName = [string]$w.FullName } catch { $fullName = '' }
+		if ($fullName -and -not ($fullName -match 'explorer\\.exe$')) {
+			[void]$seen.Add($hwnd)
+			continue
+		}
+
 		# Wait briefly for Document/SelectedItems to populate on newly created Explorer windows
 		$url = ''
 		$folderPath = ''
@@ -107,12 +115,17 @@ while ($true) {
 
 		[void]$seen.Add($hwnd)
 
-		# Only intercept real filesystem windows (file:// URL or drive/UNC path)
+		# Only intercept real filesystem folder windows (never virtual shell views, GodMode .{GUID} folders, or .zip/.cab CompressedFolders).
 		if (-not $url -and -not $folderPath) { continue }
+		if (-not $folderPath) { continue }
+		if ($folderPath.StartsWith('::') -or $folderPath.StartsWith('shell:') -or $folderPath.StartsWith('search-ms:') -or $folderPath.Contains('::{')) { continue }
+		if ($folderPath -match '\\.\\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\}[\\\\/]?$') { continue }
+		if (-not (Test-Path -LiteralPath $folderPath -PathType Container)) { continue }
+
 		$isFileUrl = $url -match '^file:///'
 		$target = if ($selectedPath) { $selectedPath } else { $folderPath }
 		if (-not $target) { continue }
-		if ($target.StartsWith('::') -or $target.StartsWith('shell:') -or $target.StartsWith('search-ms:')) { continue }
+		if ($target.StartsWith('::') -or $target.StartsWith('shell:') -or $target.StartsWith('search-ms:') -or $target.Contains('::{')) { continue }
 		if (-not $isFileUrl -and -not ($target -match '^[A-Za-z]:[\\\\/]' -or $target -match '^\\\\\\\\[^\\\\]+\\\\[^\\\\]+')) { continue }
 
 		$action = if ($selectedPath) { 'reveal' } else { 'open' }
@@ -140,6 +153,7 @@ export function parseWatcherLine(line: string): WindowsExplorerInterceptEvent | 
 		if (parsed.event !== "intercept") return null;
 		if (parsed.action !== "open" && parsed.action !== "reveal") return null;
 		if (typeof parsed.path !== "string" || isWindowsVirtualShellPath(parsed.path)) return null;
+		if (parsed.action === "open" && isWindowsExplorerArchivePath(parsed.path)) return null;
 		return { action: parsed.action, path: parsed.path };
 	} catch {
 		return null;
