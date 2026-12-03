@@ -29,6 +29,15 @@ describe("mac-finder-watcher helpers", () => {
 		expect(isInterceptableMacFinderPath("/Volumes/SSD1/.Trashes/501")).toBe(false);
 		expect(isInterceptableMacFinderPath("/Users/jeffrey/Library/Mobile Documents/.Trash")).toBe(false);
 		expect(isInterceptableMacFinderPath("/System/Library/CoreServices/Finder.app/Contents/Resources/MyLibraries/myDocuments.cannedSearch")).toBe(false);
+		// macOS packages/bundles, disk images, Time Machine mounts, and /Volumes root must never be intercepted.
+		expect(isInterceptableMacFinderPath("/Applications/Safari.app")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Applications/Safari.app/Contents")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Users/jeffrey/Backup.sparsebundle")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Users/jeffrey/Documents/Deck.key")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Users/jeffrey/Downloads/Dia.dmg")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Volumes")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Volumes/.timemachine/2026-12-01")).toBe(false);
+		expect(isInterceptableMacFinderPath("/Network")).toBe(false);
 	});
 
 	it("parses JXA poll output into snapshot windows and handles errors cleanly", () => {
@@ -124,6 +133,47 @@ describe("createMacFinderWatcher", () => {
 
 			watcher.stop();
 			expect(watcher.isRunning()).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("never closes or intercepts Finder windows showing mounted disk images (.dmg/.iso) or macOS packages", async () => {
+		vi.useFakeTimers();
+		try {
+			const intercepted: { action: "open" | "reveal"; path: string }[] = [];
+			const closedIds: number[] = [];
+			let pollCount = 0;
+
+			const watcher = createMacFinderWatcher({
+				platform: "darwin",
+				pollIntervalMs: 100,
+				isDiskImageMount: async (path) => path === "/Volumes/Dia" || path.startsWith("/Volumes/Dia/"),
+				onIntercept: (event) => intercepted.push(event),
+				runJxa: async (script, args) => {
+					if (script.includes("close()")) {
+						closedIds.push(Number(args[0]));
+						return "closed";
+					}
+					pollCount += 1;
+					if (pollCount === 1) return "[]";
+					return JSON.stringify([
+						{ id: 30, url: "file:///Volumes/Dia/" },
+						{ id: 31, url: "file:///Applications/Safari.app/Contents/" },
+						{ id: 32, url: "file:///Volumes/SSD1/work/" },
+					]);
+				},
+			});
+
+			watcher.start();
+			await vi.advanceTimersByTimeAsync(10);
+			await vi.advanceTimersByTimeAsync(110);
+
+			// Mounted DMG (/Volumes/Dia) and .app package contents stay open in Finder; regular external volume folder (/Volumes/SSD1/work) is intercepted.
+			expect(closedIds).toEqual([32]);
+			expect(intercepted).toEqual([{ action: "open", path: "/Volumes/SSD1/work" }]);
+
+			watcher.stop();
 		} finally {
 			vi.useRealTimers();
 		}

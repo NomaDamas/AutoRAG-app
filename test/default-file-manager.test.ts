@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
 	isDefaultFileManagerApplyRequest,
+	isMacDiskImageFilePath,
+	isMacPackagePath,
+	isWindowsExplorerArchivePath,
 	isWindowsVirtualShellPath,
 } from "../src/shared/default-file-manager-contract";
 import {
+	classifyDefaultOpenTarget,
 	createDefaultFileManagerService,
+	createRecentHandoffGuard,
 	MAC_DAZZI_BUNDLE_ID,
 	MAC_FINDER_BUNDLE_ID,
 	parseExternalOpenArgv,
+	parseHdiutilInfoMountPoints,
 	WIN_EXPLORER_CLSID,
 	winDefaultManagerInstallCommands,
 	winDefaultManagerUninstallCommands,
@@ -25,8 +31,37 @@ describe("default-file-manager contract", () => {
 		expect(isWindowsVirtualShellPath("::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}")).toBe(true);
 		expect(isWindowsVirtualShellPath("shell:ControlPanelFolder")).toBe(true);
 		expect(isWindowsVirtualShellPath("search-ms:query=report")).toBe(true);
+		expect(isWindowsVirtualShellPath("C:\\Users\\jeffrey\\GodMode.{ED7BA470-8E54-465E-825C-99712043E01C}")).toBe(true);
+		expect(isWindowsVirtualShellPath("C:\\Users\\jeffrey\\Documents\\Saved.library-ms")).toBe(true);
+		expect(isWindowsVirtualShellPath("C:\\Users\\jeffrey\\Searches\\Recent.search-ms")).toBe(true);
 		expect(isWindowsVirtualShellPath("")).toBe(true);
 		expect(isWindowsVirtualShellPath("   ")).toBe(true);
+	});
+
+	it("identifies Windows Explorer compressed folder archives", () => {
+		expect(isWindowsExplorerArchivePath("C:\\Users\\a\\Downloads\\bundle.zip")).toBe(true);
+		expect(isWindowsExplorerArchivePath("C:\\Users\\a\\Downloads\\driver.CAB")).toBe(true);
+		expect(isWindowsExplorerArchivePath("C:\\Users\\a\\Downloads\\archive.7z")).toBe(true);
+		expect(isWindowsExplorerArchivePath("C:\\Users\\a\\Downloads\\archive.tar.gz")).toBe(true);
+		expect(isWindowsExplorerArchivePath("C:\\Users\\a\\Downloads\\setup.exe")).toBe(false);
+		expect(isWindowsExplorerArchivePath("C:\\Users\\a\\Downloads\\folder")).toBe(false);
+	});
+
+	it("identifies macOS disk images and bundle/package paths", () => {
+		expect(isMacDiskImageFilePath("/Users/a/Downloads/Dia-1.59.0.dmg")).toBe(true);
+		expect(isMacDiskImageFilePath("/Users/a/Downloads/Backup.SPARSEBUNDLE")).toBe(true);
+		expect(isMacDiskImageFilePath("/Users/a/Downloads/Ubuntu.iso")).toBe(true);
+		expect(isMacDiskImageFilePath("/Users/a/Downloads/Disk.sparseimage")).toBe(true);
+		expect(isMacDiskImageFilePath("/Users/a/Downloads/Notes.pdf")).toBe(false);
+
+		expect(isMacPackagePath("/Applications/Safari.app")).toBe(true);
+		expect(isMacPackagePath("/Applications/Safari.app/Contents")).toBe(true);
+		expect(isMacPackagePath("/Users/a/Downloads/Installer.pkg")).toBe(true);
+		expect(isMacPackagePath("/Users/a/Documents/Report.pages")).toBe(true);
+		expect(isMacPackagePath("/Users/a/Code/MyApp.xcodeproj")).toBe(true);
+		expect(isMacPackagePath("/Users/a/Pictures/Photos Library.photoslibrary")).toBe(true);
+		expect(isMacPackagePath("/Users/a/Documents/Projects")).toBe(false);
+		expect(isMacPackagePath("/Volumes/SSD1/work")).toBe(false);
 	});
 
 	it("validates apply request payloads", () => {
@@ -375,5 +410,147 @@ describe("createDefaultFileManagerService (Windows)", () => {
 		expect(afterDisable.osRegistered).toBe(false);
 		expect(afterDisable.interceptRevealActive).toBe(false);
 		expect(registry.size).toBe(0);
+	});
+});
+
+describe("parseHdiutilInfoMountPoints", () => {
+	it("extracts mounted disk image mount points from hdiutil info -plist XML", () => {
+		const plist = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>images</key><array><dict>
+  <key>image-path</key><string>/Users/jeffrey/Downloads/Dia-1.59.0.dmg</string>
+  <key>system-entities</key><array>
+    <dict><key>dev-entry</key><string>/dev/disk4</string></dict>
+    <dict><key>dev-entry</key><string>/dev/disk4s1</string><key>mount-point</key><string>/Volumes/Dia &amp; Friends</string></dict>
+  </array>
+</dict></array></dict></plist>`;
+		const mounts = parseHdiutilInfoMountPoints(plist);
+		expect(mounts.has("/Volumes/Dia & Friends")).toBe(true);
+		expect(mounts.size).toBe(1);
+	});
+});
+
+describe("classifyDefaultOpenTarget", () => {
+	it("routes macOS .dmg, mounted DMG volumes, packages, and regular files to native handlers instead of Dazzi", async () => {
+		const macDeps = {
+			platform: "darwin" as const,
+			statKind: async (p: string): Promise<"file" | "folder" | null> => {
+				if (p.endsWith(".dmg") || p.endsWith(".pdf") || p.endsWith(".pkg") || p.endsWith(".zip")) return "file";
+				if (p.endsWith("/missing")) return null;
+				return "folder";
+			},
+			isMacDiskImageMount: async (p: string) => p === "/Volumes/Dia" || p.startsWith("/Volumes/Dia/"),
+		};
+
+		// Real folder -> open in Dazzi
+		expect(await classifyDefaultOpenTarget("/Users/a/Documents", macDeps)).toEqual({
+			kind: "dazzi-folder",
+			path: "/Users/a/Documents",
+		});
+		// Mounted .dmg volume -> open in Finder so DMG installer UI works
+		expect(await classifyDefaultOpenTarget("/Volumes/Dia", macDeps)).toEqual({
+			kind: "native-finder",
+			path: "/Volumes/Dia",
+		});
+		// .dmg file itself -> open with native OS handler (DiskImageMounter)
+		expect(await classifyDefaultOpenTarget("/Users/a/Downloads/Dia.dmg", macDeps)).toEqual({
+			kind: "native-open",
+			path: "/Users/a/Downloads/Dia.dmg",
+		});
+		// .sparsebundle (directory on disk) and .app/.pages bundles -> open natively
+		expect(await classifyDefaultOpenTarget("/Users/a/Backup.sparsebundle", macDeps)).toEqual({
+			kind: "native-open",
+			path: "/Users/a/Backup.sparsebundle",
+		});
+		expect(await classifyDefaultOpenTarget("/Applications/Safari.app", macDeps)).toEqual({
+			kind: "native-open",
+			path: "/Applications/Safari.app",
+		});
+		expect(await classifyDefaultOpenTarget("/Users/a/Doc.pages", macDeps)).toEqual({
+			kind: "native-open",
+			path: "/Users/a/Doc.pages",
+		});
+		// Regular non-folder files -> open natively, never hijack in Dazzi
+		expect(await classifyDefaultOpenTarget("/Users/a/Downloads/Installer.pkg", macDeps)).toEqual({
+			kind: "native-open",
+			path: "/Users/a/Downloads/Installer.pkg",
+		});
+		expect(await classifyDefaultOpenTarget("/Users/a/Downloads/Report.pdf", macDeps)).toEqual({
+			kind: "native-open",
+			path: "/Users/a/Downloads/Report.pdf",
+		});
+		// Finder virtual / Trash -> Finder
+		expect(await classifyDefaultOpenTarget("/Users/a/.Trash", macDeps)).toEqual({
+			kind: "native-finder",
+			path: "/Users/a/.Trash",
+		});
+		// Missing path -> ignore
+		expect(await classifyDefaultOpenTarget("/Users/a/missing", macDeps)).toEqual({
+			kind: "ignore",
+			path: "/Users/a/missing",
+		});
+	});
+
+	it("routes Windows .exe/.msi/regular files, compressed archives, and virtual/GodMode folders safely", async () => {
+		const winDeps = {
+			platform: "win32" as const,
+			statKind: async (p: string): Promise<"file" | "folder" | null> => {
+				if (/\.(?:exe|msi|zip|cab|iso|lnk|pdf)$/iu.test(p)) return "file";
+				if (p.endsWith("\\missing")) return null;
+				return "folder";
+			},
+		};
+
+		// Real folder -> open in Dazzi
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\Documents", winDeps)).toEqual({
+			kind: "dazzi-folder",
+			path: "C:\\Users\\a\\Documents",
+		});
+		// Executables / installers / regular files -> native OS open, never hijack in Dazzi
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\Downloads\\Dazzi-Setup.exe", winDeps)).toEqual({
+			kind: "native-open",
+			path: "C:\\Users\\a\\Downloads\\Dazzi-Setup.exe",
+		});
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\Downloads\\app.msi", winDeps)).toEqual({
+			kind: "native-open",
+			path: "C:\\Users\\a\\Downloads\\app.msi",
+		});
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\Downloads\\disc.iso", winDeps)).toEqual({
+			kind: "native-open",
+			path: "C:\\Users\\a\\Downloads\\disc.iso",
+		});
+		// Windows CompressedFolder archives -> explorer.exe
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\Downloads\\archive.zip", winDeps)).toEqual({
+			kind: "native-explorer",
+			path: "C:\\Users\\a\\Downloads\\archive.zip",
+		});
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\Downloads\\driver.cab", winDeps)).toEqual({
+			kind: "native-explorer",
+			path: "C:\\Users\\a\\Downloads\\driver.cab",
+		});
+		// Virtual shell namespaces & GodMode CLSID folders -> explorer.exe
+		expect(await classifyDefaultOpenTarget("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", winDeps)).toEqual({
+			kind: "native-explorer",
+			path: "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+		});
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\GodMode.{ED7BA470-8E54-465E-825C-99712043E01C}", winDeps)).toEqual({
+			kind: "native-explorer",
+			path: "C:\\Users\\a\\GodMode.{ED7BA470-8E54-465E-825C-99712043E01C}",
+		});
+		expect(await classifyDefaultOpenTarget("C:\\Users\\a\\missing", winDeps)).toEqual({
+			kind: "ignore",
+			path: "C:\\Users\\a\\missing",
+		});
+	});
+});
+
+describe("createRecentHandoffGuard", () => {
+	it("prevents infinite open loops for recently handed-off paths within the guard window", () => {
+		let now = 1000;
+		const guard = createRecentHandoffGuard(3000, () => now);
+		expect(guard.wasRecentlyHandedOff("/Users/a/Downloads/Dia.dmg")).toBe(false);
+		guard.mark("/Users/a/Downloads/Dia.dmg");
+		expect(guard.wasRecentlyHandedOff("/Users/a/Downloads/Dia.dmg")).toBe(true);
+		now += 3001;
+		expect(guard.wasRecentlyHandedOff("/Users/a/Downloads/Dia.dmg")).toBe(false);
 	});
 });
