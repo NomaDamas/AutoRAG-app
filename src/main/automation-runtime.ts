@@ -144,6 +144,49 @@ export const DOWNLOAD_FOLDER_GUIDANCE_MARKER = "download list";
 const DOWNLOAD_FOLDER_GUIDANCE =
 	" DOWNLOAD FOLDERS: browsers and chat apps track each download by its saved path. If a rule moves or renames files inside a folder they save into (e.g. ~/Downloads, ~/Desktop), every moved file then shows as deleted in the browser's download list and its open / show-in-folder links break, even though the file still exists. Before saving such a rule, tell the user this in one plain sentence and let them choose: keep it, watch only a different folder, or leave the watched folder's own top level alone. In any command or agent task that moves files, skip in-progress or temporary download files (`.crdownload`, `.download`, `.part`, `.partial`, `.opdownload`, `.tmp`, and names starting with `.` or `~$`) and only touch regular files that still exist when the run starts.";
 
+/**
+ * A rule that sorts, moves, or renames files does more than break the download list: it breaks the files themselves
+ * when it reaches into places whose layout is the data. Observed on one Mac with a sort-by-type rule on ~/Downloads
+ * and ~/Desktop: an installer unpacked from a zip (`Install League of Legends euw.app`) sent eleven events from inside
+ * its `Contents/` folder, and the script swept that folder like any other (it moved nothing only because the files
+ * were minutes old); a file saved inside a project folder on the Desktop pulled that folder's video into a new
+ * `동영상/` subfolder; and every new download swept the whole folder, so a file still open in an editor could be
+ * moved out from under it. The agent is told to keep such rules to the watched folder's own top level, away from
+ * packages, and off recently touched files.
+ */
+export const FILE_MOVER_GUIDANCE_MARKER = "FILE-MOVING RULES";
+const FILE_MOVER_GUIDANCE =
+	" FILE-MOVING RULES: in any command or agent task that moves, renames, or sorts files, (1) act only on files directly in the watched folder's top level unless the user asked for subfolders: folders inside it are often unzipped downloads, projects, or git clones whose layout must stay as it is; (2) never move or rename anything inside an app or installer package (`.app`, `.pkg`, `.bundle`, `.framework`, `.plugin`, Safari's `.download`), which macOS treats as one file; (3) leave a file alone while it was created, renamed in, or modified recently (check both the change time and the modification time; a day is a safe default), because it may still be open in an app, being written, or listed in the browser.";
+
+/**
+ * macOS packages are folders on disk but one file to the user. The watcher reports every file inside them, so a rule
+ * watching ~/Downloads sees an installer's `Contents/MacOS/…` and an app's self-update as ordinary changes. These
+ * globs keep those events away from every rule the agent saves; the librarian's own defaults cover `.git`,
+ * `node_modules`, and partial downloads but not packages.
+ */
+export const PACKAGE_BUNDLE_EXCLUDES: readonly string[] = [
+	"**/*.app/**",
+	"**/*.pkg/**",
+	"**/*.mpkg/**",
+	"**/*.bundle/**",
+	"**/*.framework/**",
+	"**/*.plugin/**",
+	"**/*.appex/**",
+	"**/*.xpc/**",
+	"**/*.kext/**",
+	"**/*.photoslibrary/**",
+	"**/*.download/**",
+];
+
+/** The rule with the package globs added to its `exclude`; a malformed `exclude` is left for the librarian to reject. */
+export function withPackageBundleExcludes(automation: Record<string, unknown>): Record<string, unknown> {
+	const current = automation.exclude === undefined ? [] : stringArrayOf(automation.exclude);
+	if (current === undefined) return automation;
+	const missing = PACKAGE_BUNDLE_EXCLUDES.filter((glob) => !current.includes(glob));
+	if (missing.length === 0) return automation;
+	return { ...automation, exclude: [...current, ...missing] };
+}
+
 function recordOf(value: unknown): Record<string, unknown> | undefined {
 	return value !== null && typeof value === "object" && !Array.isArray(value)
 		? (value as Record<string, unknown>)
@@ -261,8 +304,14 @@ export function runAutomationToolOnNode(
 	if (typeof tool.description === "string" && !tool.description.includes(DOWNLOAD_FOLDER_GUIDANCE_MARKER)) {
 		tool.description = `${tool.description}${DOWNLOAD_FOLDER_GUIDANCE}`;
 	}
+	if (typeof tool.description === "string" && !tool.description.includes(FILE_MOVER_GUIDANCE_MARKER)) {
+		tool.description = `${tool.description}${FILE_MOVER_GUIDANCE}`;
+	}
 	const onNode = runOnNode(tool.execute.bind(tool), findNode);
-	tool.execute = async (toolCallId: string, params: ManageAutomationsParams, ...rest: unknown[]) => {
+	tool.execute = async (toolCallId: string, requested: ManageAutomationsParams, ...rest: unknown[]) => {
+		const requestedAutomation = requested.action === "save" ? recordOf(requested.automation) : undefined;
+		const params: ManageAutomationsParams =
+			requestedAutomation === undefined ? requested : { ...requested, automation: withPackageBundleExcludes(requestedAutomation) };
 		if (params.action === "install_service" && standaloneInstall !== undefined) {
 			const cli = librarianCommand({
 				resourcesPath: standaloneInstall.resourcesPath,

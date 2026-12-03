@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { confirmAutomationSaves, draftOf, mergeDraft, wrapSave } from "../src/main/automation-confirm";
-import { runAutomationToolOnNode } from "../src/main/automation-runtime";
+import { runAutomationToolOnNode, withPackageBundleExcludes } from "../src/main/automation-runtime";
 import { createAutomationVerificationTracker, type AutomationSandboxTestResult } from "../src/main/automation-sandbox";
 import { createInteractionHub } from "../src/main/interaction-hub";
 import type { RunInteraction } from "../src/main/host-ui";
@@ -235,7 +235,8 @@ describe("automation saves wait for the person", () => {
 			expect(rawExecute).toHaveBeenCalledWith("c3", {
 				action: "save",
 				id: "ok-rule",
-				automation: mergeDraft(body, edited),
+				// The package excludes ride along like the rest of what the card does not show.
+				automation: mergeDraft({ ...body, exclude: withPackageBundleExcludes(body).exclude as string[] }, edited),
 			});
 			expect(res.content[0]?.text).toContain("Verified in temporary sandbox");
 		});
