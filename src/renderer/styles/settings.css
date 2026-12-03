@@ -5134,7 +5134,7 @@
 	padding-bottom: 0;
 }
 
-/* A select sits on the row's first line (화면 모드, 앱 언어). */
+/* A select sits on the row's first line (화면 모드, 화면 표시 언어). */
 .settings-view .plain-section-rows.is-top .settings-plain-row {
 	align-items: flex-start;
 }

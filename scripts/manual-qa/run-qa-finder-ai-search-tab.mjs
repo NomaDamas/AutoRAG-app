@@ -290,9 +290,9 @@ try {
 	// 13. "AI 요약" follows the Interface language setting.
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-panel");
-	await pickSelect(page.locator(selectField("App Language")), "en");
+	await pickSelect(page.locator(selectField("Display Language")), "en");
 	// The set IPC resolves and App adopts it (onSettingsChanged) before the tab closes.
-	await page.waitForFunction(() => document.querySelector('.select-field[aria-label="App Language"]')?.getAttribute("data-value") === "en");
+	await page.waitForFunction(() => document.querySelector('.select-field[aria-label="Display Language"]')?.getAttribute("data-value") === "en");
 	await sleep(300);
 	await page.keyboard.press(chord("w"));
 	await page.locator(".sidebar__item", { hasText: "QA" }).click();
