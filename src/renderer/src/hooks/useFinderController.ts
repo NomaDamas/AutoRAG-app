@@ -203,9 +203,9 @@ export interface FinderController {
 	readonly canGoForward: boolean;
 	readonly query: string;
 	readonly searchFocused: boolean;
-	/** Bumped by every ⌘L: each bump opens (or re-selects) the path bar's editor. */
+	/** Bumped by every ⇧⌘G (and ⌘L, while that chord is still the default): each bump opens the path bar's editor. */
 	readonly pathEditingCount: number;
-	/** Start editing the path (⌘L). */
+	/** Start editing the path (⇧⌘G). */
 	editPath(): void;
 	/** The edit ended: Enter, Escape, or the bar closed it itself. */
 	endPathEdit(): void;
@@ -350,6 +350,8 @@ export interface FinderController {
 	/** Direct child folder candidates for the path bar's inline completion. */
 	completePath(input: string): Promise<readonly PathCompletion[]>;
 	navigateNav(item: NavItem): void;
+	/** Command-click on a sidebar folder: a new tab on that folder, leaving the current tab where it was. */
+	openNavInNewTab(item: NavItem): void;
 	/** Unmount the volume behind a sidebar row; tabs inside it move out first. */
 	ejectNav(item: NavItem): void;
 	selectTabId(id: number): void;
@@ -455,6 +457,9 @@ export function useFinderController(
 		readonly onFocusSearch?: () => void;
 		/** ⌘K: show an AI Search tab and focus its composer (owned by the App shell). */
 		readonly onFocusComposer?: () => void;
+		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
+		readonly onToggleSidebar?: () => void;
+		readonly onToggleInspector?: () => void;
 		/** The window's toast: one for every pane. */
 		readonly onToast?: (message: string) => void;
 		/** A failure: the toast with the red badge (and the notification center). Without it, failures fall back to `onToast`. */
@@ -470,6 +475,10 @@ export function useFinderController(
 	focusSearchRef.current = options.onFocusSearch;
 	const focusComposerRef = useRef(options.onFocusComposer);
 	focusComposerRef.current = options.onFocusComposer;
+	const toggleSidebarRef = useRef(options.onToggleSidebar);
+	toggleSidebarRef.current = options.onToggleSidebar;
+	const toggleInspectorRef = useRef(options.onToggleInspector);
+	toggleInspectorRef.current = options.onToggleInspector;
 	const toastRef = useRef(options.onToast);
 	toastRef.current = options.onToast;
 	const errorToastRef = useRef(options.onErrorToast);
@@ -1108,6 +1117,16 @@ export function useFinderController(
 			}
 			navigate(item.path);
 		});
+
+	const openNavInNewTab = useLatestCallback((item: NavItem) => {
+		if (item.view !== undefined) return;
+		if (!item.available) {
+			showToast(t("finderComponents.locationOpenFailed", { name: item.label }));
+			return;
+		}
+		// The new tab has no search of its own, and the tab it leaves keeps its query.
+		setTabsState((state) => openTabAt(state, item.path));
+	});
 
 	const ejectNav = useLatestCallback(
 		(item: NavItem) => {
@@ -2320,6 +2339,8 @@ export function useFinderController(
 	const back = useLatestCallback(() => setTabsState((state) => goBack(state)));
 	const forward = useLatestCallback(() => setTabsState((state) => goForward(state)));
 	const openSettings = useLatestCallback(() => updateWorkspace(openOrSelectSettingsInWorkspace));
+	const toggleSidebar = useLatestCallback(() => toggleSidebarRef.current?.());
+	const toggleInspector = useLatestCallback(() => toggleInspectorRef.current?.());
 	// Every member is a stable useLatestCallback, so this object is created once.
 	const keyActions = useMemo(
 		() => ({
@@ -2333,6 +2354,8 @@ export function useFinderController(
 			newFile,
 			closeTab: closeActiveTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2364,6 +2387,8 @@ export function useFinderController(
 			newTab,
 			reopenClosedTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2640,6 +2665,7 @@ export function useFinderController(
 		goToPath,
 		completePath,
 		navigateNav,
+		openNavInNewTab,
 		ejectNav,
 		selectTabId,
 		closeTabId,

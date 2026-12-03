@@ -13,6 +13,7 @@ import {
 	embeddingServeStateRoots,
 	ensureEmbeddingForConfig,
 	followConfig,
+	staleEmbedderDimension,
 	localEmbeddingModel,
 	localEmbeddingServer,
 	localModelMissing,
@@ -601,5 +602,59 @@ describe.skipIf(process.platform === "win32")("shared discovery, health version,
 		expect(localEmbeddingModel({ appIndexing: { indexingMode: "sparse+bm25" } })).toBeNull();
 		expect(localEmbeddingModel({ appIndexing: { indexingMode: "full" } }, "bm25-only")).toBe(DEFAULT_LOCAL_EMBEDDING_MODEL);
 		expect(localEmbeddingModel({}, "full")).toBe(DEFAULT_LOCAL_EMBEDDING_MODEL);
+	});
+});
+
+describe("staleEmbedderDimension", () => {
+	const native = (embedder: Record<string, unknown>) => ({ minSync: { embedder } });
+
+	it("is the size the server reports when the config names another one or none", () => {
+		expect(staleEmbedderDimension(native({ id: "native:google/embeddinggemma-2", dimension: 1024 }), 768)).toBe(768);
+		expect(staleEmbedderDimension(native({ id: "native-multimodal:google/embeddinggemma-2" }), 768)).toBe(768);
+		expect(staleEmbedderDimension(native({ id: "native:google/embeddinggemma-2", dimension: "768" }), 768)).toBe(768);
+	});
+
+	it("is null when the config already holds the size the server reports", () => {
+		expect(staleEmbedderDimension(native({ id: "native:google/embeddinggemma-2", dimension: 768 }), 768)).toBeNull();
+	});
+
+	it("is null for anything that is not the local model: an endpoint, keyword-only mode, or no embedder written at all", () => {
+		expect(staleEmbedderDimension(native({ id: "openai:text-embedding-3-small", baseUrl: "https://api.example.com", dimension: 1536 }), 768)).toBeNull();
+		expect(staleEmbedderDimension(native({ id: "none", dimension: 1 }), 768)).toBeNull();
+		expect(staleEmbedderDimension({}, 768)).toBeNull();
+		expect(staleEmbedderDimension({ appIndexing: { semanticSearch: false }, ...native({ id: "native:google/embeddinggemma-2", dimension: 1024 }) }, 768)).toBeNull();
+	});
+});
+
+describe.skipIf(process.platform === "win32")("the served size reaches the config", () => {
+	it("hands the size the running server reports to the process that owns the config", async () => {
+		const fixture = await createFixture();
+		const adopted: number[] = [];
+		configureEmbeddingDaemon({ env: fixture.env, home: fixture.home, ownerFile: fixture.ownerFile, readyTimeoutMs: 15_000, adoptDimension: (dimension) => void adopted.push(dimension) });
+
+		// The fake server reports 1024; the config says 768.
+		await ensureEmbeddingForConfig({ minSync: { embedder: { id: `native:${DEFAULT_LOCAL_EMBEDDING_MODEL}`, dimension: 768 } } });
+		expect(adopted).toEqual([1024]);
+
+		// Once the config agrees there is nothing left to write.
+		await ensureEmbeddingForConfig({ minSync: { embedder: { id: `native:${DEFAULT_LOCAL_EMBEDDING_MODEL}`, dimension: 1024 } } });
+		expect(adopted).toEqual([1024]);
+		await stopEmbeddingDaemon();
+	});
+
+	it("keeps going when the owner of the config fails to write", async () => {
+		const fixture = await createFixture();
+		configureEmbeddingDaemon({
+			env: fixture.env,
+			home: fixture.home,
+			ownerFile: fixture.ownerFile,
+			readyTimeoutMs: 15_000,
+			adoptDimension: () => {
+				throw new Error("config is locked");
+			},
+		});
+
+		await expect(ensureEmbeddingForConfig({ minSync: { embedder: { id: `native:${DEFAULT_LOCAL_EMBEDDING_MODEL}`, dimension: 768 } } })).resolves.toBeUndefined();
+		await stopEmbeddingDaemon();
 	});
 });

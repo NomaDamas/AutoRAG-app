@@ -1335,7 +1335,8 @@
 	max-height: calc(100vh - 48px);
 	overflow-y: auto;
 	padding: 22px 22px 18px;
-	border: 1px solid var(--border);
+	/* A modal over the dimmed window draws no outline: the dim and the shadow set it apart. */
+	border: 0;
 	border-radius: var(--radius-modal-md);
 	background: var(--bg-window);
 	box-shadow: var(--shadow-menu);
@@ -1425,6 +1426,26 @@
 	background: transparent;
 	padding: 0;
 	overflow: visible;
+}
+
+/* A connected app's page: no line between its rows; one line only sets the remove part apart from the rest. */
+.settings-view .settings-source.is-open .linear-row {
+	border-bottom: 0;
+}
+
+/* Its rows start 40px under the page head with no top padding on the first, as on 중복 파일 정리 (`.settings-plain`). */
+.settings-view .settings-source.is-open [data-settings-section="status"] {
+	margin-top: 40px;
+}
+
+.settings-view .settings-source.is-open [data-settings-section="status"] > .linear-row:first-child {
+	padding-top: 0;
+}
+
+.settings-view .settings-source.is-open [data-settings-section="remove"] {
+	margin-top: var(--space-16);
+	padding-top: var(--space-16);
+	border-top: 1px solid var(--border-divider);
 }
 
 .settings-view .settings-modal input:focus,
@@ -2020,65 +2041,57 @@
 	cursor: default;
 }
 
-.settings-view .magic-editor .magic-editor-test-btn {
+/* The test and what it left sit at the left of the actions, apart from 취소 and 저장. */
+.settings-view .magic-editor .magic-editor-test {
 	margin-right: auto;
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-6);
-}
-
-.settings-view .magic-editor-verify-result {
-	margin-top: var(--space-12);
-	padding: var(--space-10) var(--space-12);
-	border-radius: var(--radius-8);
-	border: 1px solid var(--border);
-	background: var(--surface-muted);
-	font-size: var(--font-size-meta);
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-6);
-}
-
-.settings-view .magic-editor-verify-result.is-ok {
-	border-color: var(--ok-dot);
-}
-
-.settings-view .magic-editor-verify-result.is-fail {
-	border-color: var(--danger-text);
-}
-
-.settings-view .magic-editor-verify-head {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: var(--space-8);
-	font-weight: var(--weight-medium);
+	min-width: 0;
 }
 
-.settings-view .magic-editor-verify-result.is-ok .magic-editor-verify-head {
+.settings-view .magic-editor .magic-editor-test-btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-6);
+}
+
+.settings-view .magic-editor .magic-editor-test-btn.is-open {
+	background: var(--bg-chrome);
+}
+
+.settings-view .magic-editor .magic-editor-test-ok {
 	color: var(--ok-dot);
 }
 
-.settings-view .magic-editor-verify-result.is-fail .magic-editor-verify-head {
+.settings-view .magic-editor .magic-editor-test-fail {
 	color: var(--danger-text);
 }
 
-.settings-view .magic-editor-verify-pre {
-	margin: 0;
-	padding: var(--space-6) var(--space-8);
-	border-radius: var(--radius-6);
-	background: var(--window);
-	font-family: var(--font-mono);
-	font-size: var(--font-size-badge);
-	white-space: pre-wrap;
-	word-break: break-word;
-	max-height: 120px;
-	overflow: auto;
+/* A test that wrote files names them in one line: the sample folder is gone, so there is nothing to open. */
+.settings-view .magic-editor .magic-editor-test-files {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-secondary);
+	font-size: var(--font-size-meta);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.settings-view .magic-editor-verify-diff {
-	font-size: var(--font-size-badge);
-	color: var(--text-muted);
+/* A test's text answer, or why it failed, in the result dialog's grey (one step darker than the 할 일 box). */
+.settings-view .magic-editor-verify-result {
+	margin-top: var(--space-12);
+	padding: var(--space-12);
+	border-radius: var(--radius-8);
+	background: var(--bg-code);
+	color: var(--text-primary);
+	font-size: var(--font-size-meta);
+	line-height: 1.6;
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 160px;
+	overflow: auto;
 }
 
 /* MCP 서버 추가/수정 in the same dialog: the card holds labelled monospace lines instead of one prompt. */
@@ -3202,7 +3215,7 @@
 	min-height: 0;
 	overflow: hidden;
 	/* The right-sidebar chat sits on the window's own colour, the same as the column's head above it. */
-	background: var(--bg-window);
+	background: var(--bg-subtle); /* the right column's one grey, as the file inspector */
 }
 
 .customizer-panel[hidden] {
@@ -3252,38 +3265,48 @@
 	text-align: center;
 }
 
-/* Figma 367:8865: the faded 67px mark, a 14px title and 12px line 8px apart, then the suggestions 20px below. */
+/* Figma 367:8865: the sunflower in colour, small and opaque, 10px above a 14px title and a 12px line 8px apart,
+ * then the suggestions 20px below. (The sidebar with nothing in it keeps the faded mono mark: FadedDazziMark.) */
 .customizer-panel__empty-orb {
 	display: grid;
 	place-items: center;
-	width: 67px;
-	height: 67px;
-	margin-bottom: var(--space-8);
+	width: 32px;
+	height: 32px;
+	margin-bottom: var(--space-10);
 	background: transparent;
 }
 
 .customizer-panel__empty-logo {
 	display: block;
-	width: 67px;
-	height: 67px;
+	width: 32px;
+	height: 32px;
 	object-fit: contain;
 	background: transparent;
 }
 
-.customizer-panel__empty-logo--light {
-	opacity: 0.5;
+/* The welcome's sunflower on its way to the first answer loader (SidebarChat's MarkHandoffFlight): the colour mark
+ * over the seed loader at the same size, each turning as one gives way to the other. */
+.mark-handoff {
+	position: fixed;
+	z-index: 90;
+	pointer-events: none;
+	transform-origin: center;
+	will-change: transform;
 }
 
-.customizer-panel__empty-logo--dark {
-	display: none;
+.mark-handoff__petals,
+.mark-handoff__seeds {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	transform-origin: center;
 }
 
-:where(html[data-appearance="dark"]) .customizer-panel__empty-logo--light {
-	display: none;
-}
-
-:where(html[data-appearance="dark"]) .customizer-panel__empty-logo--dark {
-	display: block;
+.mark-handoff__seeds {
+	display: grid;
+	place-items: center;
+	opacity: 0;
 }
 
 .customizer-panel__empty-title {

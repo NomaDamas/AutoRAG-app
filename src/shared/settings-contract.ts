@@ -431,7 +431,8 @@ export interface EmbeddingProfile {
 	readonly label: string;
 	readonly description: string;
 	readonly model: string;
-	readonly dimension: number;
+	/** Always null: the size is what the model answers with, written into the config when the profile is applied. */
+	readonly dimension: number | null;
 	readonly queryPrefix: string;
 	readonly passagePrefix: string;
 	readonly baseUrl: string | null;

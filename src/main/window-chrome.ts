@@ -3,7 +3,8 @@ import type { AppAppearance } from "../shared/settings-contract";
 
 /**
  * The Finder window draws its own toolbar, so the native title strip is removed on every OS:
- *  - macOS keeps `hiddenInset`: the traffic lights float over the sidebar header / toolbar.
+ *  - macOS keeps `hiddenInset`: the traffic lights float over the sidebar header / toolbar, moved down onto the
+ *    centre line of that bar's icons (`TRAFFIC_LIGHTS`).
  *  - Windows and Linux use `hidden` plus a window-controls overlay: only minimize / maximize / close remain, drawn
  *    over the top-right corner of the page, with no title text. The in-window `File Edit View Window` menu bar
  *    goes too (`hasInWindowMenuBar`): nothing in this app is reachable only through it.
@@ -20,6 +21,14 @@ const SYMBOL_COLOR: Readonly<Record<AppAppearance, string>> = {
 	dark: "#F5F5F7",
 };
 
+/**
+ * Where the macOS traffic lights sit in the window, so they share a centre line with the icons of the 52px bar
+ * they float over (the sidebar head's hide button, the toolbar's Back). `hiddenInset` alone puts them where a
+ * standard title bar would have them, 8pt higher than those icons. `y` is the lights' top edge: 7pt (half a
+ * light, measured on macOS 27) above the bar's centre at 26pt. `x` is where `hiddenInset` puts them.
+ */
+const TRAFFIC_LIGHTS = { x: 12, y: 19 } as const;
+
 /** Transparent: the page's own bar shows behind the three buttons; only their symbols are tinted. */
 export function windowControlsOverlay(appearance: AppAppearance, phase: WindowPhase): TitleBarOverlayOptions {
 	return { color: "#00000000", symbolColor: SYMBOL_COLOR[appearance], height: TOP_BAR_HEIGHT[phase] };
@@ -30,8 +39,8 @@ export function mainWindowChrome(
 	platform: NodeJS.Platform,
 	appearance: AppAppearance,
 	phase: WindowPhase,
-): Pick<BrowserWindowConstructorOptions, "titleBarStyle" | "titleBarOverlay"> {
-	if (platform === "darwin") return { titleBarStyle: "hiddenInset" };
+): Pick<BrowserWindowConstructorOptions, "titleBarStyle" | "titleBarOverlay" | "trafficLightPosition"> {
+	if (platform === "darwin") return { titleBarStyle: "hiddenInset", trafficLightPosition: TRAFFIC_LIGHTS };
 	return { titleBarStyle: "hidden", titleBarOverlay: windowControlsOverlay(appearance, phase) };
 }
 
