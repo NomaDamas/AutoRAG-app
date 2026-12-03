@@ -71,7 +71,7 @@ import { basename, dirname } from "./state/paths";
 import { requestSettingsCategory } from "./state/settings-navigation";
 import { aiPanelTabs, AI_SEARCH_PATH, AUTOMATIONS_PATH, editorFilePathOf, SETTINGS_PATH } from "./state/tabs";
 import { allTabs, canCloseWorkspaceTab, closeSettingsInWorkspace, createWorkspace, focusAiSearchInWorkspace, focusPane, moveTab, resizeSplit, type Workspace } from "./state/workspace";
-import { windowColumns } from "./state/window-layout";
+import { sameWindowColumns, windowColumns, windowColumnsSlide, type WindowColumnsInput } from "./state/window-layout";
 import { FirstRun, type FirstRunHost } from "./first-run/FirstRun";
 import { showAiSearchAlone } from "./first-run/tour";
 import { Tutorials } from "./first-run/Tutorials";
@@ -731,6 +731,8 @@ export function App(): ReactElement {
 	/** While the focused tab is Settings it takes over the window: its own sidebar, no tab strip or toolbar. */
 	const settingsOpen = path === SETTINGS_PATH;
 	settingsOpenRef.current = settingsOpen;
+	const columnsInputRef = useRef<WindowColumnsInput>({ sidebarVisible, sidebarWidth, inspectorVisible, inspectorWidth, settingsOpen });
+	const columnsSlideRef = useRef(false);
 	/** On a customizable Settings section the right sidebar is that section's AI assistant instead of the Inspector. */
 	const { host: settingsAssistant, dock: settingsAssistantDock } = useSettingsAssistantHost({
 		rightSidebarVisible: inspectorVisible,
@@ -958,7 +960,15 @@ export function App(): ReactElement {
 	/** A pinned Favorites row's right-click menu (사이드바에서 제거). */
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */
-	const columns = windowColumns({ sidebarVisible, sidebarWidth, inspectorVisible, inspectorWidth, settingsOpen });
+	const columnsInput: WindowColumnsInput = { sidebarVisible, sidebarWidth, inspectorVisible, inspectorWidth, settingsOpen };
+	const columns = windowColumns(columnsInput);
+	// The grid slides only when a sidebar was shown or hidden (`windowColumnsSlide`). The choice is made in the render
+	// that changes the columns, because a transition is read from the style that carries the change.
+	if (!sameWindowColumns(columnsInputRef.current, columnsInput)) {
+		columnsSlideRef.current = windowColumnsSlide(columnsInputRef.current, columnsInput);
+		columnsInputRef.current = columnsInput;
+	}
+	const columnsSlide = columnsSlideRef.current;
 	const canCloseTabs = canCloseWorkspaceTab(workspace);
 	const split = workspace.panes.length > 1;
 
@@ -972,11 +982,16 @@ export function App(): ReactElement {
 		<DocumentEditorSidebarProvider onOpenRightSidebar={() => setInspectorVisible(true)}>
 		<div className="desk flex h-full bg-window">
 			<div
-				className="window relative grid flex-1 min-w-0 bg-window overflow-hidden"
+				className={cn(
+					"window relative grid flex-1 min-w-0 bg-window overflow-hidden",
+					columnsSlide && "transition-[grid-template-columns] duration-(--dur-sidebar) ease-(--ease-sidebar) motion-reduce:transition-none",
+				)}
+				data-columns-slide={columnsSlide ? "" : undefined}
 				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)" }}
 				inert={firstRunCovered}
 			>
-				<div className="min-w-0 min-h-0 overflow-hidden" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
+				{/* `overflow-clip`, not `hidden`: a column that is still sliding open must not scroll sideways to show what gets focus inside it. */}
+				<div className="min-w-0 min-h-0 overflow-clip" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
 						groups={finder?.navGroups ?? []}
 						activePath={aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null)}
 						settingsActive={path === SETTINGS_PATH}
