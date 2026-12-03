@@ -4,8 +4,8 @@
  * Verifies every UI/UX & functional invariant against the real built Electron app:
  *   1. Landscape 16:9 PDF (`slides-landscape.pdf`, 960x540):
  *      - Single-row non-wrapping native toolbar (height <= 44px, zero clipped buttons)
- *      - No redundant DocumentEditorTab header bar or duplicate Edit / AI Edit buttons
- *      - Right-side thumbnail rail (unified with Quick Look) where landscape thumbnails
+ *      - The editor header shared with the text editor (name, saved state, AI Edit), one tools row below it
+ *      - Left-side thumbnail rail (unified with Quick Look) where landscape thumbnails
  *        fit strictly inside the rail with zero horizontal overflow or clipping
  *   2. In-app Dazzi File Picker (never opens native OS Finder):
  *      - Insert Image (`stamp-logo.png`) via DazziFilePickerModal -> stamped onto PDF
@@ -241,21 +241,21 @@ try {
 	const toolbarBox = await landscapeEditor.locator('[role="toolbar"][aria-label="PDF"]').boundingBox();
 	check("PDF toolbar stays on one clean row (height <= 44px)", toolbarBox !== null && toolbarBox.height <= 44, JSON.stringify(toolbarBox));
 
-	// Verify no redundant header bar above the PDF toolbar
-	check("No redundant DocumentEditorTab header above PDF toolbar", (await landscapeEditor.locator(".doc-editor__header").count()) === 0);
+	// The PDF tab shares the editor header row with the text editor
+	check("PDF tab shows the shared editor header above its tools", (await landscapeEditor.locator(".doc-editor__header").count()) === 1);
 
-	// Verify right-side thumbnail rail position & zero landscape thumbnail overflow/clipping
-	const rail = landscapeEditor.locator('[data-pdf-thumbnail-rail="right"]');
+	// Verify the left-side thumbnail rail position & zero landscape thumbnail overflow/clipping
+	const rail = landscapeEditor.locator('[data-pdf-thumbnail-rail="left"]');
 	const stageBox = await landscapeEditor.locator('[data-pdf-page-stage="1"]').boundingBox();
 	const railBox = await rail.boundingBox();
 	const thumbCanvasBox = await landscapeEditor.locator('[data-pdf-thumb="1"] canvas').boundingBox();
 	check(
-		"Thumbnail rail sits on the RIGHT side of the PDF canvas",
-		railBox !== null && stageBox !== null && railBox.x >= stageBox.x + stageBox.width - 2,
-		`stageRight=${stageBox ? Math.round(stageBox.x + stageBox.width) : "?"} railX=${railBox ? Math.round(railBox.x) : "?"}`,
+		"Thumbnail rail sits on the LEFT side of the PDF canvas",
+		railBox !== null && stageBox !== null && railBox.x + railBox.width <= stageBox.x + 2,
+		`stageLeft=${stageBox ? Math.round(stageBox.x) : "?"} railRight=${railBox ? Math.round(railBox.x + railBox.width) : "?"}`,
 	);
 	check(
-		"Landscape thumbnail fits cleanly inside right rail with zero clipping",
+		"Landscape thumbnail fits cleanly inside the rail with zero clipping",
 		railBox !== null &&
 			thumbCanvasBox !== null &&
 			thumbCanvasBox.width <= 108 &&
@@ -492,6 +492,7 @@ try {
 	await openMore();
 	await pdfEditor.locator('button[data-pdf-action="watermark"]').click();
 	await main.locator('button[data-pdf-watermark-apply="true"]').click();
+	await pdfEditor.locator('button[data-pdf-watermark-commit="true"]').click();
 	await poll(() => pdfEditor.innerText(), (txt) => txt.includes("워터마크를 적용했습니다"), 10_000);
 	check("Watermark applied across pages", true);
 

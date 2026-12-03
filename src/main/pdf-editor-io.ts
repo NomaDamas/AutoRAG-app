@@ -1192,6 +1192,8 @@ export function createPdfEditorIo(backupDir: string): PdfEditorIo {
 				const active = snapshots.get(snapshotId);
 				if (active === undefined) return { ok: false };
 				const bytes = await readFile(active.backupPath);
+				// What this restore replaces becomes a snapshot of its own: restoring it puts the file back (redo after undo).
+				const replaced = await recordSnapshot(active.path, await readFile(active.path));
 				await writeAtomic(active.path, bytes);
 				snapshots.delete(snapshotId);
 				await rm(active.backupPath, { force: true }).catch(() => undefined);
@@ -1213,6 +1215,7 @@ export function createPdfEditorIo(backupDir: string): PdfEditorIo {
 					modifiedAt,
 					mtimeMs: saved.mtimeMs,
 					pageCount,
+					snapshotId: replaced,
 				};
 			});
 		},

@@ -238,6 +238,7 @@ try {
 	await main.locator('button[data-pdf-watermark-preset="copy"]').click();
 	await shot("02-ja-watermark-dialog");
 	await main.locator('button[data-pdf-watermark-apply="true"]').click();
+	await pdfEditor.locator('button[data-pdf-watermark-commit="true"]').click();
 	await poll(countImages, (n) => n > imagesBefore, 10_000);
 
 	// 3. Page numbers with a Japanese header: drawn on every page (it used to be dropped silently)

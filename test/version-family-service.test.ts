@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DupeyScanResult } from "@autorag/librarian";
 import { createDupeyProbe, DUPEY_INSTALL_COMMAND } from "../src/main/dupey";
 import {
@@ -768,4 +768,20 @@ describe("file version-family store", () => {
 		await writeFile(join(dir, "version-families.json"), "{ not json", "utf8");
 		expect(await createFileVersionFamilyStore(dir).read()).toBeNull();
 	});
+
+	it("defers a scan while indexing is active and retries once it ends", async () => {
+		let indexing = true;
+		const h = harness({ indexingActive: () => indexing });
+		const service = createVersionFamilyService(h.deps);
+
+		await service.refresh();
+		expect(h.scans).toEqual([]);
+		const retry = h.timers.at(-1);
+		expect(retry).toBeDefined();
+
+		indexing = false;
+		retry?.fire();
+		await vi.waitFor(() => expect(h.scans).toEqual(["/home/Desktop"]));
+	});
+
 });

@@ -66,8 +66,10 @@ function fakeCredentials(env: NodeJS.ProcessEnv): { readonly service: ProviderCr
 }
 
 const ELIGIBLE: LocalSpecVerdict = { eligible: true };
+/** What the stand-in on-device server reports for its vectors; the service must take it from there, not from a constant. */
+const LOCAL_SERVER_DIMENSION = 768;
 
-function buildService(fixture: Fixture, fetchImpl?: typeof fetch, modelReady: () => boolean = () => true, spec: LocalSpecVerdict = ELIGIBLE, cloudEmbeddings: boolean | null = true) {
+function buildService(fixture: Fixture, fetchImpl?: typeof fetch, modelReady: () => boolean = () => true, spec: LocalSpecVerdict = ELIGIBLE, cloudEmbeddings: boolean | null = true, ffmpeg: () => boolean = () => true, localDimension: (target: string) => Promise<number | null> = async () => LOCAL_SERVER_DIMENSION) {
 	const config = createAutoRagConfigService({ env: fixture.env, cwd: fixture.root });
 	const real = createDataSourceStatusService({ env: fixture.env, cwd: fixture.root });
 	const dataSources = {
@@ -87,6 +89,8 @@ function buildService(fixture: Fixture, fetchImpl?: typeof fetch, modelReady: ()
 		modelReady,
 		localSpec: async () => spec,
 		cloudEmbeddings: async () => cloudEmbeddings,
+		ffmpeg,
+		localDimension,
 		...(fetchImpl === undefined ? {} : { fetchImpl }),
 	});
 	return { embedding, credentials };
@@ -143,20 +147,31 @@ describe("createEmbeddingSettingsService", () => {
 			["dazzi", "dazzi"],
 			["byok", "byok"],
 		]);
-		expect(profiles.filter((profile) => profile.kind !== "none").map((profile) => profile.dimension)).toEqual([
-			768,
-			768,
-			QWEN3_DIMENSION,
-			QWEN3_DIMENSION,
-		]);
+		// No profile states a size: the model reports it when it answers.
+		expect(profiles.map((profile) => profile.dimension)).toEqual([null, null, null, null, null]);
 		expect(profiles.find((profile) => profile.id === "local")?.model).toBe("google/embeddinggemma-2");
 		expect(profiles.find((profile) => profile.id === "local-multimodal")?.model).toBe("google/embeddinggemma-2");
 		expect(profiles.find((profile) => profile.id === "byok")?.model).toBe("Qwen/Qwen3-Embedding-0.6B");
 	});
 
+	it("says audio and video need ffmpeg only on the multimodal profile, and only while there is none", async () => {
+		const fixture = await createFixture({});
+		const without = (await buildService(fixture, undefined, () => true, ELIGIBLE, true, () => false).embedding.get()).profiles;
+		const note = without.find((profile) => profile.id === "local-multimodal")?.note ?? "";
+		expect(note).toMatch(/ffmpeg/i);
+		expect(without.filter((profile) => profile.id !== "local-multimodal").every((profile) => profile.note === undefined || profile.note === null)).toBe(true);
+
+		const withFfmpeg = (await buildService(fixture, undefined, () => true, ELIGIBLE, true, () => true).embedding.get()).profiles;
+		expect(withFfmpeg.find((profile) => profile.id === "local-multimodal")?.note ?? null).toBeNull();
+	});
+
 	it("applies the local-multimodal EmbeddingGemma 2 profile and detects it on reload", async () => {
 		const fixture = await createFixture({ mail: { type: "mailcrawl", connector: {} } });
-		const { embedding } = buildService(fixture);
+		const asked: string[] = [];
+		const { embedding } = buildService(fixture, undefined, () => true, ELIGIBLE, true, () => true, async (target) => {
+			asked.push(target);
+			return 512;
+		});
 
 		const result = await embedding.apply({ profileId: "local-multimodal" });
 		expect(result.ok).toBe(true);
@@ -165,10 +180,11 @@ describe("createEmbeddingSettingsService", () => {
 		const saved = await readConfig(fixture);
 		expect((saved.minSync as Record<string, unknown>).embedder).toEqual({
 			id: "native-multimodal:google/embeddinggemma-2",
-			dimension: 768,
+			dimension: 512,
 			queryPrefix: "task: search result | query: ",
 			passagePrefix: "title: none | text: ",
 		});
+		expect(asked).toEqual(["multimodal:google/embeddinggemma-2"]);
 		expect((await embedding.get()).current.profileId).toBe("local-multimodal");
 	});
 
@@ -206,6 +222,41 @@ describe("createEmbeddingSettingsService", () => {
 		expect(config.customSection).toEqual({ keep: true });
 		expect(mailConnector(config)?.env).toBeUndefined();
 		expect(fixture.synced.sort()).toEqual(["mail", "vault"]);
+	});
+
+	it("writes the size the on-device server reports for the text model, not one the app remembers", async () => {
+		const fixture = await createFixture({});
+		const asked: string[] = [];
+		const { embedding } = buildService(fixture, undefined, () => true, ELIGIBLE, true, () => true, async (target) => {
+			asked.push(target);
+			return 256;
+		});
+
+		expect(await embedding.apply({ profileId: "local" })).toMatchObject({ ok: true, applied: true });
+
+		expect(asked).toEqual(["google/embeddinggemma-2"]);
+		expect((await readConfig(fixture)).minSync).toMatchObject({ embedder: { id: "native:google/embeddinggemma-2", dimension: 256 } });
+	});
+
+	it("refuses the on-device model when the server cannot say how large its vectors are, and writes nothing", async () => {
+		const fixture = await createFixture({});
+		const { embedding } = buildService(fixture, undefined, () => true, ELIGIBLE, true, () => true, async () => null);
+
+		const result = await embedding.apply({ profileId: "local" });
+
+		expect(result).toMatchObject({ ok: false, applied: false, error: t("main.embedding.errors.dimensionUnknown") });
+		expect((await readConfig(fixture)).minSync).toBeUndefined();
+	});
+
+	it("writes the size a remote server answers with and does not insist on Qwen3's", async () => {
+		const fixture = await createFixture({});
+		const server = openAiServer(768);
+		const { embedding } = buildService(fixture, server.fetchImpl);
+
+		const result = await embedding.apply({ profileId: "byok", byok: { baseUrl: "http://127.0.0.1:8080", protocol: "openai" } });
+
+		expect(result).toMatchObject({ ok: true, applied: true });
+		expect((await readConfig(fixture)).minSync).toMatchObject({ embedder: { id: "openai:Qwen/Qwen3-Embedding-0.6B", dimension: 768 } });
 	});
 
 	it("refuses to apply the local server until its model is downloaded, and writes nothing", async () => {
@@ -303,15 +354,14 @@ describe("createEmbeddingSettingsService", () => {
 		expect(loopback).toMatchObject({ ok: true, applied: true });
 	});
 
-	it("rejects a server that does not return Qwen3-sized vectors, and never writes a half state or stores a key", async () => {
+	it("rejects a server that answers without a vector, and never writes a half state or stores a key", async () => {
 		const fixture = await createFixture({});
-		const server = openAiServer(768);
-		const { embedding, credentials } = buildService(fixture, server.fetchImpl);
+		const empty: typeof fetch = async () => new Response(JSON.stringify({ object: "list", data: [{ object: "embedding", index: 0, embedding: [] }] }), { status: 200 });
+		const { embedding, credentials } = buildService(fixture, empty);
 
 		const result = await embedding.apply({ profileId: "byok", byok: { ...BYOK, apiKey: "sk-user-key" }, acknowledgeRemote: true });
 
-		expect(result).toMatchObject({ ok: false, applied: false });
-		expect(result.error).toContain("768");
+		expect(result).toMatchObject({ ok: false, applied: false, error: t("main.embedding.errors.noVector") });
 		expect((await readConfig(fixture)).minSync).toBeUndefined();
 		expect(credentials.stored).toEqual({});
 	});

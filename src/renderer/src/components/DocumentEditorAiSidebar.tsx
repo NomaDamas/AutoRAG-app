@@ -24,6 +24,13 @@ const DOCUMENT_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.ai.suggestions.summary",
 	"documentEditor.ai.suggestions.natural",
 ];
+/** A PDF's suggestions: things the agent does on the page itself. */
+const PDF_SUGGESTIONS: readonly LocaleKey[] = [
+	"documentEditor.pdf.suggestions.highlight",
+	"documentEditor.pdf.suggestions.signHere",
+	"documentEditor.pdf.suggestions.upright",
+	"documentEditor.pdf.suggestions.summaryNote",
+];
 const SELECTION_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.ai.suggestions.selectionShorter",
 	"documentEditor.ai.suggestions.selectionTable",
@@ -65,7 +72,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 
 	const isPdf = reg?.surface === "pdf";
 	const selecting = reg !== null && reg.marks.length === 0 && reg.selectedText !== "";
-	const suggestions = selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
+	const suggestions = isPdf ? PDF_SUGGESTIONS : selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
 
 	const handleSend = (): void => {
 		const trimmed = draft.trim();
@@ -76,7 +83,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 
 	/** A suggestion goes out at once, as the AI chat sidebar's suggestions do. */
 	const sendSuggestion = (text: string): void => {
-		if (running || sidebar === null || isPdf) return;
+		if (running || sidebar === null) return;
 		void sidebar.sendInstruction(filePath, text);
 	};
 
@@ -92,7 +99,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 	const aboveComposer =
 		reg === null ? null : (
 			<div className="flex flex-col gap-8">
-				{!isPdf && followUpAt !== null && turns.length > 0 ? (
+				{followUpAt !== null && turns.length > 0 ? (
 					<div key={suggestionRequest} className="flex flex-none flex-col gap-8 border-t border-divider pt-8" data-document-editor-followup>
 						<div className="flex items-center justify-between gap-8 text-badge font-medium text-ink-muted">
 							<span>{t(selecting ? "documentEditor.ai.followUpSelectionTitle" : "documentEditor.ai.followUpTitle")}</span>
@@ -189,7 +196,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 				<div className="flex flex-1 flex-col" data-document-editor-welcome>
 				<SidebarChatEmpty
 					key={suggestionRequest}
-					rise={!isPdf && suggestionRequest > 0}
+					rise={suggestionRequest > 0}
 					title={
 						isPdf
 							? t("documentEditor.pdf.aiEmptyTitle")
@@ -201,7 +208,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 							: t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")
 					}
 				>
-					{!isPdf ? (
+					{(
 						<div className="customizer-panel__suggestions">
 							{suggestions.map((key, index) => (
 								<button
@@ -217,7 +224,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 								</button>
 							))}
 						</div>
-					) : null}
+					)}
 				</SidebarChatEmpty>
 				</div>
 			) : (

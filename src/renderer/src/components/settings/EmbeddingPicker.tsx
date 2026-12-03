@@ -149,6 +149,7 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 								<span className="settings-list-body" style={profile.unavailable === null ? undefined : { opacity: 0.6 }}>
 									<span className="settings-list-title">{profile.label}</span>
 									<span className="settings-list-meta">{profile.description}</span>
+									{profile.note ? <span className="settings-list-meta" data-role="embedding-note" style={{ whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }}>{profile.note}</span> : null}
 									{profile.unavailable === null ? null : <span className="settings-list-meta" data-role="embedding-unavailable" style={{ color: "var(--error, #d33)", whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }}>{profile.unavailable}</span>}
 								</span>
 							</label>
