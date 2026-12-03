@@ -4180,12 +4180,29 @@
       },
       "text": {
         "placeholder": "텍스트 입력 후 Enter…",
-        "defaultText": "텍스트"
+        "defaultText": "텍스트",
+        "font": "글꼴",
+        "size": "글자 크기",
+        "fonts": {
+          "sans": "고딕 (Sans)",
+          "serif": "명조 (Serif)",
+          "mono": "고정폭 (Mono)",
+          "rounded": "둥근체 (Rounded)"
+        }
       },
       "sidebarTitle": "이미지 편집기",
       "sidebarDesc": "상단 도구 모음에서 자르기, 회전, 뒤집기, 크기 조절, 주석(펜·화살표·도형·텍스트·모자이크), 색상 조정을 바로 적용하고 저장할 수 있습니다.",
       "footer": {
         "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "이미지를 어떻게 편집할까요?",
+      "aiEmptyDesc": "회전, 자르기, 색상 보정, 도형·화살표·텍스트 추가, 모자이크 가리기를 말로 지시하면 바로 적용하고 되돌릴 수 있습니다.",
+      "aiPlaceholder": "AI에게 이미지 편집을 요청하세요… (Enter로 실행)",
+      "suggestions": {
+        "enhance": "밝기와 대비를 선명하게 보정해 줘",
+        "squareCrop": "가운데를 기준으로 1:1 정사각형으로 잘라 줘",
+        "rotateRight": "이미지를 오른쪽으로 90도 회전해 줘",
+        "mosaic": "오른쪽 아래 민감한 영역을 모자이크로 가려 줘"
       }
     }
   },

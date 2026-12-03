@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type Konva from "konva";
 import { Arrow, Ellipse, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
-import { renderOrientedSourceCanvas } from "../lib/image-editor-export";
+import { createMosaicPatchCanvas, renderOrientedSourceCanvas } from "../lib/image-editor-export";
 import {
 	clampCropRect,
+	cssFontFamily,
 	orientedDimensions,
 	type CropRect,
 	type ImageAnnotation,
+	type ImageFontFamily,
 	type ImageSnapshot,
 	type ImageTool,
 } from "../lib/image-editor-state";
@@ -20,6 +22,10 @@ export interface ImageEditorCanvasProps {
 	readonly color: string;
 	readonly strokeWidth: number;
 	readonly fill: boolean;
+	readonly textFontSize: number;
+	readonly textFontFamily: ImageFontFamily;
+	readonly textBold: boolean;
+	readonly textItalic: boolean;
 	readonly scale: number;
 	readonly selectedId: string | null;
 	readonly cropDraft: CropRect | null;
@@ -49,6 +55,76 @@ function nextAnnotationId(): string {
 	return `ann-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+const ALL_ANCHORS = [
+	"top-left",
+	"top-center",
+	"top-right",
+	"middle-right",
+	"middle-left",
+	"bottom-left",
+	"bottom-center",
+	"bottom-right",
+];
+
+function LiveMosaicNode({
+	item,
+	baseCanvas,
+	draggable,
+	selected,
+	refCb,
+	onClick,
+	onCommitRect,
+}: {
+	readonly item: Extract<ImageAnnotation, { readonly kind: "mosaic" }>;
+	readonly baseCanvas: HTMLCanvasElement;
+	readonly draggable: boolean;
+	readonly selected: boolean;
+	readonly refCb: (node: Konva.Node | null) => void;
+	readonly onClick: () => void;
+	readonly onCommitRect: (x: number, y: number, width: number, height: number) => void;
+}): ReactElement {
+	const nx = item.width >= 0 ? item.x : item.x + item.width;
+	const ny = item.height >= 0 ? item.y : item.y + item.height;
+	const nw = Math.max(4, Math.abs(item.width));
+	const nh = Math.max(4, Math.abs(item.height));
+
+	const patchCanvas = useMemo(
+		() => createMosaicPatchCanvas(baseCanvas, nx, ny, nw, nh, item.blockSize),
+		[baseCanvas, nx, ny, nw, nh, item.blockSize],
+	);
+
+	if (patchCanvas === null) {
+		return <Rect ref={refCb} x={nx} y={ny} width={nw} height={nh} fill="rgba(100,116,139,0.5)" />;
+	}
+
+	return (
+		<KonvaImage
+			ref={refCb}
+			image={patchCanvas}
+			x={nx}
+			y={ny}
+			width={nw}
+			height={nh}
+			imageSmoothingEnabled={false}
+			stroke={selected ? "#3b82f6" : undefined}
+			strokeWidth={selected ? 2 : 0}
+			draggable={draggable}
+			onClick={onClick}
+			onDragEnd={(e) => {
+				onCommitRect(e.target.x(), e.target.y(), nw, nh);
+			}}
+			onTransformEnd={(e) => {
+				const node = e.target;
+				const nextW = Math.max(8, node.width() * node.scaleX());
+				const nextH = Math.max(8, node.height() * node.scaleY());
+				node.scaleX(1);
+				node.scaleY(1);
+				onCommitRect(node.x(), node.y(), nextW, nextH);
+			}}
+		/>
+	);
+}
+
 export function ImageEditorCanvas({
 	image,
 	snapshot,
@@ -56,6 +132,10 @@ export function ImageEditorCanvas({
 	color,
 	strokeWidth,
 	fill,
+	textFontSize,
+	textFontFamily,
+	textBold,
+	textItalic,
 	scale,
 	selectedId,
 	cropDraft,
@@ -67,9 +147,12 @@ export function ImageEditorCanvas({
 }: ImageEditorCanvasProps): ReactElement {
 	const { t } = useTranslation();
 	const trRef = useRef<Konva.Transformer | null>(null);
+	const cropTrRef = useRef<Konva.Transformer | null>(null);
+	const cropRectRef = useRef<Konva.Rect | null>(null);
 	const nodeMapRef = useRef<Map<string, Konva.Node>>(new Map());
 	const [draftAnnotation, setDraftAnnotation] = useState<ImageAnnotation | null>(null);
 	const [cropOrigin, setCropOrigin] = useState<{ readonly x: number; readonly y: number } | null>(null);
+	const [liveCrop, setLiveCrop] = useState<CropRect | null>(null);
 	const [textEntry, setTextEntry] = useState<{ readonly x: number; readonly y: number; readonly value: string } | null>(null);
 
 	const oriented = useMemo(
@@ -91,6 +174,15 @@ export function ImageEditorCanvas({
 	const stageWidth = Math.max(1, Math.round(viewW * scale));
 	const stageHeight = Math.max(1, Math.round(viewH * scale));
 
+	const displayedCrop = liveCrop ?? cropDraft;
+
+	useEffect(() => {
+		if (tool !== "crop") {
+			setLiveCrop(null);
+			setCropOrigin(null);
+		}
+	}, [tool]);
+
 	useEffect(() => {
 		const tr = trRef.current;
 		if (tr === null) return;
@@ -103,6 +195,17 @@ export function ImageEditorCanvas({
 		tr.nodes(node !== undefined ? [node] : []);
 		tr.getLayer()?.batchDraw();
 	}, [selectedId, tool, snapshot.annotations]);
+
+	useEffect(() => {
+		const ctr = cropTrRef.current;
+		if (ctr === null) return;
+		if (tool === "crop" && cropDraft !== null && cropOrigin === null && cropRectRef.current !== null) {
+			ctr.nodes([cropRectRef.current]);
+		} else {
+			ctr.nodes([]);
+		}
+		ctr.getLayer()?.batchDraw();
+	}, [tool, cropDraft, cropOrigin]);
 
 	const stagePointerInImage = (stage: Konva.Stage): { readonly x: number; readonly y: number } | null => {
 		const pos = stage.getPointerPosition();
@@ -117,13 +220,17 @@ export function ImageEditorCanvas({
 		if (textEntry === null) return;
 		const trimmed = textEntry.value.trim();
 		if (trimmed.length > 0) {
+			const id = nextAnnotationId();
 			onAddAnnotation({
-				id: nextAnnotationId(),
+				id,
 				kind: "text",
 				x: textEntry.x,
 				y: textEntry.y,
 				text: trimmed,
-				fontSize: Math.max(18, Math.round(Math.min(oriented.width, oriented.height) * 0.045)),
+				fontSize: textFontSize,
+				fontFamily: textFontFamily,
+				bold: textBold,
+				italic: textItalic,
 				color,
 			});
 		}
@@ -146,8 +253,11 @@ export function ImageEditorCanvas({
 		onSelect(null);
 
 		if (tool === "crop") {
+			if (event.target.name() === "crop-box" || event.target.getParent()?.className === "Transformer") {
+				return;
+			}
 			setCropOrigin(pt);
-			onCropDraftChange({ x: pt.x, y: pt.y, width: 4, height: 4 });
+			setLiveCrop({ x: pt.x, y: pt.y, width: 4, height: 4 });
 			return;
 		}
 
@@ -183,7 +293,15 @@ export function ImageEditorCanvas({
 				setDraftAnnotation({ id, kind: "ellipse", x: pt.x, y: pt.y, width: 1, height: 1, color, strokeWidth, fill });
 				break;
 			case "mosaic":
-				setDraftAnnotation({ id, kind: "mosaic", x: pt.x, y: pt.y, width: 1, height: 1, blockSize: Math.max(10, Math.round(oriented.width * 0.015)) });
+				setDraftAnnotation({
+					id,
+					kind: "mosaic",
+					x: pt.x,
+					y: pt.y,
+					width: 1,
+					height: 1,
+					blockSize: Math.max(10, Math.round(oriented.width * 0.02)),
+				});
 				break;
 		}
 	};
@@ -209,7 +327,7 @@ export function ImageEditorCanvas({
 			}
 			const x = dx >= 0 ? cropOrigin.x : cropOrigin.x + dx;
 			const y = dy >= 0 ? cropOrigin.y : cropOrigin.y + dy;
-			onCropDraftChange(clampCropRect({ x, y, width: Math.abs(dx), height: Math.abs(dy) }, oriented.width, oriented.height));
+			setLiveCrop(clampCropRect({ x, y, width: Math.abs(dx), height: Math.abs(dy) }, oriented.width, oriented.height));
 			return;
 		}
 
@@ -236,6 +354,10 @@ export function ImageEditorCanvas({
 	const handlePointerUp = (): void => {
 		if (cropOrigin !== null) {
 			setCropOrigin(null);
+			if (liveCrop !== null && liveCrop.width >= 8 && liveCrop.height >= 8) {
+				onCropDraftChange(liveCrop);
+			}
+			setLiveCrop(null);
 			return;
 		}
 		if (draftAnnotation === null) return;
@@ -368,6 +490,16 @@ export function ImageEditorCanvas({
 								prev.kind === "rect" ? { ...prev, x: e.target.x(), y: e.target.y() } : prev,
 							);
 						}}
+						onTransformEnd={(e) => {
+							const node = e.target;
+							const nextW = Math.max(4, node.width() * node.scaleX());
+							const nextH = Math.max(4, node.height() * node.scaleY());
+							node.scaleX(1);
+							node.scaleY(1);
+							onUpdateAnnotation(item.id, (prev) =>
+								prev.kind === "rect" ? { ...prev, x: node.x(), y: node.y(), width: nextW, height: nextH } : prev,
+							);
+						}}
 					/>
 				);
 			case "ellipse": {
@@ -393,10 +525,24 @@ export function ImageEditorCanvas({
 									: prev,
 							);
 						}}
+						onTransformEnd={(e) => {
+							const node = e.target as Konva.Ellipse;
+							const nextW = Math.max(4, node.radiusX() * 2 * node.scaleX());
+							const nextH = Math.max(4, node.radiusY() * 2 * node.scaleY());
+							node.scaleX(1);
+							node.scaleY(1);
+							onUpdateAnnotation(item.id, (prev) =>
+								prev.kind === "ellipse"
+									? { ...prev, x: node.x() - nextW / 2, y: node.y() - nextH / 2, width: nextW, height: nextH }
+									: prev,
+							);
+						}}
 					/>
 				);
 			}
-			case "text":
+			case "text": {
+				const weight = item.bold === false ? "normal" : "bold";
+				const styleStr = item.italic ? (weight === "bold" ? "italic bold" : "italic") : weight;
 				return (
 					<Text
 						key={item.id}
@@ -405,31 +551,41 @@ export function ImageEditorCanvas({
 						y={item.y}
 						text={item.text}
 						fontSize={item.fontSize}
-						fontStyle="600"
+						fontFamily={cssFontFamily(item.fontFamily ?? "sans")}
+						fontStyle={styleStr}
 						fill={item.color}
 						onDragEnd={(e) => {
 							onUpdateAnnotation(item.id, (prev) =>
 								prev.kind === "text" ? { ...prev, x: e.target.x(), y: e.target.y() } : prev,
 							);
 						}}
+						onTransformEnd={(e) => {
+							const node = e.target;
+							const nextSize = Math.max(10, Math.min(160, Math.round(item.fontSize * Math.max(node.scaleX(), node.scaleY()))));
+							node.scaleX(1);
+							node.scaleY(1);
+							onUpdateAnnotation(item.id, (prev) =>
+								prev.kind === "text" ? { ...prev, x: node.x(), y: node.y(), fontSize: nextSize } : prev,
+							);
+						}}
 					/>
 				);
+			}
 			case "mosaic":
 				return (
-					<Rect
+					<LiveMosaicNode
 						key={item.id}
-						{...commonProps}
-						x={item.width >= 0 ? item.x : item.x + item.width}
-						y={item.height >= 0 ? item.y : item.y + item.height}
-						width={Math.abs(item.width)}
-						height={Math.abs(item.height)}
-						fill="rgba(30, 41, 59, 0.72)"
-						stroke="#94a3b8"
-						strokeWidth={2}
-						dash={[6, 4]}
-						onDragEnd={(e) => {
+						item={item}
+						baseCanvas={baseCanvas}
+						draggable={isDraggable}
+						selected={selectedId === item.id}
+						refCb={refCb}
+						onClick={() => {
+							if (tool === "select") onSelect(item.id);
+						}}
+						onCommitRect={(x, y, width, height) => {
 							onUpdateAnnotation(item.id, (prev) =>
-								prev.kind === "mosaic" ? { ...prev, x: e.target.x(), y: e.target.y() } : prev,
+								prev.kind === "mosaic" ? { ...prev, x, y, width, height } : prev,
 							);
 						}}
 					/>
@@ -467,23 +623,105 @@ export function ImageEditorCanvas({
 					<Group scaleX={scale} scaleY={scale} x={-viewX * scale} y={-viewY * scale}>
 						<KonvaImage name="base-image" image={baseCanvas} width={oriented.width} height={oriented.height} />
 						{allAnnotations.map(renderAnnotation)}
-						{tool === "crop" && cropDraft !== null ? (
-							<Rect
-								x={cropDraft.x}
-								y={cropDraft.y}
-								width={cropDraft.width}
-								height={cropDraft.height}
-								stroke="#3b82f6"
-								strokeWidth={2 / scale}
-								dash={[6 / scale, 4 / scale]}
-								fill="rgba(59, 130, 246, 0.14)"
-								listening={false}
-							/>
+
+						{tool === "crop" && displayedCrop !== null ? (
+							<>
+								<Rect x={0} y={0} width={oriented.width} height={displayedCrop.y} fill="rgba(0,0,0,0.45)" listening={false} />
+								<Rect
+									x={0}
+									y={displayedCrop.y + displayedCrop.height}
+									width={oriented.width}
+									height={Math.max(0, oriented.height - (displayedCrop.y + displayedCrop.height))}
+									fill="rgba(0,0,0,0.45)"
+									listening={false}
+								/>
+								<Rect x={0} y={displayedCrop.y} width={displayedCrop.x} height={displayedCrop.height} fill="rgba(0,0,0,0.45)" listening={false} />
+								<Rect
+									x={displayedCrop.x + displayedCrop.width}
+									y={displayedCrop.y}
+									width={Math.max(0, oriented.width - (displayedCrop.x + displayedCrop.width))}
+									height={displayedCrop.height}
+									fill="rgba(0,0,0,0.45)"
+									listening={false}
+								/>
+								<Rect
+									ref={cropRectRef}
+									name="crop-box"
+									x={displayedCrop.x}
+									y={displayedCrop.y}
+									width={displayedCrop.width}
+									height={displayedCrop.height}
+									stroke="#ffffff"
+									strokeWidth={2 / scale}
+									fill="rgba(255,255,255,0.02)"
+									draggable={cropOrigin === null}
+									dragBoundFunc={(pos) => {
+										const maxX = Math.max(0, (oriented.width - displayedCrop.width) * scale);
+										const maxY = Math.max(0, (oriented.height - displayedCrop.height) * scale);
+										return {
+											x: Math.max(0, Math.min(pos.x, maxX)),
+											y: Math.max(0, Math.min(pos.y, maxY)),
+										};
+									}}
+									onDragEnd={(e) => {
+										const next = clampCropRect(
+											{ x: e.target.x(), y: e.target.y(), width: displayedCrop.width, height: displayedCrop.height },
+											oriented.width,
+											oriented.height,
+										);
+										onCropDraftChange(next);
+									}}
+									onTransformEnd={(e) => {
+										const node = e.target;
+										const nextW = Math.max(8, node.width() * node.scaleX());
+										const nextH = Math.max(8, node.height() * node.scaleY());
+										node.scaleX(1);
+										node.scaleY(1);
+										const next = clampCropRect(
+											{ x: node.x(), y: node.y(), width: nextW, height: nextH },
+											oriented.width,
+											oriented.height,
+										);
+										onCropDraftChange(next);
+									}}
+								/>
+							</>
 						) : null}
 					</Group>
-					<Transformer ref={trRef} rotateEnabled={false} />
+					<Transformer ref={trRef} rotateEnabled={false} enabledAnchors={ALL_ANCHORS} />
+					<Transformer
+						ref={cropTrRef}
+						rotateEnabled={false}
+						keepRatio={cropPreset !== "free"}
+						enabledAnchors={ALL_ANCHORS}
+						anchorSize={9}
+						anchorCornerRadius={2}
+						anchorFill="#ffffff"
+						anchorStroke="#3b82f6"
+						borderStroke="#3b82f6"
+						boundBoxFunc={(oldBox, newBox) => {
+							if (newBox.width < 12 || newBox.height < 12) return oldBox;
+							if (newBox.x < 0 || newBox.y < 0 || newBox.x + newBox.width > stageWidth + 1 || newBox.y + newBox.height > stageHeight + 1) {
+								return oldBox;
+							}
+							return newBox;
+						}}
+					/>
 				</Layer>
 			</Stage>
+
+			{tool === "crop" && displayedCrop !== null ? (
+				<div
+					data-crop-dimensions-pill="true"
+					className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-full bg-black/75 px-10 py-3 font-mono text-badge font-medium whitespace-nowrap text-white shadow-sm"
+					style={{
+						left: Math.round((displayedCrop.x + displayedCrop.width / 2 - viewX) * scale),
+						top: Math.min(stageHeight + 8, Math.round((displayedCrop.y + displayedCrop.height - viewY) * scale) + 8),
+					}}
+				>
+					{Math.round(displayedCrop.width)} × {Math.round(displayedCrop.height)} px
+				</div>
+			) : null}
 
 			{textEntry !== null ? (
 				<input
@@ -496,8 +734,12 @@ export function ImageEditorCanvas({
 						left: Math.max(4, Math.round((textEntry.x - viewX) * scale)),
 						top: Math.max(4, Math.round((textEntry.y - viewY) * scale)),
 						color,
+						fontFamily: cssFontFamily(textFontFamily),
+						fontSize: Math.max(12, Math.round(textFontSize * scale)),
+						fontWeight: textBold ? 600 : 400,
+						fontStyle: textItalic ? "italic" : "normal",
 					}}
-					className="absolute z-20 min-w-140 rounded-6 border border-accent bg-window/95 px-8 py-4 text-body font-semibold shadow-md outline-none"
+					className="absolute z-20 min-w-140 rounded-6 border border-accent bg-window/95 px-8 py-4 shadow-md outline-none"
 					onChange={(e) => setTextEntry((cur) => (cur === null ? null : { ...cur, value: e.target.value }))}
 					onKeyDown={(e) => {
 						if (e.key === "Enter") {

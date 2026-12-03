@@ -35,6 +35,23 @@ export interface ImageAdjustments {
 	readonly sepia: boolean;
 }
 
+export type ImageFontFamily = "sans" | "serif" | "mono" | "rounded";
+
+export const IMAGE_FONT_FAMILIES: readonly ImageFontFamily[] = ["sans", "serif", "mono", "rounded"];
+
+export function cssFontFamily(family: ImageFontFamily): string {
+	switch (family) {
+		case "serif":
+			return 'Georgia, "Times New Roman", "AppleMyungjo", serif';
+		case "mono":
+			return 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+		case "rounded":
+			return 'ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", sans-serif';
+		case "sans":
+			return '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+	}
+}
+
 export type ImageAnnotation =
 	| {
 			readonly id: string;
@@ -69,6 +86,9 @@ export type ImageAnnotation =
 			readonly y: number;
 			readonly text: string;
 			readonly fontSize: number;
+			readonly fontFamily?: ImageFontFamily;
+			readonly bold?: boolean;
+			readonly italic?: boolean;
 			readonly color: string;
 	  }
 	| {

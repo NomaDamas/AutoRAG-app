@@ -1,6 +1,7 @@
 import type { ImageSaveFormat } from "../../../shared/document-editor-contract";
 import {
 	buildCssFilterString,
+	cssFontFamily,
 	effectiveDimensions,
 	orientedDimensions,
 	type ImageAnnotation,
@@ -146,7 +147,9 @@ function renderAnnotationOnContext(ctx: CanvasRenderingContext2D, item: ImageAnn
 		}
 		case "text": {
 			ctx.fillStyle = item.color;
-			ctx.font = `600 ${item.fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif`;
+			const weight = item.bold === false ? "400" : "600";
+			const style = item.italic ? "italic " : "";
+			ctx.font = `${style}${weight} ${item.fontSize}px ${cssFontFamily(item.fontFamily ?? "sans")}`;
 			ctx.textBaseline = "top";
 			const lines = item.text.split("\n");
 			for (let i = 0; i < lines.length; i++) {
@@ -160,6 +163,42 @@ function renderAnnotationOnContext(ctx: CanvasRenderingContext2D, item: ImageAnn
 		}
 	}
 	ctx.restore();
+}
+
+export function createMosaicPatchCanvas(
+	source: HTMLCanvasElement,
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	blockSize: number,
+): HTMLCanvasElement | null {
+	const rx = Math.max(0, Math.floor(Math.min(x, x + width)));
+	const ry = Math.max(0, Math.floor(Math.min(y, y + height)));
+	const rw = Math.min(source.width - rx, Math.ceil(Math.abs(width)));
+	const rh = Math.min(source.height - ry, Math.ceil(Math.abs(height)));
+	if (rw < 2 || rh < 2) return null;
+
+	const step = Math.max(4, Math.round(blockSize));
+	const smallW = Math.max(1, Math.ceil(rw / step));
+	const smallH = Math.max(1, Math.ceil(rh / step));
+
+	const tiny = document.createElement("canvas");
+	tiny.width = smallW;
+	tiny.height = smallH;
+	const tinyCtx = tiny.getContext("2d");
+	if (tinyCtx === null) return null;
+	tinyCtx.imageSmoothingEnabled = true;
+	tinyCtx.drawImage(source, rx, ry, rw, rh, 0, 0, smallW, smallH);
+
+	const out = document.createElement("canvas");
+	out.width = rw;
+	out.height = rh;
+	const outCtx = out.getContext("2d");
+	if (outCtx === null) return null;
+	outCtx.imageSmoothingEnabled = false;
+	outCtx.drawImage(tiny, 0, 0, smallW, smallH, 0, 0, rw, rh);
+	return out;
 }
 
 export function renderOrientedSourceCanvas(image: HTMLImageElement, snapshot: ImageSnapshot): HTMLCanvasElement {

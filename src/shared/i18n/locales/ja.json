@@ -4180,12 +4180,29 @@
       },
       "text": {
         "placeholder": "テキストを入力してEnter…",
-        "defaultText": "テキスト"
+        "defaultText": "テキスト",
+        "font": "フォント",
+        "size": "文字サイズ",
+        "fonts": {
+          "sans": "ゴシック (Sans)",
+          "serif": "明朝 (Serif)",
+          "mono": "等幅 (Mono)",
+          "rounded": "丸ゴシック (Rounded)"
+        }
       },
       "sidebarTitle": "画像エディタ",
       "sidebarDesc": "上のツールバーから切り抜き、回転、反転、サイズ調整、注釈（ペン・矢印・図形・テキスト・モザイク）、カラー調整を行って保存できます。",
       "footer": {
         "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "画像をどのように編集しますか？",
+      "aiEmptyDesc": "回転、切り抜き、色調補正、矢印・図形・テキスト追加、モザイク処理を指示するとすぐ適用され、元に戻せます。",
+      "aiPlaceholder": "AIに画像編集を指示してください… (Enterで実行)",
+      "suggestions": {
+        "enhance": "明るさとコントラストをくっきり補正して",
+        "squareCrop": "中央基準で1:1の正方形に切り抜いて",
+        "rotateRight": "画像を右に90度回転して",
+        "mosaic": "右下の領域をモザイクで隠して"
       }
     }
   },

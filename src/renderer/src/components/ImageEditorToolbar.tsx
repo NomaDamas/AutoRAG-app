@@ -2,6 +2,7 @@ import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	ArrowUpRight,
+	Bold,
 	Check,
 	Circle,
 	Crop,
@@ -10,16 +11,17 @@ import {
 	FlipVertical2,
 	Grid3X3,
 	Highlighter,
-	History,
+	Italic,
 	Loader2,
-	Maximize2,
 	Minus,
 	MousePointer2,
 	PenLine,
 	Redo2,
+	RefreshCcw,
 	RotateCcw,
 	RotateCw,
 	Save,
+	Scaling,
 	SlidersHorizontal,
 	Square,
 	Trash2,
@@ -29,12 +31,20 @@ import {
 	ZoomOut,
 } from "lucide-react";
 import type { ImageSaveFormat } from "../../../shared/document-editor-contract";
-import type { CropRect, ImageAdjustments, ImageTool } from "../lib/image-editor-state";
+import {
+	IMAGE_FONT_FAMILIES,
+	type CropRect,
+	type ImageAdjustments,
+	type ImageFontFamily,
+	type ImageTool,
+} from "../lib/image-editor-state";
 import { cn } from "../lib/cn";
 import { AdjustColorPopover, ColorStrokePopover, ResizePopover, SaveAsPopover } from "./ImageEditorPopovers";
 
 export type CropPreset = "free" | "1:1" | "4:3" | "16:9" | "3:2";
 export const CROP_PRESETS: readonly CropPreset[] = ["free", "1:1", "4:3", "16:9", "3:2"];
+
+const TEXT_SIZE_PRESETS = [14, 18, 24, 32, 48, 64, 96] as const;
 
 type OpenPopover = "color" | "adjust" | "resize" | "saveAs" | null;
 
@@ -43,6 +53,11 @@ export interface ImageEditorToolbarProps {
 	readonly color: string;
 	readonly strokeWidth: number;
 	readonly fill: boolean;
+	readonly textFontSize: number;
+	readonly textFontFamily: ImageFontFamily;
+	readonly textBold: boolean;
+	readonly textItalic: boolean;
+	readonly showTextControls: boolean;
 	readonly adjustments: ImageAdjustments;
 	readonly currentWidth: number;
 	readonly currentHeight: number;
@@ -61,6 +76,10 @@ export interface ImageEditorToolbarProps {
 	readonly onColorChange: (color: string) => void;
 	readonly onStrokeWidthChange: (width: number) => void;
 	readonly onFillChange: (fill: boolean) => void;
+	readonly onTextFontSizeChange: (size: number) => void;
+	readonly onTextFontFamilyChange: (family: ImageFontFamily) => void;
+	readonly onTextBoldChange: (bold: boolean) => void;
+	readonly onTextItalicChange: (italic: boolean) => void;
 	readonly onRotate: (delta: 90 | -90) => void;
 	readonly onFlip: (axis: "h" | "v") => void;
 	readonly onResize: (width: number, height: number) => void;
@@ -216,7 +235,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 						onClick={() => togglePopover("resize")}
 						className={cn(btnClass, openPopover === "resize" && "bg-accent-soft text-accent")}
 					>
-						<Maximize2 size={14} strokeWidth={1.7} />
+						<Scaling size={14} strokeWidth={1.7} />
 					</button>
 
 					<button
@@ -266,7 +285,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 						onClick={props.onRevert}
 						className={btnClass}
 					>
-						<History size={15} strokeWidth={1.7} />
+						<RefreshCcw size={14} strokeWidth={1.7} />
 					</button>
 				</div>
 
@@ -344,7 +363,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 			</div>
 
 			{openPopover === "color" ? (
-				<div className="absolute top-40 left-12 z-30">
+				<div className="absolute top-38 left-12 z-30">
 					<ColorStrokePopover
 						color={props.color}
 						strokeWidth={props.strokeWidth}
@@ -356,7 +375,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 				</div>
 			) : null}
 			{openPopover === "resize" ? (
-				<div className="absolute top-40 right-160 z-30">
+				<div className="absolute top-38 right-160 z-30">
 					<ResizePopover
 						currentWidth={props.currentWidth}
 						currentHeight={props.currentHeight}
@@ -366,7 +385,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 				</div>
 			) : null}
 			{openPopover === "adjust" ? (
-				<div className="absolute top-40 right-120 z-30">
+				<div className="absolute top-38 right-120 z-30">
 					<AdjustColorPopover
 						adjustments={props.adjustments}
 						onChange={props.onAdjustChange}
@@ -375,13 +394,107 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 				</div>
 			) : null}
 			{openPopover === "saveAs" ? (
-				<div className="absolute top-40 right-12 z-30">
+				<div className="absolute top-38 right-12 z-30">
 					<SaveAsPopover
 						defaultFormat={props.defaultSaveFormat}
 						readOnlyOriginal={props.readOnlyOriginal}
 						onExport={props.onExportAs}
 						onClose={() => setOpenPopover(null)}
 					/>
+				</div>
+			) : null}
+
+			{props.showTextControls && props.tool !== "crop" ? (
+				<div
+					className="flex h-34 items-center gap-8 border-t border-divider bg-subtle px-12"
+					data-image-text-bar="true"
+				>
+					<select
+						aria-label={t("documentEditor.image.text.font")}
+						value={props.textFontFamily}
+						onChange={(e) => props.onTextFontFamilyChange(e.target.value as ImageFontFamily)}
+						className="h-24 rounded-5 border border-border bg-window px-6 text-badge text-ink outline-none focus:border-accent"
+					>
+						{IMAGE_FONT_FAMILIES.map((family) => (
+							<option key={family} value={family}>
+								{t(`documentEditor.image.text.fonts.${family}`)}
+							</option>
+						))}
+					</select>
+
+					<div className="flex items-center gap-4">
+						<select
+							aria-label={t("documentEditor.image.text.size")}
+							value={TEXT_SIZE_PRESETS.includes(props.textFontSize as (typeof TEXT_SIZE_PRESETS)[number]) ? props.textFontSize : ""}
+							onChange={(e) => {
+								const next = Number.parseInt(e.target.value, 10);
+								if (Number.isFinite(next)) props.onTextFontSizeChange(next);
+							}}
+							className="h-24 rounded-5 border border-border bg-window px-6 font-mono text-badge text-ink outline-none focus:border-accent"
+						>
+							{!TEXT_SIZE_PRESETS.includes(props.textFontSize as (typeof TEXT_SIZE_PRESETS)[number]) ? (
+								<option value="">{props.textFontSize}px</option>
+							) : null}
+							{TEXT_SIZE_PRESETS.map((sz) => (
+								<option key={sz} value={sz}>
+									{sz}px
+								</option>
+							))}
+						</select>
+						<input
+							type="number"
+							min={10}
+							max={160}
+							value={props.textFontSize}
+							aria-label={t("documentEditor.image.text.size")}
+							data-image-text-size="true"
+							onChange={(e) => {
+								const next = Math.max(10, Math.min(160, Number.parseInt(e.target.value, 10) || 18));
+								props.onTextFontSizeChange(next);
+							}}
+							className="h-24 w-52 rounded-5 border border-border bg-window px-6 font-mono text-badge text-ink outline-none focus:border-accent"
+						/>
+					</div>
+
+					<button
+						type="button"
+						aria-pressed={props.textBold}
+						aria-label={t("documentEditor.toolbar.bold")}
+						title={t("documentEditor.toolbar.bold")}
+						onClick={() => props.onTextBoldChange(!props.textBold)}
+						className={cn(
+							"flex size-24 items-center justify-center rounded-5 border",
+							props.textBold
+								? "border-accent bg-accent-soft text-accent"
+								: "border-border bg-window text-ink-body hover:bg-hover",
+						)}
+					>
+						<Bold size={13} />
+					</button>
+					<button
+						type="button"
+						aria-pressed={props.textItalic}
+						aria-label={t("documentEditor.toolbar.italic")}
+						title={t("documentEditor.toolbar.italic")}
+						onClick={() => props.onTextItalicChange(!props.textItalic)}
+						className={cn(
+							"flex size-24 items-center justify-center rounded-5 border",
+							props.textItalic
+								? "border-accent bg-accent-soft text-accent"
+								: "border-border bg-window text-ink-body hover:bg-hover",
+						)}
+					>
+						<Italic size={13} />
+					</button>
+
+					<button
+						type="button"
+						onClick={() => togglePopover("color")}
+						className="inline-flex h-24 items-center gap-6 rounded-5 border border-border bg-window px-8 text-badge text-ink hover:bg-hover"
+					>
+						<span className="size-12 rounded-full border border-border" style={{ backgroundColor: props.color }} />
+						<span className="font-mono uppercase">{props.color}</span>
+					</button>
 				</div>
 			) : null}
 
@@ -408,11 +521,9 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 							</button>
 						))}
 					</div>
-					<span className="text-badge text-ink-muted">
-						{props.cropDraft !== null
-							? `${Math.round(props.cropDraft.width)} × ${Math.round(props.cropDraft.height)} px`
-							: t("documentEditor.image.crop.hint")}
-					</span>
+					{props.cropDraft === null ? (
+						<span className="text-badge text-ink-muted">{t("documentEditor.image.crop.hint")}</span>
+					) : null}
 					<div className="flex-1" />
 					<button
 						type="button"

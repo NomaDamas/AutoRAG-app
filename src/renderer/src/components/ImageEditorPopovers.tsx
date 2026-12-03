@@ -4,6 +4,7 @@ import { Check, Lock, RotateCcw, Unlock } from "lucide-react";
 import type { ImageSaveFormat } from "../../../shared/document-editor-contract";
 import { DEFAULT_ADJUSTMENTS, type ImageAdjustments } from "../lib/image-editor-state";
 import { cn } from "../lib/cn";
+import { RgbColorPicker } from "./RgbColorPicker";
 
 export const SWATCH_COLORS = [
 	"#ef4444",
@@ -38,10 +39,13 @@ export function ColorStrokePopover({
 	const { t } = useTranslation();
 	return (
 		<div
-			className="absolute top-full left-0 z-30 mt-6 w-220 rounded-10 border border-border bg-window p-12 shadow-lg"
+			className="absolute top-full left-0 z-30 mt-6 w-240 rounded-10 border border-border bg-window p-12 shadow-lg"
 			data-image-popover="color"
 		>
-			<div className="mb-8 grid grid-cols-4 gap-6">
+			<div className="mb-10">
+				<RgbColorPicker color={color} onChange={onColorChange} />
+			</div>
+			<div className="mb-10 grid grid-cols-8 gap-4">
 				{SWATCH_COLORS.map((hex) => {
 					const selected = color.toLowerCase() === hex;
 					const lightSwatch = hex === "#ffffff" || hex === "#eab308";
@@ -51,26 +55,14 @@ export function ColorStrokePopover({
 							type="button"
 							aria-label={hex}
 							aria-pressed={selected}
-							className="flex size-28 items-center justify-center rounded-6 border border-border transition-transform hover:scale-105"
+							className="flex size-22 items-center justify-center rounded-5 border border-border transition-transform hover:scale-105"
 							style={{ backgroundColor: hex }}
 							onClick={() => onColorChange(hex)}
 						>
-							{selected ? <Check size={13} strokeWidth={2.5} className={lightSwatch ? "text-black" : "text-white"} /> : null}
+							{selected ? <Check size={11} strokeWidth={2.5} className={lightSwatch ? "text-black" : "text-white"} /> : null}
 						</button>
 					);
 				})}
-			</div>
-			<div className="mb-10 flex items-center justify-between gap-8">
-				<label className="text-badge text-ink-muted" htmlFor="img-custom-color">
-					{t("documentEditor.image.actions.color")}
-				</label>
-				<input
-					id="img-custom-color"
-					type="color"
-					value={color}
-					onChange={(e) => onColorChange(e.target.value)}
-					className="h-24 w-40 cursor-pointer rounded-4 border border-border bg-transparent p-0"
-				/>
 			</div>
 			<div className="mb-10 flex items-center gap-6">
 				{STROKE_WIDTHS.map((w) => (

@@ -4180,12 +4180,29 @@
       },
       "text": {
         "placeholder": "输入文本后按 Enter…",
-        "defaultText": "文本"
+        "defaultText": "文本",
+        "font": "字体",
+        "size": "字号",
+        "fonts": {
+          "sans": "无衬线 (Sans)",
+          "serif": "衬线 (Serif)",
+          "mono": "等宽 (Mono)",
+          "rounded": "圆体 (Rounded)"
+        }
       },
       "sidebarTitle": "图片编辑器",
       "sidebarDesc": "使用上方工具栏进行裁剪、旋转、翻转、调整大小、标注（画笔、箭头、图形、文本、马赛克）、调色并保存。",
       "footer": {
         "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "您想如何编辑这张图片？",
+      "aiEmptyDesc": "您可以要求旋转、裁剪、调色、添加箭头、图形、文字或马赛克遮挡，所有 AI 修改均可撤销。",
+      "aiPlaceholder": "告诉 AI 如何编辑图片… (按 Enter 执行)",
+      "suggestions": {
+        "enhance": "优化亮度和对比度，让画面更清晰",
+        "squareCrop": "以中心为基准裁剪为 1:1 正方形",
+        "rotateRight": "将图片顺时针旋转 90 度",
+        "mosaic": "对右下角区域打上马赛克"
       }
     }
   },

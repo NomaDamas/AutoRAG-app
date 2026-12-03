@@ -31,6 +31,7 @@ import {
 	type CropRect,
 	type ImageAdjustments,
 	type ImageAnnotation,
+	type ImageFontFamily,
 	type ImageTool,
 } from "../lib/image-editor-state";
 import { loadLocalImageAsPngDataUrl } from "../lib/pdf-image-load";
@@ -95,6 +96,10 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 	const [color, setColor] = useState("#ef4444");
 	const [strokeWidth, setStrokeWidth] = useState(4);
 	const [fill, setFill] = useState(false);
+	const [textFontSize, setTextFontSize] = useState(28);
+	const [textFontFamily, setTextFontFamily] = useState<ImageFontFamily>("sans");
+	const [textBold, setTextBold] = useState(true);
+	const [textItalic, setTextItalic] = useState(false);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [cropDraft, setCropDraft] = useState<CropRect | null>(null);
 	const [cropPreset, setCropPreset] = useState<CropPreset>("free");
@@ -346,6 +351,98 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 		[commit, snapshot],
 	);
 
+	const selectedAnnotation = useMemo(
+		() => (selectedId === null ? null : (snapshot.annotations.find((item) => item.id === selectedId) ?? null)),
+		[selectedId, snapshot.annotations],
+	);
+
+	useEffect(() => {
+		if (selectedAnnotation?.kind === "text") {
+			setTextFontSize(selectedAnnotation.fontSize);
+			setTextFontFamily(selectedAnnotation.fontFamily ?? "sans");
+			setTextBold(selectedAnnotation.bold !== false);
+			setTextItalic(selectedAnnotation.italic === true);
+			setColor(selectedAnnotation.color);
+		}
+	}, [selectedAnnotation]);
+
+	const handleColorChange = useCallback(
+		(nextColor: string) => {
+			setColor(nextColor);
+			if (selectedAnnotation !== null && selectedAnnotation.kind !== "mosaic") {
+				commit(updateAnnotationSnapshot(snapshot, selectedAnnotation.id, (prev) => (prev.kind === "mosaic" ? prev : { ...prev, color: nextColor })));
+			}
+		},
+		[selectedAnnotation, commit, snapshot],
+	);
+
+	const handleTextFontSizeChange = useCallback(
+		(nextSize: number) => {
+			setTextFontSize(nextSize);
+			if (selectedAnnotation?.kind === "text") {
+				commit(updateAnnotationSnapshot(snapshot, selectedAnnotation.id, (prev) => (prev.kind === "text" ? { ...prev, fontSize: nextSize } : prev)));
+			}
+		},
+		[selectedAnnotation, commit, snapshot],
+	);
+
+	const handleTextFontFamilyChange = useCallback(
+		(nextFamily: ImageFontFamily) => {
+			setTextFontFamily(nextFamily);
+			if (selectedAnnotation?.kind === "text") {
+				commit(
+					updateAnnotationSnapshot(snapshot, selectedAnnotation.id, (prev) => (prev.kind === "text" ? { ...prev, fontFamily: nextFamily } : prev)),
+				);
+			}
+		},
+		[selectedAnnotation, commit, snapshot],
+	);
+
+	const handleTextBoldChange = useCallback(
+		(nextBold: boolean) => {
+			setTextBold(nextBold);
+			if (selectedAnnotation?.kind === "text") {
+				commit(updateAnnotationSnapshot(snapshot, selectedAnnotation.id, (prev) => (prev.kind === "text" ? { ...prev, bold: nextBold } : prev)));
+			}
+		},
+		[selectedAnnotation, commit, snapshot],
+	);
+
+	const handleTextItalicChange = useCallback(
+		(nextItalic: boolean) => {
+			setTextItalic(nextItalic);
+			if (selectedAnnotation?.kind === "text") {
+				commit(updateAnnotationSnapshot(snapshot, selectedAnnotation.id, (prev) => (prev.kind === "text" ? { ...prev, italic: nextItalic } : prev)));
+			}
+		},
+		[selectedAnnotation, commit, snapshot],
+	);
+
+	const handleCropPresetChange = useCallback(
+		(nextPreset: CropPreset) => {
+			setCropPreset(nextPreset);
+			if (nextPreset === "free") return;
+			const [rw, rh] = nextPreset.split(":").map(Number);
+			if (!rw || !rh) return;
+			const targetRatio = rw / rh;
+			const maxW = oriented.width;
+			const maxH = oriented.height;
+			let w = maxW * 0.8;
+			let h = w / targetRatio;
+			if (h > maxH * 0.8) {
+				h = maxH * 0.8;
+				w = h * targetRatio;
+			}
+			setCropDraft({
+				x: Math.round((maxW - w) / 2),
+				y: Math.round((maxH - h) / 2),
+				width: Math.round(w),
+				height: Math.round(h),
+			});
+		},
+		[oriented.width, oriented.height],
+	);
+
 	return (
 		<div
 			className="flex min-h-0 flex-1 flex-col bg-window text-ink outline-none"
@@ -358,6 +455,11 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 				color={color}
 				strokeWidth={strokeWidth}
 				fill={fill}
+				textFontSize={textFontSize}
+				textFontFamily={textFontFamily}
+				textBold={textBold}
+				textItalic={textItalic}
+				showTextControls={tool === "text" || selectedAnnotation?.kind === "text"}
 				adjustments={snapshot.adjustments}
 				currentWidth={dims.width}
 				currentHeight={dims.height}
@@ -375,15 +477,17 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 				onToolChange={(next) => {
 					setTool(next);
 					if (next !== "select") setSelectedId(null);
-					if (next === "crop") {
-						setCropDraft({ x: 0, y: 0, width: oriented.width, height: oriented.height });
-					} else {
+					if (next !== "crop") {
 						setCropDraft(null);
 					}
 				}}
-				onColorChange={setColor}
+				onColorChange={handleColorChange}
 				onStrokeWidthChange={setStrokeWidth}
 				onFillChange={setFill}
+				onTextFontSizeChange={handleTextFontSizeChange}
+				onTextFontFamilyChange={handleTextFontFamilyChange}
+				onTextBoldChange={handleTextBoldChange}
+				onTextItalicChange={handleTextItalicChange}
 				onRotate={(delta) => {
 					commit(rotateSnapshot(snapshot, delta));
 					setCropDraft(null);
@@ -405,7 +509,7 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 				onZoomFit={() => setZoomOverride(null)}
 				onSave={() => void handleSave(false)}
 				onExportAs={(format, quality) => void handleExportAs(format, quality)}
-				onCropPresetChange={setCropPreset}
+				onCropPresetChange={handleCropPresetChange}
 				onCropApply={() => {
 					if (cropDraft === null) return;
 					commit(applyCropSnapshot(snapshot, cropDraft, oriented.width, oriented.height));
@@ -491,6 +595,10 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 						color={color}
 						strokeWidth={strokeWidth}
 						fill={fill}
+						textFontSize={textFontSize}
+						textFontFamily={textFontFamily}
+						textBold={textBold}
+						textItalic={textItalic}
 						scale={scale}
 						selectedId={selectedId}
 						cropDraft={cropDraft}
