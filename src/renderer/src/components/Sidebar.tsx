@@ -61,7 +61,8 @@ export function placeItemLabel(t: TFunction, item: NavItem): string {
  * live navigation groups (Favorites / Cloud / Locations, see data/places.ts)
  * plus the two window-head buttons and the Settings row.
  *
- * The native traffic lights overlay the head's left edge (`hiddenInset`), so the
+ * The native traffic lights overlay the head's left edge (`hiddenInset`), on the
+ * head's centre line (`TRAFFIC_LIGHTS`, `src/main/window-chrome.ts`), so the
  * head is a drag region and the buttons sit flush right. Status dots come from
  * the live datasource status, keyed by the row's provider glyph — the sidebar
  * holds no mock state. A mounted volume's row carries an eject button.
