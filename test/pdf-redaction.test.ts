@@ -363,6 +363,40 @@ describe("redactRect removes what it covers from the file, not just from view", 
 		expect(Buffer.from(readFileSync(path)).equals(Buffer.from(pdf))).toBe(true);
 	});
 
+	it("drops the XFA copy of the form and the structure-tree alternate text of what it removes", async () => {
+		const dir = workDir();
+		const path = join(dir, "tagged.pdf");
+		const content = latin1(
+			[
+				"/Span <</MCID 0>> BDC BT /F1 20 Tf 50 700 Td (Tagged secret) Tj ET EMC",
+				"/P <</MCID 1>> BDC BT /F1 20 Tf 50 600 Td (Kept line) Tj ET EMC",
+			].join("\n"),
+		);
+		writeFileSync(
+			path,
+			buildRawPdf([
+				"<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R /AcroForm << /Fields [] /XFA [(template) 9 0 R (datasets) 10 0 R] >> >>",
+				"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+				"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+				{ dict: "", data: content },
+				"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+				"<< /Type /StructTreeRoot /K [7 0 R 8 0 R] >>",
+				"<< /Type /StructElem /S /Span /P 6 0 R /Pg 3 0 R /K 0 /ActualText (STRUCT-SECRET) /Alt (ALT-SECRET) >>",
+				"<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K [1] /ActualText (STRUCT-KEPT) >>",
+				{ dict: "", data: latin1("<template><draw><text>XFA-TEMPLATE-SECRET</text></draw></template>") },
+				{ dict: "", data: latin1("<xfa:datasets><name>XFA-DATA-SECRET</name></xfa:datasets>") },
+			]),
+		);
+		const io = createPdfEditorIo(join(dir, "backups"));
+		await io.apply({ path, operations: [redactBox(0, 45, 690, 300, 725)] });
+
+		const bytes = new Uint8Array(readFileSync(path));
+		for (const secret of ["Tagged secret", "STRUCT-SECRET", "ALT-SECRET", "XFA-TEMPLATE-SECRET", "XFA-DATA-SECRET"]) await expectNoTrace(bytes, secret);
+		const all = await everythingInFile(bytes);
+		expect(all).toContain("STRUCT-KEPT");
+		expect(pageText((await pdfjsPages(bytes))[0])).toContain("Kept line");
+	});
+
 	it("accepts an optional placeholder label and rejects a malformed one", () => {
 		expect(isPdfEditOperation(redactBox(0, 10, 10, 50, 50, { label: "phone_number" }))).toBe(true);
 		expect(isPdfEditOperation(redactBox(0, 10, 10, 50, 50, { label: "이름" }))).toBe(false);

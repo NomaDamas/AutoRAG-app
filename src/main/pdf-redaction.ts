@@ -903,6 +903,7 @@ interface RedactionRun {
 	readonly rect: Box;
 	readonly fonts: Map<PDFDict, FontModel>;
 	readonly signature: string[];
+	readonly pageMcids: Set<number>;
 }
 
 function ownXObjects(run: RedactionRun, scope: Scope): PDFDict {
@@ -1022,9 +1023,16 @@ async function redactContent(
 		op.replacement = `${prefix}[${items.map(serializeOperand).join(" ")}] TJ`;
 		for (const open of marked) {
 			const properties = open?.args[1];
-			if (open === null || open === undefined || properties?.k !== "dict") continue;
-			for (const key of MARKED_TEXT_KEYS) {
-				if (properties.v.delete(key)) open.reserialize = true;
+			if (open === null || open === undefined) continue;
+			if (properties?.k === "dict") {
+				for (const key of MARKED_TEXT_KEYS) {
+					if (properties.v.delete(key)) open.reserialize = true;
+				}
+				const mcid = properties.v.get("MCID");
+				if (depth === 0 && mcid?.k === "num") run.pageMcids.add(mcid.v);
+			} else if (properties?.k === "name" && depth === 0) {
+				const mcid = numberOf(lookupDict(lookupDict(scope.resources, "Properties"), properties.v)?.lookup(PDFName.of("MCID")));
+				if (mcid !== undefined) run.pageMcids.add(mcid);
 			}
 		}
 	};
@@ -1211,7 +1219,9 @@ function redactAnnotations(page: PDFPage, rect: Box, signature: string[]): void 
  */
 export async function redactPageRegion(doc: PDFDocument, page: PDFPage, rect: RedactionRect): Promise<string> {
 	const box: Box = { x0: rect.x, y0: rect.y, x1: rect.x + rect.width, y1: rect.y + rect.height };
-	const run: RedactionRun = { doc, rect: box, fonts: new Map(), signature: [] };
+	const run: RedactionRun = { doc, rect: box, fonts: new Map(), signature: [], pageMcids: new Set() };
+	// XFA keeps its own copy of the page text and of every field value; the AcroForm and page content stay.
+	lookupDict(doc.catalog, "AcroForm")?.delete(PDFName.of("XFA"));
 	const contents = page.node.Contents();
 	const streams: PDFStream[] = [];
 	if (contents instanceof PDFStream) streams.push(contents);
@@ -1240,7 +1250,35 @@ export async function redactPageRegion(doc: PDFDocument, page: PDFPage, rect: Re
 		cache.contentStreamRef = undefined;
 	}
 	redactAnnotations(page, box, run.signature);
+	if (run.pageMcids.size > 0) dropStructureAlternates(doc, page.ref, run.pageMcids);
 	return run.signature.join(" ");
+}
+
+function dropStructureAlternates(doc: PDFDocument, pageRef: PDFRef, mcids: ReadonlySet<number>): void {
+	const root = lookupDict(doc.catalog, "StructTreeRoot");
+	if (root === undefined) return;
+	const pageKey = pageRef.toString();
+	const seen = new Set<PDFDict>();
+	const visit = (node: PDFObject | undefined, inheritedPage: string | undefined, depth: number): boolean => {
+		const value = node instanceof PDFRef ? doc.context.lookup(node) : node;
+		if (depth > 256) return false;
+		if (value instanceof PDFNumber) return inheritedPage === pageKey && mcids.has(value.asNumber());
+		if (value instanceof PDFArray) {
+			let hit = false;
+			for (let i = 0; i < value.size(); i += 1) hit = visit(value.get(i), inheritedPage, depth + 1) || hit;
+			return hit;
+		}
+		if (!(value instanceof PDFDict) || seen.has(value)) return false;
+		seen.add(value);
+		const pg = value.get(PDFName.of("Pg"));
+		const onPage = pg instanceof PDFRef ? pg.toString() : inheritedPage;
+		const mcid = numberOf(value.lookup(PDFName.of("MCID")));
+		if (mcid !== undefined) return onPage === pageKey && mcids.has(mcid);
+		const hit = visit(value.get(PDFName.of("K")), onPage, depth + 1);
+		if (hit) for (const key of MARKED_TEXT_KEYS) value.delete(PDFName.of(key));
+		return hit;
+	};
+	visit(root.get(PDFName.of("K")), undefined, 0);
 }
 
 /** Drops every object no longer reachable from the trailer, so replaced streams do not stay in the saved file. */
