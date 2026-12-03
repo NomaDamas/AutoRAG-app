@@ -139,7 +139,7 @@ try {
 
 	// Open Settings → General (Default File Manager is now the top section and defaults to ON).
 	await page.locator(".sidebar__item--settings").click();
-	const dfmSwitch = page.getByRole("switch", { name: /Use as Default File Manager|기본 파일 관리자로 사용/u });
+	const dfmSwitch = page.getByRole("switch", { name: /Use as Default File Manager|Always open folders in Dazzi|기본 파일 관리자로 사용|폴더를 Dazzi로 항상 열기/u });
 	await dfmSwitch.waitFor({ timeout: 20_000 });
 	check("default file manager switch defaults to ON at top of General", (await dfmSwitch.getAttribute("aria-checked")) === "true");
 
@@ -159,7 +159,7 @@ try {
 		check("macOS native AppleEvent misc/mvis hook loaded", initialStatus.macRevealHookLoaded === true);
 
 		const macInterceptSwitch = page.getByRole("switch", {
-			name: /Open Desktop folders and new Finder windows in Dazzi|바탕화면 폴더·새 Finder 창도 Dazzi로 열기/u,
+			name: /Open Desktop folders and new Finder windows in Dazzi|Also open new Finder windows in Dazzi|바탕화면 폴더·새 Finder 창도 Dazzi로 열기|새 Finder 창도 Dazzi로 열기/u,
 		});
 		await macInterceptSwitch.waitFor({ timeout: 10_000 });
 		check("macOS Finder window intercept sub-switch is ON by default when enabled", (await macInterceptSwitch.getAttribute("aria-checked")) === "true");
