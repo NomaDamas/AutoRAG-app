@@ -148,6 +148,7 @@ import { createMagicActionService } from "./magic-action-service";
 import { createDocumentEditService } from "./document-edit-service";
 import { createPdfEditorIo } from "./pdf-editor-io";
 import { createPdfAssetBridge } from "./pdf-asset-bridge";
+import { createImageAssetBridge } from "./image-asset-bridge";
 import { createPdfEditorSubagent } from "./pdf-editor-subagent";
 import { createOriginalCopier } from "./pdf-original-copy";
 import type { SubagentDefinition } from "@autorag/librarian";
@@ -1513,6 +1514,8 @@ app.whenReady().then(async () => {
 					: await dialog.showSaveDialog(parent, { defaultPath, filters });
 			return result.canceled ? null : (result.filePath ?? null);
 		},
+		createImageAssetBridge(),
+		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.imageChanged, event),
 	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;

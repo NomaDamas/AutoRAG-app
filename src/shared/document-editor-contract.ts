@@ -24,6 +24,9 @@ export const DOCUMENT_EDITOR_CHANNELS = {
 	save: "documentEditor:save",
 	imageSave: "documentEditor:imageSave",
 	imagePickSavePath: "documentEditor:imagePickSavePath",
+	imageAssetRequest: "documentEditor:imageAssetRequest",
+	imageAssetReply: "documentEditor:imageAssetReply",
+	imageChanged: "documentEditor:imageChanged",
 	pdfApply: "documentEditor:pdfApply",
 	pdfExtract: "documentEditor:pdfExtract",
 	pdfSplit: "documentEditor:pdfSplit",
@@ -178,6 +181,85 @@ export type ImageEditorSaveResult =
 export interface ImagePickSavePathRequest {
 	readonly defaultPath: string;
 	readonly format: ImageSaveFormat;
+}
+
+export type ImageEditOperation =
+	| { readonly kind: "rotate"; readonly deltaDegrees: 90 | -90 | 180 }
+	| { readonly kind: "flip"; readonly axis: "h" | "v" }
+	| {
+			readonly kind: "crop";
+			readonly left: number;
+			readonly top: number;
+			readonly width: number;
+			readonly height: number;
+	  }
+	| { readonly kind: "resize"; readonly width: number; readonly height: number }
+	| {
+			readonly kind: "adjust";
+			readonly brightness?: number;
+			readonly contrast?: number;
+			readonly saturation?: number;
+			readonly blur?: number;
+			readonly grayscale?: boolean;
+			readonly sepia?: boolean;
+	  }
+	| {
+			readonly kind: "drawShape";
+			readonly shape: "rect" | "ellipse" | "line" | "arrow";
+			readonly x1: number;
+			readonly y1: number;
+			readonly x2: number;
+			readonly y2: number;
+			readonly color: string;
+			readonly strokeWidth?: number;
+			readonly fill?: boolean;
+	  }
+	| {
+			readonly kind: "addText";
+			readonly text: string;
+			readonly x: number;
+			readonly y: number;
+			readonly fontSize?: number;
+			readonly fontFamily?: "sans" | "serif" | "mono" | "rounded";
+			readonly color?: string;
+			readonly bold?: boolean;
+			readonly italic?: boolean;
+	  }
+	| {
+			readonly kind: "mosaic";
+			readonly x: number;
+			readonly y: number;
+			readonly width: number;
+			readonly height: number;
+			readonly blockSize?: number;
+	  };
+
+export type ImageAssetRequest =
+	| { readonly kind: "inspect"; readonly path: string }
+	| { readonly kind: "renderPreview"; readonly path: string; readonly maxDim?: number }
+	| {
+			readonly kind: "applyOps";
+			readonly path: string;
+			readonly operations: readonly ImageEditOperation[];
+			readonly format?: ImageSaveFormat;
+			readonly quality?: number;
+	  };
+
+export type ImageAssetResult =
+	| { readonly kind: "inspect"; readonly width: number; readonly height: number; readonly ext: string }
+	| { readonly kind: "preview"; readonly dataUrl: string; readonly width: number; readonly height: number }
+	| { readonly kind: "rendered"; readonly dataUrl: string; readonly width: number; readonly height: number };
+
+export type ImageAssetReply =
+	| { readonly ok: true; readonly result: ImageAssetResult }
+	| { readonly ok: false; readonly error: string };
+
+export interface ImageChangedEvent {
+	readonly path: string;
+	readonly size: number;
+	readonly modifiedAt: string;
+	readonly mtimeMs: number;
+	readonly source: "human" | "ai" | "undo";
 }
 
 export type DocumentEditorLoad =
@@ -600,6 +682,9 @@ export interface DocumentEditorBridge {
 	save(request: DocumentEditorSaveRequest): Promise<DocumentEditorSaveResult>;
 	imageSave(request: ImageEditorSaveRequest): Promise<ImageEditorSaveResult>;
 	imagePickSavePath(request: ImagePickSavePathRequest): Promise<string | null>;
+	onImageAssetRequest(listener: (id: string, request: ImageAssetRequest) => void): () => void;
+	imageAssetReply(id: string, reply: ImageAssetReply): Promise<void>;
+	onImageChanged(listener: (event: ImageChangedEvent) => void): () => void;
 	pdfApply(request: PdfApplyRequest): Promise<PdfApplyResult>;
 	pdfExtract(request: PdfExtractRequest): Promise<PdfExtractResult>;
 	pdfSplit(request: PdfSplitRequest): Promise<PdfSplitResult>;
@@ -969,6 +1054,40 @@ export function isImagePickSavePathRequest(value: unknown): value is ImagePickSa
 	if (!isRecord(value)) return false;
 	if (typeof value.defaultPath !== "string" || value.defaultPath.length === 0) return false;
 	return value.format === "png" || value.format === "jpeg" || value.format === "webp";
+}
+
+export function isImageAssetRequest(value: unknown): value is ImageAssetRequest {
+	if (!isRecord(value) || typeof value.path !== "string" || value.path.length === 0) return false;
+	if (value.kind === "inspect") return true;
+	if (value.kind === "renderPreview") return true;
+	if (value.kind === "applyOps") return Array.isArray(value.operations) && value.operations.length > 0;
+	return false;
+}
+
+export function isImageAssetReply(value: unknown): value is ImageAssetReply {
+	if (!isRecord(value)) return false;
+	if (value.ok === false) return typeof value.error === "string";
+	if (value.ok !== true || !isRecord(value.result)) return false;
+	const r = value.result;
+	if (r.kind === "inspect") return isFinitePositive(r.width) && isFinitePositive(r.height) && typeof r.ext === "string";
+	if (r.kind === "preview" || r.kind === "rendered") {
+		return typeof r.dataUrl === "string" && IMAGE_DATA_URL_PREFIX_RE.test(r.dataUrl) && isFinitePositive(r.width) && isFinitePositive(r.height);
+	}
+	return false;
+}
+
+export function isImageChangedEvent(value: unknown): value is ImageChangedEvent {
+	if (!isRecord(value)) return false;
+	return (
+		typeof value.path === "string" &&
+		value.path.length > 0 &&
+		typeof value.size === "number" &&
+		Number.isFinite(value.size) &&
+		typeof value.modifiedAt === "string" &&
+		typeof value.mtimeMs === "number" &&
+		Number.isFinite(value.mtimeMs) &&
+		(value.source === "human" || value.source === "ai" || value.source === "undo")
+	);
 }
 
 /** Re-export for consumers that want editability checks without importing preview internals directly. */

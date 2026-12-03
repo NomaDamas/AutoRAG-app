@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { previewStreamUrl } from "../../../preview/shared/contract";
 import type { DocumentEditorImagePayload, ImageSaveFormat } from "../../../shared/document-editor-contract";
 import { editErrorMessage } from "../lib/edit-error";
+import { executeImageAssetRequest } from "../lib/image-agent-ops";
 import { exportEditedImageDataUrl } from "../lib/image-editor-export";
 import {
 	addAnnotationSnapshot,
@@ -114,6 +115,37 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 	useEffect(() => {
 		setMtimeMs(payload.mtimeMs);
 	}, [payload.mtimeMs]);
+
+	useEffect(() => {
+		const unsubAsset = editorApi.onImageAssetRequest?.((id, request) => {
+			if (request.path !== payload.path) return;
+			if (imageEl === null) {
+				void editorApi.imageAssetReply(id, { ok: false, error: "Image is still loading." });
+				return;
+			}
+			try {
+				const result = executeImageAssetRequest(imageEl, payload.ext, request);
+				void editorApi.imageAssetReply(id, { ok: true, result });
+			} catch (error: unknown) {
+				void editorApi.imageAssetReply(id, { ok: false, error: editErrorMessage(error) });
+			}
+		});
+		const unsubChanged = editorApi.onImageChanged?.((ev) => {
+			if (ev.path !== payload.path) return;
+			setMtimeMs(ev.mtimeMs);
+			onPayloadChange?.({
+				...payload,
+				size: ev.size,
+				modifiedAt: ev.modifiedAt,
+				mtimeMs: ev.mtimeMs,
+			});
+			setReloadNonce((n) => n + 1);
+		});
+		return () => {
+			unsubAsset?.();
+			unsubChanged?.();
+		};
+	}, [editorApi, imageEl, payload, onPayloadChange]);
 
 	useEffect(() => {
 		let cancelled = false;

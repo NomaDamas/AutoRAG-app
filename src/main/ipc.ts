@@ -71,6 +71,7 @@ import { saveEditedImage } from "./image-editor-io";
 import type { PdfEditorIo } from "./pdf-editor-io";
 import { decodeImageForPdf, MAIN_DECODED_IMAGE_EXTENSIONS } from "./pdf-image-decode";
 import { createPdfAssetBridge, type PdfAssetBridge } from "./pdf-asset-bridge";
+import { createImageAssetBridge, type ImageAssetBridge } from "./image-asset-bridge";
 import { isDocumentEditRequest, type DocumentEditEvent } from "../preview/shared/annotation";
 import {
 	DOCUMENT_EDITOR_CHANNELS,
@@ -82,6 +83,9 @@ import {
 	isPdfExtractRequest,
 	isPdfFormSaveRequest,
 	isPdfSplitRequest,
+	type ImageAssetRequest,
+	type ImageAssetResult,
+	type ImageChangedEvent,
 	type ImagePickSavePathRequest,
 	type PdfAssetRequest,
 	type PdfAssetResult,
@@ -641,6 +645,8 @@ export function registerDocumentEditorIpcHandlers(
 	pickPdfFiles?: () => Promise<readonly string[]>,
 	assets: PdfAssetBridge = createPdfAssetBridge(),
 	pickImageSavePath?: (request: ImagePickSavePathRequest) => Promise<string | null>,
+	imageAssets: ImageAssetBridge = createImageAssetBridge(),
+	sendImageChanged?: (event: ImageChangedEvent) => void,
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -721,9 +727,17 @@ export function registerDocumentEditorIpcHandlers(
 		// The agent asks this same editor window to render text boxes, notes, stamps, images and to find text,
 		// so its edits look exactly like the toolbar's.
 		const renderAsset = (asset: PdfAssetRequest): Promise<PdfAssetResult> => assets.request(sender, asset, runId);
-		return service.start(runId, request, { send: sendEvent, screenshot, renderAsset });
+		const renderImageAsset = (asset: ImageAssetRequest): Promise<ImageAssetResult> => imageAssets.request(sender, asset, runId);
+		return service.start(runId, request, {
+			send: sendEvent,
+			screenshot,
+			renderAsset,
+			renderImageAsset,
+			...(sendImageChanged === undefined ? {} : { onImageChanged: sendImageChanged }),
+		});
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfAssetReply, (_event, id: unknown, reply: unknown) => assets.reply(id, reply));
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageAssetReply, (_event, id: unknown, reply: unknown) => imageAssets.reply(id, reply));
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.aiCancel, async (_event, runId: unknown) => {
 		if (typeof runId !== "string" || runId === "") return;
 		await service.cancel(runId);

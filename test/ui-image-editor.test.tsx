@@ -79,6 +79,9 @@ function createMockBridge(saveResult: ImageEditorSaveResult) {
 			return currentResult;
 		}),
 		imagePickSavePath: vi.fn(async ({ defaultPath }) => defaultPath),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(),
 		pdfExtract: vi.fn(),
 		pdfSplit: vi.fn(),

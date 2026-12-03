@@ -75,6 +75,9 @@ function createMockBridge() {
 			mtimeMs: Date.now(),
 		})),
 		imagePickSavePath: vi.fn(async () => null),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(async (req) => {
 			applied.push(req);
 			return {

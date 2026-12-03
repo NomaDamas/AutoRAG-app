@@ -1,4 +1,4 @@
-import type { ImageSaveFormat } from "../../../shared/document-editor-contract";
+import type { ImageEditOperation, ImageSaveFormat } from "../../../shared/document-editor-contract";
 
 export type ImageTool =
 	| "select"
@@ -322,4 +322,98 @@ export function buildCssFilterString(adjustments: ImageAdjustments): string {
 	if (adjustments.grayscale) parts.push("grayscale(100%)");
 	if (adjustments.sepia) parts.push("sepia(100%)");
 	return parts.length === 0 ? "none" : parts.join(" ");
+}
+
+export function applyImageEditOperations(
+	naturalWidth: number,
+	naturalHeight: number,
+	operations: readonly ImageEditOperation[],
+): ImageSnapshot {
+	let snap: ImageSnapshot = INITIAL_IMAGE_SNAPSHOT;
+	for (let idx = 0; idx < operations.length; idx++) {
+		const op = operations[idx]!;
+		const oriented = orientedDimensions(naturalWidth, naturalHeight, snap.rotation);
+		switch (op.kind) {
+			case "rotate":
+				snap = op.deltaDegrees === 180 ? rotateSnapshot(rotateSnapshot(snap, 90), 90) : rotateSnapshot(snap, op.deltaDegrees);
+				break;
+			case "flip":
+				snap = flipSnapshot(snap, op.axis);
+				break;
+			case "crop":
+				snap = applyCropSnapshot(
+					snap,
+					{
+						x: op.left * oriented.width,
+						y: op.top * oriented.height,
+						width: op.width * oriented.width,
+						height: op.height * oriented.height,
+					},
+					oriented.width,
+					oriented.height,
+				);
+				break;
+			case "resize":
+				snap = applyResizeSnapshot(snap, op.width, op.height);
+				break;
+			case "adjust":
+				snap = updateAdjustmentsSnapshot(snap, op);
+				break;
+			case "drawShape": {
+				const x1 = op.x1 * oriented.width;
+				const y1 = op.y1 * oriented.height;
+				const x2 = op.x2 * oriented.width;
+				const y2 = op.y2 * oriented.height;
+				const strokeWidth = op.strokeWidth ?? Math.max(3, Math.round(Math.min(oriented.width, oriented.height) * 0.006));
+				if (op.shape === "line" || op.shape === "arrow") {
+					snap = addAnnotationSnapshot(snap, {
+						id: `ai-${idx}`,
+						kind: op.shape,
+						points: [x1, y1, x2, y2],
+						color: op.color,
+						strokeWidth,
+					});
+				} else {
+					snap = addAnnotationSnapshot(snap, {
+						id: `ai-${idx}`,
+						kind: op.shape,
+						x: Math.min(x1, x2),
+						y: Math.min(y1, y2),
+						width: Math.abs(x2 - x1),
+						height: Math.abs(y2 - y1),
+						color: op.color,
+						strokeWidth,
+						fill: op.fill === true,
+					});
+				}
+				break;
+			}
+			case "addText":
+				snap = addAnnotationSnapshot(snap, {
+					id: `ai-${idx}`,
+					kind: "text",
+					x: op.x * oriented.width,
+					y: op.y * oriented.height,
+					text: op.text,
+					fontSize: op.fontSize ?? Math.max(20, Math.round(Math.min(oriented.width, oriented.height) * 0.045)),
+					...(op.fontFamily === undefined ? {} : { fontFamily: op.fontFamily }),
+					...(op.bold === undefined ? {} : { bold: op.bold }),
+					...(op.italic === undefined ? {} : { italic: op.italic }),
+					color: op.color ?? "#ef4444",
+				});
+				break;
+			case "mosaic":
+				snap = addAnnotationSnapshot(snap, {
+					id: `ai-${idx}`,
+					kind: "mosaic",
+					x: op.x * oriented.width,
+					y: op.y * oriented.height,
+					width: op.width * oriented.width,
+					height: op.height * oriented.height,
+					blockSize: op.blockSize ?? Math.max(10, Math.round(oriented.width * 0.02)),
+				});
+				break;
+		}
+	}
+	return snap;
 }

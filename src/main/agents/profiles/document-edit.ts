@@ -15,7 +15,14 @@ import type { AgentProfile } from "@autorag/librarian/profiles";
 import { describeMarks, type DocumentEditMode, type DocumentEditRequest } from "../../../preview/shared/annotation";
 import { isSecretKey } from "../../autorag-config-service";
 import type { PdfEditorIo } from "../../pdf-editor-io";
-import type { PdfAssetRequest, PdfAssetResult } from "../../../shared/document-editor-contract";
+import type {
+	ImageAssetRequest,
+	ImageAssetResult,
+	ImageChangedEvent,
+	PdfAssetRequest,
+	PdfAssetResult,
+} from "../../../shared/document-editor-contract";
+import { createImageAgentTools } from "../image-edit-tools";
 import { createPdfAgentTools } from "../pdf-edit-tools";
 import { CREDENTIAL_NAME, inside, normalizeFencePath } from "../path-fence";
 import { createWriteGate, type WriteGate, type WriteJudge } from "../write-gate";
@@ -47,6 +54,10 @@ export interface DocumentEditProfileInput {
 	readonly supportsImage?: boolean;
 	/** Renders text boxes / notes / stamps / watermarks / images and finds text through the open editor. */
 	readonly renderAsset?: (request: PdfAssetRequest) => Promise<PdfAssetResult>;
+	/** Renders/applies structured edits on an open image through Dazzi's canvas engine. */
+	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
+	/** Notifies the open image editor to live-reload after an AI image edit saves to disk. */
+	readonly onImageChanged?: (event: ImageChangedEvent) => void;
 }
 
 /**
@@ -131,16 +142,28 @@ function documentEditTools(input: DocumentEditProfileInput): readonly ToolDefini
 							})
 						: []),
 				] as unknown as ToolDefinition[])
-			: ([
-					guarded(createReadToolDefinition(cwd), readCheck),
-					guarded(createLsToolDefinition(cwd), readCheck),
-					guarded(createFindToolDefinition(cwd), readCheck),
-					guarded(createGrepToolDefinition(cwd), readCheck),
-					guarded(createEditToolDefinition(cwd), writeCheck),
-					guarded(createWriteToolDefinition(cwd), writeCheck),
-				] as unknown as ToolDefinition[]);
+			: input.mode === "image"
+				? ([
+						guarded(createReadToolDefinition(cwd), readCheck),
+						guarded(createLsToolDefinition(cwd), readCheck),
+						...createImageAgentTools({
+							targetPath: target,
+							cancelled,
+							...(input.supportsImage === undefined ? {} : { supportsImage: input.supportsImage }),
+							...(input.renderImageAsset === undefined ? {} : { renderImageAsset: input.renderImageAsset }),
+							...(input.onImageChanged === undefined ? {} : { onImageChanged: input.onImageChanged }),
+						}),
+					] as unknown as ToolDefinition[])
+				: ([
+						guarded(createReadToolDefinition(cwd), readCheck),
+						guarded(createLsToolDefinition(cwd), readCheck),
+						guarded(createFindToolDefinition(cwd), readCheck),
+						guarded(createGrepToolDefinition(cwd), readCheck),
+						guarded(createEditToolDefinition(cwd), writeCheck),
+						guarded(createWriteToolDefinition(cwd), writeCheck),
+					] as unknown as ToolDefinition[]);
 
-	if (input.mode === "package" || input.mode === "pdf") {
+	if (input.mode === "package" || input.mode === "pdf" || input.mode === "image") {
 		const bash = createBashToolDefinition(cwd, {
 			spawnHook: (context) => ({ ...context, env: Object.fromEntries(Object.entries({ ...context.env, ...input.env }).filter(([key]) => !isSecretKey(key))) }),
 		});
@@ -195,7 +218,15 @@ function systemPrompt(input: DocumentEditProfileInput): string {
 						"- Use the attached screenshot, rendered page images from `pdf_render_page`, and mark bounds to place highlights, redactions, whiteouts, shapes, or text accurately.",
 						"- Only fall back to `bash` (in the scratch folder) for work no structured PDF tool covers. Never overwrite the target PDF directly via bash when a PDF tool can apply the change.",
 					]
-				: [
+				: input.mode === "image"
+					? [
+							"- The document is an image file opened in Dazzi's live Image Editor. Prefer the structured image tools (`image_inspect`, `image_render_preview`, `image_rotate`, `image_flip`, `image_crop`, `image_resize`, `image_adjust_color`, `image_annotate`) over shell scripts so edits match the toolbar's rendering and live-reload in the editor immediately.",
+							"- Call `image_inspect` and `image_render_preview` first when you need to see dimensions, composition, or exact normalized 0..1 coordinates before cropping, annotating, or applying mosaic redaction.",
+							"- Coordinates for `image_crop` and `image_annotate` are normalized 0..1 fractions from the top-left of the image.",
+							"- Mandatory Visual QA: After applying any edit, call `image_render_preview` to visually verify the result (no clipped text, accurate mosaic coverage, clean crop framing, legible contrast) and fix any defect before finishing.",
+							"- Only fall back to `bash` in the scratch folder if no structured image tool covers the requested operation.",
+						]
+					: [
 						`- The document is a ${ext.toUpperCase()} package, not plain text. Work in the scratch folder ${input.scratchDir} with \`bash\`:`,
 						"  copy the file there, unpack it (Office Open XML, HWPX and OpenDocument are ZIP archives of XML parts), edit the XML parts that hold the marked text,",
 						"  repack it (keep every other entry byte-identical and in the same order; an HWPX/OpenDocument `mimetype` entry stays first and uncompressed),",
@@ -220,12 +251,12 @@ function systemPrompt(input: DocumentEditProfileInput): string {
 
 export function documentEditProfile(input: DocumentEditProfileInput): AgentProfile {
 	return {
-		id: "document-edit",
+		id: input.mode === "image" ? "image-edit" : "document-edit",
 		systemPrompt: systemPrompt(input),
 		tools: [],
 		customTools: documentEditTools(input),
 		thinking: "low",
-		context: { skills: input.mode === "package" || input.mode === "pdf" },
+		context: { skills: input.mode === "package" || input.mode === "pdf" || input.mode === "image" },
 	};
 }
 

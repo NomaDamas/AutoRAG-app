@@ -10,7 +10,13 @@ import { subscribeProfileProgress, type ReplyLanguage } from "./agents/profile-p
 import { errorText, modelFailure } from "./agents/session-failure";
 import type { WriteJudge } from "./agents/write-gate";
 import type { PdfEditorIo } from "./pdf-editor-io";
-import type { PdfAssetRequest, PdfAssetResult } from "../shared/document-editor-contract";
+import type {
+	ImageAssetRequest,
+	ImageAssetResult,
+	ImageChangedEvent,
+	PdfAssetRequest,
+	PdfAssetResult,
+} from "../shared/document-editor-contract";
 
 /** Files larger than this are not kept for undo, so they are not edited either. */
 const MAX_EDIT_BYTES = 64 * 1024 * 1024;
@@ -37,6 +43,10 @@ export interface DocumentEditIo {
 	readonly screenshot: () => Promise<Buffer | null>;
 	/** Asks the open editor to render content (text box, note, stamp, watermark, image) or find text; absent without a UI. */
 	readonly renderAsset?: (request: PdfAssetRequest) => Promise<PdfAssetResult>;
+	/** Asks the open image editor to inspect, preview, or apply operations via its canvas engine. */
+	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
+	/** Pushes a live-reload notification when an AI image tool saves to disk. */
+	readonly onImageChanged?: (event: ImageChangedEvent) => void;
 }
 
 export interface DocumentEditOutcome {
@@ -141,6 +151,8 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 					...(deps.pdfIo === undefined ? {} : { pdfIo: deps.pdfIo }),
 					supportsImage: model.model.input.includes("image"),
 					...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
+					...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
+					...(io.onImageChanged === undefined ? {} : { onImageChanged: io.onImageChanged }),
 					cancelled: () => active.cancelled,
 				}),
 				cwd: scratchDir,

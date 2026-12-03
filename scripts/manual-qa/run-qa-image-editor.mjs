@@ -138,6 +138,11 @@ try {
 	check("dirty-badge-unsaved", true);
 
 	const box = await stage.boundingBox();
+	await win.locator('[data-image-action="color"]').click();
+	await win.locator('[data-rgb-color-picker="true"]').waitFor({ state: "visible", timeout: 5_000 });
+	await win.screenshot({ path: join(EVIDENCE, "02a-rgb-picker.png") });
+	await win.locator('[data-image-action="color"]').click();
+
 	await win.locator('[data-image-tool="arrow"]').click();
 	await win.mouse.move(box.x + 40, box.y + 40);
 	await win.mouse.down();
@@ -157,14 +162,21 @@ try {
 	await win.mouse.up();
 
 	await win.locator('[data-image-tool="text"]').click();
+	await win.locator('[data-image-text-bar="true"]').waitFor({ state: "visible", timeout: 5_000 });
+	check("text-style-bar-visible", true);
 	await win.mouse.click(box.x + 50, box.y + 260);
 	const textInput = win.locator('[data-image-text-input="true"]');
 	await textInput.waitFor({ state: "visible", timeout: 5_000 });
 	await textInput.fill("Dazzi QA");
 	await textInput.press("Enter");
-	check("annotations-placed", true, "arrow + rect + mosaic + text placed");
+	check("annotations-placed", true, "arrow + rect + live mosaic + styled text placed");
 
 	await win.screenshot({ path: join(EVIDENCE, "02-annotated.png") });
+
+	const aiSidebar = win.locator("[data-document-editor-sidebar]");
+	await aiSidebar.waitFor({ state: "visible", timeout: 5_000 });
+	const suggestionCount = await aiSidebar.locator('[data-action="document-editor-suggestion"]').count();
+	check("image-ai-sidebar-ready", suggestionCount === 4, `suggestions=${suggestionCount}`);
 
 	await win.locator('[data-image-action="adjust"]').click();
 	const adjustPopover = win.locator('[data-image-popover="adjust"]');
@@ -179,6 +191,9 @@ try {
 	await win.mouse.down();
 	await win.mouse.move(cropBox.x + 220, cropBox.y + 260, { steps: 6 });
 	await win.mouse.up();
+	const cropPill = win.locator('[data-crop-dimensions-pill="true"]');
+	await cropPill.waitFor({ state: "visible", timeout: 5_000 });
+	check("crop-bottom-center-pill-visible", true, await cropPill.textContent());
 	await win.screenshot({ path: join(EVIDENCE, "04-crop-mode.png") });
 	await win.locator('[data-image-action="crop-apply"]').click();
 	await win.waitForFunction(

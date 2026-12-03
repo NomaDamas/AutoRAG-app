@@ -2,6 +2,8 @@ import type { IpcRenderer, IpcRendererEvent } from "electron";
 import { isDocumentEditEvent } from "../preview/shared/annotation";
 import {
 	DOCUMENT_EDITOR_CHANNELS,
+	isImageAssetRequest,
+	isImageChangedEvent,
 	isPdfAssetRequest,
 	isPdfChangedEvent,
 	type DocumentEditorBridge,
@@ -13,6 +15,27 @@ export function createDocumentEditorBridge(ipcRenderer: IpcRenderer): DocumentEd
 		save: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.save, request),
 		imageSave: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.imageSave, request),
 		imagePickSavePath: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.imagePickSavePath, request),
+		onImageAssetRequest: (listener) => {
+			const handler = (_event: IpcRendererEvent, payload: unknown): void => {
+				if (typeof payload !== "object" || payload === null) return;
+				const { id, request } = payload as { id?: unknown; request?: unknown };
+				if (typeof id === "string" && isImageAssetRequest(request)) listener(id, request);
+			};
+			ipcRenderer.on(DOCUMENT_EDITOR_CHANNELS.imageAssetRequest, handler);
+			return () => {
+				ipcRenderer.removeListener(DOCUMENT_EDITOR_CHANNELS.imageAssetRequest, handler);
+			};
+		},
+		imageAssetReply: (id, reply) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.imageAssetReply, id, reply),
+		onImageChanged: (listener) => {
+			const handler = (_event: IpcRendererEvent, event: unknown): void => {
+				if (isImageChangedEvent(event)) listener(event);
+			};
+			ipcRenderer.on(DOCUMENT_EDITOR_CHANNELS.imageChanged, handler);
+			return () => {
+				ipcRenderer.removeListener(DOCUMENT_EDITOR_CHANNELS.imageChanged, handler);
+			};
+		},
 		pdfApply: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.pdfApply, request),
 		pdfExtract: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.pdfExtract, request),
 		pdfSplit: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.pdfSplit, request),

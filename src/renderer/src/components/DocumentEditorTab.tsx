@@ -452,7 +452,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 					) : null}
 
 					{/* Quiet right-sidebar AI panel trigger */}
-					{loaded !== null && loaded.kind !== "image" && sidebar !== null ? (
+					{loaded !== null && sidebar !== null ? (
 						<button
 							type="button"
 							data-action="document-editor-ai"
@@ -586,7 +586,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				) : null}
 
 				{/* Interactive mark-up layer (annotations stream directly into the right-sidebar AI chat) */}
-				{loaded !== null && loaded.kind !== "image" ? (
+				{loaded !== null ? (
 					<EditorMarkupOverlay
 						stageRef={stageRef}
 						active={markupActive}

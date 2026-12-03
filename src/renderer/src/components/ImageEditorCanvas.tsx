@@ -106,8 +106,7 @@ function LiveMosaicNode({
 			width={nw}
 			height={nh}
 			imageSmoothingEnabled={false}
-			stroke={selected ? "#3b82f6" : undefined}
-			strokeWidth={selected ? 2 : 0}
+			{...(selected ? { stroke: "#3b82f6", strokeWidth: 2 } : {})}
 			draggable={draggable}
 			onClick={onClick}
 			onDragEnd={(e) => {
