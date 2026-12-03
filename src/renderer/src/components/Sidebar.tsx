@@ -18,7 +18,7 @@ import { SidebarUpdateButton } from "./SidebarUpdateButton";
 import { StatusDot } from "./primitives/StatusDot";
 import { SidebarActivityQueue } from "./SidebarActivityQueue";
 import { SidebarSearch } from "./SidebarSearch";
-import { SidebarMachineBar, SidebarMachineHeader, useSidebarHorizontalSwipe } from "./SidebarMachineSwitcher";
+import { SidebarMachineDropdown } from "./SidebarMachineSwitcher";
 import type { MachineSpace } from "../state/machine-spaces";
 
 /** Shared shape of a sidebar row (nav item and the footer settings button): 28px rows, 12px labels. */
@@ -147,16 +147,10 @@ export function Sidebar({
 	const localizedItemLabel = (item: NavItem): string => placeItemLabel(t, item);
 	const machineList = machines ?? [];
 	const currentMachineId = activeMachineId ?? machineList[0]?.id ?? "local";
-	const handleHorizontalSwipe = useSidebarHorizontalSwipe(
-		machineList,
-		currentMachineId,
-		onSelectMachine ?? (() => undefined),
-	);
 	return (
 		<aside
 			className="sidebar flex w-full h-full flex-none flex-col min-h-0 bg-sidebar border-r border-border backdrop-blur-[18px]"
 			aria-label={t("finderComponents.sidebar")}
-			onWheel={handleHorizontalSwipe}
 		>
 			<div className="side-head flex flex-none items-center gap-8 h-toolbar px-12 [-webkit-app-region:drag]">
 				<div className="flex-1" aria-hidden="true" />
@@ -171,7 +165,7 @@ export function Sidebar({
 				</button>
 			</div>
 			{machineList.length > 0 && onSelectMachine !== undefined ? (
-				<SidebarMachineHeader machines={machineList} activeId={currentMachineId} onSelect={onSelectMachine} />
+				<SidebarMachineDropdown machines={machineList} activeId={currentMachineId} onSelect={onSelectMachine} />
 			) : null}
 			<SidebarSearch
 				query={searchQuery}
@@ -287,9 +281,6 @@ export function Sidebar({
 				))}
 			</div>
 			<div className="side-footer flex flex-none flex-col px-12 py-10 border-t border-border">
-				{machineList.length > 1 && onSelectMachine !== undefined ? (
-					<SidebarMachineBar machines={machineList} activeId={currentMachineId} onSelect={onSelectMachine} />
-				) : null}
 				<SidebarActivityQueue onOpenIndexing={onOpenIndexing} onOpenAiSettings={onOpenAiSettings} />
 				<div className="flex items-center gap-4">
 					<button

@@ -1291,6 +1291,7 @@ app.whenReady().then(async () => {
 			await ensureLoopbackRemotePort();
 			return ensureRemoteHost().startPairing();
 		},
+		readAutomationsSnapshot: () => automations.snapshot(),
 		onStatusChanged: (next) => {
 			sendToAllWindows(REMOTE_RELAY_CHANNELS.changed, next);
 			remoteServing = next.state === "online";
@@ -1304,6 +1305,8 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.startPairing, () => remoteRelay.startPairing());
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.browsePeer, (_event, peerDeviceId: string, path: string) => remoteRelay.browsePeer(peerDeviceId, path));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.previewPeer, (_event, peerDeviceId: string, path: string) => remoteRelay.previewPeer(peerDeviceId, path));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.automationsPeer, (_event, peerDeviceId: string) => remoteRelay.automationsPeer(peerDeviceId));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
 	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));

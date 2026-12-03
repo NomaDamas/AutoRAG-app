@@ -99,6 +99,12 @@ function actionForShortcutId(id: ShortcutId): KeyAction | null {
 			return { type: "editPath" };
 		case "parentFolder":
 			return { type: "parentFolder" };
+		case "cycleMachine":
+		case "selectMachine1":
+		case "selectMachine2":
+		case "selectMachine3":
+		case "selectMachine4":
+			return null;
 		case "viewIcons":
 			return { type: "setViewMode", mode: "icons" };
 		case "viewList":

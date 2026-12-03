@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { hostname, platform as osPlatform } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { isJsonObject } from "../../shared/settings-contract";
 import type { RemoteCall } from "../../shared/remote-contract";
 import {
@@ -12,6 +12,7 @@ import {
 	type RelayAgentTokenInfo,
 	type RelayPairingTicket,
 	type RelayPeerInfo,
+	type RemoteFilePreview,
 	type RemoteRelayConnectOptions,
 	type RemoteRelayStatus,
 } from "../../shared/remote-relay-contract";
@@ -82,6 +83,8 @@ export interface E2eeRelayDeps {
 	readonly proxyToLocalUi?: (req: LocalUiProxyRequest) => Promise<LocalUiProxyResponse>;
 	/** Mints a real RemoteHost pairing code backed by DeviceStore. */
 	readonly mintUiPairing?: () => Promise<{ readonly code: string; readonly expiresAt: string }>;
+	/** Reads this machine's local automations snapshot for remote peer inspection. */
+	readonly readAutomationsSnapshot?: () => Promise<unknown>;
 	readonly onStatusChanged?: (status: RemoteRelayStatus) => void;
 	readonly deviceName?: string;
 	readonly platform?: string;
@@ -132,6 +135,8 @@ export interface E2eeRelayService {
 	callPeer(peerDeviceId: string, target: string, method: string, args: readonly unknown[]): Promise<unknown>;
 	browsePeer(peerDeviceId: string, path: string): Promise<unknown>;
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
+	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
+	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -437,7 +442,43 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	}
 
 	function assertAllowed(target: string, method: string): void {
-		if (target !== "fs" || !ALLOWED_FS_METHODS.has(method)) throw Object.assign(new Error(`${target}.${method} is not available over the relay`), { code: "relay-forbidden" });
+		if (target === "fs" && ALLOWED_FS_METHODS.has(method)) return;
+		if (target === "preview" && method === "read") return;
+		if (target === "automations" && method === "get") return;
+		throw Object.assign(new Error(`${target}.${method} is not available over the relay`), { code: "relay-forbidden" });
+	}
+
+	async function readLocalPreview(filePath: string): Promise<RemoteFilePreview> {
+		const info = await stat(filePath);
+		const name = basename(filePath);
+		const ext = extname(filePath).toLowerCase().replace(/^\./, "");
+		const imgMimes: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+		const imgMime = imgMimes[ext];
+		if (imgMime !== undefined && info.size <= 2 * 1024 * 1024) {
+			const buf = await readFile(filePath);
+			return { path: filePath, name, kind: "image", mimeType: imgMime, size: info.size, dataUrl: `data:${imgMime};base64,${buf.toString("base64")}` };
+		}
+		const textExts = new Set(["txt", "md", "markdown", "json", "ts", "tsx", "js", "jsx", "py", "rs", "go", "css", "html", "xml", "yaml", "yml", "toml", "csv", "log", "sh", "sql", "env", "ini", "cfg"]);
+		if (textExts.has(ext) || ext === "") {
+			const maxBytes = 64 * 1024;
+			const fh = await open(filePath, "r");
+			try {
+				const buf = Buffer.alloc(Math.min(info.size, maxBytes));
+				const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+				return {
+					path: filePath,
+					name,
+					kind: "text",
+					mimeType: "text/plain; charset=utf-8",
+					size: info.size,
+					text: buf.subarray(0, bytesRead).toString("utf8"),
+					truncated: info.size > maxBytes,
+				};
+			} finally {
+				await fh.close();
+			}
+		}
+		return { path: filePath, name, kind: "binary", mimeType: "application/octet-stream", size: info.size };
 	}
 
 	async function onCipher(message: Record<string, unknown>): Promise<void> {
@@ -468,7 +509,14 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		const args = Array.isArray(payload.args) ? payload.args : [];
 		try {
 			assertAllowed(target, method);
-			const result = await deps.dispatchRemoteCall({ target, method, args }, `${SESSION_ID_PREFIX}${from}`);
+			let result: unknown;
+			if (target === "preview" && method === "read") {
+				result = await readLocalPreview(asString(args[0]));
+			} else if (target === "automations" && method === "get") {
+				result = deps.readAutomationsSnapshot !== undefined ? await deps.readAutomationsSnapshot() : { rules: [], daemonRunning: false };
+			} else {
+				result = await deps.dispatchRemoteCall({ target, method, args }, `${SESSION_ID_PREFIX}${from}`);
+			}
 			sendCipher(from, { kind: "rpc_res", reqId, ok: true, result: result ?? null });
 		} catch (error) {
 			const code = isJsonObject(error) && typeof error.code === "string" ? error.code : "relay-error";
@@ -851,6 +899,8 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		callPeer,
 		browsePeer: (peerId, path) => (path === "" ? callPeer(peerId, "fs", "locations", []) : callPeer(peerId, "fs", "listDir", [path])),
 		searchPeer: (peerId, query, root) => callPeer(peerId, "fs", "search", root === undefined || root === "" ? [query] : [query, { scope: root }]),
+		previewPeer: (peerId, path) => callPeer(peerId, "preview", "read", [path]) as Promise<RemoteFilePreview>,
+		automationsPeer: (peerId) => callPeer(peerId, "automations", "get", []),
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();

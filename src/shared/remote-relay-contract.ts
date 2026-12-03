@@ -11,6 +11,8 @@ export const REMOTE_RELAY_CHANNELS = {
 	startPairing: "remoteRelay:startPairing",
 	browsePeer: "remoteRelay:browsePeer",
 	searchPeer: "remoteRelay:searchPeer",
+	previewPeer: "remoteRelay:previewPeer",
+	automationsPeer: "remoteRelay:automationsPeer",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
 	changed: "remoteRelay:changed",
@@ -79,6 +81,17 @@ export interface RemoteRelayConnectOptions {
 	readonly accountToken?: string;
 }
 
+export interface RemoteFilePreview {
+	readonly path: string;
+	readonly name: string;
+	readonly kind: "text" | "image" | "binary";
+	readonly mimeType: string;
+	readonly size: number;
+	readonly text?: string;
+	readonly dataUrl?: string;
+	readonly truncated?: boolean;
+}
+
 export interface RemoteRelayBridge {
 	status(): Promise<RemoteRelayStatus>;
 	connect(options?: RemoteRelayConnectOptions): Promise<RemoteRelayStatus>;
@@ -87,6 +100,8 @@ export interface RemoteRelayBridge {
 	/** Lists a folder on a peer (`fs.listDir`); an empty path asks for its `fs.locations`. */
 	browsePeer(peerDeviceId: string, path: string): Promise<unknown>;
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
+	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
+	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	onChange(listener: (status: RemoteRelayStatus) => void): () => void;

@@ -33,6 +33,8 @@ import type { FsLocation } from "../../shared/fs-contract";
 import type { NavGroup } from "./data/places";
 import { RemoteMachineWorkspace } from "./components/RemoteMachineWorkspace";
 import { buildMachineSpaces, LOCAL_MACHINE_ID } from "./state/machine-spaces";
+import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
+import { hostPlatform } from "./lib/shortcuts";
 import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
 import { Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
@@ -992,6 +994,33 @@ export function App(): ReactElement {
 			setRemotePath("");
 		}
 	}, [activeMachineId, machines]);
+
+	useEffect(() => {
+		if (machines.length <= 1) return;
+		const effective = resolveEffectiveShortcuts(shortcutSettings);
+		const onKeyDown = (event: KeyboardEvent): void => {
+			const recorded = chordFromKeyEvent(event, hostPlatform());
+			if (recorded.kind !== "valid") return;
+			const chord = recorded.chord;
+			if (chord === effective.cycleMachine) {
+				event.preventDefault();
+				setActiveMachineId((cur) => {
+					const idx = Math.max(0, machines.findIndex((m) => m.id === cur));
+					return machines[(idx + 1) % machines.length]?.id ?? LOCAL_MACHINE_ID;
+				});
+				return;
+			}
+			const slotChords = [effective.selectMachine1, effective.selectMachine2, effective.selectMachine3, effective.selectMachine4];
+			const slotIdx = slotChords.indexOf(chord);
+			if (slotIdx >= 0 && slotIdx < machines.length) {
+				event.preventDefault();
+				const target = machines[slotIdx];
+				if (target !== undefined) setActiveMachineId(target.id);
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [machines, shortcutSettings]);
 
 	useEffect(() => {
 		if (!isRemoteMachineActive || activeMachine === undefined) {

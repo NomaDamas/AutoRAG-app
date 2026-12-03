@@ -34,6 +34,11 @@ export const SHORTCUT_IDS = [
 	"closeTab",
 	"editPath",
 	"parentFolder",
+	"cycleMachine",
+	"selectMachine1",
+	"selectMachine2",
+	"selectMachine3",
+	"selectMachine4",
 	// View Modes
 	"viewIcons",
 	"viewList",
@@ -82,6 +87,11 @@ export const SHORTCUT_CATALOG: readonly ShortcutCatalogItem[] = [
 	{ id: "closeTab", group: "window", scope: "window", defaultChord: "Mod+W", allowWhileTyping: true },
 	{ id: "editPath", group: "window", scope: "finder", defaultChord: "Mod+L", allowWhileTyping: true },
 	{ id: "parentFolder", group: "window", scope: "finder", defaultChord: "Alt+ArrowUp", allowWhileTyping: false },
+	{ id: "cycleMachine", group: "window", scope: "window", defaultChord: "Mod+Shift+]", allowWhileTyping: true },
+	{ id: "selectMachine1", group: "window", scope: "window", defaultChord: "Mod+Alt+1", allowWhileTyping: true },
+	{ id: "selectMachine2", group: "window", scope: "window", defaultChord: "Mod+Alt+2", allowWhileTyping: true },
+	{ id: "selectMachine3", group: "window", scope: "window", defaultChord: "Mod+Alt+3", allowWhileTyping: true },
+	{ id: "selectMachine4", group: "window", scope: "window", defaultChord: "Mod+Alt+4", allowWhileTyping: true },
 	// View Modes
 	{ id: "viewIcons", group: "view", scope: "window", defaultChord: "Mod+1", allowWhileTyping: true },
 	{ id: "viewList", group: "view", scope: "window", defaultChord: "Mod+2", allowWhileTyping: true },

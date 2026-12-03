@@ -2255,7 +2255,12 @@
         "undo": "元に戻す",
         "redo": "やり直す",
         "aiNewChat": "新しいチャット",
-        "aiToggleHistory": "チャット履歴を切替"
+        "aiToggleHistory": "チャット履歴を切替",
+        "cycleMachine": "次のマシンへ切り替え",
+        "selectMachine1": "マシン 1 へ切り替え",
+        "selectMachine2": "マシン 2 へ切り替え",
+        "selectMachine3": "マシン 3 へ切り替え",
+        "selectMachine4": "マシン 4 へ切り替え"
       },
       "assistant": {
         "title": "ショートカットカスタム AI エージェント",
@@ -4150,6 +4155,15 @@
     "switcherLabel": "マシンを切り替え",
     "previous": "前のマシン",
     "next": "次のマシン",
-    "refresh": "更新"
+    "refresh": "更新",
+    "filesTab": "ファイル",
+    "automationsTab": "自動化",
+    "previewTitle": "プレビュー",
+    "previewClose": "プレビューを閉じる",
+    "previewLoading": "プレビューを読み込み中…",
+    "previewBinary": "バイナリファイル（{{mime}}、{{size}} バイト）",
+    "automationsEmpty": "このマシンに自動化ルールはありません。",
+    "automationsDaemonOn": "自動化デーモン実行中",
+    "automationsDaemonOff": "自動化デーモン停止中"
   }
 }

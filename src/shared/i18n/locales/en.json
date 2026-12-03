@@ -2255,7 +2255,12 @@
         "undo": "Undo",
         "redo": "Redo",
         "aiNewChat": "New AI Agent chat",
-        "aiToggleHistory": "Toggle Chat History"
+        "aiToggleHistory": "Toggle Chat History",
+        "cycleMachine": "Cycle Next Machine",
+        "selectMachine1": "Switch to Machine 1",
+        "selectMachine2": "Switch to Machine 2",
+        "selectMachine3": "Switch to Machine 3",
+        "selectMachine4": "Switch to Machine 4"
       },
       "assistant": {
         "title": "AI Shortcut Customizer",
@@ -4150,6 +4155,15 @@
     "switcherLabel": "Switch machine",
     "previous": "Previous machine",
     "next": "Next machine",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "filesTab": "Files",
+    "automationsTab": "Automations",
+    "previewTitle": "Preview",
+    "previewClose": "Close preview",
+    "previewLoading": "Loading preview…",
+    "previewBinary": "Binary file ({{mime}}, {{size}} bytes)",
+    "automationsEmpty": "No automation rules on this machine.",
+    "automationsDaemonOn": "Automations daemon running",
+    "automationsDaemonOff": "Automations daemon stopped"
   }
 }

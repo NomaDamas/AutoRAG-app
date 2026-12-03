@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAppLanguage } from "../src/shared/i18n";
-import { SidebarMachineHeader, SidebarMachineBar } from "../src/renderer/src/components/SidebarMachineSwitcher";
+import { SidebarMachineDropdown } from "../src/renderer/src/components/SidebarMachineSwitcher";
 import { MobileMachineSwitcher } from "../src/renderer/src/mobile/MobileMachineSwitcher";
 import type { MachineSpace } from "../src/renderer/src/state/machine-spaces";
 
@@ -32,25 +32,29 @@ afterEach(async () => {
 	container.remove();
 });
 
-describe("SidebarMachineSwitcher (Arc Browser style)", () => {
-	it("renders active machine indicator at top and switches via bottom space buttons", async () => {
+describe("SidebarMachineDropdown", () => {
+	it("shows active machine above Search and opens dropdown to switch machines", async () => {
 		const onSelect = vi.fn();
 		await act(async () => {
-			root.render(
-				<div>
-					<SidebarMachineHeader machines={SPACES} activeId="peer-1" onSelect={onSelect} />
-					<SidebarMachineBar machines={SPACES} activeId="peer-1" onSelect={onSelect} />
-				</div>,
-			);
+			root.render(<SidebarMachineDropdown machines={SPACES} activeId="peer-1" onSelect={onSelect} />);
 		});
 
-		expect(container.querySelector("[data-testid='sidebar-machine-header']")?.textContent).toContain("MacBook Pro");
-		const targetBtn = container.querySelector("[data-testid='machine-space-btn-peer-2']") as HTMLButtonElement;
-		expect(targetBtn).not.toBeNull();
+		const trigger = container.querySelector("[data-testid='sidebar-machine-dropdown-trigger']") as HTMLButtonElement;
+		expect(trigger.textContent).toContain("MacBook Pro");
+		expect(container.querySelector("[data-testid='sidebar-machine-dropdown-menu']")).toBeNull();
+
 		await act(async () => {
-			targetBtn.click();
+			trigger.click();
+		});
+		expect(container.querySelector("[data-testid='sidebar-machine-dropdown-menu']")).not.toBeNull();
+
+		const opt = container.querySelector("[data-testid='machine-option-peer-2']") as HTMLButtonElement;
+		expect(opt).not.toBeNull();
+		await act(async () => {
+			opt.click();
 		});
 		expect(onSelect).toHaveBeenCalledWith("peer-2");
+		expect(container.querySelector("[data-testid='sidebar-machine-dropdown-menu']")).toBeNull();
 	});
 });
 

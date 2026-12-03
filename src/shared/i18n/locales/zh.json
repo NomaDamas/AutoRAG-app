@@ -2255,7 +2255,12 @@
         "undo": "撤销",
         "redo": "重做",
         "aiNewChat": "新建 AI 对话",
-        "aiToggleHistory": "切换对话历史"
+        "aiToggleHistory": "切换对话历史",
+        "cycleMachine": "切换到下一台设备",
+        "selectMachine1": "切换到设备 1",
+        "selectMachine2": "切换到设备 2",
+        "selectMachine3": "切换到设备 3",
+        "selectMachine4": "切换到设备 4"
       },
       "assistant": {
         "title": "快捷键定制 AI 智能体",
@@ -4150,6 +4155,15 @@
     "switcherLabel": "切换设备",
     "previous": "上一台设备",
     "next": "下一台设备",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "filesTab": "文件",
+    "automationsTab": "自动化",
+    "previewTitle": "预览",
+    "previewClose": "关闭预览",
+    "previewLoading": "正在加载预览…",
+    "previewBinary": "二进制文件（{{mime}}，{{size}} 字节）",
+    "automationsEmpty": "此设备上没有自动化规则。",
+    "automationsDaemonOn": "自动化守护进程运行中",
+    "automationsDaemonOff": "自动化守护进程已停止"
   }
 }

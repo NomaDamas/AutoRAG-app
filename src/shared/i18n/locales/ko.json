@@ -2255,7 +2255,12 @@
         "undo": "실행 취소",
         "redo": "다시 실행",
         "aiNewChat": "새 대화 시작",
-        "aiToggleHistory": "대화 기록 토글"
+        "aiToggleHistory": "대화 기록 토글",
+        "cycleMachine": "다음 머신으로 전환",
+        "selectMachine1": "1번 머신으로 전환",
+        "selectMachine2": "2번 머신으로 전환",
+        "selectMachine3": "3번 머신으로 전환",
+        "selectMachine4": "4번 머신으로 전환"
       },
       "assistant": {
         "title": "단축키 커스텀 AI 에이전트",
@@ -4150,6 +4155,15 @@
     "switcherLabel": "머신 전환",
     "previous": "이전 머신",
     "next": "다음 머신",
-    "refresh": "새로고침"
+    "refresh": "새로고침",
+    "filesTab": "파일",
+    "automationsTab": "자동화",
+    "previewTitle": "미리보기",
+    "previewClose": "미리보기 닫기",
+    "previewLoading": "미리보기 불러오는 중…",
+    "previewBinary": "바이너리 파일 ({{mime}}, {{size}} bytes)",
+    "automationsEmpty": "이 머신에 등록된 자동화 규칙이 없습니다.",
+    "automationsDaemonOn": "자동화 데몬 실행 중",
+    "automationsDaemonOff": "자동화 데몬 중지됨"
   }
 }
