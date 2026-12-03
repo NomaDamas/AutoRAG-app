@@ -141,7 +141,7 @@ describe("bindings saved before the toggles existed", () => {
 		expect(resolveKeyAction(press("r", "KeyR", { meta: true }), finder, saved)).toEqual({ type: "toggleInspector" });
 
 		const other = normalizeShortcutSettings({ overrides: { editPath: "Mod+Alt+S" } });
-		expect(other.overrides).toEqual({ editPath: "Mod+Alt+S", toggleSidebar: "Mod+L" });
+		expect(other.overrides).toEqual({ editPath: "Mod+Alt+S", toggleSidebar: "Mod+Shift+G" });
 		expect(resolveKeyAction(optionCommandS, finder, other)).toEqual({ type: "editPath" });
 	});
 
