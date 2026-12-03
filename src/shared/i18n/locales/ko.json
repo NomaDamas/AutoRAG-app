@@ -4141,5 +4141,15 @@
       "multiple": "{{kind}} {{count}}를 {{event}}",
       "any": "{{kind}} {{count}}을 {{event}}"
     }
+  },
+  "machines": {
+    "thisComputer": "이 컴퓨터",
+    "localBadge": "로컬",
+    "remoteBadge": "원격",
+    "remoteE2eeHint": "종단간 암호화 (E2EE)",
+    "switcherLabel": "머신 전환",
+    "previous": "이전 머신",
+    "next": "다음 머신",
+    "refresh": "새로고침"
   }
 }

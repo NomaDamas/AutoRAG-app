@@ -28,6 +28,12 @@ import { ConvertRenameDialog } from "./components/primitives/ConvertRenameDialog
 import { ErrorFixDialog } from "./components/ErrorFixDialog";
 import { MagicActionDialog } from "./components/MagicActionDialog";
 import { ReduceSizeDialog } from "./components/primitives/ReduceSizeDialog";
+import { Folder } from "lucide-react";
+import type { FsLocation } from "../../shared/fs-contract";
+import type { NavGroup } from "./data/places";
+import { RemoteMachineWorkspace } from "./components/RemoteMachineWorkspace";
+import { buildMachineSpaces, LOCAL_MACHINE_ID } from "./state/machine-spaces";
+import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
 import { Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { SettingsAssistantContext, SettingsAssistantSlot, useSettingsAssistantHost } from "./components/settings/SettingsAssistantDock";
@@ -954,6 +960,78 @@ export function App(): ReactElement {
 		},
 	};
 	/** A pinned Favorites row's right-click menu (사이드바에서 제거). */
+	const [relayStatus, setRelayStatus] = useState<RemoteRelayStatus | null>(null);
+	const [activeMachineId, setActiveMachineId] = useState<string>(LOCAL_MACHINE_ID);
+	const [remotePath, setRemotePath] = useState<string>("");
+	const [remoteLocations, setRemoteLocations] = useState<readonly FsLocation[]>([]);
+
+	useEffect(() => {
+		const bridge = window.autorag.remoteRelay;
+		if (typeof bridge?.status !== "function") return;
+		let alive = true;
+		void bridge.status().then((next) => {
+			if (alive) setRelayStatus(next);
+		}).catch(() => undefined);
+		const unsub = bridge.onChange((next) => setRelayStatus(next));
+		return () => {
+			alive = false;
+			unsub();
+		};
+	}, []);
+
+	const machines = useMemo(() => buildMachineSpaces(relayStatus, t("machines.thisComputer")), [relayStatus, t]);
+	const activeMachine = useMemo(
+		() => machines.find((m) => m.id === activeMachineId) ?? machines[0],
+		[activeMachineId, machines],
+	);
+	const isRemoteMachineActive = activeMachine?.kind === "remote";
+
+	useEffect(() => {
+		if (activeMachineId !== LOCAL_MACHINE_ID && !machines.some((m) => m.id === activeMachineId)) {
+			setActiveMachineId(LOCAL_MACHINE_ID);
+			setRemotePath("");
+		}
+	}, [activeMachineId, machines]);
+
+	useEffect(() => {
+		if (!isRemoteMachineActive || activeMachine === undefined) {
+			setRemoteLocations([]);
+			return;
+		}
+		let alive = true;
+		setRemotePath("");
+		void window.autorag.remoteRelay
+			.browsePeer(activeMachine.id, "")
+			.then((res) => {
+				if (!alive) return;
+				setRemoteLocations(Array.isArray(res) ? (res as readonly FsLocation[]) : []);
+			})
+			.catch(() => {
+				if (alive) setRemoteLocations([]);
+			});
+		return () => {
+			alive = false;
+		};
+	}, [activeMachine, isRemoteMachineActive]);
+
+	const remoteNavGroups: readonly NavGroup[] = useMemo(() => {
+		if (!isRemoteMachineActive) return [];
+		return [
+			{
+				label: "Locations",
+				items: remoteLocations
+					.filter((loc) => loc.available !== false)
+					.map((loc) => ({
+						label: loc.name,
+						path: loc.path,
+						icon: Folder,
+						available: true,
+						ejectable: false,
+					})),
+			},
+		];
+	}, [isRemoteMachineActive, remoteLocations]);
+
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */
 	const columns = windowColumns({ sidebarVisible, sidebarWidth, inspectorVisible, inspectorWidth, settingsOpen });
@@ -975,11 +1053,31 @@ export function App(): ReactElement {
 				inert={firstRunCovered}
 			>
 				<div className="min-w-0 min-h-0 overflow-hidden" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
-						groups={finder?.navGroups ?? []}
-						activePath={aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null)}
+						groups={isRemoteMachineActive ? remoteNavGroups : (finder?.navGroups ?? [])}
+						activePath={isRemoteMachineActive ? remotePath : (aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null))}
 						settingsActive={path === SETTINGS_PATH}
 						showHotkeys={SHOW_HOTKEYS}
-						onNavigate={(item) => (item.view === "aiSearch" ? (agentSide.current === "automations" ? finder?.showAutomations() : showAiSearch()) : item.view === "automations" ? finder?.showAutomations() : finder?.navigateNav(item))}
+						onNavigate={(item) => {
+							if (isRemoteMachineActive) {
+								setRemotePath(item.path);
+								return;
+							}
+							if (item.view === "aiSearch") {
+								if (agentSide.current === "automations") finder?.showAutomations();
+								else showAiSearch();
+								return;
+							}
+							if (item.view === "automations") {
+								finder?.showAutomations();
+								return;
+							}
+							finder?.navigateNav(item);
+						}}
+						machines={machines}
+						activeMachineId={activeMachine?.id ?? LOCAL_MACHINE_ID}
+						onSelectMachine={(id) => {
+							setActiveMachineId(id);
+						}}
 						onEject={(item) => finder?.ejectNav(item)}
 						onOpenSettings={() => finder?.openSettings()}
 						onOpenUsage={() => {
@@ -1074,6 +1172,9 @@ export function App(): ReactElement {
 						fileControls={!aiTabActive && !automationsTabActive}
 					/>
 					<div className="flex min-h-0 flex-1" style={{ "--pane-min-width": `calc((100vw - ${sidebarWidth + inspectorWidth}px) / 2)` } as CSSProperties}>
+						{isRemoteMachineActive && activeMachine !== undefined ? (
+							<RemoteMachineWorkspace machine={activeMachine} selectedPath={remotePath} onSelectPath={setRemotePath} />
+						) : (
 						<WorkspaceView
 							workspace={workspace}
 							draggingTabId={draggingTabId}
@@ -1145,6 +1246,7 @@ export function App(): ReactElement {
 								})
 							}
 						/>
+						)}
 					</div>
 				</div>
 				<InspectorColumn visible={inspectorVisible} width={inspectorWidth} onHide={() => setInspectorVisible(false)} surface={settingsAssistantDock !== null || editedDocPath !== null ? "window" : "subtle"}>

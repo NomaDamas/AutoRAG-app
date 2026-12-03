@@ -4141,5 +4141,15 @@
       "multiple": "{{kind}}を{{count}}{{event}}とき",
       "any": "{{kind}}を{{count}}{{event}}とき"
     }
+  },
+  "machines": {
+    "thisComputer": "このコンピュータ",
+    "localBadge": "ローカル",
+    "remoteBadge": "リモート",
+    "remoteE2eeHint": "エンドツーエンド暗号化",
+    "switcherLabel": "マシンを切り替え",
+    "previous": "前のマシン",
+    "next": "次のマシン",
+    "refresh": "更新"
   }
 }

@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import {
+	buildMachineSpaces,
+	stepMachineIndex,
+	accumulateHorizontalSwipe,
+	LOCAL_MACHINE_ID,
+} from "../src/renderer/src/state/machine-spaces";
+import type { RemoteRelayStatus } from "../src/shared/remote-relay-contract";
+
+function relayStatus(peers: RemoteRelayStatus["peers"]): RemoteRelayStatus {
+	return {
+		enabled: true,
+		state: "online",
+		relayUrl: "https://relay.dazziapp.com",
+		error: null,
+		deviceId: "local-dev",
+		deviceName: "Jeffrey Mac Studio",
+		fingerprint: "aaaa bbbb",
+		gatewayId: "gw-local",
+		peers,
+		agentTokens: [],
+		pairing: null,
+		mcpEndpoint: "https://relay.dazziapp.com/agent/gw-local/mcp",
+		searchEndpoint: "https://relay.dazziapp.com/agent/gw-local/api/search",
+	};
+}
+
+describe("machine-spaces", () => {
+	it("always places local machine first followed by online same-account peers", () => {
+		const spaces = buildMachineSpaces(
+			relayStatus([
+				{ deviceId: "peer-1", deviceName: "MacBook Pro", platform: "darwin", idPub: "p1", fingerprint: "1111", secure: true },
+				{ deviceId: "peer-2", deviceName: "Office PC", platform: "win32", idPub: "p2", fingerprint: "2222", secure: false },
+			]),
+			"This Mac",
+		);
+		expect(spaces.map((s) => s.id)).toEqual([LOCAL_MACHINE_ID, "peer-1", "peer-2"]);
+		expect(spaces[0]?.name).toBe("Jeffrey Mac Studio");
+		expect(spaces[0]?.kind).toBe("local");
+		expect(spaces[1]?.kind).toBe("remote");
+		expect(spaces[2]?.platform).toBe("win32");
+	});
+
+	it("clamps stepMachineIndex at boundaries", () => {
+		expect(stepMachineIndex(0, 3, -1)).toBe(0);
+		expect(stepMachineIndex(0, 3, 1)).toBe(1);
+		expect(stepMachineIndex(2, 3, 1)).toBe(2);
+		expect(stepMachineIndex(2, 3, -1)).toBe(1);
+	});
+
+	it("ignores vertical scrolls and triggers once horizontal swipe passes threshold", () => {
+		const vertical = accumulateHorizontalSwipe(0, 10, 40, 48);
+		expect(vertical).toEqual({ nextAccumulated: 0, step: 0 });
+
+		const partial = accumulateHorizontalSwipe(0, 25, 2, 48);
+		expect(partial).toEqual({ nextAccumulated: 25, step: 0 });
+
+		const triggered = accumulateHorizontalSwipe(25, 30, 3, 48);
+		expect(triggered).toEqual({ nextAccumulated: 0, step: 1 });
+
+		const leftTriggered = accumulateHorizontalSwipe(-20, -35, 0, 48);
+		expect(leftTriggered).toEqual({ nextAccumulated: 0, step: -1 });
+	});
+});

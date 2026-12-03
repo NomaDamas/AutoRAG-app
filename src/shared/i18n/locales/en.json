@@ -4141,5 +4141,15 @@
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
     }
+  },
+  "machines": {
+    "thisComputer": "This computer",
+    "localBadge": "Local",
+    "remoteBadge": "Remote",
+    "remoteE2eeHint": "End-to-end encrypted",
+    "switcherLabel": "Switch machine",
+    "previous": "Previous machine",
+    "next": "Next machine",
+    "refresh": "Refresh"
   }
 }

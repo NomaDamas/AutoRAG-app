@@ -81,6 +81,7 @@ import { openErrorFixDialog, useErrorFixStore } from "../hooks/useErrorFix";
 import { useIndexActivity } from "../hooks/useIndexActivity";
 import { useIndexProblem } from "../hooks/useIndexProblem";
 import { openMagicActionDialog, startMagicActionRun, useMagicActionStore } from "../hooks/useMagicAction";
+import { MobileMachineSwitcher } from "./MobileMachineSwitcher";
 import { cn } from "../lib/cn";
 import { deliverToDock, mergeDelivery, type AiDelivery, type AiDeliveryRequest } from "../state/ai-delivery";
 import { ruleTitle, rulesWatching } from "../state/automations";
@@ -1204,6 +1205,7 @@ export function MobileApp(): ReactElement {
 
 	return (
 		<div ref={frameRef} className={cn("phone-app", plain && "is-plain", scrolled && "is-scrolled")} data-testid="mobile-app">
+			{window.autoragIsRemote === true ? <MobileMachineSwitcher /> : null}
 			{hosted === null ? (
 				<div
 					ref={pageRef}

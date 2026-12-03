@@ -4141,5 +4141,15 @@
       "multiple": "当{{event}}{{count}}{{kind}}时",
       "any": "当{{event}}{{count}}{{kind}}时"
     }
+  },
+  "machines": {
+    "thisComputer": "这台电脑",
+    "localBadge": "本地",
+    "remoteBadge": "远程",
+    "remoteE2eeHint": "端到端加密",
+    "switcherLabel": "切换设备",
+    "previous": "上一台设备",
+    "next": "下一台设备",
+    "refresh": "刷新"
   }
 }
