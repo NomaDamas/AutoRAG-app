@@ -58,25 +58,27 @@ describe("image-edit pi agent profile and tools", () => {
 		);
 	});
 
-	it("executes image_inspect and image_rotate through asset bridge, writes disk, and emits imageChanged", async () => {
+	it("executes image_inspect and image_rotate non-destructively in editor history without overwriting original file", async () => {
 		const dir = makeWorkDir();
 		const target = join(dir, "photo.png");
 		writeFileSync(target, TRANSPARENT_1X1_PNG_BYTES);
 
 		const requests: ImageAssetRequest[] = [];
-		const changes: ImageChangedEvent[] = [];
+		let appliedCount = 0;
 		const renderImageAsset = vi.fn(async (req: ImageAssetRequest): Promise<ImageAssetResult> => {
 			requests.push(req);
 			if (req.kind === "inspect") return { kind: "inspect", width: 400, height: 300, ext: "png" };
 			if (req.kind === "renderPreview") return { kind: "preview", dataUrl: RED_1X1_PNG, width: 400, height: 300 };
-			return { kind: "rendered", dataUrl: RED_1X1_PNG, width: 300, height: 400 };
+			return { kind: "applied", width: 300, height: 400 };
 		});
 
 		const tools = createImageAgentTools({
 			targetPath: target,
 			cancelled: () => false,
 			renderImageAsset,
-			onImageChanged: (ev) => changes.push(ev),
+			onImageApplied: () => {
+				appliedCount += 1;
+			},
 		});
 
 		const inspect = tools.find((t) => t.name === "image_inspect")!;
@@ -84,12 +86,12 @@ describe("image-edit pi agent profile and tools", () => {
 		expect(inspectRes.content[0]?.text).toContain('"width": 400');
 
 		const rotate = tools.find((t) => t.name === "image_rotate")!;
-		await (rotate.execute as (...args: unknown[]) => Promise<unknown>)("call-2", { deltaDegrees: 90 });
+		const rotateRes = await (rotate.execute as (...args: unknown[]) => Promise<{ content: Array<{ text?: string }> }>)("call-2", { deltaDegrees: 90 });
 
 		expect(requests.some((r) => r.kind === "applyOps")).toBe(true);
-		expect(changes).toHaveLength(1);
-		expect(changes[0]?.source).toBe("ai");
-		expect(readFileSync(target).equals(TRANSPARENT_1X1_PNG_BYTES)).toBe(false);
+		expect(appliedCount).toBe(1);
+		expect(rotateRes.content[0]?.text).toContain('"undoable": true');
+		expect(readFileSync(target).equals(TRANSPARENT_1X1_PNG_BYTES)).toBe(true);
 	});
 
 	it("maps normalized ImageEditOperations into an ImageSnapshot accurately", () => {

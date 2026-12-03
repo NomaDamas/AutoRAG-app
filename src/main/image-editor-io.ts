@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { rename, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import {
@@ -6,11 +7,26 @@ import {
 	type DocumentEditorImagePayload,
 	type ImageEditorSaveRequest,
 	type ImageEditorSaveResult,
+	type ImageSaveFormat,
 } from "../shared/document-editor-contract";
 
 export const MAX_EDITOR_IMAGE_BYTES = 64 * 1024 * 1024;
 
 const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=\r\n]+)$/i;
+
+export function resolveNextCopyPath(originalPath: string, format: ImageSaveFormat): string {
+	const dir = dirname(originalPath);
+	const ext = extname(originalPath);
+	const stem = ext.length > 0 ? basename(originalPath, ext) : basename(originalPath);
+	const targetExt = format === "jpeg" ? ".jpg" : `.${format}`;
+	const first = join(dir, `${stem}-edited${targetExt}`);
+	if (!existsSync(first)) return first;
+	for (let i = 2; i < 10_000; i += 1) {
+		const candidate = join(dir, `${stem}-edited-${i}${targetExt}`);
+		if (!existsSync(candidate)) return candidate;
+	}
+	return join(dir, `${stem}-edited-${randomBytes(3).toString("hex")}${targetExt}`);
+}
 
 function assertAbsolutePath(filePath: string): void {
 	if (!isAbsolute(filePath) || filePath.includes("\0")) {
@@ -44,13 +60,17 @@ export async function openImageForEditor(filePath: string): Promise<DocumentEdit
 
 export async function saveEditedImage(request: ImageEditorSaveRequest): Promise<ImageEditorSaveResult> {
 	assertAbsolutePath(request.path);
-	const targetPath = request.outputPath ?? request.path;
-	assertAbsolutePath(targetPath);
 
 	const match = IMAGE_DATA_URL_RE.exec(request.dataUrl);
 	if (match === null) {
 		throw new Error("Invalid image data URL payload.");
 	}
+	const detectedFormat = match[1]!.toLowerCase() as ImageSaveFormat;
+	const targetPath =
+		request.outputPath ??
+		(request.saveAsCopy === true ? resolveNextCopyPath(request.path, request.format ?? detectedFormat) : request.path);
+	assertAbsolutePath(targetPath);
+
 	const payload = Buffer.from(match[2]!, "base64");
 	if (payload.byteLength === 0 || payload.byteLength > MAX_EDITOR_IMAGE_BYTES) {
 		throw new Error("Edited image payload is empty or exceeds the 64 MB limit.");

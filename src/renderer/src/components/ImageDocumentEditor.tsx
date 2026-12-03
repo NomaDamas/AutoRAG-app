@@ -114,6 +114,8 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 	const loadedPathRef = useRef<string | null>(null);
 	const revokeRef = useRef<(() => void) | null>(null);
 	const selfSavedMtimeRef = useRef<number | null>(null);
+	const snapshotRef = useRef(history.present);
+	snapshotRef.current = history.present;
 
 	useEffect(() => {
 		setMtimeMs(payload.mtimeMs);
@@ -127,21 +129,16 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 				return;
 			}
 			try {
-				const result = executeImageAssetRequest(imageEl, payload.ext, request);
-				if (result.kind === "rendered") {
-					void loadSameOriginImage(result.dataUrl)
-						.then((loaded) => {
-							revokeRef.current?.();
-							revokeRef.current = loaded.revoke;
-							setImageEl(loaded.image);
-							setHistory(createInitialHistory());
-							setSelectedId(null);
-							setCropDraft(null);
-							setSaveState("saved");
-						})
-						.catch(() => {});
+				const executed = executeImageAssetRequest(imageEl, payload.ext, snapshotRef.current, request);
+				if (executed.nextSnapshot !== undefined) {
+					const nextSnap = executed.nextSnapshot;
+					snapshotRef.current = nextSnap;
+					setHistory((h) => commitSnapshot(h, nextSnap));
+					setSelectedId(null);
+					setCropDraft(null);
+					setNotice(null);
 				}
-				void editorApi.imageAssetReply(id, { ok: true, result });
+				void editorApi.imageAssetReply(id, { ok: true, result: executed.result });
 			} catch (error: unknown) {
 				void editorApi.imageAssetReply(id, { ok: false, error: editErrorMessage(error) });
 			}
@@ -296,6 +293,8 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 				const dataUrl = exportEditedImageDataUrl(imageEl, snapshot, defaultFormat, 0.92);
 				const result = await editorApi.imageSave({
 					path: payload.path,
+					saveAsCopy: true,
+					format: defaultFormat,
 					dataUrl,
 					expectedMtimeMs: mtimeMs,
 					force,
@@ -304,22 +303,16 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 					setSaveState("conflict");
 					return;
 				}
-				setMtimeMs(result.mtimeMs);
-				selfSavedMtimeRef.current = result.mtimeMs;
+				const savedName = result.path.split(/[\\/]/).at(-1) ?? result.path;
 				setHistory((h) => markHistorySaved(h));
 				setSaveState("saved");
-				onPayloadChange?.({
-					...payload,
-					size: result.size,
-					modifiedAt: result.modifiedAt,
-					mtimeMs: result.mtimeMs,
-				});
+				setNotice(t("documentEditor.image.saveAs.savedCopy", { name: savedName }));
 			} catch (error: unknown) {
 				setSaveState("error");
 				setSaveError(editErrorMessage(error));
 			}
 		},
-		[imageEl, saveState, snapshot, defaultFormat, editorApi, payload, mtimeMs, onPayloadChange],
+		[imageEl, saveState, snapshot, defaultFormat, editorApi, payload.path, mtimeMs, t],
 	);
 
 	const handleExportAs = useCallback(

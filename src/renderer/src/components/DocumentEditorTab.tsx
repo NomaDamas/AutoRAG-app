@@ -286,7 +286,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			},
 			clearMarks,
 			flushUnsaved: () => saveNow(false),
-			reloadAfterAi: reloadFile,
+			reloadAfterAi: loaded.kind === "image" ? async () => {} : reloadFile,
 			captureRect,
 		});
 	}, [registerTab, openRightSidebar, loaded, filePath, marks, selectedText, markupActive, clearMarks, saveNow, reloadFile, captureRect]);

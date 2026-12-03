@@ -1,15 +1,11 @@
 import { defineTool, type AgentToolResult, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { stat } from "node:fs/promises";
-import { extname } from "node:path";
 import { Type } from "typebox";
 import type {
 	ImageAssetRequest,
 	ImageAssetResult,
-	ImageChangedEvent,
 	ImageEditOperation,
-	ImageSaveFormat,
 } from "../../shared/document-editor-contract";
-import { saveEditedImage } from "../image-editor-io";
 
 function jsonResult(payload: unknown): AgentToolResult<undefined> {
 	return {
@@ -18,25 +14,18 @@ function jsonResult(payload: unknown): AgentToolResult<undefined> {
 	};
 }
 
-function defaultFormatFor(filePath: string): ImageSaveFormat {
-	const ext = extname(filePath).slice(1).toLowerCase();
-	if (ext === "jpg" || ext === "jpeg" || ext === "jfif") return "jpeg";
-	if (ext === "webp") return "webp";
-	return "png";
-}
-
 export interface ImageAgentToolsInput {
 	readonly targetPath: string;
 	readonly cancelled: () => boolean;
 	readonly supportsImage?: boolean;
 	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
-	readonly onImageChanged?: (event: ImageChangedEvent) => void;
+	readonly onImageApplied?: () => void;
 }
 
 const unit = (description: string) => Type.Number({ minimum: 0, maximum: 1, description });
 
 export function createImageAgentTools(input: ImageAgentToolsInput): readonly ToolDefinition[] {
-	const { targetPath, cancelled, renderImageAsset, onImageChanged } = input;
+	const { targetPath, cancelled, renderImageAsset, onImageApplied } = input;
 	const supportsImage = input.supportsImage ?? true;
 
 	const assertActive = (): void => {
@@ -53,24 +42,19 @@ export function createImageAgentTools(input: ImageAgentToolsInput): readonly Too
 	const applyAndSave = async (operations: readonly ImageEditOperation[]): Promise<AgentToolResult<undefined>> => {
 		assertActive();
 		const render = requireAssetRenderer();
-		const format = defaultFormatFor(targetPath);
-		const result = await render({ kind: "applyOps", path: targetPath, operations, format, quality: 0.92 });
-		if (result.kind !== "rendered") throw new Error("Unexpected image renderer response.");
-		const saved = await saveEditedImage({ path: targetPath, dataUrl: result.dataUrl, force: true });
-		if (!saved.ok) throw new Error("Could not save edited image.");
-		onImageChanged?.({
-			path: saved.path,
-			size: saved.size,
-			modifiedAt: saved.modifiedAt,
-			mtimeMs: saved.mtimeMs,
-			source: "ai",
-		});
+		const result = await render({ kind: "applyOps", path: targetPath, operations });
+		if (result.kind !== "applied" && result.kind !== "rendered") {
+			throw new Error("Unexpected image renderer response.");
+		}
+		onImageApplied?.();
 		return jsonResult({
 			ok: true,
+			appliedToEditor: true,
+			undoable: true,
+			originalFilePreserved: true,
 			width: result.width,
 			height: result.height,
-			sizeBytes: saved.size,
-			nextStep: "Call image_render_preview to visually verify the edited image.",
+			nextStep: "Call image_render_preview to visually verify the live canvas.",
 		});
 	};
 

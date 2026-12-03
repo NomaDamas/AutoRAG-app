@@ -100,6 +100,37 @@ describe("image editor main-process I/O", () => {
 		expect(Buffer.compare(readFileSync(outPath), updated)).toBe(0);
 	});
 
+	it("saves sequential sibling copies when saveAsCopy is true without touching the original", async () => {
+		const dir = makeWorkDir();
+		const srcPath = join(dir, "photo.png");
+		const original = Buffer.from(TRANSPARENT_1X1_PNG_B64, "base64");
+		const updated = Buffer.from(RED_1X1_PNG_B64, "base64");
+		writeFileSync(srcPath, original);
+
+		const first = await saveEditedImage({
+			path: srcPath,
+			saveAsCopy: true,
+			format: "png",
+			dataUrl: `data:image/png;base64,${RED_1X1_PNG_B64}`,
+		});
+		expect(first.ok).toBe(true);
+		if (!first.ok) return;
+		expect(first.path).toBe(join(dir, "photo-edited.png"));
+		expect(Buffer.compare(readFileSync(srcPath), original)).toBe(0);
+		expect(Buffer.compare(readFileSync(first.path), updated)).toBe(0);
+
+		const second = await saveEditedImage({
+			path: srcPath,
+			saveAsCopy: true,
+			format: "png",
+			dataUrl: `data:image/png;base64,${RED_1X1_PNG_B64}`,
+		});
+		expect(second.ok).toBe(true);
+		if (!second.ok) return;
+		expect(second.path).toBe(join(dir, "photo-edited-2.png"));
+		expect(existsSync(second.path)).toBe(true);
+	});
+
 	it("rejects relative paths, unsupported formats, and invalid data URLs", async () => {
 		const dir = makeWorkDir();
 		const txtPath = join(dir, "note.txt");

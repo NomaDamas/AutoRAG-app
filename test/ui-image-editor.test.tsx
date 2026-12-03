@@ -209,6 +209,7 @@ describe("ImageDocumentEditor UI", () => {
 
 		expect(host.saves).toHaveLength(1);
 		expect(host.saves[0]?.path).toBe("/tmp/photo.png");
+		expect(host.saves[0]?.saveAsCopy).toBe(true);
 		expect(host.saves[0]?.expectedMtimeMs).toBe(1000);
 	});
 
@@ -260,10 +261,10 @@ describe("ImageDocumentEditor UI", () => {
 		expect(container.querySelector('[role="alert"]')).toBeNull();
 	});
 
-	it("immediately re-renders when AI applies edits via asset bridge or emits imageChanged", async () => {
+	it("commits AI tool edits into the live Undo/Redo history stack and supports Undo/Redo", async () => {
 		const host = createMockBridge({
 			ok: true,
-			path: SAMPLE_PAYLOAD.path,
+			path: "/tmp/photo-edited.png",
 			size: 5120,
 			modifiedAt: "2026-12-03T00:01:00.000Z",
 			mtimeMs: 2000,
@@ -284,35 +285,25 @@ describe("ImageDocumentEditor UI", () => {
 			await Promise.resolve();
 		});
 
-		const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
-		const initialFetches = fetchMock.mock.calls.length;
+		expect(container.querySelector('[data-mock-image-canvas="true"]')?.getAttribute("data-rotation")).toBe("0");
 
 		await act(async () => {
 			host.requestAsset("req-1", {
 				kind: "applyOps",
 				path: SAMPLE_PAYLOAD.path,
-				operations: [{ kind: "mosaic", x: 0.5, y: 0.5, width: 0.3, height: 0.3 }],
+				operations: [{ kind: "rotate", deltaDegrees: 90 }],
 			});
-			await Promise.resolve();
 			await Promise.resolve();
 		});
 
 		expect(host.assetReplies).toHaveLength(1);
 		expect(host.assetReplies[0]?.reply.ok).toBe(true);
+		expect(container.querySelector('[data-mock-image-canvas="true"]')?.getAttribute("data-rotation")).toBe("90");
 
-		await act(async () => {
-			host.emitChanged({
-				path: SAMPLE_PAYLOAD.path,
-				size: 6000,
-				modifiedAt: "2026-12-03T00:03:00.000Z",
-				mtimeMs: 5000,
-				source: "ai",
-			});
-			await Promise.resolve();
-			await Promise.resolve();
-		});
+		act(() => container!.querySelector<HTMLButtonElement>('[data-image-action="undo"]')!.click());
+		expect(container.querySelector('[data-mock-image-canvas="true"]')?.getAttribute("data-rotation")).toBe("0");
 
-		expect(fetchMock.mock.calls.length).toBeGreaterThan(initialFetches);
-		expect(fetchMock.mock.calls.at(-1)?.[1]).toEqual({ cache: "no-store" });
+		act(() => container!.querySelector<HTMLButtonElement>('[data-image-action="redo"]')!.click());
+		expect(container.querySelector('[data-mock-image-canvas="true"]')?.getAttribute("data-rotation")).toBe("90");
 	});
 });

@@ -163,6 +163,8 @@ export type ImageSaveFormat = "png" | "jpeg" | "webp";
 export interface ImageEditorSaveRequest {
 	readonly path: string;
 	readonly outputPath?: string;
+	readonly saveAsCopy?: boolean;
+	readonly format?: ImageSaveFormat;
 	readonly dataUrl: string;
 	readonly expectedMtimeMs?: number;
 	readonly force?: boolean;
@@ -248,7 +250,8 @@ export type ImageAssetRequest =
 export type ImageAssetResult =
 	| { readonly kind: "inspect"; readonly width: number; readonly height: number; readonly ext: string }
 	| { readonly kind: "preview"; readonly dataUrl: string; readonly width: number; readonly height: number }
-	| { readonly kind: "rendered"; readonly dataUrl: string; readonly width: number; readonly height: number };
+	| { readonly kind: "rendered"; readonly dataUrl: string; readonly width: number; readonly height: number }
+	| { readonly kind: "applied"; readonly width: number; readonly height: number };
 
 export type ImageAssetReply =
 	| { readonly ok: true; readonly result: ImageAssetResult }
@@ -1042,6 +1045,8 @@ export function isImageEditorSaveRequest(value: unknown): value is ImageEditorSa
 	if (!isRecord(value)) return false;
 	if (typeof value.path !== "string" || value.path.length === 0) return false;
 	if (value.outputPath !== undefined && (typeof value.outputPath !== "string" || value.outputPath.length === 0)) return false;
+	if (value.saveAsCopy !== undefined && typeof value.saveAsCopy !== "boolean") return false;
+	if (value.format !== undefined && value.format !== "png" && value.format !== "jpeg" && value.format !== "webp") return false;
 	if (typeof value.dataUrl !== "string" || value.dataUrl.length > MAX_IMAGE_DATA_URL_CHARS || !IMAGE_DATA_URL_PREFIX_RE.test(value.dataUrl)) {
 		return false;
 	}
@@ -1070,6 +1075,7 @@ export function isImageAssetReply(value: unknown): value is ImageAssetReply {
 	if (value.ok !== true || !isRecord(value.result)) return false;
 	const r = value.result;
 	if (r.kind === "inspect") return isFinitePositive(r.width) && isFinitePositive(r.height) && typeof r.ext === "string";
+	if (r.kind === "applied") return isFinitePositive(r.width) && isFinitePositive(r.height);
 	if (r.kind === "preview" || r.kind === "rendered") {
 		return typeof r.dataUrl === "string" && IMAGE_DATA_URL_PREFIX_RE.test(r.dataUrl) && isFinitePositive(r.width) && isFinitePositive(r.height);
 	}

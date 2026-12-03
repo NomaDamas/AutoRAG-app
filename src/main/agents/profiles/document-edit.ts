@@ -56,8 +56,8 @@ export interface DocumentEditProfileInput {
 	readonly renderAsset?: (request: PdfAssetRequest) => Promise<PdfAssetResult>;
 	/** Renders/applies structured edits on an open image through Dazzi's canvas engine. */
 	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
-	/** Notifies the open image editor to live-reload after an AI image edit saves to disk. */
-	readonly onImageChanged?: (event: ImageChangedEvent) => void;
+	/** Called whenever an AI image tool commits a non-destructive step into the live editor's Undo/Redo stack. */
+	readonly onImageApplied?: () => void;
 }
 
 /**
@@ -151,7 +151,7 @@ function documentEditTools(input: DocumentEditProfileInput): readonly ToolDefini
 							cancelled,
 							...(input.supportsImage === undefined ? {} : { supportsImage: input.supportsImage }),
 							...(input.renderImageAsset === undefined ? {} : { renderImageAsset: input.renderImageAsset }),
-							...(input.onImageChanged === undefined ? {} : { onImageChanged: input.onImageChanged }),
+							...(input.onImageApplied === undefined ? {} : { onImageApplied: input.onImageApplied }),
 						}),
 					] as unknown as ToolDefinition[])
 				: ([
@@ -220,11 +220,12 @@ function systemPrompt(input: DocumentEditProfileInput): string {
 					]
 				: input.mode === "image"
 					? [
-							"- The document is an image file opened in Dazzi's live Image Editor. Prefer the structured image tools (`image_inspect`, `image_render_preview`, `image_rotate`, `image_flip`, `image_crop`, `image_resize`, `image_adjust_color`, `image_annotate`) over shell scripts so edits match the toolbar's rendering and live-reload in the editor immediately.",
+							"- The document is an image file opened in Dazzi's live Image Editor. You share the EXACT same non-destructive editing tools and Undo/Redo history stack as the person.",
+							"- ALWAYS use the structured image tools (`image_inspect`, `image_render_preview`, `image_rotate`, `image_flip`, `image_crop`, `image_resize`, `image_adjust_color`, `image_annotate`) instead of bash scripts. Every tool commits directly to the live editor canvas without overwriting the original file on disk, so the person sees edits immediately, can move/resize annotations, can Undo/Redo with Cmd/Ctrl+Z, and saves as a copy when ready.",
 							"- Call `image_inspect` and `image_render_preview` first when you need to see dimensions, composition, or exact normalized 0..1 coordinates before cropping, annotating, or applying mosaic redaction.",
 							"- Coordinates for `image_crop` and `image_annotate` are normalized 0..1 fractions from the top-left of the image.",
-							"- Mandatory Visual QA: After applying any edit, call `image_render_preview` to visually verify the result (no clipped text, accurate mosaic coverage, clean crop framing, legible contrast) and fix any defect before finishing.",
-							"- Only fall back to `bash` in the scratch folder if no structured image tool covers the requested operation.",
+							"- Mandatory Visual QA: After applying any edit, call `image_render_preview` to visually verify the live canvas (no clipped text, accurate mosaic coverage, clean crop framing, legible contrast) and fix any defect before finishing.",
+							"- Never overwrite the original file via bash when a structured image tool applies.",
 						]
 					: [
 						`- The document is a ${ext.toUpperCase()} package, not plain text. Work in the scratch folder ${input.scratchDir} with \`bash\`:`,

@@ -124,6 +124,7 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 		const unsubscribe: Array<() => void> = [];
 		const aiPdfSnapshotIds: string[] = [];
 		let humanPdfEditedDuringRun = false;
+		let aiImageApplied = false;
 		if (mode === "pdf" && deps.pdfIo !== undefined) {
 			unsubscribe.push(
 				deps.pdfIo.onChanged((ev) => {
@@ -152,7 +153,7 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 					supportsImage: model.model.input.includes("image"),
 					...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
 					...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
-					...(io.onImageChanged === undefined ? {} : { onImageChanged: io.onImageChanged }),
+					...(mode === "image" ? { onImageApplied: () => { aiImageApplied = true; } } : {}),
 					cancelled: () => active.cancelled,
 				}),
 				cwd: scratchDir,
@@ -201,11 +202,12 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			// back up the snapshot captured right before the AI's own first mutation so
 			// Undo preserves earlier human edits).
 			const pdfToolMutated = mode === "pdf" && deps.pdfIo !== undefined && aiPdfSnapshotIds.length > 0;
-			const changed =
+			const diskChanged =
 				mode === "pdf" && deps.pdfIo !== undefined
 					? pdfToolMutated || (!humanPdfEditedDuringRun && after !== null && !after.equals(before))
 					: after !== null && !after.equals(before);
-			if (changed && after !== null) {
+			const changed = diskChanged || aiImageApplied;
+			if (diskChanged && after !== null) {
 				const backupBytes =
 					pdfToolMutated && deps.pdfIo !== undefined
 						? ((await deps.pdfIo.readSnapshot(aiPdfSnapshotIds[0]!)) ?? before)

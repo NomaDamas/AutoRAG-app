@@ -328,8 +328,10 @@ export function applyImageEditOperations(
 	naturalWidth: number,
 	naturalHeight: number,
 	operations: readonly ImageEditOperation[],
+	baseSnapshot: ImageSnapshot = INITIAL_IMAGE_SNAPSHOT,
 ): ImageSnapshot {
-	let snap: ImageSnapshot = INITIAL_IMAGE_SNAPSHOT;
+	let snap: ImageSnapshot = baseSnapshot;
+	const nonce = Date.now().toString(36);
 	for (let idx = 0; idx < operations.length; idx++) {
 		const op = operations[idx]!;
 		const oriented = orientedDimensions(naturalWidth, naturalHeight, snap.rotation);
@@ -367,7 +369,7 @@ export function applyImageEditOperations(
 				const strokeWidth = op.strokeWidth ?? Math.max(3, Math.round(Math.min(oriented.width, oriented.height) * 0.006));
 				if (op.shape === "line" || op.shape === "arrow") {
 					snap = addAnnotationSnapshot(snap, {
-						id: `ai-${idx}`,
+						id: `ai-${nonce}-${idx}`,
 						kind: op.shape,
 						points: [x1, y1, x2, y2],
 						color: op.color,
@@ -375,7 +377,7 @@ export function applyImageEditOperations(
 					});
 				} else {
 					snap = addAnnotationSnapshot(snap, {
-						id: `ai-${idx}`,
+						id: `ai-${nonce}-${idx}`,
 						kind: op.shape,
 						x: Math.min(x1, x2),
 						y: Math.min(y1, y2),
@@ -390,7 +392,7 @@ export function applyImageEditOperations(
 			}
 			case "addText":
 				snap = addAnnotationSnapshot(snap, {
-					id: `ai-${idx}`,
+					id: `ai-${nonce}-${idx}`,
 					kind: "text",
 					x: op.x * oriented.width,
 					y: op.y * oriented.height,
@@ -404,7 +406,7 @@ export function applyImageEditOperations(
 				break;
 			case "mosaic":
 				snap = addAnnotationSnapshot(snap, {
-					id: `ai-${idx}`,
+					id: `ai-${nonce}-${idx}`,
 					kind: "mosaic",
 					x: op.x * oriented.width,
 					y: op.y * oriented.height,

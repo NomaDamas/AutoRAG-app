@@ -217,11 +217,18 @@ try {
 
 	await win.locator('[data-image-action="save"]').click();
 	await win.locator('[data-save-state="saved"]').first().waitFor({ state: "visible", timeout: 10_000 });
-	const savedDims = readPngDimensions(PHOTO_PATH);
+	const origDimsAfterSave = readPngDimensions(PHOTO_PATH);
 	check(
-		"saved-png-on-disk",
-		savedDims !== null && `${savedDims.width}x${savedDims.height}` === croppedAttr,
-		JSON.stringify(savedDims),
+		"original-png-preserved-untouched",
+		origDimsAfterSave !== null && origDimsAfterSave.width === 400 && origDimsAfterSave.height === 300,
+		JSON.stringify(origDimsAfterSave),
+	);
+	const COPY_PATH = join(DOCS_DIR, "photo-edited.png");
+	const copyDims = existsSync(COPY_PATH) ? readPngDimensions(COPY_PATH) : null;
+	check(
+		"saved-edited-copy-on-disk",
+		copyDims !== null && `${copyDims.width}x${copyDims.height}` === croppedAttr,
+		JSON.stringify(copyDims),
 	);
 	await win.screenshot({ path: join(EVIDENCE, "05-saved-light.png") });
 
