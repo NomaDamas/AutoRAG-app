@@ -47,10 +47,12 @@ class MockImage {
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 const originalImage = globalThis.Image;
+const originalFetch = globalThis.fetch;
 
 beforeEach(async () => {
 	await setAppLanguage("en");
 	(globalThis as unknown as { Image: typeof MockImage }).Image = MockImage;
+	globalThis.fetch = vi.fn(async () => new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }))) as unknown as typeof fetch;
 });
 
 afterEach(() => {
@@ -63,6 +65,7 @@ afterEach(() => {
 		container = null;
 	}
 	globalThis.Image = originalImage;
+	globalThis.fetch = originalFetch;
 });
 
 function createMockBridge(saveResult: ImageEditorSaveResult) {

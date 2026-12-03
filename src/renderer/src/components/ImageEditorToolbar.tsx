@@ -10,6 +10,7 @@ import {
 	FlipVertical2,
 	Grid3X3,
 	Highlighter,
+	History,
 	Loader2,
 	Maximize2,
 	Minus,
@@ -100,17 +101,17 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 	};
 
 	const btnClass =
-		"flex size-28 items-center justify-center rounded-6 border-0 bg-transparent text-ink-body transition-colors hover:bg-hover hover:text-ink disabled:opacity-35";
+		"flex size-26 flex-none shrink-0 items-center justify-center rounded-6 border-0 bg-transparent text-ink/80 transition-colors hover:bg-hover hover:text-ink disabled:opacity-35";
 
 	return (
 		<div className="relative flex flex-none flex-col border-b border-divider bg-chrome">
 			<div
-				className="flex h-40 items-center gap-4 overflow-x-auto px-10"
+				className="flex h-38 items-center gap-1 overflow-x-auto px-8"
 				role="toolbar"
 				aria-label={t("documentEditor.image.sidebarTitle")}
 				data-image-toolbar="true"
 			>
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-1">
 					{TOOL_BUTTONS.map(({ id, icon: Icon }) => (
 						<button
 							key={id}
@@ -130,9 +131,9 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 					))}
 				</div>
 
-				<span className="mx-4 h-18 w-px flex-none bg-divider" aria-hidden="true" />
+				<span className="mx-2 h-16 w-px flex-none bg-divider" aria-hidden="true" />
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-1">
 					<button
 						type="button"
 						data-image-action="color"
@@ -162,9 +163,9 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 					) : null}
 				</div>
 
-				<span className="mx-4 h-18 w-px flex-none bg-divider" aria-hidden="true" />
+				<span className="mx-2 h-16 w-px flex-none bg-divider" aria-hidden="true" />
 
-				<div className="relative flex items-center gap-2">
+				<div className="relative flex items-center gap-1">
 					<button
 						type="button"
 						data-image-action="rotate-left"
@@ -231,9 +232,9 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 					</button>
 				</div>
 
-				<span className="mx-4 h-18 w-px flex-none bg-divider" aria-hidden="true" />
+				<span className="mx-2 h-16 w-px flex-none bg-divider" aria-hidden="true" />
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-1">
 					<button
 						type="button"
 						data-image-action="undo"
@@ -263,15 +264,15 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 						aria-label={t("documentEditor.image.actions.revert")}
 						title={t("documentEditor.image.actions.revert")}
 						onClick={props.onRevert}
-						className="h-26 rounded-6 border-0 bg-transparent px-8 text-badge font-medium text-ink-body hover:bg-hover hover:text-ink disabled:opacity-35"
+						className={btnClass}
 					>
-						{t("documentEditor.image.actions.revert")}
+						<History size={15} strokeWidth={1.7} />
 					</button>
 				</div>
 
-				<div className="flex-1" />
+				<div className="min-w-8 flex-1" />
 
-				<div className="flex items-center gap-2">
+				<div className="flex flex-none shrink-0 items-center gap-1">
 					<button
 						type="button"
 						data-image-action="zoom-out"
@@ -287,7 +288,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 						data-image-action="zoom-fit"
 						title={t("documentEditor.image.actions.zoomFit")}
 						onClick={props.onZoomFit}
-						className="h-26 min-w-48 rounded-6 border-0 bg-transparent px-6 font-mono text-badge tabular-nums text-ink-body hover:bg-hover hover:text-ink"
+						className="h-26 min-w-44 flex-none shrink-0 whitespace-nowrap rounded-6 border-0 bg-transparent px-4 font-mono text-badge tabular-nums text-ink-body hover:bg-hover hover:text-ink"
 					>
 						{props.zoomPercent}%
 					</button>
@@ -303,19 +304,19 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 					</button>
 				</div>
 
-				<span className="mx-4 h-18 w-px flex-none bg-divider" aria-hidden="true" />
+				<span className="mx-2 h-16 w-px flex-none bg-divider" aria-hidden="true" />
 
-				<div className="flex items-center gap-6">
+				<div className="flex flex-none shrink-0 items-center gap-3">
 					<button
 						type="button"
 						data-image-action="save-as"
 						aria-expanded={openPopover === "saveAs"}
+						aria-label={t("documentEditor.image.actions.saveAs")}
 						title={t("documentEditor.image.actions.saveAs")}
 						onClick={() => togglePopover("saveAs")}
-						className="inline-flex h-28 items-center gap-5 rounded-6 border border-border bg-window px-10 text-meta font-medium text-ink hover:bg-hover"
+						className={btnClass}
 					>
-						<Download size={13} strokeWidth={1.7} />
-						<span>{t("documentEditor.image.actions.saveAs")}</span>
+						<Download size={14} strokeWidth={1.7} />
 					</button>
 
 					<button
@@ -330,7 +331,7 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 							}
 						}}
 						className={cn(
-							"inline-flex h-28 items-center gap-5 rounded-6 border-0 px-12 text-meta font-medium transition-colors disabled:opacity-40",
+							"inline-flex h-26 flex-none shrink-0 items-center gap-4 whitespace-nowrap rounded-6 border-0 px-10 text-meta font-medium transition-colors disabled:opacity-40",
 							props.dirty
 								? "bg-accent text-on-accent hover:bg-accent-hover"
 								: "bg-subtle text-ink hover:bg-hover",

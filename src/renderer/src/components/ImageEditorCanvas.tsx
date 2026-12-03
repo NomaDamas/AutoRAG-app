@@ -152,7 +152,6 @@ export function ImageEditorCanvas({
 		}
 
 		if (tool === "text") {
-			setTextEntry({ x: pt.x, y: pt.y, value: "" });
 			return;
 		}
 
@@ -252,6 +251,15 @@ export function ImageEditorCanvas({
 			return;
 		}
 		onAddAnnotation(finished);
+	};
+
+	const handleStageClick = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>): void => {
+		if (tool !== "text") return;
+		const stage = event.target.getStage();
+		if (stage === null) return;
+		const pt = stagePointerInImage(stage);
+		if (pt === null) return;
+		setTextEntry({ x: pt.x, y: pt.y, value: "" });
 	};
 
 	const allAnnotations = draftAnnotation !== null ? [...snapshot.annotations, draftAnnotation] : snapshot.annotations;
@@ -446,6 +454,8 @@ export function ImageEditorCanvas({
 			<Stage
 				width={stageWidth}
 				height={stageHeight}
+				onClick={handleStageClick}
+				onTap={handleStageClick}
 				onMouseDown={handlePointerDown}
 				onMouseMove={handlePointerMove}
 				onMouseUp={handlePointerUp}

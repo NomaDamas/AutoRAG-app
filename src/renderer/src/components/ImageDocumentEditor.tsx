@@ -54,13 +54,33 @@ export interface ImageDocumentEditorProps {
 	readonly onStatusChange?: (meta: ImageEditorStatusMeta) => void;
 }
 
-function loadHtmlImage(src: string): Promise<HTMLImageElement> {
-	return new Promise((resolve, reject) => {
-		const el = new Image();
-		el.onload = () => resolve(el);
-		el.onerror = () => reject(new Error("Could not load image."));
-		el.src = src;
-	});
+async function loadSameOriginImage(src: string): Promise<{ readonly image: HTMLImageElement; readonly revoke: () => void }> {
+	let objectUrl: string | null = null;
+	let loadUrl = src;
+	if (!src.startsWith("data:") && !src.startsWith("blob:")) {
+		const response = await fetch(src);
+		if (!response.ok) throw new Error(`Could not load image (${response.status}).`);
+		const blob = await response.blob();
+		objectUrl = URL.createObjectURL(blob);
+		loadUrl = objectUrl;
+	}
+	try {
+		const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+			const el = new Image();
+			el.onload = () => resolve(el);
+			el.onerror = () => reject(new Error("Could not load image."));
+			el.src = loadUrl;
+		});
+		return {
+			image,
+			revoke: () => {
+				if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
+			},
+		};
+	} catch (error) {
+		if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
+		throw error;
+	}
 }
 
 export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }: ImageDocumentEditorProps): ReactElement {
@@ -92,6 +112,7 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 
 	useEffect(() => {
 		let cancelled = false;
+		let revokeUrl: (() => void) | null = null;
 		setLoadError(null);
 		setImageEl(null);
 		(async () => {
@@ -105,9 +126,13 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 					const sep = base.includes("?") ? "&" : "?";
 					src = `${base}${sep}v=${payload.mtimeMs}-${reloadNonce}`;
 				}
-				const el = await loadHtmlImage(src);
-				if (cancelled) return;
-				setImageEl(el);
+				const loaded = await loadSameOriginImage(src);
+				if (cancelled) {
+					loaded.revoke();
+					return;
+				}
+				revokeUrl = loaded.revoke;
+				setImageEl(loaded.image);
 				setHistory(createInitialHistory());
 				setSelectedId(null);
 				setCropDraft(null);
@@ -120,6 +145,7 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 		})();
 		return () => {
 			cancelled = true;
+			revokeUrl?.();
 		};
 	}, [payload.path, payload.ext, reloadNonce]);
 
