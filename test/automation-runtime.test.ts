@@ -6,7 +6,16 @@ import { delimiter, join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall, registerFauxProvider } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AttachmentContextAgent } from "../src/main/attachment-context";
-import { DOWNLOAD_FOLDER_GUIDANCE_MARKER, resolveNodeBinary, runAutomationToolOnNode, runOnNode, startOnNode } from "../src/main/automation-runtime";
+import {
+	DOWNLOAD_FOLDER_GUIDANCE_MARKER,
+	FILE_MOVER_GUIDANCE_MARKER,
+	PACKAGE_BUNDLE_EXCLUDES,
+	withPackageBundleExcludes,
+	resolveNodeBinary,
+	runAutomationToolOnNode,
+	runOnNode,
+	startOnNode,
+} from "../src/main/automation-runtime";
 import { t } from "../src/shared/i18n/core";
 
 const tempDirs: string[] = [];
@@ -270,5 +279,54 @@ describe("the librarian agent's manage_automations tool", () => {
 		expect(description).toContain("~/Downloads");
 		expect(description).toContain(".crdownload");
 		expect(description.split(DOWNLOAD_FOLDER_GUIDANCE_MARKER).length - 1).toBe(1);
+	});
+	it("tells the agent to keep file-moving rules to the top level, out of packages, and off fresh files, once", () => {
+		const fakeAgent = {
+			tools: [{ name: "manage_automations", description: "Manage automations", execute: async () => ({ content: [] }) }],
+		};
+
+		runAutomationToolOnNode(fakeAgent, () => "/x/node");
+		runAutomationToolOnNode(fakeAgent, () => "/x/node");
+
+		const description = fakeAgent.tools[0]!.description;
+		expect(description).toContain("top level");
+		expect(description).toContain(".app");
+		expect(description).toContain("modified recently");
+		expect(description.split(FILE_MOVER_GUIDANCE_MARKER).length - 1).toBe(1);
+	});
+
+	it("keeps events from inside app and installer packages away from every rule the agent saves", async () => {
+		const seen: unknown[] = [];
+		const fakeAgent = {
+			tools: [
+				{
+					name: "manage_automations",
+					description: "Manage automations",
+					execute: async (_id: string, params: unknown) => {
+						seen.push(params);
+						return { content: [{ type: "text", text: "saved" }] };
+					},
+				},
+			],
+		};
+		runAutomationToolOnNode(fakeAgent, () => "/x/node");
+
+		const automation = { paths: ["/Users/me/Downloads"], events: ["create"], exclude: ["문서/**"], run: ["python3", "/x/sort.py"] };
+		await fakeAgent.tools[0]!.execute("call-1", { action: "save", id: "sort", automation });
+		await fakeAgent.tools[0]!.execute("call-2", { action: "list" });
+
+		const saved = seen[0] as { automation: { exclude: string[] } };
+		expect(saved.automation.exclude[0]).toBe("문서/**");
+		expect(saved.automation.exclude).toEqual(expect.arrayContaining(["**/*.app/**", "**/*.pkg/**", "**/*.download/**"]));
+		expect(automation.exclude).toEqual(["문서/**"]);
+		expect(seen[1]).toEqual({ action: "list" });
+	});
+
+	it("adds the package globs once and leaves an exclude it cannot read for the librarian to reject", () => {
+		const once = withPackageBundleExcludes({ id: "a" });
+		expect(once.exclude).toEqual([...PACKAGE_BUNDLE_EXCLUDES]);
+		expect(withPackageBundleExcludes(once)).toBe(once);
+		const malformed = { id: "b", exclude: "**/*.tmp" };
+		expect(withPackageBundleExcludes(malformed)).toBe(malformed);
 	});
 });
