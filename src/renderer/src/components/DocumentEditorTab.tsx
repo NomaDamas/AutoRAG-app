@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ExternalLink, FileCode2, FileText, Loader2, Save } from "lucide-react";
+import { Check, ExternalLink, FileCode2, FileText, Image as ImageIcon, Loader2, Save } from "lucide-react";
 import type { AnnotationMark } from "../../../preview/shared/annotation";
 import type { PreviewDocument, QuickLookWindowBridge } from "../../../preview/shared/contract";
 import { ChromeProvider, type QuickLookChrome } from "../../../preview/ui/chrome";
@@ -16,8 +16,10 @@ import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
 import { EditorMarkupOverlay } from "./EditorMarkupOverlay";
 import { WysiwygDocumentEditor } from "./WysiwygDocumentEditor";
 import { editErrorMessage } from "../lib/edit-error";
+import type { ImageEditorStatusMeta } from "./ImageDocumentEditor";
 
 const PdfDocumentEditor = lazy(() => import("./PdfDocumentEditor").then((m) => ({ default: m.PdfDocumentEditor })));
+const ImageDocumentEditor = lazy(() => import("./ImageDocumentEditor").then((m) => ({ default: m.ImageDocumentEditor })));
 
 const AUTOSAVE_DELAY_MS = 1000;
 
@@ -143,6 +145,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 	const [saveState, setSaveState] = useState<SaveState>("saved");
 	const [saveError, setSaveError] = useState<string | null>(null);
 	const [selectedText, setSelectedText] = useState("");
+	const [imageMeta, setImageMeta] = useState<ImageEditorStatusMeta | null>(null);
 
 	// Mark-up overlay state (synced to right-sidebar AI chat)
 	const [markupActive, setMarkupActive] = useState(false);
@@ -186,6 +189,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				setMarkupRevision((r) => r + 1);
 			} else {
 				setMarkupActive(false);
+				setImageMeta(null);
 			}
 		} catch (error: unknown) {
 			setLoadError(error instanceof Error ? error.message : String(error));
@@ -342,6 +346,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 					<div className="flex min-w-0 items-center gap-6">
 						{loaded?.surface === "code" ? (
 							<FileCode2 size={15} className="flex-none text-ink-muted" />
+						) : loaded?.surface === "image" ? (
+							<ImageIcon size={15} className="flex-none text-ink-muted" />
 						) : (
 							<FileText size={15} className="flex-none text-ink-muted" />
 						)}
@@ -362,6 +368,21 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								{saveState === "saving" ? <Loader2 size={10} className="animate-spin" /> : null}
 								{saveState === "saved" ? <Check size={10} /> : null}
 								{statusLabel}
+							</span>
+						) : loaded?.kind === "image" && imageMeta !== null ? (
+							<span
+								className={cn(
+									"inline-flex flex-none items-center gap-4 rounded-full px-8 py-2 text-badge font-medium",
+									imageMeta.saveState === "saved" && "bg-subtle text-ink-muted",
+									imageMeta.saveState === "saving" && "bg-accent-soft text-accent",
+									imageMeta.saveState === "unsaved" && "bg-warning-soft text-warning",
+									(imageMeta.saveState === "error" || imageMeta.saveState === "conflict") && "bg-error-soft text-error",
+								)}
+								data-save-state={imageMeta.saveState}
+							>
+								{imageMeta.saveState === "saving" ? <Loader2 size={10} className="animate-spin" /> : null}
+								{imageMeta.saveState === "saved" ? <Check size={10} /> : null}
+								{t(`documentEditor.status.${imageMeta.saveState === "conflict" ? "error" : imageMeta.saveState}`)}
 							</span>
 						) : loaded?.kind === "pdf" ? (
 							<span className="inline-flex flex-none items-center gap-4 rounded-full bg-subtle px-8 py-2 text-badge font-medium text-ink-muted" data-save-state="saved">
@@ -419,7 +440,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						</button>
 					) : null}
 
-					{(loaded?.kind === "package" || loaded?.kind === "pdf") && onOpenExternal !== undefined ? (
+					{(loaded?.kind === "package" || loaded?.kind === "pdf" || loaded?.kind === "image") && onOpenExternal !== undefined ? (
 						<button
 							type="button"
 							onClick={() => onOpenExternal(filePath)}
@@ -431,7 +452,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 					) : null}
 
 					{/* Quiet right-sidebar AI panel trigger */}
-					{loaded !== null && sidebar !== null ? (
+					{loaded !== null && loaded.kind !== "image" && sidebar !== null ? (
 						<button
 							type="button"
 							data-action="document-editor-ai"
@@ -498,6 +519,24 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 							{t("documentEditor.reload")}
 						</button>
 					</div>
+				) : loaded?.kind === "image" ? (
+					<Suspense
+						fallback={
+							<div className="flex flex-1 items-center justify-center gap-8 text-body text-ink-muted">
+								<Loader2 size={16} className="animate-spin" />
+								<span>{t("documentEditor.loading")}</span>
+							</div>
+						}
+					>
+						<ImageDocumentEditor
+							payload={loaded}
+							onPayloadChange={(next) => {
+								setLoaded(next);
+								setMtimeMs(next.mtimeMs);
+							}}
+							onStatusChange={setImageMeta}
+						/>
+					</Suspense>
 				) : loaded?.kind === "pdf" ? (
 					<Suspense
 						fallback={
@@ -547,7 +586,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				) : null}
 
 				{/* Interactive mark-up layer (annotations stream directly into the right-sidebar AI chat) */}
-				{loaded !== null ? (
+				{loaded !== null && loaded.kind !== "image" ? (
 					<EditorMarkupOverlay
 						stageRef={stageRef}
 						active={markupActive}
@@ -571,6 +610,15 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						<span>{t("documentEditor.footer.chars", { count: stats.chars.toLocaleString(i18n.language) })}</span>
 						<span>{textPayload.encoding}</span>
 						<span>{ending}</span>
+					</>
+				) : loaded?.kind === "image" ? (
+					<>
+						{imageMeta !== null ? (
+							<span data-image-dimensions={`${imageMeta.width}x${imageMeta.height}`}>
+								{t("documentEditor.image.footer.dimensions", { width: imageMeta.width, height: imageMeta.height })}
+							</span>
+						) : null}
+						<span className="uppercase">{loaded.ext}</span>
 					</>
 				) : loaded?.kind === "pdf" ? (
 					<>

@@ -71,6 +71,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 	}, [followUpAt, turnCount]);
 
 	const isPdf = reg?.surface === "pdf";
+	const isImage = reg?.surface === "image";
 	const selecting = reg !== null && reg.marks.length === 0 && reg.selectedText !== "";
 	const suggestions = isPdf ? PDF_SUGGESTIONS : selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
 
@@ -163,6 +164,24 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 				</div>
 			</div>
 		);
+
+	if (isImage) {
+		return (
+			<SidebarChatShell
+				className="doc-editor-sidebar"
+				data-document-editor-sidebar={filePath}
+				aria-label={t("documentEditor.image.sidebarTitle")}
+				running={false}
+				followKey="image"
+				footer={null}
+			>
+				<SidebarChatEmpty
+					title={t("documentEditor.image.sidebarTitle")}
+					description={t("documentEditor.image.sidebarDesc")}
+				/>
+			</SidebarChatShell>
+		);
+	}
 
 	return (
 		<SidebarChatShell

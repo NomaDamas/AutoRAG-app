@@ -4115,6 +4115,78 @@
       "words": "{{count}}語",
       "chars": "{{count}}文字",
       "pages": "{{count}}ページ"
+    },
+    "image": {
+      "tools": {
+        "select": "選択",
+        "crop": "切り抜き",
+        "pen": "ペン",
+        "highlighter": "蛍光ペン",
+        "line": "直線",
+        "arrow": "矢印",
+        "rect": "四角形",
+        "ellipse": "楕円",
+        "text": "テキスト",
+        "mosaic": "モザイク"
+      },
+      "actions": {
+        "rotateLeft": "左に90°回転",
+        "rotateRight": "右に90°回転",
+        "flipH": "左右反転",
+        "flipV": "上下反転",
+        "resize": "サイズ調整",
+        "adjust": "カラー調整",
+        "color": "カラーと線の太さ",
+        "fill": "塗りつぶし",
+        "deleteSelected": "選択項目を削除",
+        "revert": "元に戻す",
+        "save": "保存",
+        "saveAs": "別名で保存…",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "zoomFit": "画面に合わせる",
+        "zoomActual": "実際のサイズ (100%)"
+      },
+      "crop": {
+        "free": "自由",
+        "apply": "切り抜きを適用",
+        "cancel": "キャンセル",
+        "hint": "画像上をドラッグして切り抜く範囲を選択してください"
+      },
+      "resize": {
+        "title": "サイズ調整",
+        "width": "幅 (px)",
+        "height": "高さ (px)",
+        "lockAspect": "縦横比を固定",
+        "apply": "適用"
+      },
+      "adjust": {
+        "title": "カラー調整",
+        "brightness": "明るさ",
+        "contrast": "コントラスト",
+        "saturation": "彩度",
+        "blur": "ぼかし",
+        "grayscale": "グレースケール",
+        "sepia": "セピア",
+        "reset": "リセット"
+      },
+      "saveAs": {
+        "title": "画像を書き出す",
+        "format": "形式",
+        "quality": "品質",
+        "export": "書き出す…",
+        "readOnlyHint": "この形式は直接上書きできないため、新しいコピーとして保存されます。",
+        "savedCopy": "コピーを保存しました: {{name}}"
+      },
+      "text": {
+        "placeholder": "テキストを入力してEnter…",
+        "defaultText": "テキスト"
+      },
+      "sidebarTitle": "画像エディタ",
+      "sidebarDesc": "上のツールバーから切り抜き、回転、反転、サイズ調整、注釈（ペン・矢印・図形・テキスト・モザイク）、カラー調整を行って保存できます。",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      }
     }
   },
   "rightClickWhen": {
