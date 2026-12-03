@@ -179,25 +179,13 @@ export function createMosaicPatchCanvas(
 	const rh = Math.min(source.height - ry, Math.ceil(Math.abs(height)));
 	if (rw < 2 || rh < 2) return null;
 
-	const step = Math.max(4, Math.round(blockSize));
-	const smallW = Math.max(1, Math.ceil(rw / step));
-	const smallH = Math.max(1, Math.ceil(rh / step));
-
-	const tiny = document.createElement("canvas");
-	tiny.width = smallW;
-	tiny.height = smallH;
-	const tinyCtx = tiny.getContext("2d");
-	if (tinyCtx === null) return null;
-	tinyCtx.imageSmoothingEnabled = true;
-	tinyCtx.drawImage(source, rx, ry, rw, rh, 0, 0, smallW, smallH);
-
 	const out = document.createElement("canvas");
 	out.width = rw;
 	out.height = rh;
 	const outCtx = out.getContext("2d");
 	if (outCtx === null) return null;
-	outCtx.imageSmoothingEnabled = false;
-	outCtx.drawImage(tiny, 0, 0, smallW, smallH, 0, 0, rw, rh);
+	outCtx.drawImage(source, rx, ry, rw, rh, 0, 0, rw, rh);
+	drawMosaicRect(outCtx, 0, 0, rw, rh, blockSize);
 	return out;
 }
 

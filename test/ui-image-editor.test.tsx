@@ -7,6 +7,9 @@ import { setAppLanguage } from "../src/shared/i18n";
 import type {
 	DocumentEditorBridge,
 	DocumentEditorImagePayload,
+	ImageAssetReply,
+	ImageAssetRequest,
+	ImageChangedEvent,
 	ImageEditorSaveRequest,
 	ImageEditorSaveResult,
 } from "../src/shared/document-editor-contract";
@@ -70,6 +73,9 @@ afterEach(() => {
 
 function createMockBridge(saveResult: ImageEditorSaveResult) {
 	const saves: ImageEditorSaveRequest[] = [];
+	const assetReplies: Array<{ readonly id: string; readonly reply: ImageAssetReply }> = [];
+	const assetListeners = new Set<(id: string, request: ImageAssetRequest) => void>();
+	const changedListeners = new Set<(event: ImageChangedEvent) => void>();
 	let currentResult = saveResult;
 	const bridge: DocumentEditorBridge = {
 		open: vi.fn(),
@@ -79,9 +85,17 @@ function createMockBridge(saveResult: ImageEditorSaveResult) {
 			return currentResult;
 		}),
 		imagePickSavePath: vi.fn(async ({ defaultPath }) => defaultPath),
-		onImageAssetRequest: () => () => undefined,
-		imageAssetReply: vi.fn(async () => undefined),
-		onImageChanged: () => () => undefined,
+		onImageAssetRequest: (listener) => {
+			assetListeners.add(listener);
+			return () => assetListeners.delete(listener);
+		},
+		imageAssetReply: vi.fn(async (id, reply) => {
+			assetReplies.push({ id, reply });
+		}),
+		onImageChanged: (listener) => {
+			changedListeners.add(listener);
+			return () => changedListeners.delete(listener);
+		},
 		pdfApply: vi.fn(),
 		pdfExtract: vi.fn(),
 		pdfSplit: vi.fn(),
@@ -102,6 +116,13 @@ function createMockBridge(saveResult: ImageEditorSaveResult) {
 	return {
 		bridge,
 		saves,
+		assetReplies,
+		requestAsset(id: string, request: ImageAssetRequest) {
+			for (const listener of assetListeners) listener(id, request);
+		},
+		emitChanged(event: ImageChangedEvent) {
+			for (const listener of changedListeners) listener(event);
+		},
 		setSaveResult(next: ImageEditorSaveResult) {
 			currentResult = next;
 		},
@@ -237,5 +258,61 @@ describe("ImageDocumentEditor UI", () => {
 		expect(host.saves).toHaveLength(2);
 		expect(host.saves[1]?.force).toBe(true);
 		expect(container.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it("immediately re-renders when AI applies edits via asset bridge or emits imageChanged", async () => {
+		const host = createMockBridge({
+			ok: true,
+			path: SAMPLE_PAYLOAD.path,
+			size: 5120,
+			modifiedAt: "2026-12-03T00:01:00.000Z",
+			mtimeMs: 2000,
+		});
+		(window as unknown as { autorag: { documentEditor: DocumentEditorBridge } }).autorag = {
+			documentEditor: host.bridge,
+		};
+
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		act(() => {
+			root!.render(<ImageDocumentEditor payload={SAMPLE_PAYLOAD} />);
+		});
+
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+		const initialFetches = fetchMock.mock.calls.length;
+
+		await act(async () => {
+			host.requestAsset("req-1", {
+				kind: "applyOps",
+				path: SAMPLE_PAYLOAD.path,
+				operations: [{ kind: "mosaic", x: 0.5, y: 0.5, width: 0.3, height: 0.3 }],
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(host.assetReplies).toHaveLength(1);
+		expect(host.assetReplies[0]?.reply.ok).toBe(true);
+
+		await act(async () => {
+			host.emitChanged({
+				path: SAMPLE_PAYLOAD.path,
+				size: 6000,
+				modifiedAt: "2026-12-03T00:03:00.000Z",
+				mtimeMs: 5000,
+				source: "ai",
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(fetchMock.mock.calls.length).toBeGreaterThan(initialFetches);
+		expect(fetchMock.mock.calls.at(-1)?.[1]).toEqual({ cache: "no-store" });
 	});
 });

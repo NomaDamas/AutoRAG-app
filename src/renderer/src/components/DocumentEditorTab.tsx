@@ -187,6 +187,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			} else if (next.kind === "package") {
 				setMarkupActive(true);
 				setMarkupRevision((r) => r + 1);
+			} else if (next.kind === "image") {
+				setMarkupActive(false);
 			} else {
 				setMarkupActive(false);
 				setImageMeta(null);

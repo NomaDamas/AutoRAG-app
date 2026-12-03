@@ -60,7 +60,7 @@ async function loadSameOriginImage(src: string): Promise<{ readonly image: HTMLI
 	let objectUrl: string | null = null;
 	let loadUrl = src;
 	if (!src.startsWith("data:") && !src.startsWith("blob:")) {
-		const response = await fetch(src);
+		const response = await fetch(src, { cache: "no-store" });
 		if (!response.ok) throw new Error(`Could not load image (${response.status}).`);
 		const blob = await response.blob();
 		objectUrl = URL.createObjectURL(blob);
@@ -111,6 +111,9 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 	const [notice, setNotice] = useState<string | null>(null);
 	const [mtimeMs, setMtimeMs] = useState(payload.mtimeMs);
 	const [reloadNonce, setReloadNonce] = useState(0);
+	const loadedPathRef = useRef<string | null>(null);
+	const revokeRef = useRef<(() => void) | null>(null);
+	const selfSavedMtimeRef = useRef<number | null>(null);
 
 	useEffect(() => {
 		setMtimeMs(payload.mtimeMs);
@@ -125,6 +128,19 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 			}
 			try {
 				const result = executeImageAssetRequest(imageEl, payload.ext, request);
+				if (result.kind === "rendered") {
+					void loadSameOriginImage(result.dataUrl)
+						.then((loaded) => {
+							revokeRef.current?.();
+							revokeRef.current = loaded.revoke;
+							setImageEl(loaded.image);
+							setHistory(createInitialHistory());
+							setSelectedId(null);
+							setCropDraft(null);
+							setSaveState("saved");
+						})
+						.catch(() => {});
+				}
 				void editorApi.imageAssetReply(id, { ok: true, result });
 			} catch (error: unknown) {
 				void editorApi.imageAssetReply(id, { ok: false, error: editErrorMessage(error) });
@@ -148,10 +164,15 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 	}, [editorApi, imageEl, payload, onPayloadChange]);
 
 	useEffect(() => {
+		if (loadedPathRef.current === payload.path && selfSavedMtimeRef.current === payload.mtimeMs && reloadNonce === 0) {
+			return;
+		}
 		let cancelled = false;
-		let revokeUrl: (() => void) | null = null;
 		setLoadError(null);
-		setImageEl(null);
+		if (loadedPathRef.current !== payload.path) {
+			loadedPathRef.current = payload.path;
+			setImageEl(null);
+		}
 		(async () => {
 			try {
 				let src: string;
@@ -159,7 +180,7 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 					const decoded = await loadLocalImageAsPngDataUrl(payload.path, 4096);
 					src = decoded.dataUrl;
 				} else {
-					const base = previewStreamUrl(payload.path);
+					const base = previewStreamUrl(payload.path, { modifiedAt: payload.modifiedAt, size: payload.size });
 					const sep = base.includes("?") ? "&" : "?";
 					src = `${base}${sep}v=${payload.mtimeMs}-${reloadNonce}`;
 				}
@@ -168,12 +189,12 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 					loaded.revoke();
 					return;
 				}
-				revokeUrl = loaded.revoke;
+				revokeRef.current?.();
+				revokeRef.current = loaded.revoke;
 				setImageEl(loaded.image);
 				setHistory(createInitialHistory());
 				setSelectedId(null);
 				setCropDraft(null);
-				setZoomOverride(null);
 				setSaveState("saved");
 				setSaveError(null);
 			} catch (error: unknown) {
@@ -182,9 +203,16 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 		})();
 		return () => {
 			cancelled = true;
-			revokeUrl?.();
 		};
-	}, [payload.path, payload.ext, reloadNonce]);
+	}, [payload.path, payload.ext, payload.mtimeMs, payload.size, reloadNonce]);
+
+	useEffect(
+		() => () => {
+			revokeRef.current?.();
+			revokeRef.current = null;
+		},
+		[],
+	);
 
 	useEffect(() => {
 		const el = viewportRef.current;
@@ -277,6 +305,7 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 					return;
 				}
 				setMtimeMs(result.mtimeMs);
+				selfSavedMtimeRef.current = result.mtimeMs;
 				setHistory((h) => markHistorySaved(h));
 				setSaveState("saved");
 				onPayloadChange?.({
