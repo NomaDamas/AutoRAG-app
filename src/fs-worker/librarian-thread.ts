@@ -8,6 +8,7 @@
 
 import { parentPort, workerData } from "node:worker_threads";
 import { buildVersionHistory, EverythingClient, scanWithDupey } from "@autorag/librarian";
+import { createLowPriorityDupeyRun } from "../main/dupey-run";
 import { createDefaultContentSearch } from "../main/content-search";
 import { createFileNameSearch } from "../main/file-name-search";
 import { createIndexStatusService } from "../main/index-status";
@@ -33,7 +34,7 @@ serveLibrarian(adaptNodePort(parentPort), {
 			}),
 			contentSearch: createDefaultContentSearch(process.env, process.cwd(), relevanceGate),
 			sourceSearch: createDefaultSourceSearch(process.env, process.cwd(), relevanceGate),
-			scanDuplicates: (dir) => scanWithDupey(dir),
+			scanDuplicates: (dir) => scanWithDupey(dir, { run: createLowPriorityDupeyRun() }),
 			versionHistory: async (members) => {
 				const history = await buildVersionHistory(members);
 				return {
