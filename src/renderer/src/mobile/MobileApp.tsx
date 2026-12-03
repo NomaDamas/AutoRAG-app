@@ -588,7 +588,7 @@ export function MobileApp(): ReactElement {
 	const selectNav = (): ReactNode => (
 		<>
 			<GlassText onClick={() => setSelected(new Set(selected.size === listFor().length ? [] : listFor().map((entry) => entry.path)))}>{selected.size === listFor().length && selected.size > 0 ? t("mobile.select.none") : t("mobile.select.all")}</GlassText>
-			<NavTitle center title={selected.size === 0 ? t("mobile.select.title") : t("mobile.select.count", { count: selected.size })} />
+			<NavTitle title={selected.size === 0 ? t("mobile.select.title") : t("mobile.select.count", { count: selected.size })} />
 			<span className="phone-spacer" />
 			<GlassText prominent onClick={leaveSelection}>{t("mobile.select.done")}</GlassText>
 		</>

@@ -263,7 +263,7 @@ export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo
 		>
 			<div className="phone-ql-top">
 				<GlassButton label={t("mobile.ql.done")} onClick={onClose}><ChevronLeft size={22} strokeWidth={1.6} /></GlassButton>
-				<NavTitle center title={entry.name} subtitle={t("mobile.ql.position", { index: index + 1, total: entries.length })} />
+				<NavTitle title={entry.name} subtitle={t("mobile.ql.position", { index: index + 1, total: entries.length })} />
 				<span className="phone-spacer" />
 				<GlassButton label={t("mobile.info.title")} onClick={() => onInfo(entry)}><Info size={22} strokeWidth={1.6} /></GlassButton>
 			</div>

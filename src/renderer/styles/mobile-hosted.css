@@ -76,5 +76,8 @@
 .phone-app .phone-hosted .linear-btn { min-height: 40px; border-radius: 12px; font-size: 14px; }
 .phone-app .phone-hosted .linear-row-name { font-size: 15.5px; }
 .phone-app .phone-hosted .linear-row-label small { font-size: 13px; }
-.phone-app .phone-hosted .linear-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+/* The bar already names the page, so the page's own heading stays for screen readers only. */
+.phone-app .phone-hosted .linear-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* A hint that only adds detail to what its row's name already says is dropped; a phone shows the hints a choice depends on. */
+.phone-app .phone-hosted .settings-plain-text small[data-hint="extra"] { display: none; }
 .phone-app .phone-hosted.is-settings input, .phone-app .phone-hosted.is-settings textarea, .phone-app .phone-hosted.is-settings select { font-size: 16px; }

@@ -40,7 +40,7 @@ export function GlassText({ children, onClick, prominent = false, disabled = fal
  * centred (selection count, Quick Look). With `onClick` it is a button that
  * shows a chevron (a folder's parents).
  */
-export function NavTitle({ title, subtitle, center = false, onClick, label }: { readonly title: string; readonly subtitle?: string; readonly center?: boolean; readonly onClick?: ((event: React.MouseEvent<HTMLButtonElement>) => void) | undefined; readonly label?: string | undefined }): ReactElement {
+export function NavTitle({ title, subtitle, onClick, label }: { readonly title: string; readonly subtitle?: string; readonly onClick?: ((event: React.MouseEvent<HTMLButtonElement>) => void) | undefined; readonly label?: string | undefined }): ReactElement {
 	const inner = (
 		<>
 			<b>
@@ -51,9 +51,9 @@ export function NavTitle({ title, subtitle, center = false, onClick, label }: { 
 		</>
 	);
 	return onClick === undefined ? (
-		<div className={cn("phone-nav-title", center && "is-center")} title={title}>{inner}</div>
+		<div className="phone-nav-title" title={title}>{inner}</div>
 	) : (
-		<button type="button" className={cn("phone-nav-title", center && "is-center")} onClick={onClick} aria-label={label}>{inner}</button>
+		<button type="button" className="phone-nav-title" onClick={onClick} aria-label={label}>{inner}</button>
 	);
 }
 
