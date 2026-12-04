@@ -3424,7 +3424,6 @@
     "connectedTo": "已连接到 {{name}}",
     "back": "返回",
     "more": "更多",
-    "moreFor": "{{name}} 的菜单",
     "add": "添加",
     "settings": "设置",
     "collapse": "折叠 {{name}}",
@@ -3440,7 +3439,24 @@
       "name": "名称",
       "date": "修改日期",
       "size": "大小",
-      "kind": "种类"
+      "kind": "种类",
+      "ascending": "升序 ↑",
+      "descending": "降序 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "总结这个文件夹",
+      "folderLatest": "最新的文档是哪个？",
+      "fileSummary": "总结这个文件",
+      "fileKeyPoints": "用三行整理要点",
+      "selectionCommon": "整理共同点",
+      "selectionDiff": "找出不同之处"
+    },
+    "askBar": {
+      "folder": "询问此文件夹",
+      "file": "询问此文件",
+      "selection": "询问所选的 {{count}} 项",
+      "expand": "全屏显示",
+      "collapse": "缩小显示"
     },
     "view": {
       "options": "显示选项",
@@ -3448,8 +3464,6 @@
       "list": "列表",
       "select": "选择"
     },
-    "folderInfo": "文件夹信息",
-    "askFolder": "询问此文件夹",
     "pathMenu": "转到上级文件夹",
     "select": {
       "all": "全选",
@@ -3459,9 +3473,12 @@
       "count": "已选择 {{count}} 项",
       "move": "移动",
       "copy": "拷贝",
-      "ask": "问 AI",
       "trash": "废纸篓",
       "restore": "还原"
+    },
+    "index": {
+      "ready": "可用 AI 搜索",
+      "reading": "读取中"
     },
     "swipe": {
       "trash": "废纸篓",
@@ -3471,17 +3488,10 @@
       "copy": "拷贝",
       "move": "移动",
       "download": "下载",
-      "quickLook": "快速查看",
       "info": "显示简介",
       "reveal": "在所在文件夹中显示",
-      "askOne": "AI 摘要",
-      "askFolder": "询问此文件夹",
-      "askMany": "询问 AI 关于 {{count}} 项",
-      "magic": "自动化",
       "tools": "快速操作",
-      "toolsHint": "压缩 · 索引 · 复制",
-      "agent": "AI 智能体",
-      "script": "脚本"
+      "toolsHint": "索引 · 复制 · 拷贝路径"
     },
     "picker": {
       "move": "移动 {{count}} 项",
@@ -3517,16 +3527,10 @@
       "uploaded": "已上传“{{name}}”",
       "uploadFailed": "无法上传“{{name}}”。",
       "uploadedMany": "已上传 {{count}} 个文件",
-      "magicStarted": "正在运行“{{name}}”",
       "failed": "失败：{{message}}"
     },
     "info": {
       "title": "简介",
-      "quickLook": "快速查看",
-      "download": "下载",
-      "ask": "AI 摘要",
-      "askFolder": "询问",
-      "move": "移动",
       "indexed": "纳入 AI 智能体",
       "indexedOn": "可以按内容查找",
       "indexedOff": "只能按名称查找",
@@ -3574,9 +3578,9 @@
       "open": "进行中和排队的任务"
     },
     "rules": {
-      "add": "用 AI 智能体创建规则",
-      "section": "规则",
-      "foot": "设定文件新建或变更时 Dazzi 要执行的操作。规则可以通过 AI 智能体设置。",
+      "section": "自动化（{{count}}）",
+      "foot": "要创建或修改自动化，请在 {{machine}} 上的 Dazzi 中操作。",
+      "daemonHint": "电脑开机期间运行",
       "daemonToggle": "在后台运行"
     },
     "ai": {
@@ -3588,15 +3592,44 @@
       "suggest2": "整理一下下载文件夹",
       "suggest3": "总结一下最近的会议纪要"
     },
+    "set": {
+      "loading": "正在加载设置…",
+      "email": "邮箱",
+      "machine": "已连接的 {{machine}}",
+      "currentPlan": "当前套餐",
+      "usage": "本周用量",
+      "renewsOn": "下次付款日",
+      "endsOn": "到期日",
+      "language": "语言",
+      "hiddenFiles": "显示隐藏文件",
+      "answerModel": "回答模型",
+      "webSearch": "网页搜索",
+      "webSearchHint": "回答时同时搜索网页",
+      "acOnly": "仅在接通电源时",
+      "indexTime": "索引时间",
+      "timeAlways": "始终",
+      "timeNight": "凌晨 0 点至 6 点",
+      "timeOffHours": "工作时间以外",
+      "exclude": "排除的路径",
+      "excludeNone": "无",
+      "excludeHint": "输入不建立索引的路径，用逗号分隔。",
+      "signOutTitle": "要退出登录吗？",
+      "signOutBody": "{{machine}} 上的 Dazzi 也会退出登录。"
+    },
     "settingsHub": {
       "title": "设置",
-      "connection": "远程访问 · {{address}} · Dazzi {{version}}",
+      "plan": "套餐",
+      "ai": "AI",
       "signedOut": "未登录"
+    },
+    "browseSettings": {
+      "hint": "选择“浏览”标签页中显示的项目。在这里隐藏不会改变 {{machine}} 的边栏。",
+      "sections": "分区",
+      "showAll": "重新显示已隐藏的 {{count}} 项",
+      "note": "在 {{machine}} 的边栏中添加文件夹后，这里也会显示。顺序与 {{machine}} 的边栏一致。"
     },
     "create": {
       "newFolder": "新建文件夹",
-      "newText": "新建文本文稿",
-      "newMarkdown": "新建 Markdown 文稿",
       "upload": "从此设备上传",
       "uploadHint": "照片 · 文件"
     },

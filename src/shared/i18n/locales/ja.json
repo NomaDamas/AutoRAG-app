@@ -3424,7 +3424,6 @@
     "connectedTo": "{{name}} に接続中",
     "back": "戻る",
     "more": "その他",
-    "moreFor": "{{name}} のメニュー",
     "add": "追加",
     "settings": "設定",
     "collapse": "{{name}} を折りたたむ",
@@ -3440,7 +3439,24 @@
       "name": "名前",
       "date": "変更日",
       "size": "サイズ",
-      "kind": "種類"
+      "kind": "種類",
+      "ascending": "昇順 ↑",
+      "descending": "降順 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "このフォルダを要約して",
+      "folderLatest": "いちばん新しい書類はどれ？",
+      "fileSummary": "このファイルを要約して",
+      "fileKeyPoints": "要点を3行でまとめて",
+      "selectionCommon": "共通点をまとめて",
+      "selectionDiff": "違いを見つけて"
+    },
+    "askBar": {
+      "folder": "このフォルダについて聞く",
+      "file": "このファイルについて聞く",
+      "selection": "選択した {{count}} 件について聞く",
+      "expand": "全画面で表示",
+      "collapse": "小さく表示"
     },
     "view": {
       "options": "表示オプション",
@@ -3448,8 +3464,6 @@
       "list": "リスト",
       "select": "選択"
     },
-    "folderInfo": "フォルダ情報",
-    "askFolder": "このフォルダについて聞く",
     "pathMenu": "上のフォルダへ移動",
     "select": {
       "all": "すべて選択",
@@ -3459,9 +3473,12 @@
       "count": "{{count}} 件選択",
       "move": "移動",
       "copy": "コピー",
-      "ask": "AI に聞く",
       "trash": "ゴミ箱",
       "restore": "戻す"
+    },
+    "index": {
+      "ready": "AI検索可能",
+      "reading": "読み込み中"
     },
     "swipe": {
       "trash": "ゴミ箱",
@@ -3471,17 +3488,10 @@
       "copy": "コピー",
       "move": "移動",
       "download": "ダウンロード",
-      "quickLook": "クイックルック",
       "info": "情報を見る",
       "reveal": "内包フォルダで表示",
-      "askOne": "AI 要約",
-      "askFolder": "このフォルダについて聞く",
-      "askMany": "{{count}} 項目について AI に聞く",
-      "magic": "自動化",
       "tools": "クイックアクション",
-      "toolsHint": "圧縮 · インデックス · 複製",
-      "agent": "AI エージェント",
-      "script": "スクリプト"
+      "toolsHint": "インデックス · 複製 · パスをコピー"
     },
     "picker": {
       "move": "{{count}} 項目を移動",
@@ -3517,16 +3527,10 @@
       "uploaded": "‘{{name}}’ をアップロードしました",
       "uploadFailed": "‘{{name}}’ をアップロードできませんでした。",
       "uploadedMany": "{{count}} 件のファイルをアップロードしました",
-      "magicStarted": "‘{{name}}’ を実行中",
       "failed": "失敗: {{message}}"
     },
     "info": {
       "title": "情報",
-      "quickLook": "クイックルック",
-      "download": "ダウンロード",
-      "ask": "AI 要約",
-      "askFolder": "聞く",
-      "move": "移動",
       "indexed": "AI エージェントに含める",
       "indexedOn": "内容まで検索できます",
       "indexedOff": "名前だけで検索できます",
@@ -3574,9 +3578,9 @@
       "open": "進行中と待機中の作業"
     },
     "rules": {
-      "add": "AI エージェントでルールを作成",
-      "section": "ルール",
-      "foot": "ファイルが追加・変更されたときに Dazzi が行うことを決めておきます。ルールは AI エージェントで設定できます。",
+      "section": "自動化（{{count}}）",
+      "foot": "自動化の作成や変更は、{{machine}} の Dazzi で行ってください。",
+      "daemonHint": "コンピュータの電源が入っている間に実行します",
       "daemonToggle": "バックグラウンドで実行"
     },
     "ai": {
@@ -3588,15 +3592,44 @@
       "suggest2": "ダウンロードフォルダを整理して",
       "suggest3": "最近の議事録を要約して"
     },
+    "set": {
+      "loading": "設定を読み込み中…",
+      "email": "メールアドレス",
+      "machine": "接続中の{{machine}}",
+      "currentPlan": "現在のプラン",
+      "usage": "今週の使用量",
+      "renewsOn": "次回のお支払い日",
+      "endsOn": "利用終了日",
+      "language": "言語",
+      "hiddenFiles": "隠しファイルを表示",
+      "answerModel": "回答モデル",
+      "webSearch": "ウェブ検索",
+      "webSearchHint": "回答するときにウェブも検索します",
+      "acOnly": "電源に接続しているときのみ",
+      "indexTime": "インデックス作成の時間",
+      "timeAlways": "常に",
+      "timeNight": "午前0時〜午前6時",
+      "timeOffHours": "業務時間外",
+      "exclude": "除外するパス",
+      "excludeNone": "なし",
+      "excludeHint": "インデックスから除外するパスをカンマで区切って入力します。",
+      "signOutTitle": "ログアウトしますか？",
+      "signOutBody": "{{machine}}のDazziからもログアウトされます。"
+    },
     "settingsHub": {
       "title": "設定",
-      "connection": "リモートアクセス · {{address}} · Dazzi {{version}}",
+      "plan": "プラン",
+      "ai": "AI",
       "signedOut": "サインインしていません"
+    },
+    "browseSettings": {
+      "hint": "「ブラウズ」タブに表示する項目を選びます。ここで隠しても{{machine}}のサイドバーは変わりません。",
+      "sections": "セクション",
+      "showAll": "隠した{{count}}件を再表示",
+      "note": "{{machine}}のサイドバーにフォルダを追加すると、ここにも表示されます。順序は{{machine}}のサイドバーに従います。"
     },
     "create": {
       "newFolder": "新規フォルダ",
-      "newText": "新規テキスト書類",
-      "newMarkdown": "新規 Markdown 書類",
       "upload": "このデバイスからアップロード",
       "uploadHint": "写真 · ファイル"
     },

@@ -124,6 +124,17 @@ function MarkdownBody({ text }: { readonly text: string }): ReactElement {
 	);
 }
 
+/** What a run printed: a script's output as it came, an agent's answer as formatted text. The phone's result alert draws it too. */
+export function MagicActionOutput({ text, script }: { readonly text: string; readonly script: boolean }): ReactElement {
+	return script ? (
+		<pre className="m-0 whitespace-pre-wrap break-words font-mono text-badge text-ink" data-testid="magic-action-output">
+			{text}
+		</pre>
+	) : (
+		<MarkdownBody text={text} />
+	);
+}
+
 export function MagicActionDialog(): ReactElement | null {
 	const { t } = useTranslation();
 	const session = useMagicActionSession();
@@ -215,15 +226,8 @@ export function MagicActionDialog(): ReactElement | null {
 					<p className="m-0 text-meta text-ink-muted" data-testid="magic-action-output">
 						{t("magicAction.emptyOutput")}
 					</p>
-				) : run.result.executionKind === "script" ? (
-					<pre
-						className="m-0 whitespace-pre-wrap break-words font-mono text-badge text-ink"
-						data-testid="magic-action-output"
-					>
-						{output}
-					</pre>
 				) : (
-					<MarkdownBody text={output} />
+					<MagicActionOutput text={output} script={run.result.executionKind === "script"} />
 				)}
 			</div>
 		);

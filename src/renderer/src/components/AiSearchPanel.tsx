@@ -53,6 +53,7 @@ import { SeedLoader } from "./SeedLoader";
 import { PipeTable } from "./PipeTable";
 import { handleChatBodyScroll, smoothScrollChatToBottom, syncChatScrollToBottom } from "../state/chat-scroll";
 import dazziLogo from "../assets/dazzi-logo.png";
+import dazziMark from "../assets/dazzi-mark.png";
 import {
 	collectSessionEvidence,
 	evidenceDetail,
@@ -71,6 +72,7 @@ import { iconButtonClass } from "./primitives/icon-button";
 import { FileTile } from "./primitives/FileTile";
 import { FileMention } from "./FileMention";
 import { ApprovalModeMenu, useApprovalMode } from "./ApprovalModeMenu";
+import { PhoneSheet, phoneFrameOf } from "./primitives/PhoneSheet";
 import { ComposerField } from "./ComposerField";
 import { InteractionDock } from "./InteractionDock";
 import { AgentSegment } from "./AgentSegment";
@@ -125,8 +127,10 @@ export interface AiDockHandle {
 	sendQuery(text: string, atts?: readonly ChatAttachment[]): void;
 	/** Leave `text` in the composer unsent (`focus: false` types without stealing focus mid-animation); by default the composer is focused so the person finishes the sentence. */
 	prefill(text: string, options?: { readonly focus?: boolean }): void;
-	/** Append draft attachments and focus the composer. */
-	attach(atts: readonly ChatAttachment[]): void;
+	/** Append draft attachments and focus the composer (`focus: false` leaves the keyboard down). */
+	attach(atts: readonly ChatAttachment[], options?: { readonly focus?: boolean }): void;
+	/** Take draft attachments back out by id; ones already sent with a question are not drafts and stay in the chat. */
+	detach(ids: readonly string[]): void;
 	/**
 	 * "AI 요약": fold the target into the dock's drafts and send the summary run
 	 * as one step. Sending is a single call because `attach` only reaches
@@ -186,6 +190,15 @@ export interface AiSearchPanelProps {
 	 * keyboard hints go. The desktop window never sets it.
 	 */
 	readonly phone?: boolean | undefined;
+	/** The shown chat's title (null for a new chat): the phone shell draws it in its own nav bar. */
+	readonly onTitle?: ((title: string | null) => void) | undefined;
+	/** Told when 대화 기록 opens or closes, for a host that draws its own button for it (the phone's chat sheet). */
+	readonly onHistoryOpen?: ((open: boolean) => void) | undefined;
+	/**
+	 * The phone shell shows the panel as a sheet over the screen a question is asked from: the composer names what is
+	 * asked about, a row of questions to tap stands over it, and the start mark stays with the full tab.
+	 */
+	readonly phoneSheet?: { readonly placeholder: string; readonly suggestions: readonly string[] } | undefined;
 }
 
 /** The parent folder of a local attachment, derived from its absolute path. */
@@ -200,7 +213,7 @@ export function formatElapsed(ms: number): string {
 }
 
 export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(function AiSearchPanel(
-	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations },
+	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations, onTitle, onHistoryOpen, phoneSheet },
 	ref,
 ): ReactElement {
 	const { t } = useTranslation();
@@ -246,10 +259,12 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const chatIdRef = useRef(chatId);
 	/** The head's title: the chat's model-written title, its first question until that arrives, or null for a new chat. */
 	const [chatTitle, setChatTitle] = useState<string | null>(null);
+	useEffect(() => onTitle?.(chatTitle), [chatTitle, onTitle]);
 	/** Which turn and phase's citation chip the user clicked last; null uses the newest non-empty turn. */
 	const [evidenceSource, setEvidenceSource] = useState<EvidenceSelectionSource | null>(null);
 	chatIdRef.current = chatId;
 	const [historyOpen, setHistoryOpen] = useState(false);
+	useEffect(() => onHistoryOpen?.(historyOpen), [historyOpen, onHistoryOpen]);
 	const [historyQuery, setHistoryQuery] = useState("");
 	const [history, setHistory] = useState<readonly ChatSummary[]>([]);
 	const [attachments, setAttachments] = useState<readonly ChatAttachment[]>([]);
@@ -1004,9 +1019,12 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			void runSearch(trimmed, mergeAttachments(attachmentsRef.current, atts));
 		},
 		prefill,
-		attach(atts: readonly ChatAttachment[]): void {
+		attach(atts: readonly ChatAttachment[], options?: { readonly focus?: boolean }): void {
 			setAttachments((current) => mergeAttachments(current, atts));
-			ensureFocus();
+			if (options?.focus !== false) ensureFocus();
+		},
+		detach(ids: readonly string[]): void {
+			if (ids.length > 0) setAttachments((current) => current.filter((attachment) => !ids.includes(attachment.id)));
 		},
 		summarize(atts: readonly ChatAttachment[]): void {
 			if (searchIdRef.current !== null) return;
@@ -1083,7 +1101,27 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const showEmpty = submittedQuery === null && error === null && !quickReady && !deepReady && starters.length === 0;
 	// A fresh conversation puts the composer in the middle with the hints under it;
 	// the first question sends it back to the bottom.
-	const centered = showEmpty && !phone && pastTurns.length === 0 && interactionRequest === null && queued.length === 0;
+	const fresh = showEmpty && pastTurns.length === 0 && interactionRequest === null && queued.length === 0;
+	const centered = fresh && !phone;
+	// The phone starts the same way (Figma 785:1553): the mark and the heading over the composer, a little above the
+	// middle, and the first question sends the composer down to the bottom.
+	const phoneStart = fresh && phone && phoneSheet === undefined;
+	const composerRef = useRef<HTMLFormElement>(null);
+	const composerStartTop = useRef<number | null>(null);
+	useLayoutEffect(() => {
+		const form = composerRef.current;
+		if (form === null) return;
+		const top = form.getBoundingClientRect().top;
+		if (phoneStart) {
+			composerStartTop.current = top;
+			return;
+		}
+		const from = composerStartTop.current;
+		composerStartTop.current = null;
+		if (from === null || from === top || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		// It was in the middle on the last paint: slide it from there to where it now sits.
+		form.animate([{ transform: `translateY(${from - top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+	});
 	// One row (Figma 672:3638, 672:3658): the mode, the field, the button; thumbnails and a dictation note need the taller box.
 	const hintsHidden = capability === null && query.trim().length > 0;
 	const pickedCapability = CAPABILITIES.find((item) => item.id === capability) ?? null;
@@ -1195,6 +1233,39 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	</div>
 	);
 
+	// On a phone 대화 기록 is a sheet over the whole frame, not a card inside the panel. Inside the chat sheet it drops
+	// from the sheet's head instead: a second sheet would stand over the first.
+	const historyFrame = historyOpen && phone && phoneSheet === undefined ? phoneFrameOf(bodyRef.current) : null;
+	// The first question over when it was asked, no marks.
+	const phoneHistoryBody = !historyOpen || !phone ? null : (
+		<>
+			<input
+				value={historyQuery}
+				onChange={(event) => onHistoryQueryChange(event.target.value)}
+				placeholder={t("aiSearch.searchHistory")}
+				aria-label={t("aiSearch.searchHistory")}
+				enterKeyHint="search"
+				className="phone-sheet-search"
+			/>
+			{historyGroups.length === 0 ? (
+				<div className="phone-empty"><span>{historyEmptyText(historyQuery)}</span></div>
+			) : (
+				historyGroups.map((group) => (
+					<div key={group.label}>
+						<div className="phone-menu-label">{t(HISTORY_BUCKET_KEYS[group.label])}</div>
+						{group.items.map((item) => (
+							<button type="button" key={item.id} className={cn("phone-mi phone-history-item", item.id === chatId && "is-current")} aria-current={item.id === chatId ? "true" : undefined} onClick={() => void loadHistory(item.id)}>
+								<span className="phone-mi-main">
+									<span className="phone-history-title">{item.title}</span>
+									<small>{item.time}</small>
+								</span>
+							</button>
+						))}
+					</div>
+				))
+			)}
+		</>
+	);
 	return (
 		<section
 			className={cn("ai relative min-h-0 flex-1 flex-col overflow-hidden bg-subtle-alt", visible ? "flex" : "hidden")}
@@ -1243,7 +1314,17 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				</button>
 			</div>
 
-			{historyOpen ? (
+			{historyOpen && phone && phoneSheet !== undefined ? (
+				<>
+					<button type="button" className="phone-sheet-history-scrim" aria-label={t("common.close")} onClick={closeHistory} />
+					<div className="phone-sheet-history" role="menu" aria-label={t("aiSearch.history")} data-testid="phone-sheet-history">{phoneHistoryBody}</div>
+				</>
+			) : historyFrame !== null ? (
+				// A phone lists the chats in a sheet from the bottom edge.
+				<PhoneSheet frame={historyFrame} title={t("aiSearch.history")} closeLabel={t("common.close")} onClose={closeHistory} testId="phone-history-sheet">
+					{phoneHistoryBody}
+				</PhoneSheet>
+			) : historyOpen ? (
 				<>
 					<div className="absolute inset-0 z-20" aria-hidden="true" onClick={closeHistory} />
 					<div className="history absolute right-16 top-36 z-30 flex max-h-[72%] w-358 flex-col overflow-hidden rounded-[16px] border border-divider bg-window py-12 shadow-[0_0_10px_rgba(0,0,0,0.2)]" aria-label={t("aiSearch.history")}>
@@ -1312,9 +1393,15 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			<div ref={bodyRef} className="ai-body min-h-0 flex-1 overflow-auto overscroll-none [overflow-anchor:none] px-20 py-16" onScroll={onBodyScroll}>
 				<div className={cn(MESSAGES, "flex flex-col space-y-16")}>
 					{showEmpty ? (
-						phone ? (
+						phoneStart ? null : phoneSheet !== undefined ? (
+						// The chat sheet opens on the same mark and greeting as the AI 에이전트 tab, so the sheet is not a blank white panel.
+						<div className="ai-start-phone" data-testid="phone-sheet-start">
+							<img src={dazziMark} alt="" />
+							<h2>{t("aiSearch.startHeading")}</h2>
+						</div>
+					) : phone ? (
 							<div className="ai-empty ai-empty-phone">
-								<img className="ai-empty-logo" src={dazziLogo} alt="" />
+								<img className="ai-empty-logo" src={dazziMark} alt="" />
 								<strong>{t("aiSearch.emptyPromptTitle")}</strong>
 								<p>{t("aiSearch.emptyPromptDesc")}</p>
 								<div className="ai-suggest" role="list" aria-label={t("mobile.ai.suggestions")}>
@@ -1485,7 +1572,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			{awayFromBottom ? <ScrollToBottomButton answering={searching} onClick={scrollToBottom} /> : null}
 			</div>
 
-			<form className="composer flex-none px-20 pt-8 pb-14" onSubmit={submit}>
+			<form ref={composerRef} className={cn("composer flex-none px-20 pt-8 pb-14", phoneStart && "is-start")} onSubmit={submit}>
 				{interactionRequest !== null ? (
 					<div className={CENTERED}>
 						<InteractionDock key={interactionRequest.id} request={interactionRequest} onStop={() => void stop()} />
@@ -1493,6 +1580,19 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				) : (
 				<div className={CENTERED}>
 					{centered ? <h2 className="m-0 mb-20 text-center text-[24px] font-bold leading-[32px] text-ink" data-chat-start-heading>{t("aiSearch.startHeading")}</h2> : null}
+					{phoneStart ? (
+						<div className="ai-start-phone" data-chat-start-heading>
+							<img src={dazziMark} alt="" />
+							<h2>{t("aiSearch.startHeading")}</h2>
+						</div>
+					) : null}
+					{phoneSheet === undefined || phoneSheet.suggestions.length === 0 ? null : (
+						<div className="phone-sugs" data-testid="phone-sheet-suggestions">
+							{phoneSheet.suggestions.map((text) => (
+								<button key={text} type="button" disabled={searchIdRef.current !== null} onClick={() => void runSearch(text, attachmentsRef.current)}>{text}</button>
+							))}
+						</div>
+					)}
 					{attachments.some((att) => !isThumbnailAttachment(att)) ? (
 						<div className="composer-attach-tray flex flex-wrap items-center gap-6 pb-6">
 							{attachments.map((att, index) => (isThumbnailAttachment(att) ? null : <DraftPill key={`${att.id}:${att.name}`} att={att} onRemove={() => removeAttachment(index)} />))}
@@ -1587,7 +1687,9 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 									onAltEnter={() => send(true)}
 									onPasteImages={pasteImages}
 									placeholder={
-										pickedCapability === null
+										phoneSheet !== undefined
+											? phoneSheet.placeholder
+											: pickedCapability === null
 												? t("aiSearch.askPlaceholder")
 												: t(`aiSearch.capability.${pickedCapability.id}Placeholder`)
 									}
@@ -1600,7 +1702,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 								)}
 								{/* The words on their own row; the mode and the send button share the row under them. */}
 								<div className="composer-toolbar flex items-center justify-between gap-8">
-									<ApprovalModeMenu mode={approvalMode} onChange={changeMode} />
+									<ApprovalModeMenu mode={approvalMode} onChange={changeMode} phone={phone} />
 									{composerActions}
 								</div>
 							</>
@@ -1640,6 +1742,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				)}
 			</form>
 			{centered ? <div className="flex-[1.2]" aria-hidden="true" /> : null}
+			{phoneStart ? <div className="ai-start-rest" aria-hidden="true" /> : null}
 
 			{/* One drop screen, over the panel or over the field alike (Figma 603:6785): the words and the file's name. */}
 			{dragActive ? (

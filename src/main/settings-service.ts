@@ -19,7 +19,7 @@ import type {
 import { DEFAULT_SETTINGS, normalizeAutomationNames } from "../shared/settings-contract";
 import { isApprovalMode, normalizeApprovalMode } from "../shared/interaction-contract";
 import { t } from "../shared/i18n/core";
-import { normalizeSidebarSettings } from "../shared/sidebar-contract";
+import { normalizeMobileBrowseSettings, normalizeSidebarSettings } from "../shared/sidebar-contract";
 import { normalizeContextMenuSettings } from "../shared/context-menu-contract";
 import { normalizeShortcutSettings } from "../shared/shortcuts-contract";
 import { normalizeTunnelHostname } from "../shared/remote-contract";
@@ -86,6 +86,7 @@ async function loadState(path: string, defaults: AppSettings): Promise<SettingsS
 				appearance: persisted.appearance === "dark" ? "dark" : "light",
 				approvalMode: normalizeApprovalMode(persisted.approvalMode, defaults.approvalMode),
 				sidebar: persisted.sidebar === undefined ? defaults.sidebar : normalizeSidebarSettings(persisted.sidebar),
+				mobileBrowse: normalizeMobileBrowseSettings(persisted.mobileBrowse),
 				contextMenu: persisted.contextMenu === undefined ? defaults.contextMenu : normalizeContextMenuSettings(persisted.contextMenu),
 				shortcuts: persisted.shortcuts === undefined ? defaults.shortcuts : normalizeShortcutSettings(persisted.shortcuts),
 				quickSearch: persisted.quickSearch === undefined ? defaults.quickSearch : normalizeQuickSearchSettings(persisted.quickSearch),
@@ -171,6 +172,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 				const appearance = patch.appearance === "dark" || patch.appearance === "light" ? patch.appearance : current.settings.appearance;
 				const approvalMode = isApprovalMode(patch.approvalMode) ? patch.approvalMode : current.settings.approvalMode;
 				const sidebar = patch.sidebar === undefined ? current.settings.sidebar : normalizeSidebarSettings(patch.sidebar);
+				const mobileBrowse = patch.mobileBrowse === undefined ? current.settings.mobileBrowse : normalizeMobileBrowseSettings(patch.mobileBrowse);
 				const contextMenu = patch.contextMenu === undefined ? current.settings.contextMenu : normalizeContextMenuSettings(patch.contextMenu);
 				const shortcuts = patch.shortcuts === undefined ? current.settings.shortcuts : normalizeShortcutSettings(patch.shortcuts);
 				let remoteTunnelHostname = current.settings.remoteTunnelHostname;
@@ -183,7 +185,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 				}
 				const quickSearch = patch.quickSearch === undefined ? current.settings.quickSearch : normalizeQuickSearchSettings(patch.quickSearch);
 				const automationNames = patch.automationNames === undefined ? current.settings.automationNames : normalizeAutomationNames(patch.automationNames);
-				current.settings = { ...current.settings, ...patch, appearance, approvalMode, sidebar, contextMenu, shortcuts, quickSearch, remoteTunnelHostname, automationNames };
+				current.settings = { ...current.settings, ...patch, appearance, approvalMode, sidebar, mobileBrowse, contextMenu, shortcuts, quickSearch, remoteTunnelHostname, automationNames };
 				return current;
 			});
 			deps.onSettingsChanged?.(state.settings);

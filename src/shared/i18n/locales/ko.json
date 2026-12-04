@@ -3424,7 +3424,6 @@
     "connectedTo": "{{name}}에 연결됨",
     "back": "뒤로",
     "more": "더보기",
-    "moreFor": "{{name}} 메뉴",
     "add": "추가",
     "settings": "설정",
     "collapse": "{{name}} 접기",
@@ -3440,7 +3439,24 @@
       "name": "이름",
       "date": "수정일",
       "size": "크기",
-      "kind": "종류"
+      "kind": "종류",
+      "ascending": "오름차순 ↑",
+      "descending": "내림차순 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "이 폴더 요약해 줘",
+      "folderLatest": "가장 최근 문서 뭐야?",
+      "fileSummary": "이 파일 요약해 줘",
+      "fileKeyPoints": "핵심만 세 줄로 정리해 줘",
+      "selectionCommon": "공통점 정리해 줘",
+      "selectionDiff": "서로 다른 점 찾아 줘"
+    },
+    "askBar": {
+      "folder": "이 폴더에 대해 물어보기",
+      "file": "이 파일에 대해 물어보기",
+      "selection": "선택한 {{count}}개에 대해 물어보기",
+      "expand": "전체 화면으로 보기",
+      "collapse": "작게 보기"
     },
     "view": {
       "options": "보기 옵션",
@@ -3448,8 +3464,6 @@
       "list": "목록",
       "select": "선택"
     },
-    "folderInfo": "폴더 정보",
-    "askFolder": "이 폴더에 묻기",
     "pathMenu": "상위 폴더로 이동",
     "select": {
       "all": "모두 선택",
@@ -3459,9 +3473,12 @@
       "count": "{{count}}개 선택됨",
       "move": "이동",
       "copy": "복사",
-      "ask": "AI에게",
       "trash": "휴지통",
       "restore": "복원"
+    },
+    "index": {
+      "ready": "AI 검색 가능",
+      "reading": "읽는 중"
     },
     "swipe": {
       "trash": "휴지통",
@@ -3471,17 +3488,10 @@
       "copy": "복사",
       "move": "이동",
       "download": "내려받기",
-      "quickLook": "훑어보기",
       "info": "정보 보기",
       "reveal": "상위 폴더에서 보기",
-      "askOne": "AI 요약",
-      "askFolder": "이 폴더에 묻기",
-      "askMany": "{{count}}개 항목을 AI에게 묻기",
-      "magic": "자동화",
       "tools": "빠른 작업",
-      "toolsHint": "압축 · 인덱싱 · 복제",
-      "agent": "AI 에이전트",
-      "script": "스크립트"
+      "toolsHint": "인덱싱 · 복제 · 경로 복사"
     },
     "picker": {
       "move": "{{count}}개 항목 이동",
@@ -3517,16 +3527,10 @@
       "uploaded": "‘{{name}}’ 올림",
       "uploadFailed": "‘{{name}}’을(를) 올리지 못했습니다.",
       "uploadedMany": "{{count}}개 파일 올림",
-      "magicStarted": "‘{{name}}’ 실행 중",
       "failed": "실패: {{message}}"
     },
     "info": {
       "title": "정보",
-      "quickLook": "훑어보기",
-      "download": "내려받기",
-      "ask": "AI 요약",
-      "askFolder": "묻기",
-      "move": "이동",
       "indexed": "AI 에이전트에 포함",
       "indexedOn": "내용까지 찾을 수 있습니다",
       "indexedOff": "이름으로만 찾을 수 있습니다",
@@ -3574,9 +3578,9 @@
       "open": "진행 및 대기 중인 작업"
     },
     "rules": {
-      "add": "AI 에이전트로 규칙 만들기",
-      "section": "규칙",
-      "foot": "파일이 생기거나 바뀔 때 Dazzi가 할 일을 정해 두세요. 규칙은 AI 에이전트를 통해 설정할 수 있습니다.",
+      "section": "자동화 ({{count}})",
+      "foot": "자동화를 만들거나 고치려면 {{machine}}의 Dazzi에서 여세요.",
+      "daemonHint": "컴퓨터가 켜져 있는 동안 실행합니다",
       "daemonToggle": "백그라운드 실행"
     },
     "ai": {
@@ -3588,15 +3592,44 @@
       "suggest2": "다운로드 폴더 정리해줘",
       "suggest3": "최근 회의록 요약해줘"
     },
+    "set": {
+      "loading": "설정을 불러오는 중…",
+      "email": "이메일",
+      "machine": "연결된 {{machine}}",
+      "currentPlan": "현재 요금제",
+      "usage": "이번 주 사용량",
+      "renewsOn": "다음 결제일",
+      "endsOn": "이용 종료일",
+      "language": "언어",
+      "hiddenFiles": "숨김 파일 보기",
+      "answerModel": "답변 모델",
+      "webSearch": "웹 검색",
+      "webSearchHint": "답할 때 웹도 함께 찾아봅니다",
+      "acOnly": "전원에 연결됐을 때만",
+      "indexTime": "인덱싱 시간",
+      "timeAlways": "항상",
+      "timeNight": "밤 12시 ~ 오전 6시",
+      "timeOffHours": "업무 시간 외",
+      "exclude": "제외할 경로",
+      "excludeNone": "없음",
+      "excludeHint": "인덱싱하지 않을 경로를 쉼표로 나눠 적습니다.",
+      "signOutTitle": "로그아웃할까요?",
+      "signOutBody": "{{machine}}의 Dazzi에서도 로그아웃됩니다."
+    },
     "settingsHub": {
       "title": "설정",
-      "connection": "원격 접속 · {{address}} · Dazzi {{version}}",
+      "plan": "요금제",
+      "ai": "AI",
       "signedOut": "로그인하지 않음"
+    },
+    "browseSettings": {
+      "hint": "둘러보기 탭에 표시할 항목을 고릅니다. 여기서 숨겨도 {{machine}}의 사이드바는 그대로입니다.",
+      "sections": "섹션",
+      "showAll": "숨긴 항목 {{count}}개 다시 표시",
+      "note": "{{machine}} 사이드바에 폴더를 추가하면 여기에도 나타납니다. 순서는 {{machine}}의 사이드바를 따릅니다."
     },
     "create": {
       "newFolder": "새 폴더",
-      "newText": "새 텍스트 문서",
-      "newMarkdown": "새 Markdown 문서",
       "upload": "이 기기에서 올리기",
       "uploadHint": "사진 보관함 · 파일"
     },

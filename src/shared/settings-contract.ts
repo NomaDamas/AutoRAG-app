@@ -8,7 +8,7 @@
 import { type ApprovalMode, DEFAULT_APPROVAL_MODE } from "./interaction-contract";
 import type { McpLaunch, McpPlatform } from "./mcp-connect";
 import type { ChatAppProbe, ChatListResult } from "./chat-channels";
-import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from "./sidebar-contract";
+import { DEFAULT_MOBILE_BROWSE_SETTINGS, DEFAULT_SIDEBAR_SETTINGS, type MobileBrowseSettings, type SidebarSettings } from "./sidebar-contract";
 import { DEFAULT_CONTEXT_MENU_SETTINGS, type ContextMenuSettings } from "./context-menu-contract";
 import { DEFAULT_SHORTCUT_SETTINGS, type ShortcutSettings } from "./shortcuts-contract";
 import { DEFAULT_QUICK_SEARCH_SETTINGS, type QuickSearchSettings } from "./quick-search-contract";
@@ -123,6 +123,8 @@ export interface AppSettings {
 	readonly remoteKeepAwake: boolean;
 	/** User customization of sidebar visibility, ordering, and pinned folders (`settings-state.json`). */
 	readonly sidebar: SidebarSettings;
+	/** What the remote phone layout hides from 둘러보기 on top of `sidebar`; the desktop sidebar ignores it. */
+	readonly mobileBrowse: MobileBrowseSettings;
 	/** User customization of the file right-click context menu and custom Magic Actions (`settings-state.json`). */
 	readonly contextMenu: ContextMenuSettings;
 	/** User customization of keyboard shortcuts (`settings-state.json`). */
@@ -168,6 +170,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	remoteTunnelHostname: "",
 	remoteKeepAwake: true,
 	sidebar: DEFAULT_SIDEBAR_SETTINGS,
+	mobileBrowse: DEFAULT_MOBILE_BROWSE_SETTINGS,
 	contextMenu: DEFAULT_CONTEXT_MENU_SETTINGS,
 	shortcuts: DEFAULT_SHORTCUT_SETTINGS,
 	quickSearch: DEFAULT_QUICK_SEARCH_SETTINGS,

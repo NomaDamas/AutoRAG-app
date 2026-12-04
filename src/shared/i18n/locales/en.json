@@ -3424,7 +3424,6 @@
     "connectedTo": "Connected to {{name}}",
     "back": "Back",
     "more": "More",
-    "moreFor": "Menu for {{name}}",
     "add": "Add",
     "settings": "Settings",
     "collapse": "Collapse {{name}}",
@@ -3440,7 +3439,24 @@
       "name": "Name",
       "date": "Date modified",
       "size": "Size",
-      "kind": "Kind"
+      "kind": "Kind",
+      "ascending": "Ascending ↑",
+      "descending": "Descending ↓"
+    },
+    "askSheet": {
+      "folderSummary": "Summarize this folder",
+      "folderLatest": "What's the latest document?",
+      "fileSummary": "Summarize this file",
+      "fileKeyPoints": "Give me the key points in three lines",
+      "selectionCommon": "What do these have in common?",
+      "selectionDiff": "How do these differ?"
+    },
+    "askBar": {
+      "folder": "Ask about this folder",
+      "file": "Ask about this file",
+      "selection": "Ask about the {{count}} selected",
+      "expand": "Open in full screen",
+      "collapse": "Show smaller"
     },
     "view": {
       "options": "View options",
@@ -3448,8 +3464,6 @@
       "list": "List",
       "select": "Select"
     },
-    "folderInfo": "Folder info",
-    "askFolder": "Ask about this folder",
     "pathMenu": "Go to an enclosing folder",
     "select": {
       "all": "Select all",
@@ -3459,9 +3473,12 @@
       "count": "{{count}} selected",
       "move": "Move",
       "copy": "Copy",
-      "ask": "Ask AI",
       "trash": "Trash",
       "restore": "Restore"
+    },
+    "index": {
+      "ready": "AI searchable",
+      "reading": "Reading"
     },
     "swipe": {
       "trash": "Trash",
@@ -3471,17 +3488,10 @@
       "copy": "Copy",
       "move": "Move",
       "download": "Download",
-      "quickLook": "Quick Look",
       "info": "Get Info",
       "reveal": "Show in Enclosing Folder",
-      "askOne": "AI summary",
-      "askFolder": "Ask about this folder",
-      "askMany": "Ask AI about {{count}} items",
-      "magic": "Automations",
       "tools": "Quick actions",
-      "toolsHint": "Compress · Indexing · Duplicate",
-      "agent": "AI agent",
-      "script": "Script"
+      "toolsHint": "Indexing · Duplicate · Copy Path"
     },
     "picker": {
       "move": "Move {{count}} items",
@@ -3517,16 +3527,10 @@
       "uploaded": "Uploaded ‘{{name}}’",
       "uploadFailed": "Couldn't upload ‘{{name}}’.",
       "uploadedMany": "Uploaded {{count}} files",
-      "magicStarted": "Running ‘{{name}}’",
       "failed": "Failed: {{message}}"
     },
     "info": {
       "title": "Info",
-      "quickLook": "Quick Look",
-      "download": "Download",
-      "ask": "AI summary",
-      "askFolder": "Ask",
-      "move": "Move",
       "indexed": "Include in AI Agent",
       "indexedOn": "Its contents can be found",
       "indexedOff": "Only its name can be found",
@@ -3574,9 +3578,9 @@
       "open": "Running and queued tasks"
     },
     "rules": {
-      "add": "Create a rule with AI Agent",
-      "section": "Rules",
-      "foot": "Tell Dazzi what to do when files appear or change. You can set up rules through AI Agent.",
+      "section": "Automations ({{count}})",
+      "foot": "To create or change an automation, open Dazzi on your {{machine}}.",
+      "daemonHint": "Runs while the computer is on",
       "daemonToggle": "Run in background"
     },
     "ai": {
@@ -3588,15 +3592,44 @@
       "suggest2": "Tidy up my Downloads folder",
       "suggest3": "Summarize my latest meeting notes"
     },
+    "set": {
+      "loading": "Loading settings…",
+      "email": "Email",
+      "machine": "Connected {{machine}}",
+      "currentPlan": "Current plan",
+      "usage": "Usage this week",
+      "renewsOn": "Next payment",
+      "endsOn": "Ends on",
+      "language": "Language",
+      "hiddenFiles": "Show hidden files",
+      "answerModel": "Answer model",
+      "webSearch": "Web search",
+      "webSearchHint": "Also searches the web when answering",
+      "acOnly": "Only when plugged in",
+      "indexTime": "Indexing hours",
+      "timeAlways": "Always",
+      "timeNight": "Midnight to 6 AM",
+      "timeOffHours": "Outside work hours",
+      "exclude": "Excluded paths",
+      "excludeNone": "None",
+      "excludeHint": "Enter the paths to leave out of indexing, separated by commas.",
+      "signOutTitle": "Sign out?",
+      "signOutBody": "This also signs out Dazzi on your {{machine}}."
+    },
     "settingsHub": {
       "title": "Settings",
-      "connection": "Remote access · {{address}} · Dazzi {{version}}",
+      "plan": "Plan",
+      "ai": "AI",
       "signedOut": "Not signed in"
+    },
+    "browseSettings": {
+      "hint": "Choose what the Browse tab shows. Hiding an item here leaves the sidebar on your {{machine}} as it is.",
+      "sections": "Sections",
+      "showAll": "Show {{count}} hidden again",
+      "note": "A folder you add to the sidebar on your {{machine}} appears here too. The order follows the {{machine}} sidebar."
     },
     "create": {
       "newFolder": "New folder",
-      "newText": "New text document",
-      "newMarkdown": "New Markdown document",
       "upload": "Upload from this device",
       "uploadHint": "Photos · Files"
     },
