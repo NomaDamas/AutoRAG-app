@@ -69,6 +69,7 @@ const sent = () => gmail.sends.length;
 
 // ── The scripted model: an OpenAI-compatible chat-completions endpoint on loopback. ──
 const queue = [];
+let decisions = 0;
 const seen = [];
 const frame = (delta, finish) =>
 	`data: ${JSON.stringify({ id: "chatcmpl-qa", object: "chat.completion.chunk", created: 0, model: "qa-model", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
@@ -84,6 +85,7 @@ const server = createServer((req, res) => {
 		const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 		const decisionTool = (body.tools ?? []).find((tool) => tool.function?.name === "submit_decisions");
 		if (decisionTool !== undefined) {
+			decisions += 1;
 			const asked = decisionTool.function.parameters?.properties?.answers?.properties ?? {};
 			const answers = {};
 			for (const [key, schema] of Object.entries(asked)) {
@@ -105,6 +107,7 @@ const server = createServer((req, res) => {
 		}
 		const step = queue.shift() ?? { text: "(nothing scripted)" };
 		seen.push({ tools: (body.tools ?? []).map((tool) => tool.function?.name), messages: body.messages ?? [], step: step.tool ?? "text" });
+		log(`model step ${seen.length}: ${step.tool ?? "text"} (tools offered: ${seen.at(-1).tools.join(", ") || "none"})`);
 		void (async () => {
 			res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
 			if (step.delayMs) await sleep(step.delayMs);
@@ -200,6 +203,18 @@ const panel = page.locator(AI_PANEL);
 const composer = panel.locator("form.composer textarea").first();
 const modeButton = panel.locator('button[aria-label="File permission mode"]');
 const card = panel.locator('[role="alertdialog"]');
+/** Waits for the send card; when it never comes, leaves a screenshot and what the app and the model saw. */
+const waitCard = async (timeout) => {
+	try {
+		await card.first().waitFor({ state: "visible", ...(timeout === undefined ? {} : { timeout }) });
+	} catch (error) {
+		await page.screenshot({ path: join(EVIDENCE, "99-no-card.png") }).catch(() => undefined);
+		const text = await page.evaluate(() => document.body.innerText).catch(() => "(no page)");
+		log(`no card: decisions=${decisions} model steps=${seen.length} pending=${JSON.stringify(await pending().catch(() => "?"))}`);
+		log(`page text: ${text.replace(/\s+/g, " ").slice(-600)}`);
+		throw error;
+	}
+};
 const shot = async (name) => {
 	await page.waitForTimeout(450);
 	await page.screenshot({ path: join(EVIDENCE, `${name}.png`) });
@@ -228,7 +243,7 @@ const cardText = async () => (await card.first().innerText()).replace(/\s+/g, " 
 // ── 1. The card shows the whole draft, and nothing is sent yet. ────────────
 script(sendSteps());
 await ask("email Minji the Q3 numbers");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 const text1 = await cardText();
 check("a card replaces the message box", (await card.count()) === 1 && (await composer.count()) === 0);
 check("the card has no title or reassurance line", !/Send this message\?/i.test(text1) && !/can't be taken back/i.test(text1), text1.slice(0, 120));
@@ -252,7 +267,7 @@ check("the model is told it was denied", toolResults().some((result) => /Denied 
 // ── 3. Esc sends nothing. ──────────────────────────────────────────────────
 script(sendSteps());
 await ask("email Minji the Q3 numbers again");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 await page.keyboard.press("Escape");
 await finished();
 check("Esc sends nothing", sent() === 0);
@@ -261,7 +276,7 @@ check("Esc is a refusal the model hears", toolResults().some((result) => /Denied
 // ── 4. Just the draft and two buttons. ────────────────────────────────────
 script(sendSteps());
 await ask("email Minji the Q3 numbers once more");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 const buttonNames = (await card.getByRole("button").allInnerTexts()).map((name) => name.trim());
 check("the card offers exactly Don't send and Send", JSON.stringify(buttonNames) === JSON.stringify(["Don't send", "Send"]), JSON.stringify(buttonNames));
 check("the card has no icon and no nested box", (await card.locator("svg").count()) === 0 && (await card.locator("strong").count()) === 0);
@@ -273,7 +288,7 @@ check("Don't send sends nothing", sent() === 0);
 // ── 5. "Send" is the only thing that sends. ───────────────────────────────
 script(sendSteps());
 await ask("email Minji and Kim the Q3 numbers");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 check("still nothing sent before the person decides", sent() === 0);
 await card.getByRole("button", { name: "Send", exact: true }).click();
 await finished();
@@ -291,7 +306,7 @@ const LONG = `START ${"The quick brown fox jumps over the lazy dog. ".repeat(400
 script(sendSteps({ ...SEND, text: LONG }));
 const callsBefore = sent();
 await ask("email Minji the long report");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 const long = await cardText();
 check("a long text is on the card in full: start and the very end", long.includes("START") && long.includes("THE-VERY-END"), `length=${long.length}`);
 await shot("04-long-text");
@@ -304,7 +319,7 @@ await chooseMode("Full");
 script(sendSteps());
 const fullBefore = sent();
 await ask("email Minji the Q3 numbers in full mode");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 check("in Full the card still opens", (await card.count()) === 1);
 check("in Full nothing is sent before the person decides", sent() === fullBefore);
 await shot("05-full-mode-card");
@@ -313,7 +328,7 @@ await finished();
 check("in Full, Don't send sends nothing", sent() === fullBefore);
 script(sendSteps());
 await ask("email Minji the Q3 numbers in full mode, send it");
-await card.first().waitFor({ state: "visible", timeout: 60_000 });
+await waitCard(60_000);
 await card.getByRole("button", { name: "Send", exact: true }).click();
 await finished();
 check("in Full, Send sends once", sent() === fullBefore + 1, `calls=${sent()}`);

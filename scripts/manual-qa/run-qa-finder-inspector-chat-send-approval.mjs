@@ -67,6 +67,7 @@ seed();
 
 // ── The scripted model: an OpenAI-compatible chat-completions endpoint on loopback. ──
 const queue = [];
+let decisions = 0;
 const seen = [];
 const frame = (delta, finish) =>
 	`data: ${JSON.stringify({ id: "chatcmpl-qa", object: "chat.completion.chunk", created: 0, model: "qa-model", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
@@ -89,6 +90,7 @@ const server = createServer((req, res) => {
 		// way, like test/baseline-jev.ts (local route, always verify, keep every citation, no file change approved on its own).
 		const decisionTool = (body.tools ?? []).find((tool) => tool.function?.name === "submit_decisions");
 		if (decisionTool !== undefined) {
+			decisions += 1;
 			const asked = decisionTool.function.parameters?.properties?.answers?.properties ?? {};
 			const answers = {};
 			for (const [key, schema] of Object.entries(asked)) {
@@ -115,6 +117,7 @@ const server = createServer((req, res) => {
 			messages: body.messages ?? [],
 			step: step.tool ?? "text",
 		});
+		log(`model step ${seen.length}: ${step.tool ?? "text"} (tools offered: ${seen.at(-1).tools.join(", ") || "none"})`);
 		void (async () => {
 			res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
 			if (step.delayMs) await sleep(step.delayMs);
@@ -211,6 +214,18 @@ const dockInput = page.locator(".inspector-chat-dock textarea");
 const chatInput = inspector.locator("textarea");
 const approval = page.locator('[role="alertdialog"]');
 const question = page.locator('[role="dialog"]');
+/** Waits for the send card; when it never comes, leaves a screenshot and what the app and the model saw. */
+const waitCard = async (timeout) => {
+	try {
+		await card.waitFor({ state: "visible", ...(timeout === undefined ? {} : { timeout }) });
+	} catch (error) {
+		await page.screenshot({ path: join(EVIDENCE, "99-no-card.png") }).catch(() => undefined);
+		const text = await page.evaluate(() => document.body.innerText).catch(() => "(no page)");
+		log(`no card: decisions=${decisions} model steps=${seen.length} pending=${JSON.stringify(await pending().catch(() => "?"))}`);
+		log(`page text: ${text.replace(/\s+/g, " ").slice(-600)}`);
+		throw error;
+	}
+};
 const shot = async (name) => {
 	await page.waitForTimeout(450);
 	await page.screenshot({ path: join(EVIDENCE, `${name}.png`) });
@@ -279,7 +294,7 @@ await page.evaluate(() => window.autorag.interaction.setMode("readonly"));
 // ── 1. The card in the sidebar. ───────────────────────────────────────────
 script(sendSteps());
 await askFresh("email Minji the Q3 numbers");
-await card.waitFor();
+await waitCard();
 const text1 = await card.innerText();
 check("the card replaces the sidebar's message box", (await card.count()) === 1 && (await inspector.locator("textarea").count()) === 0);
 check("it has no title or reassurance line, no icon and no nested box", !/Send this message\?/i.test(text1) && !/can't be taken back/i.test(text1) && (await card.locator("svg, strong").count()) === 0, text1.slice(0, 120));
@@ -307,7 +322,7 @@ check("the model is told it was denied", toolResults().some((text) => /Denied by
 const LONG = `START ${"The quick brown fox jumps over the lazy dog. ".repeat(400)}THE END`;
 script(sendSteps({ ...SEND, text: LONG }));
 await askFresh("email Minji the long report");
-await card.waitFor();
+await waitCard();
 const g3 = await geometry();
 log(`geometry long ${JSON.stringify(g3)}`);
 check("a long text keeps every way out visible", g3.missing.length === 0, JSON.stringify(g3.missing));
@@ -321,7 +336,7 @@ check("Don't send sends nothing", sent() === 0);
 // ── 4. Send is the only thing that sends. ─────────────────────────────────
 script(sendSteps());
 await askFresh("email Minji the Q3 numbers again");
-await card.waitFor();
+await waitCard();
 check("still nothing sent before the person decides", sent() === 0);
 await card.getByRole("button", { name: "Send", exact: true }).click();
 await idle();

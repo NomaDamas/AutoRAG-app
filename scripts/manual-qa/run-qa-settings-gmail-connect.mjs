@@ -137,7 +137,6 @@ writeFileSync(
 			jikji: false,
 			webSearch: { enabled: false },
 			queryDecomposition: false,
-			messaging: { channels: { ops: { kind: "slack", webhookEnv: "QA_SLACK" } } },
 		},
 		null,
 		2,
@@ -284,8 +283,8 @@ try {
 	check("the code was exchanged with the PKCE verifier that matches the challenge", exchange.grant_type === "authorization_code" && challenge === seen.auth[0]?.code_challenge, JSON.stringify({ grant: exchange.grant_type }));
 	check("Google was asked to vouch for the new login (tokeninfo)", seen.tokeninfo.length === 1 && seen.tokeninfo[0].access_token === ACCESS);
 	const written = JSON.parse(readFileSync(CONFIG, "utf8"));
-	check("the config holds a gmail channel that names only the address", JSON.stringify(written.messaging?.channels?.gmail) === JSON.stringify({ kind: "gmail", account: ACCOUNT, mode: "send" }), JSON.stringify(written.messaging?.channels));
-	check("the other channel in the config is untouched", written.messaging?.channels?.ops?.kind === "slack");
+	check("the config holds a gmail channel that names only the address", JSON.stringify(written.messaging?.channels) === JSON.stringify({ gmail: { kind: "gmail", account: ACCOUNT, mode: "send" } }), JSON.stringify(written.messaging?.channels));
+	check("the rest of the config is untouched", JSON.stringify(written.searchPaths) === JSON.stringify([join(HOME_DIR, "Documents")]) && written.jikji === false, JSON.stringify(written.searchPaths));
 	const leaks = filesHolding(WORK, [CLIENT_SECRET, REFRESH, ACCESS]);
 	check("no file the app wrote holds the client secret, the refresh token or the access token", leaks.length === 0, leaks.join(", "));
 	check(process.platform === "win32" ? "the login is sealed with DPAPI in the app's LOCALAPPDATA" : "the login is in the keychain", keychainHas(), process.platform === "win32" ? dpapiFile() : "");
@@ -303,7 +302,7 @@ try {
 	check("Google was told to revoke the login", seen.revoke.length === 1 && seen.revoke[0].token === REFRESH);
 	check("the stored login is gone", !keychainHas());
 	const after = JSON.parse(readFileSync(CONFIG, "utf8"));
-	check("the gmail channel is gone from the config and the other one is still there", after.messaging?.channels?.gmail === undefined && after.messaging?.channels?.ops?.kind === "slack", JSON.stringify(after.messaging));
+	check("the gmail channel is gone from the config and the rest is still there", after.messaging?.channels?.gmail === undefined && JSON.stringify(after.searchPaths) === JSON.stringify([join(HOME_DIR, "Documents")]), JSON.stringify(after.messaging));
 	await shot(page, "04-disconnected");
 
 	// 6. A refusal at Google.
