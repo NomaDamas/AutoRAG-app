@@ -171,6 +171,7 @@
 		"test/bivia-settings-ui.test.tsx",
 		"test/list-empty.test.tsx",
 		"test/tutorial-blocker.test.ts",
-		"test/ui-gmail-send-section.test.tsx"
+		"test/ui-gmail-send-section.test.tsx",
+		"test/ui-key-view-loop-guard.test.ts"
 	]
 }

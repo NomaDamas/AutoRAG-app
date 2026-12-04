@@ -4,12 +4,16 @@ import "../styles/quick-search.css";
 import { setAppLanguage } from "../../shared/i18n";
 import type { QuickSearchBridge } from "../../shared/quick-search-contract";
 import { QuickSearch } from "./launcher/QuickSearch";
+import { guardKeyViewLoop } from "./lib/key-view-loop-guard";
 
 declare global {
 	interface Window {
 		readonly launcher: QuickSearchBridge;
 	}
 }
+
+// ⌃⇥ must never leave the page: unanswered, macOS moves focus out of the search field.
+guardKeyViewLoop();
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("Launcher mount point #root not found");
