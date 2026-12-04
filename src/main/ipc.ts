@@ -647,6 +647,7 @@ export function registerDocumentEditorIpcHandlers(
 	pickImageSavePath?: (request: ImagePickSavePathRequest) => Promise<string | null>,
 	imageAssets: ImageAssetBridge = createImageAssetBridge(),
 	sendImageChanged?: (event: ImageChangedEvent) => void,
+	onImageSavedCopy?: (sourcePath: string, savedPath: string) => void | Promise<void>,
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -656,9 +657,15 @@ export function registerDocumentEditorIpcHandlers(
 		if (!isDocumentEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
 		return saveDocumentText(request);
 	});
-	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageSave, (_event, request: unknown) => {
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageSave, async (_event, request: unknown) => {
 		if (!isImageEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
-		return saveEditedImage(request);
+		const saved = await saveEditedImage(request);
+		if (saved.ok && saved.path !== request.path && onImageSavedCopy !== undefined) {
+			await Promise.resolve(onImageSavedCopy(request.path, saved.path)).catch((error: unknown) => {
+				console.error("image copy version-family link failed", error);
+			});
+		}
+		return saved;
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imagePickSavePath, (_event, request: unknown) => {
 		if (!isImagePickSavePathRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
