@@ -5,7 +5,7 @@
  */
 
 import type { TFunction } from "i18next";
-import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, jevModelsFor, ocrModelsFor, rerankModelsFor } from "../../../../shared/ai-roles";
+import { DEFAULT_IMAGE_GEN_MODEL, DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, imageGenModelLabel, imageGenModelsFor, jevBackendFor, jevModelsFor, ocrModelsFor, rerankModelsFor } from "../../../../shared/ai-roles";
 import type { AutoRagConfigSnapshot, AutoRagConfigUpdate, ModelCatalogEntry, ProviderSummary } from "../../../../shared/settings-contract";
 import { asRecord, getAt, stringOf } from "./configSupport";
 import type { RolePickerSelection } from "./ModelPicker";
@@ -37,11 +37,13 @@ export function providerRoleCleanup(config: AutoRagConfigSnapshot["config"], pro
 	const visualModel = asRecord(visualExtractor?.model);
 	const visualOcr = asRecord(visualParse?.ocr);
 	const visualOcrModel = asRecord(visualOcr?.model);
+	const imageGeneration = asRecord(getAt(config, ["imageGeneration"]));
 	const ops: AutoRagConfigUpdate[] = [];
 	if (stringOf(model?.provider) === providerId) ops.push({ path: ["model"], remove: true });
 	if (stringOf(decomposition?.provider) === providerId) ops.push({ path: ["queryDecomposition"], remove: true });
 	if (stringOf(rerank?.provider) === providerId) ops.push({ path: ["rerank"], value: false });
 	if (stringOf(jev?.backend) === jevBackendFor(providerId)) ops.push({ path: ["jev"], remove: true });
+	if (stringOf(imageGeneration?.provider) === providerId) ops.push({ path: ["imageGeneration"], remove: true });
 	// A VLM extractor (or `ocr.engine: "vlm"`) that names no model reads with the hosted default, which only the plan serves.
 	const implicitVlm = visualModel === null && stringOf(visualExtractor?.kind) === "vlm" && visualParse?.enabled !== false;
 	const implicitOcr = visualOcrModel === null && stringOf(visualOcr?.engine) === "vlm" && visualParse?.enabled !== false;
@@ -64,6 +66,29 @@ export function jevOptionsFor(connected: readonly ProviderSummary[]): RoleOption
 
 export function rerankOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
 	return connected.flatMap((provider) => rerankModelsFor(provider.id).map((model) => ({ provider, model: staticCatalogEntry(provider, model.id, model.label) })));
+}
+
+export function imageGenOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
+	return connected.flatMap((provider) => imageGenModelsFor(provider.id).map((model) => ({ provider, model: staticCatalogEntry(provider, model.id, model.label) })));
+}
+
+export function imageGenConfigUpdates(entry: ModelCatalogEntry): AutoRagConfigUpdate[] {
+	return [
+		{
+			path: ["imageGeneration"],
+			value: { provider: entry.provider, model: entry.id },
+		},
+	];
+}
+
+export function imageGenLabel(config: AutoRagConfigSnapshot["config"], t: TFunction): string {
+	const raw = getAt(config, ["imageGeneration"]);
+	if (raw === false) return t("settingsCore.ai.off");
+	const record = asRecord(raw);
+	const provider = stringOf(record?.provider);
+	const modelId = stringOf(record?.model);
+	if (modelId.length > 0) return imageGenModelLabel(provider || DEFAULT_IMAGE_GEN_MODEL.provider, modelId);
+	return t("settingsCore.ai.auto");
 }
 
 export function visualParseOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
@@ -231,6 +256,15 @@ export function roleSelectionFor(
 		if (legacyEngine === "kordoc" || legacyEngine === "tesseract" || legacyEngine === "auto") {
 			return { kind: "special", value: legacyEngine };
 		}
+		return { kind: "special", value: "auto" };
+	}
+	if (role === "imageGen") {
+		const raw = getAt(config, ["imageGeneration"]);
+		if (raw === false) return { kind: "special", value: "off" };
+		const record = asRecord(raw);
+		const provider = stringOf(record?.provider);
+		const modelId = stringOf(record?.model);
+		if (provider.length > 0 && modelId.length > 0) return { kind: "model", provider, modelId };
 		return { kind: "special", value: "auto" };
 	}
 	return null;

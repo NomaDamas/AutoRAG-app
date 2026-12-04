@@ -239,6 +239,7 @@ export type ImageEditOperation =
 export type ImageAssetRequest =
 	| { readonly kind: "inspect"; readonly path: string }
 	| { readonly kind: "renderPreview"; readonly path: string; readonly maxDim?: number }
+	| { readonly kind: "replaceImage"; readonly path: string; readonly dataUrl: string }
 	| {
 			readonly kind: "applyOps";
 			readonly path: string;

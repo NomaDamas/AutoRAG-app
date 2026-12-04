@@ -2685,7 +2685,9 @@
       "embeddingModel": "Document understanding",
       "embeddingHint": "Analyzes what documents mean. Choose This PC and your documents never leave it.",
       "pickModel": "Choose a model",
-      "roleBroken": "The service that provides this model isn't connected. Reconnect it or choose another model."
+      "roleBroken": "The service that provides this model isn't connected. Reconnect it or choose another model.",
+      "imageGenModel": "Image generation model",
+      "imageGenHint": "Model used when the AI agent or image editor generates or edits images."
     },
     "embedding": {
       "title": "Document Understanding",
@@ -4218,5 +4220,13 @@
       "hint": "Hides the same secrets in the answers the MCP server gives a remote AI agent. On by default. Turn it off to send the original text."
     },
     "imageNote": "Only text is masked. Text inside images is not, and a page image sent to a vision model for visual parsing leaves as is. Use a local vision model if the images themselves must stay on this Mac."
+  },
+  "search": {
+    "imageGen": {
+      "generating": "Generating image…",
+      "refining": "Refining image ({{step}}/{{total}})…",
+      "completed": "Image generated",
+      "failed": "Image generation failed"
+    }
   }
 }

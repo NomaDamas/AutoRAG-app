@@ -26,6 +26,12 @@ export const JEV_SLLM_BACKEND = "sllm";
  */
 export const DEFAULT_VISUAL_VLM = { provider: AUTORAG_PROVIDER_ID, id: "z-ai/glm-5.3-flash", name: "GLM 5.3 Flash" } as const;
 
+export const DEFAULT_IMAGE_GEN_MODEL = {
+	provider: AUTORAG_PROVIDER_ID,
+	id: "gpt-image-2.6-sunburst",
+	name: "GPT-Image-2.6 Sunburst",
+} as const;
+
 export interface RoleModel {
 	readonly id: string;
 	readonly label: string;
@@ -117,6 +123,35 @@ const OCR_MODELS_BY_PROVIDER: Readonly<Record<string, readonly RoleModelSpec[]>>
 	],
 	zai: [{ id: "glm-ocr", label: "GLM-OCR (Z.AI)" }],
 };
+
+const IMAGE_GEN_MODELS_BY_PROVIDER: Readonly<Record<string, readonly RoleModelSpec[]>> = {
+	[AUTORAG_PROVIDER_ID]: [
+		{ id: "gpt-image-2.6-sunburst", label: "GPT-Image-2.6 Sunburst" },
+		{ id: "gpt-image-2.6-flare", label: "GPT-Image-2.6 Flare" },
+		{ id: "gpt-image-2.5-sunburst", label: "GPT-Image-2.5 Sunburst" },
+		{ id: "gpt-image-2.5-flare", label: "GPT-Image-2.5 Flare" },
+	],
+	openai: [
+		{ id: "gpt-image-2.6-sunburst", label: "GPT-Image-2.6 Sunburst" },
+		{ id: "gpt-image-2.6-flare", label: "GPT-Image-2.6 Flare" },
+		{ id: "gpt-image-2.5-sunburst", label: "GPT-Image-2.5 Sunburst" },
+		{ id: "gpt-image-2.5-flare", label: "GPT-Image-2.5 Flare" },
+	],
+};
+
+export function imageGenModelsFor(providerId: string): readonly RoleModel[] {
+	const specs = IMAGE_GEN_MODELS_BY_PROVIDER[providerId];
+	if (specs === undefined) return [];
+	return specs.map(({ id, label, labelKey }) => ({
+		id,
+		label: labelKey === undefined ? (label ?? id) : t(labelKey),
+	}));
+}
+
+export function imageGenModelLabel(providerId: string, modelId: string): string {
+	const found = imageGenModelsFor(providerId).find((m) => m.id === modelId);
+	return found?.label ?? modelId;
+}
 
 export function ocrModelsFor(providerId: string): readonly RoleModel[] {
 	const specs = OCR_MODELS_BY_PROVIDER[providerId];

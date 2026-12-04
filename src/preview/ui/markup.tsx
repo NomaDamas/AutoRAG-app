@@ -330,6 +330,8 @@ export function MarkupLayer({
 					switch (event.type) {
 						case "started":
 							return current;
+						case "image-generation":
+							return current;
 						case "progress":
 							return current?.status === "running"
 								? { ...current, progress: event.text }

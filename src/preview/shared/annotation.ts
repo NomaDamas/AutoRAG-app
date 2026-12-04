@@ -9,6 +9,7 @@
  * while the panel scrolls or zooms.
  */
 import { viewerForExtension } from "./registry";
+import type { ImageGenerationUpdate } from "../../shared/search-contract";
 
 export const ANNOTATION_TOOLS = ["pen", "box", "underline"] as const;
 export type AnnotationTool = (typeof ANNOTATION_TOOLS)[number];
@@ -51,6 +52,7 @@ export interface DocumentEditRequest {
 export type DocumentEditEvent =
 	| { readonly type: "started"; readonly runId: string; readonly path: string }
 	| { readonly type: "progress"; readonly runId: string; readonly text: string }
+	| { readonly type: "image-generation"; readonly runId: string; readonly generation: ImageGenerationUpdate }
 	| { readonly type: "draft"; readonly runId: string; readonly text: string }
 	| { readonly type: "done"; readonly runId: string; readonly path: string; readonly changed: boolean; readonly reply: string }
 	| { readonly type: "error"; readonly runId: string; readonly message: string }

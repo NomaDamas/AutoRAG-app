@@ -153,7 +153,16 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 					supportsImage: model.model.input.includes("image"),
 					...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
 					...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
-					...(mode === "image" ? { onImageApplied: () => { aiImageApplied = true; } } : {}),
+					...(mode === "image"
+						? {
+								onImageApplied: () => {
+									aiImageApplied = true;
+								},
+								onImageGenerationProgress: (generation) => {
+									if (!active.cancelled) send({ type: "image-generation", runId, generation });
+								},
+							}
+						: {}),
 					cancelled: () => active.cancelled,
 				}),
 				cwd: scratchDir,

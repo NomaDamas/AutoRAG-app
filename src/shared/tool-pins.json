@@ -2,7 +2,7 @@
   "schema": 1,
   "librarian": {
     "repo": "Marker-Inc-Korea/AutoRAG",
-    "ref": "2eab40f5af5f6d816411b4ad286c46c04181d989",
+    "ref": "48c207829b88213673703e97325fc5825732d3fe",
     "version": "2.16.3"
   },
   "daemon": {
