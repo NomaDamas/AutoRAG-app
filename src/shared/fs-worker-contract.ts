@@ -58,6 +58,7 @@ export type FsWorkerOp =
 	| "copyPathsToClipboard"
 	| "versionFamilies"
 	| "refreshVersionFamilies"
+	| "linkDerivedVersion"
 	| "versionHistory"
 	| "setScanInterval"
 	/** The Interface language: the worker's user-facing messages follow it. */

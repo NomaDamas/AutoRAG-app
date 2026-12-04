@@ -35,6 +35,27 @@ function baseConfig(root: string): Record<string, unknown> {
 }
 
 describe("createAutoRagConfigService", () => {
+	it("hands the Privacy page's two switches back as booleans, not as a redaction placeholder", async () => {
+		// The page reads privacy.redact and privacy.redactMcp from the snapshot. A key whose name contains "secret"
+		// (the first spelling was redactSecrets) is masked as a credential, so the switches showed the default.
+		const fixture = await createFixture(baseConfig(tmpdir()), "autorag-config-privacy-");
+		const service = createAutoRagConfigService({ env: fixture.env, cwd: fixture.root });
+		const patched = await service.patch([
+			{ path: ["privacy", "redact"], value: true },
+			{ path: ["privacy", "redactMcp"], value: false },
+		]);
+		expect(patched.error).toBeNull();
+		expect(patched.config.privacy).toEqual({ redact: true, redactMcp: false });
+		expect((await service.get()).config.privacy).toEqual({ redact: true, redactMcp: false });
+		expect(JSON.parse(await readFile(fixture.configPath, "utf8")).privacy).toEqual({ redact: true, redactMcp: false });
+
+		const removed = await service.patch([
+			{ path: ["privacy", "redact"], remove: true },
+			{ path: ["privacy", "redactMcp"], remove: true },
+		]);
+		expect(removed.config.privacy ?? {}).toEqual({});
+	});
+
 	it("redacts secrets but keeps maxTokens and returns unknown fields", async () => {
 		const root = await mkdtemp(join(tmpdir(), "autorag-config-redact-"));
 		directories.push(root);

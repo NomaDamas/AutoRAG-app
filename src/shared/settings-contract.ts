@@ -7,6 +7,7 @@
 
 import { type ApprovalMode, DEFAULT_APPROVAL_MODE } from "./interaction-contract";
 import type { McpLaunch, McpPlatform } from "./mcp-connect";
+import type { ChatAppProbe, ChatListResult } from "./chat-channels";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from "./sidebar-contract";
 import { DEFAULT_CONTEXT_MENU_SETTINGS, type ContextMenuSettings } from "./context-menu-contract";
 import { DEFAULT_SHORTCUT_SETTINGS, type ShortcutSettings } from "./shortcuts-contract";
@@ -52,6 +53,8 @@ export const SETTINGS_CHANNELS = {
 	mcpUpsert: "mcp:upsert",
 	mcpRemove: "mcp:remove",
 	mcpConnectInfo: "mcp:connectInfo",
+	chatProbe: "chats:probe",
+	chatList: "chats:list",
 	sourcesSync: "sources:sync",
 	refreshScheduleGet: "refreshSchedule:get",
 	refreshScheduleApply: "refreshSchedule:apply",
@@ -692,4 +695,9 @@ export interface SettingsBridge {
 	mcpRemove(name: string): Promise<McpSnapshot>;
 	/** What another agent runs to use Dazzi's own MCP server. */
 	mcpConnectInfo(): Promise<McpConnectInfo>;
+
+	/** Whether a messenger's app (`discord`, `slack`, `telegram`, `whatsapp`, `kakao`) is on this computer. */
+	chatProbe(type: string): Promise<ChatAppProbe>;
+	/** Imports what the messenger's app holds on this computer, then lists the chats a connection can read. */
+	chatList(type: string): Promise<ChatListResult>;
  }

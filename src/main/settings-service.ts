@@ -31,6 +31,7 @@ import type { ProviderCredentialService } from "./provider-credentials";
 import type { RefreshScheduler } from "./refresh-scheduler";
 import type { McpSettingsService } from "./mcp-settings-service";
 import type { ProviderAuthService } from "./provider-auth-service";
+import type { ChatSourcesService } from "./chat-sources";
 
 interface SettingsState {
 	settings: AppSettings;
@@ -60,6 +61,7 @@ export interface SettingsServiceDeps {
 	readonly mcp?: McpSettingsService;
 	/** How another agent starts Dazzi's own MCP server. */
 	readonly mcpConnect?: () => McpConnectInfo;
+	readonly chats?: ChatSourcesService;
 	readonly onProviderLoginEvent?: (event: ProviderLoginEvent) => void;
 	readonly onSettingsChanged?: (settings: AppSettings) => void;
 	/** The interface language a profile without a stored choice starts in (the OS language); Korean when omitted. */
@@ -149,6 +151,10 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 	const requireMcpConnect = (): (() => McpConnectInfo) => {
 		if (deps.mcpConnect === undefined) throw new Error("MCP connection info is unavailable");
 		return deps.mcpConnect;
+	};
+	const requireChats = (): ChatSourcesService => {
+		if (deps.chats === undefined) throw new Error("Chat lists are unavailable");
+		return deps.chats;
 	};
 
 	return {
@@ -249,5 +255,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 		mcpUpsert: (input: McpServerInput) => requireMcp().upsert(input),
 		mcpRemove: (name: string) => requireMcp().remove(name),
 		mcpConnectInfo: async () => requireMcpConnect()(),
+		chatProbe: (type: string) => requireChats().probe(type),
+		chatList: (type: string) => requireChats().list(type),
 	};
 }

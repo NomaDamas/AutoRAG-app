@@ -1,10 +1,18 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import {
+	isMacDiskImageFilePath,
+	isMacPackagePath,
+	isWindowsExplorerArchivePath,
 	isWindowsVirtualShellPath,
 	type DefaultFileManagerApplyRequest,
 	type DefaultFileManagerPlatform,
 	type DefaultFileManagerStatus,
 } from "../shared/default-file-manager-contract";
 import { OS_REQUEST_FLAG } from "../shared/os-request-contract";
+import { isInterceptableMacFinderPath } from "./mac-finder-watcher";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * Default file manager integration for macOS and Windows.
@@ -45,13 +53,20 @@ export const NEW_WINDOW_FLAG = "--autorag-new-window";
 
 const DEFAULTS_BIN = "/usr/bin/defaults";
 const OSASCRIPT_BIN = "/usr/bin/osascript";
+const HDIUTIL_BIN = "/usr/bin/hdiutil";
 
 /** JXA script reading LaunchServices default role handler for `public.folder`. */
 const MAC_GET_FOLDER_HANDLER_JXA = `
 ObjC.import("CoreServices");
+ObjC.import("Foundation");
 function run() {
 	const handler = $.LSCopyDefaultRoleHandlerForContentType($("public.folder"), $.kLSRolesAll);
-	return handler.isNil() ? "" : ObjC.unwrap(handler);
+	if (!handler) return "";
+	try {
+		return String(ObjC.unwrap(ObjC.castRefToObject(handler)) || "");
+	} catch (e) {
+		return "";
+	}
 }
 `.trim();
 
@@ -70,6 +85,166 @@ export type ExternalOpenResult =
 	| { readonly kind: "paths"; readonly paths: readonly string[] }
 	| { readonly kind: "fallback-explorer"; readonly rawTarget: string }
 	| { readonly kind: "new-window" };
+
+export type DefaultOpenDisposition =
+	| { readonly kind: "dazzi-folder"; readonly path: string }
+	| { readonly kind: "native-finder"; readonly path: string }
+	| { readonly kind: "native-explorer"; readonly path: string }
+	| { readonly kind: "native-open"; readonly path: string }
+	| { readonly kind: "ignore"; readonly path: string };
+
+function decodeXmlEntities(text: string): string {
+	return text
+		.replaceAll("&amp;", "&")
+		.replaceAll("&lt;", "<")
+		.replaceAll("&gt;", ">")
+		.replaceAll("&quot;", '"')
+		.replaceAll("&apos;", "'");
+}
+
+/**
+ * Extracts all currently mounted disk-image mount points (e.g. `/Volumes/Dia`)
+ * from `hdiutil info -plist` XML output.
+ */
+export function parseHdiutilInfoMountPoints(plistXml: string): ReadonlySet<string> {
+	const mounts = new Set<string>();
+	const pattern = /<key>mount-point<\/key>\s*<string>([^<]+)<\/string>/gu;
+	for (const match of plistXml.matchAll(pattern)) {
+		const raw = match[1];
+		if (!raw) continue;
+		const decoded = decodeXmlEntities(raw).replace(/\/+$/u, "");
+		if (decoded.startsWith("/")) mounts.add(decoded);
+	}
+	return mounts;
+}
+
+/**
+ * Creates a fast, cached macOS detector that answers whether a path lives on a
+ * currently mounted disk image (`.dmg`, `.iso`, `.sparseimage`, `.sparsebundle`).
+ * Paths outside `/Volumes/` short-circuit immediately with zero subprocess cost.
+ */
+export function createMacDiskImageMountDetector(options?: {
+	readonly cacheMs?: number;
+	readonly runHdiutil?: () => Promise<string>;
+	readonly now?: () => number;
+}): (path: string) => Promise<boolean> {
+	const cacheMs = options?.cacheMs ?? 500;
+	const now = options?.now ?? Date.now;
+	const runHdiutil =
+		options?.runHdiutil ??
+		(async () => {
+			const { stdout } = await execFileAsync(HDIUTIL_BIN, ["info", "-plist"], { timeout: 2_000 });
+			return stdout;
+		});
+	let cachedAt = 0;
+	let cachedMounts: ReadonlySet<string> = new Set();
+
+	return async (rawPath: string): Promise<boolean> => {
+		const normalized = rawPath.replace(/\/+$/u, "");
+		if (!normalized.startsWith("/Volumes/")) return false;
+		const ts = now();
+		if (ts - cachedAt > cacheMs || cachedAt === 0) {
+			try {
+				cachedMounts = parseHdiutilInfoMountPoints(await runHdiutil());
+			} catch {
+				cachedMounts = new Set();
+			}
+			cachedAt = ts;
+		}
+		for (const mount of cachedMounts) {
+			if (normalized === mount || normalized.startsWith(`${mount}/`)) return true;
+		}
+		return false;
+	};
+}
+
+/**
+ * Decides how Dazzi should handle a target received from an OS default-file-manager
+ * open event (`app.on("open-file")` on macOS or `--autorag-default-open` on Windows/macOS).
+ *
+ * Only real, ordinary folders open inside Dazzi. Disk images (`.dmg`, `.iso`,
+ * `.sparsebundle`), mounted disk-image volumes (`/Volumes/Dia`), macOS bundles
+ * (`.app`, `.pkg`, `.pages`, `.xcodeproj`), Windows virtual/GodMode folders,
+ * Windows compressed folders (`.zip`, `.cab`), and all regular files (`.exe`,
+ * `.msi`, `.pdf`, etc.) are handed off to their native OS handler.
+ */
+export async function classifyDefaultOpenTarget(
+	targetPath: string,
+	options: {
+		readonly platform: NodeJS.Platform;
+		readonly statKind: (path: string) => Promise<"file" | "folder" | null>;
+		readonly isMacDiskImageMount?: (path: string) => Promise<boolean>;
+	},
+): Promise<DefaultOpenDisposition> {
+	const trimmed = targetPath.trim();
+	if (trimmed === "") return { kind: "ignore", path: targetPath };
+
+	if (options.platform === "darwin") {
+		if (isMacDiskImageFilePath(trimmed) || isMacPackagePath(trimmed)) {
+			return { kind: "native-open", path: trimmed };
+		}
+		if (!isInterceptableMacFinderPath(trimmed)) {
+			return { kind: "native-finder", path: trimmed };
+		}
+		if (options.isMacDiskImageMount && (await options.isMacDiskImageMount(trimmed))) {
+			return { kind: "native-finder", path: trimmed };
+		}
+		const kind = await options.statKind(trimmed);
+		if (kind === "folder") return { kind: "dazzi-folder", path: trimmed };
+		if (kind === "file") return { kind: "native-open", path: trimmed };
+		return { kind: "ignore", path: trimmed };
+	}
+
+	if (options.platform === "win32") {
+		if (isWindowsVirtualShellPath(trimmed)) {
+			return { kind: "native-explorer", path: trimmed };
+		}
+		const kind = await options.statKind(trimmed);
+		if (kind === "folder") return { kind: "dazzi-folder", path: trimmed };
+		if (kind === "file") {
+			if (isWindowsExplorerArchivePath(trimmed)) {
+				return { kind: "native-explorer", path: trimmed };
+			}
+			return { kind: "native-open", path: trimmed };
+		}
+		return { kind: "ignore", path: trimmed };
+	}
+
+	const kind = await options.statKind(trimmed);
+	if (kind === "folder") return { kind: "dazzi-folder", path: trimmed };
+	if (kind === "file") return { kind: "native-open", path: trimmed };
+	return { kind: "ignore", path: trimmed };
+}
+
+/**
+ * Short-lived loop breaker for paths handed back to the OS native handler so a
+ * misconfigured LaunchServices / shell association can never bounce a file back
+ * into Dazzi in an infinite loop.
+ */
+export function createRecentHandoffGuard(windowMs = 3_000, now: () => number = Date.now): {
+	mark(path: string): void;
+	wasRecentlyHandedOff(path: string): boolean;
+} {
+	const entries = new Map<string, number>();
+	const prune = (ts: number): void => {
+		for (const [key, expiresAt] of entries) {
+			if (ts > expiresAt) entries.delete(key);
+		}
+	};
+	return {
+		mark(path: string) {
+			const ts = now();
+			prune(ts);
+			entries.set(path, ts + windowMs);
+		},
+		wasRecentlyHandedOff(path: string) {
+			const ts = now();
+			prune(ts);
+			const expiresAt = entries.get(path);
+			return expiresAt !== undefined && ts <= expiresAt;
+		},
+	};
+}
 
 /**
  * Parses argv from an OS default-file-manager launch (`--autorag-default-open <target>`,

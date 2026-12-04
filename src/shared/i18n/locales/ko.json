@@ -582,7 +582,15 @@
     "notePlaceholder": "대신 어떻게 할까요? (예: 복사본에서 작업)",
     "sendNote": "보내기",
     "prevQuestion": "이전 질문",
-    "nextQuestion": "다음 질문"
+    "nextQuestion": "다음 질문",
+    "send": {
+      "headline": "이 메시지를 보낼까요?",
+      "channel": "채널",
+      "to": "받는 사람",
+      "subject": "제목",
+      "dontSend": "보내지 않기",
+      "send": "보내기"
+    }
   },
   "automations": {
     "list": "자동화 규칙",
@@ -1480,8 +1488,8 @@
           "description": "이 컴퓨터에서 분석하며, 문서는 외부로 전송되지 않습니다."
         },
         "localMultimodal": {
-          "label": "이 컴퓨터 — 멀티모달 이미지·오디오·비디오+텍스트 (EmbeddingGemma 2)",
-          "description": "EmbeddingGemma 2를 로컬에서 실행해 문서, 이미지 파일(PNG/JPG/WebP), 오디오·비디오 파일(시간 구간별 검색)을 같은 의미 공간으로 직접 임베딩해 검색합니다.",
+          "label": "이 컴퓨터 — 문서와 이미지 함께",
+          "description": "이 컴퓨터에서 문서와 사진(PNG·JPG·WebP)을 함께 분석해, 사진도 내용으로 찾을 수 있습니다. 문서는 외부로 전송되지 않습니다. (EmbeddingGemma 2 사용)",
           "needsFfmpeg": "오디오와 비디오는 ffmpeg가 필요한데 찾을 수 없습니다. 설치(예: `brew install ffmpeg`)한 뒤 Dazzi를 다시 시작하세요. 이미지와 텍스트는 ffmpeg 없이도 동작합니다."
         },
         "dazzi": {
@@ -2046,9 +2054,11 @@
         "duplicates": "중복 파일 버전 정리 dupey",
         "ltr": "순위 학습 ltr 랭킹 모델 학습 재정렬 xgboost 로그 검색 기록 학습 데이터 reranker",
         "apps": "연결 앱 데이터소스 메신저 메일 클라우드",
-        "mcp": "mcp 서버 도구 연결 확장 외부 도구 codemode 에이전트 claude codex gemini cursor 복사"
+        "mcp": "mcp 서버 도구 연결 확장 외부 도구 codemode 에이전트 claude codex gemini cursor 복사",
+        "privacy": "개인정보 보호 비밀 마스킹 가리기 api 키 비밀번호 토큰 인증번호 otp mcp 원격 에이전트"
       },
-      "mcp": "MCP 서버"
+      "mcp": "MCP 서버",
+      "privacy": "개인정보 보호"
     },
     "view": {
       "navAria": "설정 탐색",
@@ -2177,12 +2187,13 @@
         "commandHint": "선택한 파일 경로들이 위치 인자(\"$@\")와 환경 변수 DAZZI_FILES_JSON, DAZZI_FILE, DAZZI_FILE_COUNT로 전달됩니다.",
         "save": "저장",
         "test": "임시 폴더에서 테스트",
-        "testing": "임시 폴더에서 테스트 중…",
-        "testPassed": "임시 폴더 테스트 성공",
-        "testFailed": "임시 폴더 테스트 실패 — 수정 후 다시 테스트하세요",
-        "testCreated": "생성된 파일: {{files}}",
-        "testModified": "수정된 파일: {{files}}",
-        "testDeleted": "삭제된 파일: {{files}}",
+        "testing": "테스트 중…",
+        "testPassed": "테스트 완료",
+        "testFailed": "테스트 실패",
+        "testCreated": "새 파일 {{count}}개 · {{files}}",
+        "testModified": "수정 {{count}}개 · {{files}}",
+        "testDeleted": "삭제 {{count}}개 · {{files}}",
+        "testShowResult": "결과 보기",
         "commandPlaceholderWindows": "예: Get-FileHash -Algorithm SHA256 -LiteralPath $args 또는 python ~\\scripts\\process.py @args",
         "commandHintWindows": "Windows PowerShell에서 실행되며 선택한 경로들이 $args 배열과 환경 변수 $env:DAZZI_FILES_JSON, $env:DAZZI_FILE, $env:DAZZI_FILE_COUNT로 전달됩니다.",
         "modeReadShort": "읽기만",
@@ -2244,6 +2255,8 @@
         "viewList": "목록 보기",
         "viewColumns": "계층 보기",
         "quickLook": "훑어보기 (Quick Look)",
+        "toggleSidebar": "사이드바 표시/가리기",
+        "toggleInspector": "정보 표시/가리기",
         "openItem": "선택 항목 열기",
         "newFolder": "새 폴더",
         "newFile": "새 텍스트 파일",
@@ -2293,13 +2306,13 @@
       "osMenu": "파일 우클릭 메뉴에 추가",
       "osMenuHint": "Finder(macOS)나 탐색기(Windows)에서 파일을 우클릭하면 ‘Dazzi에게 물어보기’와 ‘Dazzi에서 보기’가 표시됩니다.",
       "defaultFileManagerSection": "기본 파일 관리자",
-      "defaultFileManager": "기본 파일 관리자로 사용",
-      "defaultFileManagerHintMac": "다른 앱에서 ‘Finder에서 보기’나 폴더 열기를 실행하면 Finder 대신 Dazzi에서 열립니다. 끄면 기본 Finder로 복원됩니다.",
-      "defaultFileManagerHintWin": "폴더 열기와 Win+E 단축키가 기본 탐색기 대신 Dazzi에서 열립니다. 제어판 등 시스템 가상 폴더는 안전하게 탐색기로 연결됩니다.",
-      "defaultFileManagerInterceptReveal": "다른 앱의 ‘폴더에서 보기’까지 가로채기",
-      "defaultFileManagerInterceptRevealHint": "Chrome·VS Code 등에서 파일 위치 열기를 누르면 열리는 탐색기 창을 감지해 Dazzi에서 해당 파일을 바로 선택해 엽니다.",
-      "defaultFileManagerInterceptMac": "바탕화면 폴더·새 Finder 창도 Dazzi로 열기",
-      "defaultFileManagerInterceptMacHint": "바탕화면에서 폴더를 더블클릭하거나 새 Finder 창을 열면 Finder 창을 닫고 Dazzi에서 바로 엽니다. macOS 자동화(Finder) 권한이 필요합니다.",
+      "defaultFileManager": "폴더를 Dazzi로 항상 열기",
+      "defaultFileManagerHintMac": "폴더를 열거나 다른 앱에서 ‘Finder에서 보기’를 누르면 Finder 대신 Dazzi가 열립니다. 비활성화 시 Finder로 돌아갑니다.",
+      "defaultFileManagerHintWin": "폴더를 열거나 Win+E를 누르면 파일 탐색기 대신 Dazzi가 열립니다. 제어판 등 시스템 폴더는 파일 탐색기로 연결됩니다.",
+      "defaultFileManagerInterceptReveal": "다른 앱의 ‘파일 위치 열기’도 Dazzi로 열기",
+      "defaultFileManagerInterceptRevealHint": "Chrome, VS Code 등에서 파일 위치를 열면 해당 파일을 선택한 상태로 Dazzi에서 열립니다.",
+      "defaultFileManagerInterceptMac": "새 Finder 창도 Dazzi로 열기",
+      "defaultFileManagerInterceptMacHint": "바탕화면에서 폴더를 더블클릭하거나 새 Finder 창을 열면 Dazzi에서 열립니다. Finder 자동화 권한이 필요합니다.",
       "defaultFileManagerError": "기본 파일 관리자 설정을 변경하지 못했습니다: {{error}}",
       "autoUpdates": "업데이트 자동 설치",
       "autoUpdatesHint": "새 버전을 백그라운드에서 내려받고, 앱을 종료할 때 설치합니다.",
@@ -2443,7 +2456,13 @@
         "qrCopyLink": "접속 링크 복사",
         "qrExpires": "만료 시각: {{time}} (1회용)",
         "piiRiskConsent": "PII 마스킹은 최선 노력(best-effort) 방식이며 100% 차단을 보장하지 않습니다. 외부 AI 에이전트로 전송되는 검색 결과에 민감 정보가 포함될 수 있음을 이해하고 동의합니다.",
-        "fullRiskConsent": "마스킹 없이 원본 파일 내용과 개인정보가 외부 AI 에이전트로 그대로 전송됩니다. 신뢰하는 에이전트에만 사용하며 이에 따른 위험을 이해하고 동의합니다."
+        "fullRiskConsent": "마스킹 없이 원본 파일 내용과 개인정보가 외부 AI 에이전트로 그대로 전송됩니다. 신뢰하는 에이전트에만 사용하며 이에 따른 위험을 이해하고 동의합니다.",
+        "aiAppTitle": "AI 앱 연결 (Claude, ChatGPT, Grok)",
+        "aiAppHint": "AI 앱에서 이 MCP 서버 주소를 추가한 뒤 Dazzi 계정으로 로그인하고 이 컴퓨터를 선택하세요. 토큰이나 연결 코드는 필요 없습니다.",
+        "aiAppUrl": "MCP 서버 주소",
+        "aiAppMask": "개인정보 가리기",
+        "aiAppMaskHint": "응답이 이 컴퓨터를 떠나기 전에 이메일, 전화번호, 주민등록번호, 카드번호, API 키 등 개인정보를 가립니다.",
+        "aiAppUnmaskedWarning": "개인정보 가리기가 꺼져 있습니다. 이 컴퓨터의 파일 이름과 경로가 가려지지 않은 채 연결된 AI 앱으로 나갑니다."
       },
       "deviceNever": "기록 없음",
       "deviceRename": "{{name}} 이름 바꾸기",
@@ -2526,7 +2545,11 @@
       "resetInMinutes": "{{minutes}}분",
       "planManage": "요금제 관리",
       "resetIn": "{{time}} 후 초기화",
-      "usedPercent": "{{percent}}% 사용"
+      "usedPercent": "{{percent}}% 사용",
+      "marketingName": "소식·혜택 이메일 수신",
+      "marketingHint": "선택 사항이에요. 로그인 코드와 결제 메일은 그대로 발송됩니다.",
+      "marketingRecordedOn": "{{date}}에 NomaDamas가 광고성 정보 수신동의를 처리했습니다. Dazzi 소식과 혜택을 이메일로 보내드려요.",
+      "marketingRecordedOff": "{{date}}에 NomaDamas가 수신거부를 처리했습니다. 앞으로 광고성 메일을 보내지 않아요."
     },
     "ai": {
       "kind": {
@@ -2576,19 +2599,19 @@
       "jevSllm": "설정 안 함",
       "rerankModel": "검색 결과 정렬",
       "rerankHint": "질문과 가장 관련 있는 문서를 맨 위에 표시합니다.",
-      "visualParseModel": "고급 시각 파싱 (VLM)",
-      "visualParseHint": "기본 파싱을 유지한 채, 판별 모델이 차트·도표·복잡한 표로 분류한 페이지를 VLM으로 별도 미러본에 추가 파싱합니다.",
-      "visualParseOcrModel": "고급 OCR 모델",
-      "visualParseOcrHint": "스캔본·손글씨·기본 파서가 놓친 텍스트 페이지를 인식합니다. 로컬 OCR과 연결된 공식 OCR API(Mistral OCR, Nemotron Parse, Upstage Document Parse, GLM-OCR)만 표시됩니다.",
+      "visualParseModel": "차트·표 읽기",
+      "visualParseHint": "차트, 도표, 복잡한 표가 있는 페이지를 AI가 한 번 더 읽어 내용을 정확히 찾을 수 있게 합니다. 원래 분석 결과는 그대로 유지됩니다.",
+      "visualParseOcrModel": "스캔 문서 글자 읽기",
+      "visualParseOcrHint": "스캔한 문서, 손글씨, 사진으로 찍은 페이지처럼 글자를 바로 읽을 수 없는 페이지에서 글자를 인식합니다.",
       "visualParseOcrAuto": "자동 (로컬 PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "로컬 PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "로컬 Tesseract",
       "visualParseOcr": "자동 (로컬 PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "지금 실행",
       "visualParseRunningBtn": "실행 중…",
-      "visualParseRunning": "고급 시각 파싱(VLM/OCR)을 실행하고 있습니다…",
-      "visualParseDone": "고급 시각 파싱이 완료되었습니다 ({{written}}개 파일 업데이트).",
-      "visualParseFailed": "고급 시각 파싱에 실패했습니다.",
+      "visualParseRunning": "차트·표와 스캔 문서를 읽고 있습니다…",
+      "visualParseDone": "차트·표와 스캔 문서를 다 읽었습니다 ({{written}}개 파일 업데이트).",
+      "visualParseFailed": "차트·표와 스캔 문서를 읽지 못했습니다.",
       "subDocUnderstanding": "문서 이해",
       "selectRole": "{{label}} 선택",
       "login": {
@@ -2907,180 +2930,71 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "telecrawl 보관함에서 Telegram 메시지를 검색합니다."
+        "summary": "Telegram 앱의 대화를 검색합니다."
       },
       "whatsapp": {
-        "summary": "wacrawl 보관함에서 WhatsApp 메시지를 검색합니다."
+        "summary": "WhatsApp 앱의 대화를 검색합니다."
       },
       "slack": {
-        "summary": "slacrawl 보관함에서 Slack 메시지를 검색합니다."
+        "summary": "Slack 앱의 채널과 대화를 검색합니다."
       },
       "discord": {
-        "summary": "discrawl 보관함에서 Discord 메시지를 검색합니다."
+        "summary": "이 컴퓨터의 Discord 앱에서 고른 채널의 메시지를 검색합니다."
       },
       "clawgallery": {
-        "summary": "clawgallery 이미지 보관함을 검색합니다."
+        "summary": "ClawGallery 이미지 보관함을 검색합니다."
       },
       "notion": {
-        "summary": "notcrawl 보관함에서 Notion 문서를 검색합니다."
+        "summary": "Notion 페이지와 문서를 검색합니다."
       },
       "lark": {
-        "summary": "lark-cli로 Lark 메시지와 문서를 검색합니다."
+        "summary": "Lark 메시지와 문서를 검색합니다."
       },
       "kakao": {
-        "summary": "lazykatok 보관함에서 KakaoTalk 메시지를 검색합니다."
+        "summary": "카카오톡 대화를 검색합니다."
       },
       "github": {
-        "summary": "GitHub 이슈와 PR을 REST API로 인덱싱합니다."
+        "summary": "저장소의 이슈와 PR을 검색합니다."
       },
       "githubGist": {
-        "summary": "인증된 계정의 GitHub Gist를 인덱싱합니다."
+        "summary": "내 GitHub Gist를 검색합니다."
       },
       "cloudDrive": {
-        "summary": "rclone 원격을 증분 미러링해 인덱싱합니다."
+        "summary": "클라우드 드라이브의 파일을 검색합니다."
       },
       "mailcrawl": {
-        "summary": "mailcrawl로 메일과 로컬 .eml / .mbox 보관 파일을 검색합니다."
+        "summary": "메일함과 .eml·.mbox 메일 파일을 검색합니다."
       },
       "obsidian": {
-        "summary": "MinSync로 Obsidian 보관함을 검색합니다."
+        "summary": "Obsidian 보관함의 노트를 검색합니다."
       },
       "rss": {
-        "summary": "RSS 2.0 / Atom 피드를 폴링해 인덱싱합니다."
+        "summary": "구독한 RSS·Atom 피드의 새 글을 검색합니다."
       },
       "nogon": {
         "name": "브라우저 기록",
         "summary": "브라우저에서 방문한 웹페이지를 검색합니다."
       },
       "calendar": {
-        "summary": "EventKit MCP로 macOS 캘린더 일정과 미리알림을 실시간 조회합니다."
+        "summary": "macOS 캘린더 일정과 미리알림을 그때그때 찾아봅니다."
       },
       "spotlight": {
-        "summary": "macOS Spotlight(mdfind)로 로컬 파일을 실시간 조회합니다."
+        "summary": "macOS Spotlight로 이 Mac의 파일을 그때그때 찾습니다."
       },
       "wombat": {
-        "summary": "Claude Code, Codex 등 AI 코딩 에이전트와 나눈 지난 대화를 wombat으로 검색합니다."
+        "summary": "Claude Code, Codex 같은 AI 코딩 에이전트와 나눈 지난 대화를 검색합니다."
       }
     },
-    "groups": {
-      "advancedRuntime": "고급 · 실행 환경",
-      "advanced": "고급",
-      "contentScope": "콘텐츠 범위",
-      "parserLanguages": "파서 (문서 언어)",
-      "telegram": "Telegram (telecrawl)",
-      "whatsapp": "WhatsApp (wacrawl)",
-      "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
-      "clawGallery": "ClawGallery",
-      "notion": "Notion (notcrawl)",
-      "lark": "Lark (lark-cli)",
-      "kakao": "KakaoTalk (lazykatok)",
-      "github": "GitHub",
-      "githubGist": "GitHub Gist",
-      "cloudDrive": "Cloud Drive (rclone)",
-      "mail": "Mail",
-      "obsidian": "Obsidian",
-      "rss": "RSS / News",
-      "nogon": "브라우저 기록",
-      "calendar": "Apple 캘린더 · 미리알림 (EventKit MCP)",
-      "spotlight": "Spotlight (mdfind)",
-      "aiSessions": "AI 세션"
-    },
     "fields": {
-      "binaryPath": "실행 파일 경로",
-      "databasePath": "데이터베이스 경로",
-      "sourcePath": "소스 경로",
-      "configPath": "설정 파일 경로",
-      "syncSource": "동기화 소스",
-      "searchTimeoutMs": "검색 타임아웃 (ms)",
-      "indexTimeoutMs": "인덱싱 타임아웃 (ms)",
-      "maxBufferBytes": "최대 버퍼 (bytes)",
-      "env": "환경 변수",
-      "workspaceId": "워크스페이스 id",
-      "guildId": "길드 id",
-      "defaultMode": "기본 검색 모드",
-      "embeddingProvider": "임베딩 제공자",
-      "embeddingModel": "임베딩 모델",
-      "embedLimit": "임베딩 최대 개수",
-      "root": "루트 경로",
-      "workspacePath": "작업 디렉터리",
-      "timeoutMs": "타임아웃 (ms)",
       "vaultPath": "보관함 경로",
-      "configDir": "설정 디렉터리",
-      "vdrBackend": "VDR 백엔드",
-      "syncVisual": "시각 데이터 동기화",
-      "embedderBaseUrl": "임베더 base URL",
-      "dataDir": "데이터 디렉터리",
-      "sourceAdapter": "소스 어댑터",
       "repos": "저장소 (owner/repo)",
-      "tokenEnv": "토큰 환경 변수 이름",
-      "baseUrl": "REST base URL",
-      "maxPages": "최대 페이지",
-      "maxDocuments": "최대 문서 수",
-      "ghCliFallback": "gh CLI 토큰 대체 사용",
-      "statePath": "증분 커서 경로",
-      "maxGists": "최대 Gist 수",
-      "provider": "제공자",
-      "remote": "원격 이름",
-      "rcloneConfigPath": "rclone 설정 경로",
-      "extensions": "포함 확장자",
-      "includeGlob": "포함 글롭",
-      "excludeGlob": "제외 글롭",
-      "exportFormats": "내보내기 형식",
-      "maxBytesPerFile": "파일당 최대 바이트",
-      "maxContentChars": "문서당 최대 문자",
-      "concurrency": "동시성",
-      "bandwidthLimit": "대역폭 제한",
-      "dryRun": "드라이 런",
       "docLanguages": "문서 언어",
-      "kordocOcr": "kordoc OCR",
-      "rcloneBinaryPath": "rclone 실행 파일 경로",
       "mailPaths": "메일 파일·디렉터리 경로",
-      "account": "계정",
-      "mailbox": "메일함",
-      "backend": "백엔드",
-      "source": "소스",
-      "fixture": "픽스처",
-      "himalayaConfig": "himalaya 설정",
       "feeds": "피드",
-      "maxItemsPerFeed": "피드당 최대 항목",
-      "queries": "쿼리",
-      "onlyIn": "검색 디렉터리 (-onlyin)",
-      "maxResultsPerQuery": "쿼리당 최대 결과",
-      "semantic": "의미 기반(시맨틱) 검색 사용",
       "requireWriteConfirmation": "일정·미리알림 수정 시 확인 요구",
-      "mcpExposure": "MCP 도구 노출 방식",
-      "command": "MCP 실행 명령어",
-      "args": "MCP 실행 인자",
-      "defaultOption": "(기본값)",
-      "envAria": "환경 변수 (JSON)",
-      "envEditorHint": "자식 프로세스에 주입할 환경 변수입니다. 비밀 토큰·비밀번호는 여기 대신 OS 환경 변수로 두세요.",
       "hint": {
-        "binaryPathEmpty": "비우면 PATH에서 찾습니다.",
-        "nativeConfig": "직접 지정한 네이티브 설정은 Dazzi가 고쳐 쓰지 않습니다.",
-        "env": "자식 프로세스에 주입할 환경 변수입니다. 비밀값은 OS 환경 변수로 두세요.",
-        "workspace": "slacrawl 검색은 워크스페이스를 지정해야 결과가 나옵니다.",
-        "embeddingProvider": "discrawl 네이티브 설정에 쓰이는 제공자.",
-        "embeddingModel": "discrawl 네이티브 설정에 쓰이는 모델.",
-        "envSimple": "비밀값은 OS 환경 변수로 두세요.",
-        "defaultOn": "기본값: 켜짐.",
-        "defaultOff": "기본값: 꺼짐.",
-        "tokenEnv": "비밀 토큰 자체가 아니라, 토큰이 담긴 환경 변수 이름입니다.",
-        "rcloneConfig": "직접 지정한 rclone.conf는 읽기 전용으로만 사용합니다.",
-        "nogonSemantic": "브라우저 기록의 의미 검색이 켜져 있어야 합니다.",
         "requireWriteConfirmation": "켜 두면 확인 없이 일정이나 미리알림을 수정하지 않습니다 (--require-write-confirmation).",
-        "mcpExposure": "direct는 도구를 바로 노출하고, codemode는 스크립트를 통해 호출합니다.",
-        "calendarCommand": "비워 두면 npx로 mcp-server-apple-events를 실행합니다.",
-        "agents": "비워 두면 설치된 모든 에이전트(Claude Code, Codex, OpenCode, Gemini, Kiro 등 20종)를 읽습니다. 예: claude-code, codex",
-        "includeSubagents": "서브에이전트와 사이드체인 대화도 색인합니다. 기본은 꺼짐입니다.",
-        "includeEphemeral": "헤드리스·벤치마크·임시 폴더에서 실행된 세션도 색인합니다. 기본은 꺼짐입니다.",
-        "wombatDataDir": "wombat이 대화 사본과 색인을 보관하는 폴더입니다. 비워 두면 ~/.wombat을 씁니다."
-      },
-      "envError": {
-        "object": "환경 변수는 JSON 객체여야 합니다.",
-        "string": "'{{name}}' 값은 문자열이어야 합니다.",
-        "secret": "'{{name}}' 값이 평문 비밀처럼 보여 저장이 거부됩니다. OS 환경 변수로 옮기세요.",
-        "json": "올바른 JSON이 아닙니다."
+        "agents": "비워 두면 설치된 모든 에이전트(Claude Code, Codex, OpenCode, Gemini, Kiro 등 20종)를 읽습니다. 예: claude-code, codex"
       },
       "list": {
         "removeItem": "항목 삭제",
@@ -3097,9 +3011,7 @@
         "addAria": "피드 추가",
         "addLabel": "+ 피드 추가"
       },
-      "agents": "에이전트",
-      "includeSubagents": "서브에이전트 세션 포함",
-      "includeEphemeral": "임시 세션 포함"
+      "agents": "에이전트"
     },
     "cadence": {
       "min5": "5분",
@@ -3192,21 +3104,23 @@
         "cloudDev": "클라우드·개발",
         "newsOther": "뉴스·기타"
       },
-      "empty": "연결된 앱이 없습니다. 아래에서 추가하세요.",
-      "connectApps": "앱 연결하기",
-      "connect": "연결",
-      "promptTitle": "{{name}} 연결",
-      "promptDesc": "연결 id를 입력하세요. 비워 두면 템플릿 이름을 사용합니다.",
-      "promptLabel": "연결 id",
-      "promptConfirm": "연결 추가",
       "macOnlyCalendar": "macOS에서만 사용할 수 있습니다 (EventKit).",
       "macOnlySpotlight": "macOS에서만 사용할 수 있습니다 (Spotlight).",
       "macOnlyWhatsapp": "macOS에서만 사용할 수 있습니다 (WhatsApp).",
-      "disconnect": "연결 해제"
+      "search": "앱 검색",
+      "noMatch": "‘{{query}}’에 맞는 앱이 없어요.",
+      "connected": "연결됨",
+      "groupDescriptions": {
+        "messengers": "대화방과 채널의 메시지를 검색합니다.",
+        "docsNotes": "문서, 노트, 이미지 보관함을 검색합니다.",
+        "aiSessions": "AI 코딩 에이전트와 나눈 대화를 검색합니다.",
+        "mail": "메일함의 메일을 검색합니다.",
+        "cloudDev": "클라우드 드라이브와 개발 도구의 자료를 검색합니다.",
+        "newsOther": "브라우저 기록, 일정, 뉴스처럼 나머지 자료입니다."
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "이 연결의 설정을 관리합니다.",
-      "statusSection": "연결 상태",
       "enabledName": "사용 여부",
       "enabledHint": "끄면 이 연결을 검색에서 잠시 제외합니다.",
       "appRow": "{{name}} 컴퓨터 앱",
@@ -3336,6 +3250,65 @@
         "hour12": "12시간마다",
         "day1": "하루마다"
       }
+    },
+    "chats": {
+      "connectChannels": "채널 {{count}}개 연결",
+      "save": "저장",
+      "retry": "다시 시도",
+      "searchChannels": "채널 검색",
+      "selectAll": "모두 선택",
+      "unnamedServer": "서버 · {{channels}}",
+      "unnamedServerEmpty": "이름 모를 서버",
+      "directMessages": "다이렉트 메시지",
+      "thread": "스레드",
+      "messages": "메시지 {{count}}개",
+      "channelsRow": "읽을 채널",
+      "channelsSome": "고른 채널만 읽어요. 읽기 전용입니다.",
+      "channelsAll": "모든 채널을 읽어요. 읽기 전용입니다.",
+      "unnamedChannel": "이름 모를 채널",
+      "expand": "{{name}} 펼치기",
+      "collapse": "{{name}} 접기",
+      "channelCount": "채널 {{count}}개",
+      "channelsPicked": "{{count}}개 중 {{picked}}개 선택",
+      "descServers": "고른 채널의 메시지만 검색에 씁니다. 서버를 고르면 그 안의 채널이 모두 선택돼요.",
+      "detected": "{{name}} 앱 감지됨",
+      "appMissing": "{{name}} 앱 설치 필요",
+      "connectChats": "대화방 {{count}}개 연결",
+      "loading": "{{name}} 앱에서 목록을 불러오는 중…",
+      "emptyChannels": "아직 {{name}} 앱에서 가져온 채널이 없어요. 지금 연결하면 모든 채널을 읽어요. 읽고 싶은 채널을 앱에서 한 번 열어 본 뒤 다시 시도하면 여기서 고를 수 있어요.",
+      "emptyChats": "아직 {{name}} 앱에서 가져온 대화방이 없어요. 지금 연결하면 모든 대화방을 읽고, 대화가 쌓이면 여기서 고를 수 있어요.",
+      "errorAppMissing": "이 컴퓨터에서 {{name}} 앱을 찾지 못했어요. 설치한 뒤 다시 시도하세요.",
+      "errorToolMissing": "{{name}} 읽기 도구를 찾지 못했어요. Dazzi를 다시 설치해 보세요.",
+      "errorFailed": "목록을 불러오지 못했어요: {{detail}}",
+      "searchChats": "대화방 검색",
+      "unnamedWorkspace": "워크스페이스 · {{channels}}",
+      "unnamedWorkspaceEmpty": "이름 모를 워크스페이스",
+      "chatsRow": "읽을 대화방",
+      "chatsSome": "고른 대화방만 읽어요. 읽기 전용입니다.",
+      "chatsAll": "모든 대화방을 읽어요. 읽기 전용입니다.",
+      "unnamedChat": "이름 모를 대화방",
+      "descWorkspaces": "고른 채널의 메시지만 검색에 씁니다. 워크스페이스를 고르면 그 안의 채널이 모두 선택돼요.",
+      "descChats": "고른 대화방의 메시지만 검색에 씁니다."
+    },
+    "connect": {
+      "crumbAria": "위치",
+      "connect": "연결",
+      "install": "{{name}} 설치",
+      "needsName": "필요한 것",
+      "needsApp": "이 컴퓨터의 {{name}} 앱",
+      "appInstalled": "설치됨",
+      "appMissing": "설치되지 않음",
+      "readName": "가져오는 방식",
+      "readOnly": "읽기 전용이에요. 검색에 쓸 내용만 읽고, 아무것도 보내거나 바꾸지 않아요.",
+      "availabilityName": "이 컴퓨터",
+      "notHere": "이 컴퓨터에서는 연결할 수 없어요."
+    },
+    "gmail": {
+      "title": "Gmail로 메일 보내기",
+      "connect": "연결",
+      "disconnect": "연결 해제",
+      "waiting": "Google 응답을 기다리는 중…",
+      "noClient": "이 빌드에는 Google 로그인이 설정되어 있지 않습니다."
     }
   },
   "localSpec": {
@@ -3345,7 +3318,7 @@
       "appleMemory": "{{minMemoryGb}}GB 이상의 통합 메모리가 필요합니다. (현재 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple 실리콘(Pro·Max·Ultra 칩, 통합 메모리 {{minMemoryGb}}GB 이상)이 필요합니다.",
       "noCudaGpu": "CUDA를 지원하는 NVIDIA GPU(VRAM {{minVramGb}}GB 이상)를 찾지 못했습니다.",
-      "gpuVram": "{{minVramGb}}GB 이상의 그래픽 메모리가 필요합니다. (현재 {{vramGb}}GB)",
+      "gpuVram": "그래픽 메모리가 {{minVramGb}}GB 이상인 컴퓨터에서 쓸 수 있습니다. 이 컴퓨터는 {{vramGb}}GB입니다.",
       "unsupportedPlatform": "이 운영체제에서는 로컬 임베딩을 지원하지 않습니다.",
       "hardwareUnreadable": "이 컴퓨터의 사양을 확인하지 못했습니다."
     }
@@ -3786,7 +3759,9 @@
       "google": "Google로 계속",
       "github": "GitHub로 계속",
       "later": "나중에 할게요",
-      "continue": "시작하기"
+      "continue": "시작하기",
+      "marketingOptIn": "Dazzi 소식과 혜택을 이메일로 받기 (선택)",
+      "marketingOptInHint": "언제든 수신을 거부할 수 있어요. 로그인 코드와 결제 메일은 동의와 관계없이 발송됩니다."
     }
   },
   "tutorials": {
@@ -4009,8 +3984,8 @@
       "textBoxPlaceholder": "텍스트 입력…",
       "textBoxMove": "드래그하여 이동",
       "textBoxResize": "텍스트 상자 너비 조절",
-      "redactHint": "가릴 영역을 드래그하면 검은색으로 덮습니다.",
-      "whiteoutHint": "지울 영역을 드래그하면 흰색으로 덮습니다.",
+      "redactHint": "드래그한 영역의 글자와 이미지를 PDF 파일에서 완전히 지우고 검은 상자와 자리 표시(redacted-1)로 바꿉니다.",
+      "whiteoutHint": "드래그한 영역의 글자와 이미지를 PDF 파일에서 완전히 지우고 흰색으로 채웁니다.",
       "drawHint": "페이지 위에 자유롭게 그리세요. 마우스를 떼면 저장됩니다.",
       "shapeHint": "페이지 위에서 드래그해 도형을 그리세요.",
       "textColor": "글자 색",
@@ -4121,6 +4096,95 @@
       "words": "{{count}}단어",
       "chars": "{{count}}자",
       "pages": "{{count}}페이지"
+    },
+    "image": {
+      "tools": {
+        "select": "선택",
+        "crop": "자르기",
+        "pen": "펜",
+        "highlighter": "형광펜",
+        "line": "선",
+        "arrow": "화살표",
+        "rect": "사각형",
+        "ellipse": "원",
+        "text": "텍스트",
+        "mosaic": "모자이크 가리기"
+      },
+      "actions": {
+        "rotateLeft": "왼쪽으로 90° 회전",
+        "rotateRight": "오른쪽으로 90° 회전",
+        "flipH": "좌우 뒤집기",
+        "flipV": "상하 뒤집기",
+        "resize": "크기 조절",
+        "adjust": "색상 조정",
+        "color": "색상 및 선 굵기",
+        "fill": "채우기",
+        "deleteSelected": "선택 항목 삭제",
+        "revert": "원본으로 되돌리기",
+        "save": "저장",
+        "saveAs": "다른 이름으로 저장…",
+        "zoomIn": "확대",
+        "zoomOut": "축소",
+        "zoomFit": "화면에 맞추기",
+        "zoomActual": "실제 크기 (100%)"
+      },
+      "crop": {
+        "free": "자유",
+        "apply": "자르기 적용",
+        "cancel": "취소",
+        "hint": "이미지 위를 드래그해 자를 영역을 지정하세요"
+      },
+      "resize": {
+        "title": "이미지 크기 조절",
+        "width": "너비 (px)",
+        "height": "높이 (px)",
+        "lockAspect": "비율 유지",
+        "apply": "적용"
+      },
+      "adjust": {
+        "title": "색상 조정",
+        "brightness": "밝기",
+        "contrast": "대비",
+        "saturation": "채도",
+        "blur": "흐림",
+        "grayscale": "흑백",
+        "sepia": "세피아",
+        "reset": "초기화"
+      },
+      "saveAs": {
+        "title": "이미지 내보내기",
+        "format": "형식",
+        "quality": "품질",
+        "export": "내보내기…",
+        "readOnlyHint": "이 형식은 직접 덮어쓸 수 없어 새 파일로 저장합니다.",
+        "savedCopy": "사본을 저장했습니다: {{name}}"
+      },
+      "text": {
+        "placeholder": "텍스트 입력 후 Enter…",
+        "defaultText": "텍스트",
+        "font": "글꼴",
+        "size": "글자 크기",
+        "fonts": {
+          "sans": "고딕 (Sans)",
+          "serif": "명조 (Serif)",
+          "mono": "고정폭 (Mono)",
+          "rounded": "둥근체 (Rounded)"
+        }
+      },
+      "sidebarTitle": "이미지 편집기",
+      "sidebarDesc": "상단 도구 모음에서 자르기, 회전, 뒤집기, 크기 조절, 주석(펜·화살표·도형·텍스트·모자이크), 색상 조정을 바로 적용하고 저장할 수 있습니다.",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "이미지를 어떻게 편집할까요?",
+      "aiEmptyDesc": "회전, 자르기, 색상 보정, 도형·화살표·텍스트 추가, 모자이크 가리기를 말로 지시하면 바로 적용하고 되돌릴 수 있습니다.",
+      "aiPlaceholder": "AI에게 이미지 편집을 요청하세요… (Enter로 실행)",
+      "suggestions": {
+        "enhance": "밝기와 대비를 선명하게 보정해 줘",
+        "squareCrop": "가운데를 기준으로 1:1 정사각형으로 잘라 줘",
+        "rotateRight": "이미지를 오른쪽으로 90도 회전해 줘",
+        "mosaic": "오른쪽 아래 민감한 영역을 모자이크로 가려 줘"
+      }
     }
   },
   "rightClickWhen": {
@@ -4171,5 +4235,18 @@
       "badFile": "파일이 손상되었거나 지원하지 않는 형식입니다.",
       "unknown": "알 수 없는 문제가 생겼습니다. 잠시 후 다시 시도해 주세요."
     }
+  },
+  "settingsPrivacy": {
+    "title": "개인정보 보호",
+    "desc": "API 키, 비밀번호, 인증번호가 인덱스나 AI 모델이 읽는 내용에 들어가지 않도록 가립니다.",
+    "redact": {
+      "name": "비밀 정보 가리기",
+      "hint": "인덱스에 저장하는 내용과 AI 모델로 보내는 내용에서 API 키, 비밀번호, 인증번호를 [REDACTED]로 바꿉니다. 검사 때문에 인덱싱과 검색이 조금 느려져서 기본은 꺼짐입니다. 켜거나 끄면 문서를 한 번 다시 읽습니다."
+    },
+    "mcp": {
+      "name": "원격 에이전트(MCP)에 보낼 때 가리기",
+      "hint": "MCP 서버가 원격 AI 에이전트에 돌려주는 답에서 같은 비밀 정보를 가립니다. 기본은 켜짐이고, 끄면 원문 그대로 보냅니다."
+    },
+    "imageNote": "글자(텍스트)만 가립니다. 이미지 속 글자는 가리지 못하고, 시각 파싱으로 비전 모델에 보내는 페이지 이미지는 그대로 나갑니다. 이미지 자체를 이 Mac 밖으로 보내고 싶지 않다면 로컬 비전 모델을 쓰세요."
   }
 }

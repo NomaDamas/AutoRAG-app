@@ -55,6 +55,9 @@ export interface PaneShell {
 	update(change: (workspace: Workspace) => Workspace): void;
 	onFocusSearch(): void;
 	onFocusComposer(): void;
+	/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector. */
+	onToggleSidebar(): void;
+	onToggleInspector(): void;
 	onToast(message: string): void;
 	/** A failure: the same toast with the red badge, also kept in the notification center. */
 	onErrorToast(message: string): void;
@@ -100,6 +103,8 @@ export const FinderPane = memo(function FinderPane({
 		quickLook: shell.quickLook,
 		onFocusSearch: shell.onFocusSearch,
 		onFocusComposer: shell.onFocusComposer,
+		onToggleSidebar: shell.onToggleSidebar,
+		onToggleInspector: shell.onToggleInspector,
 		onToast: shell.onToast,
 		onErrorToast: shell.onErrorToast,
 	});
