@@ -4,7 +4,7 @@ import type { ColumnDirection } from "../state/columns";
 import { discloseStep, type TreeRow } from "../state/folder-tree";
 import type { GroupSection } from "../state/grouping";
 import { type FocusZone, type KeyAction, mouseNavDirection, resolveKeyAction } from "../state/keymap";
-import { moveSelection, type SelectionState } from "../state/selection";
+import { extendSelection, extendSelectionTo, moveSelection, type SelectionState } from "../state/selection";
 import { isVirtualTabPath } from "../state/tabs";
 import type { StackRow } from "../state/version-family";
 import type { ViewMode } from "../state/view-mode";
@@ -325,6 +325,21 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 						return;
 					}
 					actions.moveTo(moveSelection(orderedKeys, selection, action.delta));
+					return;
+				}
+				case "extendSelection":
+				case "extendSelectionSideways": {
+					// Column view keeps one selection per column; its ⇧-arrows are not handled yet.
+					if (layout === "columns") return;
+					event.preventDefault();
+					if (layout === "icons") {
+						const step: { readonly dx: -1 | 0 | 1; readonly dy: -1 | 0 | 1 } =
+							action.type === "extendSelection" ? { dx: 0, dy: action.delta } : { dx: action.delta, dy: 0 };
+						const target = groupedGridTarget(stackSections, gridColumns(listRef.current), selection.focus, step);
+						if (target !== null) actions.moveTo(extendSelectionTo(orderedKeys, selection, target));
+						return;
+					}
+					if (action.type === "extendSelection") actions.moveTo(extendSelection(orderedKeys, selection, action.delta));
 					return;
 				}
 				case "moveSelectionSideways": {

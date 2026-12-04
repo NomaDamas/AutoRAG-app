@@ -237,6 +237,7 @@ The app's own icon comes from the native thumbnail lane, which renders a bundle 
 | `⌘R` | Finder | Inline rename of the single selected row (same state as the row menu's Rename) |
 | `⌥↑` | Finder | Go up to the enclosing folder; the folder just left is selected and scrolled into view |
 | `⌘D` | Finder | Duplicate the selected rows next to themselves (undoable with ⌘Z) |
+| `⇧↑` / `⇧↓` | File List | Grow or shrink the selection from its anchor (the row last clicked or moved to with a plain arrow), as in Finder and Explorer; a shift-click keeps the same anchor. The icon view adds `⇧←` / `⇧→`. Not in the column view yet; Shift with an arrow is reserved, so it cannot be bound to another action |
 | Mouse back / forward buttons | Window | Same as the toolbar's Back and Forward (the tab's history, also on Settings and AI Chat tabs); a press at either end of the history does nothing |
 | `Space` | File List | Quick Look preview of the selected file or folder (`src/preview/DESIGN.md`) |
 | `⌥Space` / `Alt+Space` | System-wide | Summon or dismiss the quick-search launcher over any app (§2a); the chord is set in Settings → General → Quick Search |
