@@ -147,13 +147,13 @@ export function AiPage({
 	const connect = useProviderConnect({ reload, onNotice: setNotice });
 	const [detecting, setDetecting] = useState(false);
 	const [detectMessage, setDetectMessage] = useState<string | null>(null);
-	const decisionServers = useMemo(() => (providers ?? []).filter((provider) => provider.authConfigured && (provider.kind === "custom" || provider.kind === "local")), [providers]);
+	const detectable = useMemo(() => (providers ?? []).filter((provider) => provider.authConfigured && provider.decisionDetectable === true), [providers]);
 	const detectDecision = useCallback(async (): Promise<void> => {
 		setDetecting(true);
 		setDetectMessage(null);
 		try {
 			let found = 0;
-			for (const server of decisionServers) found += (await settings.providersDetectDecision(server.id)).models.length;
+			for (const server of detectable) found += (await settings.providersDetectDecision(server.id)).models.length;
 			await reload();
 			setDetectMessage(found > 0 ? t("settingsCore.ai.detectFound", { count: found }) : t("settingsCore.ai.detectNone"));
 		} catch (cause) {
@@ -161,7 +161,7 @@ export function AiPage({
 		} finally {
 			setDetecting(false);
 		}
-	}, [decisionServers, reload, t]);
+	}, [detectable, reload, t]);
 
 	const connected = useMemo(() => (providers ?? []).filter((provider) => provider.authConfigured), [providers]);
 	const available = useMemo(() => (providers ?? []).filter((provider) => !provider.authConfigured), [providers]);
@@ -383,7 +383,7 @@ export function AiPage({
 					{menu.kind === "picker" ? (
 						<RolePicker
 							role={menu.arg ?? "answer"}
-							detect={menu.arg === "jev" && decisionServers.length > 0 ? { running: detecting, message: detectMessage, onDetect: () => void detectDecision() } : undefined}
+							detect={menu.arg === "jev" && detectable.length > 0 ? { running: detecting, message: detectMessage, onDetect: () => void detectDecision() } : undefined}
 							models={
 								menu.arg === "jev"
 									? jevOptions

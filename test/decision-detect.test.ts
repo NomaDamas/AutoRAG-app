@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { detectSystemOneModels, isDecisionModelCandidate } from "../src/main/decision-detect";
+import { detectSystemOneModels, isDecisionModelCandidate, listOpenRouterDecisionModels } from "../src/main/decision-detect";
 import { createProviderAuthService, type ProviderAuthService } from "../src/main/provider-auth-service";
 import type { ProviderCredentialService } from "../src/main/provider-credentials";
 
@@ -128,5 +128,65 @@ describe("provider service decision detection", () => {
 
 		await service.remove(id);
 		expect(await readFile(join(agentDir, "decision-models.json"), "utf8")).not.toContain(id);
+	});
+
+	it("lists OpenRouter's decision models from its own capability filter and shows pi's built-in ones before any detection", async () => {
+		const agentDir = await mkdtemp(join(tmpdir(), "autorag-decision-openrouter-"));
+		directories.push(agentDir);
+		const env: NodeJS.ProcessEnv = {};
+		const urls: string[] = [];
+		const fetchImpl = (async (input: string | URL | Request): Promise<Response> => {
+			urls.push(String(input));
+			if (String(input) !== "https://openrouter.ai/api/v1/models?output_modalities=decisions") return new Response("{}", { status: 404 });
+			return new Response(
+				JSON.stringify({
+					data: [
+						{ id: "typesafe/jev-1.13", architecture: { output_modalities: ["decisions"] } },
+						{ id: "liquid/d1.3-ultra", architecture: { output_modalities: ["decisions"] } },
+						{ id: "some/chat-model", architecture: { output_modalities: ["text"] } },
+					],
+				}),
+				{ status: 200 },
+			);
+		}) as typeof fetch;
+		const service = createProviderAuthService({ send: () => undefined, env, credentials: credentials(env), agentDir, fetch: fetchImpl });
+		services.push(service);
+
+		const before = (await service.list()).find((provider) => provider.id === "openrouter");
+		expect(before?.decisionDetectable).toBe(true);
+		expect(before?.decisionModels?.length ?? 0).toBeGreaterThan(30);
+		expect(before?.decisionModels).toContain("typesafe/jev-1.13");
+		expect(before?.decisionModels).not.toContain("liquid/d1.3-ultra");
+
+		expect(await service.detectDecision("openrouter")).toEqual({ ok: true, models: ["typesafe/jev-1.13", "liquid/d1.3-ultra"], checked: 2 });
+		expect(urls).toEqual(["https://openrouter.ai/api/v1/models?output_modalities=decisions"]);
+		const after = (await service.list()).find((provider) => provider.id === "openrouter");
+		expect(after?.decisionModels).toContain("liquid/d1.3-ultra");
+		expect(after?.decisionModels).toContain("typesafe/jev-1.13");
+		expect(new Set(after?.decisionModels).size).toBe(after?.decisionModels?.length);
+
+		expect((await service.list()).find((provider) => provider.id === "anthropic")?.decisionDetectable).toBeUndefined();
+		expect(await service.detectDecision("anthropic")).toEqual({ ok: false, models: [], checked: 0 });
+	});
+});
+
+describe("listOpenRouterDecisionModels", () => {
+	it("sends the capability filter with the key and keeps only entries that output decisions", async () => {
+		let seen: { url: string; authorization: string } | undefined;
+		const fetchImpl = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			seen = { url: String(input), authorization: new Headers(init?.headers).get("authorization") ?? "" };
+			return new Response(JSON.stringify({ data: [{ id: "a/decider", architecture: { output_modalities: ["decisions"] } }, { id: "b/chat", architecture: { output_modalities: ["text"] } }, { id: "c/unknown" }] }), { status: 200 });
+		}) as typeof fetch;
+		expect(await listOpenRouterDecisionModels({ baseUrl: "https://openrouter.ai/api/v1/", apiKey: "or-key", fetchImpl })).toEqual(["a/decider"]);
+		expect(seen).toEqual({ url: "https://openrouter.ai/api/v1/models?output_modalities=decisions", authorization: "Bearer or-key" });
+	});
+
+	it("returns nothing on a failed or malformed answer instead of throwing", async () => {
+		const failed = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+		const broken = (async () => {
+			throw new Error("offline");
+		}) as unknown as typeof fetch;
+		expect(await listOpenRouterDecisionModels({ baseUrl: "https://openrouter.ai/api/v1", fetchImpl: failed })).toEqual([]);
+		expect(await listOpenRouterDecisionModels({ baseUrl: "https://openrouter.ai/api/v1", fetchImpl: broken })).toEqual([]);
 	});
 });

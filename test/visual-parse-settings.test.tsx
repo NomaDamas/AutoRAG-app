@@ -369,6 +369,7 @@ describe("decision model on a connected custom server", () => {
 			apiKeyEnv: "AUTORAG_PROVIDER_CUSTOM_ALIBABA_API_KEY",
 			models: [model("custom-alibaba", "qwen4-max", { baseUrl: workspace })],
 			decisionModels,
+			decisionDetectable: true,
 		});
 	const saved = { jev: { backend: "custom-alibaba", model: "decision-model" } };
 
@@ -426,5 +427,51 @@ describe("decision model on a connected custom server", () => {
 			option!.click();
 		});
 		expect(bridge.configPatch).toHaveBeenCalledWith([{ path: ["jev"], value: { model: "decision-model", backend: "custom-alibaba" } }]);
+	});
+
+	const openRouter = (decisionModels: readonly string[]) => provider("openrouter", "OpenRouter", { kind: "runtime", decisionDetectable: true, decisionModels });
+
+	it("lists OpenRouter's built-in decision models at once, curated ones first, and keeps Jev pickable", async () => {
+		await render([openRouter(["typesafe/jev-1.13", "antdigital/lingdt-decision-fast-1.0:free", "perplexity/pplx-decider-v1.3:free"])]);
+		await openJevPicker();
+		const row = [...document.querySelectorAll("button.settings-menu-item")].find((button) => button.textContent?.includes("OpenRouter")) as HTMLButtonElement;
+		await act(async () => {
+			row.click();
+		});
+		const ids = [...(document.querySelector('[data-provider-submenu="openrouter"]')?.querySelectorAll("button.settings-menu-item small") ?? [])].map((node) => node.textContent);
+		expect(ids[0]).toBe("typesafe/jev-1.13");
+		expect(ids).toContain("antdigital/lingdt-decision-fast-1.0:free");
+		expect(ids).toContain("perplexity/pplx-decider-v1.3:free");
+		expect(new Set(ids).size).toBe(ids.length);
+	});
+
+	it("detects for OpenRouter from the same dropdown with no custom server connected, then picks a model that was not there before", async () => {
+		bridge.providersList.mockResolvedValueOnce([openRouter(["typesafe/jev-1.13"])]).mockResolvedValue([openRouter(["typesafe/jev-1.13", "liquid/d1.3-ultra"])]);
+		bridge.providersDetectDecision.mockResolvedValue({ ok: true, models: ["typesafe/jev-1.13", "liquid/d1.3-ultra"], checked: 2 });
+		bridge.configPatch.mockResolvedValue(snapshot({ jev: { backend: "openrouter", model: "liquid/d1.3-ultra" } }));
+		await act(async () => {
+			root.render(<AiPage snapshot={snapshot({})} onSaved={vi.fn()} />);
+		});
+		await openJevPicker();
+		await act(async () => {
+			(document.querySelector('button[data-action="detect-decision"]') as HTMLButtonElement).click();
+		});
+		expect(bridge.providersDetectDecision).toHaveBeenCalledWith("openrouter");
+		const row = [...document.querySelectorAll("button.settings-menu-item")].find((button) => button.textContent?.includes("OpenRouter")) as HTMLButtonElement;
+		await act(async () => {
+			row.click();
+		});
+		const option = [...(document.querySelector('[data-provider-submenu="openrouter"]')?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.includes("liquid/d1.3-ultra")) as HTMLButtonElement | undefined;
+		expect(option).toBeDefined();
+		await act(async () => {
+			option!.click();
+		});
+		expect(bridge.configPatch).toHaveBeenCalledWith([{ path: ["jev"], value: { model: "liquid/d1.3-ultra", backend: "openrouter" } }]);
+	});
+
+	it("offers no Detect control when no connected provider can be detected", async () => {
+		await render([provider("anthropic", "Anthropic")]);
+		await openJevPicker();
+		expect(document.querySelector('button[data-action="detect-decision"]')).toBeNull();
 	});
 });

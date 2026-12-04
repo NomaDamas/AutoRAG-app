@@ -373,6 +373,8 @@ export interface ProviderSummary {
 	readonly models: readonly ModelCatalogEntry[];
 	/** Models of this server that answered a typed question on its `/systemone` endpoint, from the last detection. */
 	readonly decisionModels?: readonly string[];
+	/** Detection can add to this provider's decision models: a custom or local server (asked on `/systemone`) or OpenRouter (its capability filter). */
+	readonly decisionDetectable?: boolean;
 }
 
 /** A local loopback or custom OpenAI-compatible server the renderer adds/edits. */

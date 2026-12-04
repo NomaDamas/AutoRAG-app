@@ -89,7 +89,37 @@ export async function forgetDetectedDecisionModels(agentDir: string, providerId:
 	await writeStore(agentDir, rest);
 }
 
-export function decisionModelsField(store: DetectedStore, providerId: string, baseUrl: string | null): { readonly decisionModels?: readonly string[] } {
+/** The decision models to offer for a provider: the ones its catalog already carries, then what detection found, once each. */
+export function decisionModelsField(
+	store: DetectedStore,
+	providerId: string,
+	baseUrl: string | null,
+	builtin: readonly string[] = [],
+): { readonly decisionModels?: readonly string[] } {
 	const entry = store[providerId];
-	return entry !== undefined && entry.baseUrl === baseUrl && entry.models.length > 0 ? { decisionModels: entry.models } : {};
+	const detected = entry !== undefined && entry.baseUrl === baseUrl ? entry.models : [];
+	const merged = [...new Set([...builtin, ...detected])];
+	return merged.length > 0 ? { decisionModels: merged } : {};
+}
+
+/** OpenRouter says which of its models output decisions; no probing is needed there. */
+export async function listOpenRouterDecisionModels(options: {
+	readonly baseUrl: string;
+	readonly apiKey?: string;
+	readonly fetchImpl?: typeof fetch;
+	readonly timeoutMs?: number;
+}): Promise<string[]> {
+	try {
+		const response = await (options.fetchImpl ?? globalThis.fetch)(`${options.baseUrl.replace(/\/+$/u, "")}/models?output_modalities=decisions`, {
+			headers: options.apiKey === undefined ? {} : { authorization: `Bearer ${options.apiKey}` },
+			signal: AbortSignal.timeout(options.timeoutMs ?? PROBE_TIMEOUT_MS),
+		});
+		if (!response.ok) return [];
+		const body = (await response.json()) as { data?: ReadonlyArray<{ id?: unknown; architecture?: { output_modalities?: unknown } }> };
+		return (body.data ?? []).flatMap((entry) =>
+			typeof entry.id === "string" && Array.isArray(entry.architecture?.output_modalities) && entry.architecture.output_modalities.includes("decisions") ? [entry.id] : [],
+		);
+	} catch {
+		return [];
+	}
 }

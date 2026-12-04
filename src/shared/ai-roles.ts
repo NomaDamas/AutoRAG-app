@@ -144,14 +144,20 @@ export function jevBackendFor(provider: string | RoleProviderRef): string | unde
 	return JEV_BACKEND_BY_PROVIDER[id] ?? (decisionModels !== undefined && decisionModels.length > 0 ? id : undefined);
 }
 
+/** The curated models of a known backend first, then the provider's other decision models (its catalog and what detection found), once each. */
 export function jevModelsFor(provider: string | RoleProviderRef): readonly RoleModel[] {
 	const id = typeof provider === "string" ? provider : provider.id;
 	const backend = JEV_BACKEND_BY_PROVIDER[id];
-	if (backend === undefined) return typeof provider === "string" ? [] : (provider.decisionModels ?? []).map((model) => ({ id: model, label: model }));
-	return JEV_MODELS_BY_BACKEND[backend].map(({ id: modelId, label, labelKey }) => ({
-		id: modelId,
-		label: labelKey === undefined ? (label ?? modelId) : t(labelKey),
-	}));
+	const curated: RoleModel[] =
+		backend === undefined
+			? []
+			: JEV_MODELS_BY_BACKEND[backend].map(({ id: modelId, label, labelKey }) => ({
+					id: modelId,
+					label: labelKey === undefined ? (label ?? modelId) : t(labelKey),
+				}));
+	const known = new Set(curated.map((model) => model.id));
+	const extra = (typeof provider === "string" ? [] : (provider.decisionModels ?? [])).filter((model) => !known.has(model)).map((model) => ({ id: model, label: model }));
+	return [...curated, ...extra];
 }
 
 export function rerankModelsFor(providerId: string): readonly RoleModel[] {
