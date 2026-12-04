@@ -1165,7 +1165,8 @@ export function createFsService(deps: FsServiceDeps): FsService {
 	/** Record an output the renderer observed an Action produce (extract, compress): undo moves it to the Trash. */
 	/** A browser upload keeps its own name, made safe and de-duplicated by Finder rules. */
 	async function uploadFile(directory: string, name: string, data: Uint8Array): Promise<{ readonly path: string; readonly name: string }> {
-		const safe = basename(name.trim().replace(/[/\\:\0]/gu, "-")) || "upload";
+		// Composed (NFC): a name from a Mac arrives decomposed and would read as loose jamo on Windows.
+		const safe = basename(name.normalize("NFC").trim().replace(/[/\\:\0]/gu, "-")) || "upload";
 		const unique = await resolveCopyName(directory, safe, false);
 		const target = join(directory, unique);
 		// Not recorded in the undo history: replaying an upload would have to keep

@@ -1714,6 +1714,17 @@ describe("Windows Recycle Bin listing", () => {
 });
 
 describe("shell and clipboard side effects", () => {
+	it("names a file uploaded from another machine in composed Unicode (NFC), so a Mac's decomposed Korean name reads as syllables on Windows", async () => {
+		const dir = join(root, "nfc-upload");
+		await mkdir(dir, { recursive: true });
+		const service = createFsService(makeDeps(root).deps);
+
+		const created = await service.uploadFile(dir, "한글 메모.txt".normalize("NFD"), Buffer.from("x"));
+
+		expect(created.name).toBe("한글 메모.txt".normalize("NFC"));
+		expect(await readdir(dir)).toEqual(["한글 메모.txt".normalize("NFC")]);
+	});
+
 	it("keeps files of another machine off the OS clipboard: other apps cannot paste a dazzi-peer reference", async () => {
 		const stubs = makeDeps(root);
 		const service = createFsService(stubs.deps);

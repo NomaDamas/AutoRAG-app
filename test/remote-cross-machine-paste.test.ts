@@ -56,6 +56,9 @@ describe("cross-machine paste over live E2EE", () => {
 		await writeFile(join(docs, "folder", "sub", "deep.csv"), "a,b\n1,2\n");
 		await writeFile(join(docs, "한글 메모.txt"), "한글 내용\n");
 		await writeFile(join(docs, "moveme.txt"), "move me\n");
+		// A name as a Mac writes it (decomposed jamo, NFD).
+		const macName = "자모 분리 보고서.txt".normalize("NFD");
+		await writeFile(join(docs, macName), "nfd\n");
 		const expected = await tree(docs);
 
 		const trashed: string[] = [];
@@ -130,6 +133,14 @@ describe("cross-machine paste over live E2EE", () => {
 		expect(staged?.existedDuring.every(Boolean)).toBe(true);
 		expect(staged?.paths.every((p) => !existsSync(p))).toBe(true);
 		expect(trashed).toEqual([]);
+
+		// The Mac's decomposed name is addressed byte for byte there and arrives here composed (NFC), as Windows shows it.
+		const nfdRef = toPeerRef(aId, join(docs, macName));
+		expect(await peerB.pullPeerFiles([nfdRef], dest, "copy")).toEqual({ ok: [nfdRef], failed: [] });
+		const landedNames = await readdir(dest);
+		expect(landedNames).toContain(macName.normalize("NFC"));
+		expect(landedNames.filter((name) => name.normalize("NFC") === macName.normalize("NFC"))).toEqual([macName.normalize("NFC")]);
+		expect(await readFile(join(dest, macName.normalize("NFC")), "utf8")).toBe("nfd\n");
 
 		// A missing file fails alone; the rest of the batch still arrives.
 		const gone = toPeerRef(aId, join(docs, "gone.txt"));
