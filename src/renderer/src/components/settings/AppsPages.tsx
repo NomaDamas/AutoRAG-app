@@ -104,8 +104,8 @@ function sourceMeta(row: DataSourceRow): string {
 	if (state === "empty") return t("settingsSources.meta.importedNone", { noun });
 	if (state === "live") return t("settingsSources.meta.liveQuery");
 	if (row.install.state === "unsupported" && !datasourceSupported(row.type, hostPlatform())) return t("settingsSources.meta.notOnThisComputer");
-	if (row.install.state === "unsupported") return row.install.detail;
-	if (row.install.state === "missing") return row.install.detail;
+	if (row.install.state === "unsupported") return errorReason(row.install.detail);
+	if (row.install.state === "missing") return errorReason(row.install.detail);
 	return t("settingsSources.meta.notFetchedYet");
 }
 

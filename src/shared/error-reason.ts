@@ -33,11 +33,14 @@ function readableAlready(text: string): boolean {
 	return script.test(text);
 }
 
+const logged = new Set<string>();
+
 const REASONS: readonly (readonly [RegExp, LocaleKey])[] = [
 	// A missing program first: its text also says "not found".
-	[/\bENOEXEC\b|command not found|is not recognized as an internal|not installed|spawn \S+ ENOENT/iu, "errors.reason.missingTool"],
+	[/\bENOEXEC\b|command not found|not found (?:on|in) (?:the )?PATH|is not recognized as an internal|not installed|spawn \S+ ENOENT/iu, "errors.reason.missingTool"],
 	[/\b(?:EACCES|EPERM)\b|permission|access is denied|operation not permitted/iu, "errors.reason.permission"],
-	[/\bEBUSY\b|resource busy|being used by another process|\blocked\b/iu, "errors.reason.busy"],
+	// Windows' Recycle Bin answers "Operation was aborted" when another program holds the file open.
+	[/\bEBUSY\b|resource busy|being used by another process|\blocked\b|operation was aborted/iu, "errors.reason.busy"],
 	// An HTTP 404 is a wrong address or model, not a missing file.
 	[/\b404\b|no such model|model not found/iu, "errors.reason.notAvailable"],
 	[/\bENOENT\b|no such file|cannot find (?:the )?(?:file|path)|not found/iu, "errors.reason.notFound"],
@@ -62,7 +65,11 @@ const REASONS: readonly (readonly [RegExp, LocaleKey])[] = [
 export function errorReason(error: unknown, fallback?: string): string {
 	const raw = rawText(error);
 	if (readableAlready(raw)) return raw;
-	if (raw.length > 0) console.warn("[error]", raw);
+	// A view re-renders the same failure many times; log each raw text once.
+	if (raw.length > 0 && !logged.has(raw)) {
+		logged.add(raw);
+		console.warn("[error]", raw);
+	}
 	for (const [pattern, key] of REASONS) if (pattern.test(raw)) return t(key);
 	return fallback ?? t("errors.reason.unknown");
 }

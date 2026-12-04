@@ -21,7 +21,12 @@ describe("errorReason", () => {
 
 	it("tells a missing program apart from a missing file", () => {
 		expect(errorReason("spawn ffmpeg ENOENT")).toBe(t("errors.reason.missingTool"));
+		expect(errorReason("discrawl was not found on PATH")).toBe(t("errors.reason.missingTool"));
 		expect(errorReason("ENOENT: no such file or directory, open 'a.txt'")).toBe(t("errors.reason.notFound"));
+	});
+
+	it("reads the Recycle Bin's refusal of a file another program holds open as busy", () => {
+		expect(errorReason("Operation was aborted")).toBe(t("errors.reason.busy"));
 	});
 
 	it("reads HTTP failures by status", () => {
