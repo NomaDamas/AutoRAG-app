@@ -113,6 +113,7 @@ import {
 	openTabAt,
 	openTabRevealing,
 	patchActiveTab,
+	selectAdjacentTab,
 	selectTab,
 	setActiveTabGrouping,
 	setActiveTabSort,
@@ -2360,6 +2361,8 @@ export function useFinderController(
 		focusComposerRef.current?.();
 	});
 	const newTab = useLatestCallback(() => setTabsState((state) => openTab(state)));
+	const selectPreviousTab = useLatestCallback(() => setTabsState((state) => selectAdjacentTab(state, -1)));
+	const selectNextTab = useLatestCallback(() => setTabsState((state) => selectAdjacentTab(state, 1)));
 	// ⇧⌘T: the closed tab returns active in this pane; once it is the shown tab,
 	// scroll to the row it had selected (the scroll offset itself is not kept).
 	const revealOnReopenRef = useRef(false);
@@ -2396,6 +2399,8 @@ export function useFinderController(
 			newFolder,
 			newFile,
 			closeTab: closeActiveTab,
+			selectPreviousTab,
+			selectNextTab,
 			openSettings,
 			toggleSidebar,
 			toggleInspector,
@@ -2447,6 +2452,8 @@ export function useFinderController(
 			renameFocused,
 			goToParentFolder,
 			stepBack,
+			selectPreviousTab,
+			selectNextTab,
 			copySelection,
 			cutSelection,
 			pasteClipboard,

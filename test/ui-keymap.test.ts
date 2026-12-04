@@ -170,6 +170,15 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder, rebound)).toEqual({ type: "extendSelection", delta: 1 });
 	});
 
+	it("maps ⇧⌘[ and ⇧⌘] to the previous and next tab, by key code so Shift's { and } still match, even while typing", () => {
+		const shifted = (k: string, code: string) => ({ ...key(k, { meta: true, shift: true }), code });
+		expect(resolveKeyAction(shifted("{", "BracketLeft"), finder)).toEqual({ type: "prevTab" });
+		expect(resolveKeyAction(shifted("}", "BracketRight"), finder)).toEqual({ type: "nextTab" });
+		expect(resolveKeyAction(shifted("{", "BracketLeft"), { ...finder, typing: true })).toEqual({ type: "prevTab" });
+		expect(resolveKeyAction(shifted("}", "BracketRight"), { zone: "evidence", typing: false })).toEqual({ type: "nextTab" });
+		expect(resolveKeyAction({ ...key("[", { meta: true }), code: "BracketLeft" }, finder)).toEqual({ type: "goBack" });
+	});
+
 	it("maps ⌘D to duplicate in the Finder zone only, leaving a text field its own ⌘D", () => {
 		expect(resolveKeyAction(key("d", { meta: true }), finder)).toEqual({ type: "duplicate" });
 		expect(resolveKeyAction(key("D", { ctrl: true }), finder)).toEqual({ type: "duplicate" });

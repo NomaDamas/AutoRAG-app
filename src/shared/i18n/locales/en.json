@@ -2250,6 +2250,8 @@
         "newTab": "New Tab",
         "reopenTab": "Reopen Closed Tab",
         "closeTab": "Close Tab",
+        "prevTab": "Show Previous Tab",
+        "nextTab": "Show Next Tab",
         "editPath": "Edit Path Bar",
         "parentFolder": "Enclosing Folder",
         "goBack": "Go Back",

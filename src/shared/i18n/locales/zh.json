@@ -2250,6 +2250,8 @@
         "newTab": "新建标签页",
         "reopenTab": "重新打开关闭的标签页",
         "closeTab": "关闭标签页",
+        "prevTab": "显示上一个标签页",
+        "nextTab": "显示下一个标签页",
         "editPath": "编辑路径栏",
         "parentFolder": "前往上级文件夹",
         "goBack": "后退",

@@ -21,6 +21,8 @@ const WINDOW_KEY_ACTIONS: Partial<Record<KeyAction["type"], true>> = {
 	newTab: true,
 	reopenTab: true,
 	closeTab: true,
+	prevTab: true,
+	nextTab: true,
 	openSettings: true,
 	toggleSidebar: true,
 	toggleInspector: true,
@@ -170,6 +172,9 @@ export interface FinderKeyboardInput {
 		newFile(format: NewFileFormatId): void;
 		reopenClosedTab(): void;
 		closeTab(): void;
+		/** ⇧⌘[ / ⇧⌘]: the previous or next tab of this pane becomes active, wrapping at the ends. */
+		selectPreviousTab(): void;
+		selectNextTab(): void;
 		openSettings(): void;
 		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
 		toggleSidebar(): void;
@@ -291,6 +296,14 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 				case "closeTab":
 					event.preventDefault();
 					actions.closeTab();
+					return;
+				case "prevTab":
+					event.preventDefault();
+					actions.selectPreviousTab();
+					return;
+				case "nextTab":
+					event.preventDefault();
+					actions.selectNextTab();
 					return;
 				case "openSettings":
 					event.preventDefault();
