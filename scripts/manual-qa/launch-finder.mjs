@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -56,6 +57,11 @@ export async function launchFinder({
 			// `~/.pi/agent` (`USERPROFILE` on Windows), so on a machine where someone is signed in the first run starts signed
 			// in, skips the sign-in sheet's buttons, and answers on that person's plan. An onboarding lane gets its own.
 			...(onboarding ? { PI_CODING_AGENT_DIR: join(profile, "pi-agent") } : {}),
+			// Without an account the first run answers on a guest credential the server grants once per device. The device is
+			// the OS install (Windows MachineGuid), so on a machine whose user has signed in it is already claimed and the
+			// demo answer never comes. An unpackaged build takes AUTORAG_DEV_DEVICE_SEED (src/main/device-id.ts): each
+			// onboarding launch looks like a new machine.
+			...(onboarding ? { AUTORAG_DEV_DEVICE_SEED: `qa-${randomUUID()}` } : {}),
 			...env,
 			// Windows resolves the home from USERPROFILE, not HOME: a lane that sets only HOME would
 			// otherwise drive the real profile's folders.

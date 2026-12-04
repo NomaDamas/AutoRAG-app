@@ -95,6 +95,23 @@ export async function scrollFinderList(page) {
  * outlives the window by seconds) is left behind with a note, not counted as the
  * lane failing: the lane's checks are about the app, and they have run.
  */
+/**
+ * Force-end every process whose command line names `path` (a lane's temp work folder): an app the lane started, its
+ * helpers, and anything they spawned. Killing the launched process alone leaves the Electron app running on Windows.
+ */
+export function killUnder(path) {
+	if (isWindows) {
+		const literal = path.replaceAll("'", "''");
+		execFileSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${literal}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: "ignore", windowsHide: true });
+		return;
+	}
+	try {
+		execFileSync("pkill", ["-9", "-f", path], { stdio: "ignore" });
+	} catch {
+		// pkill exits 1 when nothing matched.
+	}
+}
+
 export function rmRetry(path) {
 	const attempts = isWindows ? 40 : 1;
 	for (let attempt = 1; ; attempt += 1) {

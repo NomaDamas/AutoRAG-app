@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeFirstRunFixtures } from "./first-run-fixtures.mjs";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
-import { rmRetry } from "./platform.mjs";
+import { killUnder, rmRetry } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/onboarding");
 mkdirSync(EVIDENCE, { recursive: true });
@@ -273,7 +273,7 @@ try {
 	// The first index leaves background helpers pointing into WORK (fsearch-cli
 	// watch); kill them by their command line before deleting it.
 	const killHelpers = () => {
-		if (process.platform !== "win32") spawnSync("pkill", ["-9", "-f", WORK]);
+		killUnder(WORK);
 	};
 	killHelpers();
 	if (app !== undefined) {
