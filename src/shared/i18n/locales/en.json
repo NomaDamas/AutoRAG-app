@@ -3909,7 +3909,8 @@
       "undo": "Undo AI edit",
       "undone": "AI edit undone.",
       "cancelled": "AI edit cancelled.",
-      "failed": "AI edit failed: {{message}}"
+      "failed": "AI couldn’t edit the document. Please try again.",
+      "undoBlocked": "The document changed after this edit, so it can’t be undone."
     },
     "package": {
       "hint": "Draw with pen, box, or underline on the document and tell AI what to change.",

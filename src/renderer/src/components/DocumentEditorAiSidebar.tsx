@@ -267,7 +267,9 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 													<Check size={14} strokeWidth={1.8} aria-hidden="true" />
 													<span>{t("documentEditor.ai.changed")}</span>
 												</span>
-												{sidebar !== null ? (
+												{turn.undoBlocked ? (
+													<span className="text-badge text-ink-muted">{t("documentEditor.ai.undoBlocked")}</span>
+												) : sidebar !== null ? (
 													<button
 														type="button"
 														className="inline-flex h-22 items-center gap-4 rounded-6 border border-divider bg-window px-8 text-badge font-medium text-ink-body transition-colors hover:bg-hover hover:text-ink"
@@ -286,7 +288,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 								) : turn.status === "error" ? (
 									<div className="customizer-turn__error w-full" role="alert">
 										<p className="customizer-turn__error-text break-words [overflow-wrap:anywhere]">
-											{t("documentEditor.ai.failed", { message: turn.error ?? "" })}
+											{t("documentEditor.ai.failed")}
 										</p>
 									</div>
 								) : turn.status === "cancelled" ? (

@@ -244,7 +244,7 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			const backupWrite = async (): Promise<boolean> => {
 				const current = await readFile(backup.path).catch(() => null);
 				if (current !== null && digest(current) !== backup.after) {
-					send({ type: "error", runId, message: `${backup.path} changed after the edit, so it was not rolled back.` });
+					send({ type: "error", runId, message: `${backup.path} changed after the edit, so it was not rolled back.`, reason: "changedSinceEdit" });
 					return false;
 				}
 				await writeFile(backup.path, await readFile(backup.file));

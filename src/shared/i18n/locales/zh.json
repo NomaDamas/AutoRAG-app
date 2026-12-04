@@ -3909,7 +3909,8 @@
       "undo": "撤销 AI 编辑",
       "undone": "已撤销 AI 编辑。",
       "cancelled": "已取消 AI 编辑。",
-      "failed": "AI 编辑失败：{{message}}"
+      "failed": "AI 未能编辑文档，请重试。",
+      "undoBlocked": "编辑后文档已更改，无法撤销。"
     },
     "package": {
       "hint": "用画笔、方框或下划线在文档上标记，并让 AI 进行修改。",
