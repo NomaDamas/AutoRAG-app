@@ -1,0 +1,28 @@
+/* Unlayered, like quick-look.css, so the black page beats the desk backdrop in base.css. */
+html,
+body.player-page,
+body.player-page #root {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	background: var(--ql-media);
+}
+
+/* media-captions draws cues inside .player-captions; these are its documented custom properties. */
+.player-captions {
+	--overlay-padding: 2%;
+	--cue-font-size: calc(var(--overlay-height) / 100 * 4.6 * var(--player-sub-scale, 1));
+	--cue-bg-color: var(--ql-hud-badge);
+	--cue-color: var(--ql-hud-ink);
+	font-family: var(--ql-font);
+}
+
+/* Lift the cues above the control bar while it shows, as IINA does. The renderer lays cues out in the overlay's own
+ * box (padding is ignored), so the box itself ends above the bar; unlayered, this beats the `inset-0` utility. */
+.player-captions[data-hud="true"] {
+	bottom: 104px;
+}
+
+.player-captions[data-hidden="true"] {
+	visibility: hidden;
+}

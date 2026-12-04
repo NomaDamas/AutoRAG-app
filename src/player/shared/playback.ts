@@ -1,4 +1,5 @@
 /** Playback rules shared by the player page and its tests: speed steps, the A-B loop, and where to resume. */
+import type { ScreenRect } from "./contract";
 
 /** IINA's speed presets; `[` and `]` walk them. */
 export const SPEED_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4] as const;
@@ -42,6 +43,16 @@ const RESUME_MIN_SECONDS = 5;
 /** Closer than this to the end (seconds, or fraction of the length), the video counts as watched. */
 const RESUME_TAIL_SECONDS = 10;
 const RESUME_TAIL_FRACTION = 0.05;
+
+/** The picture inside an `object-fit: contain` video box, without the letterbox; null before the video has a size. */
+export function pictureRect(box: ScreenRect, videoWidth: number, videoHeight: number): ScreenRect | null {
+	if (!(videoWidth > 0 && videoHeight > 0)) return null;
+	// The side that fills the box keeps the box's exact size, so the picture never pokes a rounding error past it.
+	const fillsWidth = box.width * videoHeight <= box.height * videoWidth;
+	const width = fillsWidth ? box.width : (box.height * videoWidth) / videoHeight;
+	const height = fillsWidth ? (box.width * videoHeight) / videoWidth : box.height;
+	return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
+}
 
 /** The position a reopened video continues from, or null to start it from the beginning. */
 export function resumePosition(position: number, duration: number): number | null {

@@ -54,10 +54,12 @@
 
 /* `@source` paths are relative to this file. electron-vite sets the renderer's
  * Vite root to `src/renderer`, so Tailwind's automatic scan stops there and the
- * Quick Look window's components under `src/preview` would never be scanned —
- * their utilities would silently not exist. Scan them explicitly. */
+ * Quick Look window's components under `src/preview` and the video player's
+ * under `src/player` would never be scanned — their utilities would silently
+ * not exist. Scan them explicitly. */
 @source "../src";
 @source "../../preview";
+@source "../../player";
 
 @import "tailwindcss/utilities.css" layer(utilities);
 
@@ -129,6 +131,11 @@
 	--color-ql-hud-pill: var(--ql-hud-pill);
 	--color-ql-hud-track: var(--ql-hud-track);
 	--color-ql-hud-badge: var(--ql-hud-badge);
+	--color-ql-player-sidebar: var(--ql-player-sidebar);
+	--color-ql-player-row-hover: var(--ql-player-row-hover);
+	--color-ql-player-row-current: var(--ql-player-row-current);
+	--color-ql-player-accent: var(--ql-player-accent);
+	--color-ql-player-menu: var(--ql-player-menu);
 	--color-ql-glyph-paper: var(--ql-glyph-paper);
 	--color-ql-art-ink: var(--ql-art-ink);
 	--color-ql-badge-code: var(--ql-badge-code);

@@ -5,9 +5,11 @@
  * as `ffmpeg -i` lists them. Bitmap subtitles (PGS, VobSub) cannot become
  * WebVTT text and are left out.
  */
-import { viewerForExtension } from "../../preview/shared/registry";
+import { claimedViewerExtensions, viewerForExtension } from "../../preview/shared/registry";
 
 export type SubtitleFormat = "srt" | "vtt" | "ass" | "ssa";
+
+export const SUBTITLE_EXTENSIONS: readonly SubtitleFormat[] = ["srt", "vtt", "ass", "ssa"];
 
 const FORMATS: Readonly<Record<string, SubtitleFormat>> = { srt: "srt", vtt: "vtt", ass: "ass", ssa: "ssa" };
 
@@ -25,6 +27,12 @@ export function subtitleFormatOf(name: string): SubtitleFormat | null {
 export function isPlayableVideoName(name: string): boolean {
 	const { ext } = splitExtension(name);
 	return ext !== "" && viewerForExtension(ext) === "video";
+}
+
+export function playableVideoExtensions(): readonly string[] {
+	return claimedViewerExtensions()
+		.filter((entry) => entry.kind === "video")
+		.map((entry) => entry.ext);
 }
 
 export interface SidecarSubtitle {
