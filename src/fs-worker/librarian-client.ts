@@ -153,6 +153,7 @@ export function createLibrarianClient(deps: LibrarianClientDeps): LibrarianClien
 	return {
 		fileNameSearch: {
 			search: (query, scope) => call(LIBRARIAN_OP.fileNameSearch, scope === undefined ? [query] : [query, scope]),
+			covers: (folder) => call(LIBRARIAN_OP.fileNameCovers, [folder]),
 			ensureDaemon: async () => {
 				try {
 					await call(LIBRARIAN_OP.fileNameEnsureDaemon);

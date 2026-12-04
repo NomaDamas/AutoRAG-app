@@ -64,7 +64,7 @@ export interface FileNameSearchBackend {
 	 * Whether `search` without a scope also answers for this place's files. Absent means it does; a place it does
 	 * not cover is walked by the caller and its hits added.
 	 */
-	covers?(folder: string): boolean;
+	covers?(folder: string): Promise<boolean>;
 	/** Start the platform index daemon/instance and leave it running. Never throws. */
 	ensureDaemon(): Promise<void>;
 	/** Stop a daemon this process started (tests / manual QA). Never throws. */
@@ -401,7 +401,7 @@ function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: strin
 	/** The folders the instance indexes; a scope outside them is not Everything's to answer. */
 	let indexed: readonly string[] = [];
 	/** A folder is Everything's when it lies in an indexed folder and not in the .autorag the instance skips in each. */
-	const covers = (folder: string): boolean =>
+	const coversIndexed = (folder: string): boolean =>
 		indexed.some((root) => withinWindowsFolder(folder, root)) && !indexed.some((root) => withinWindowsFolder(folder, `${root}\\.autorag`));
 	async function getClient(): Promise<EverythingSearchClient> {
 		if (client === undefined) {
@@ -417,13 +417,16 @@ function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: strin
 		return client;
 	}
 	return {
-		covers,
+		async covers(folder) {
+			await getClient();
+			return coversIndexed(folder);
+		},
 		async search(query, scope) {
 			const everything = await getClient();
 			// Everything answers an empty list for a folder it does not index: one outside its folders, or the .autorag inside
 			// each that the instance skips (a connection's attachments live there). That is "not mine to answer", so the caller
 			// walks the disk, not "nothing there".
-			if (scope !== undefined && !covers(scope)) return null;
+			if (scope !== undefined && !coversIndexed(scope)) return null;
 			const request: EverythingSearchRequest = {
 				query: everythingRegexQuery(query),
 				maxResults: SEARCH_MAX_RESULTS,
