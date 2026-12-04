@@ -138,7 +138,7 @@ import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
 import { createEmbeddingSettingsService } from "./embedding-settings-service";
 import { createMcpSettingsService } from "./mcp-settings-service";
-import { createDiscordConnectService } from "./discord-connect";
+import { createChatSourcesService } from "./chat-sources";
 import { resolveMcpConnectInfo } from "./mcp-connect-info";
 import { answerQuestion, createDefaultAgentFactory, createSearchService } from "./search-service";
 import { createInteractionHub } from "./interaction-hub";
@@ -1112,7 +1112,7 @@ app.whenReady().then(async () => {
 		providers: providerAuth,
 		embedding: embeddingService,
 		mcp: createMcpSettingsService({ agentDir: () => getAgentDir() }),
-		discord: createDiscordConnectService({ platform: process.platform, env: process.env, home: homedir() }),
+		chats: createChatSourcesService({ platform: process.platform, env: process.env, home: homedir() }),
 		mcpConnect: () => resolveMcpConnectInfo({ resourcesPath: process.resourcesPath, entryPath: join(import.meta.dirname, "mcp-server.js"), env: process.env, platform: process.platform }),
 		applyOsMenu: async (next, previous) => {
 			if (next.osMenuIntegration) {
@@ -1421,6 +1421,7 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.setAiAppMode, (_event, mode: RelayAgentAccessMode) => remoteRelay.setAiAppMode(mode));
 	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
 	app.once("will-quit", () => {
 		void remoteRelay.stop();
