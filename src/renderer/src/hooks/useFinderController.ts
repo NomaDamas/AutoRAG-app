@@ -76,7 +76,7 @@ import {
 	type GroupSection,
 } from "../state/grouping";
 import { locationOf } from "../state/entry-values";
-import { type SortDirection, type SortKey, type SortState, cycleSort, explicitSort } from "../state/sort";
+import { type SortDirection, type SortKey, type SortState, SORT_STORAGE_KEY, cycleSort, explicitSort, parseStoredSort, serializeSort } from "../state/sort";
 import {
 	expandedFolders,
 	isInsideFolder,
@@ -180,6 +180,38 @@ function launchGrouping(): GroupKey {
 		}
 	}
 	return launchGroupingKey;
+}
+
+let launchSortValue: SortState | null | undefined;
+
+/**
+ * The sort a tab shows until the user picks one: the last choice stored before this launch, read once, for the
+ * same reason as the grouping above.
+ */
+function launchSort(): SortState | null {
+	if (launchSortValue === undefined) {
+		try {
+			launchSortValue = parseStoredSort(globalThis.localStorage?.getItem(SORT_STORAGE_KEY) ?? null);
+		} catch {
+			// Storage can be unavailable (sandboxed renderer, tests); the folder's own order stays.
+			launchSortValue = null;
+		}
+	}
+	return launchSortValue;
+}
+
+/** A tab's shown sort: its own choice, else the launch sort, which search results do not take (they keep their relevance order). */
+function shownSort(tab: { readonly sort: SortState | null | undefined }, searching: boolean): SortState | null {
+	return tab.sort !== undefined ? tab.sort : searching ? null : launchSort();
+}
+
+/** The last choice seeds the next launch's tabs; tabs of this session keep what they have. */
+function rememberSort(sort: SortState | null): void {
+	try {
+		globalThis.localStorage?.setItem(SORT_STORAGE_KEY, serializeSort(sort));
+	} catch (error) {
+		console.warn("sort could not be stored", error);
+	}
 }
 
 interface RenameState {
@@ -564,9 +596,9 @@ export function useFinderController(
 	const path = tab.path;
 	const selection = tab.selection;
 	/** The sort and grouping belong to the tab, so they stay with it when it moves between panes. */
-	const sort = tab.sort;
-	const grouping = tab.grouping ?? launchGrouping();
 	const searching = query.trim() !== "";
+	const sort = shownSort(tab, searching);
+	const grouping = tab.grouping ?? launchGrouping();
 	const dupey = selectDupey(layerStore);
 	layerStoreRef.current = layerStore;
 	const families = useMemo<VersionFamilies>(
@@ -1076,7 +1108,9 @@ export function useFinderController(
 
 	/** The toolbar Sort menu: an explicit key/direction, in the same state the header cycle drives. */
 	const applySort = useLatestCallback((key: SortKey, direction: SortDirection) => {
-		setTabsState((state) => setActiveTabSort(state, explicitSort(key, direction)));
+		const next = explicitSort(key, direction);
+		setTabsState((state) => setActiveTabSort(state, next));
+		rememberSort(next);
 	});
 
 	const navigate = useLatestCallback((next: string) => {
@@ -2524,7 +2558,11 @@ export function useFinderController(
 		updateWorkspace((workspace) => openOrSelectDocumentEditorInWorkspace(workspace, filePath));
 	});
 	const leaveVirtualTab = useLatestCallback(() => setTabsState((state) => exitVirtualTab(state)));
-	const sortBy = useLatestCallback((key: SortKey) => setTabsState((state) => setActiveTabSort(state, cycleSort(activeTab(state).sort, key))));
+	const sortBy = useLatestCallback((key: SortKey) => {
+		const next = cycleSort(shownSort(activeTab(tabsState), searchingRef.current), key);
+		setTabsState((state) => setActiveTabSort(state, next));
+		rememberSort(next);
+	});
 	const focusFinder = useLatestCallback(() => setZone("finder"));
 	const clickRow = useLatestCallback((entry: FinderEntry, event: ReactMouseEvent<HTMLDivElement>) => {
 		setZone("finder");

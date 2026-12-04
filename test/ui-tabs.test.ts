@@ -405,17 +405,24 @@ describe("a tab's own sort and grouping", () => {
 	const bySize = explicitSort("size", -1);
 
 	it("starts unsorted with no grouping chosen", () => {
-		expect(activeTab(createTabsState("/a"))).toMatchObject({ sort: null, grouping: null });
-		expect(activeTab(openTabAt(createTabsState("/a"), "/b"))).toMatchObject({ sort: null, grouping: null });
+		expect(activeTab(createTabsState("/a"))).toMatchObject({ sort: undefined, grouping: null });
+		expect(activeTab(openTabAt(createTabsState("/a"), "/b"))).toMatchObject({ sort: undefined, grouping: null });
+	});
+
+	it("tells a cleared sort (null) from one never chosen (undefined), which reads the launch sort", () => {
+		const cleared = setActiveTabSort(createTabsState("/a"), null);
+		expect(activeTab(cleared).sort).toBeNull();
+		expect(activeTab(createTabsState("/a")).sort).toBeUndefined();
+		expect(activeTab(setActiveTabSort(cleared, bySize)).sort).toBe(bySize);
 	});
 
 	it("sorts and groups the active tab only", () => {
 		let state = openTabAt(createTabsState("/a"), "/b");
 		state = setActiveTabGrouping(setActiveTabSort(state, bySize), "kind");
-		expect(state.tabs.map((tab) => [tab.sort, tab.grouping])).toEqual([[null, null], [bySize, "kind"]]);
+		expect(state.tabs.map((tab) => [tab.sort, tab.grouping])).toEqual([[undefined, null], [bySize, "kind"]]);
 		// Back on the first tab, the second tab's choices stay with it.
 		const first = selectTab(state, state.tabs[0]!.id);
-		expect(activeTab(first)).toMatchObject({ sort: null, grouping: null });
+		expect(activeTab(first)).toMatchObject({ sort: undefined, grouping: null });
 		expect(selectTab(first, state.tabs[1]!.id).tabs[1]).toMatchObject({ sort: bySize, grouping: "kind" });
 	});
 
