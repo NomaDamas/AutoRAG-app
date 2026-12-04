@@ -227,10 +227,18 @@ try {
 	check("hiding the right sidebar leaves Settings' own show button", (await shown('.settings-main-head button[aria-label="Show inspector"]')) && !(await shown(".inspector-column")));
 	const showBox = await box('.settings-main-head button[aria-label="Show inspector"]');
 	const windowWidth = await page.evaluate(() => innerWidth);
+	// Windows and Linux draw minimize / maximize / close over the top-right corner; the page leaves them this gutter.
+	// The variable is a calc() over env(titlebar-area-*): resolve it through an element's width, not its text.
+	const gutter = await page.evaluate(() => {
+		const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: "position:fixed;visibility:hidden;width:var(--window-controls-gutter)" }));
+		const width = probe.getBoundingClientRect().width;
+		probe.remove();
+		return width;
+	});
 	check(
-		"the show button keeps the Finder toolbar's margins: centred in a toolbar-high row, 12px from the right edge, level with the hide button",
-		showBox !== null && hideBox !== null && showBox.y + showBox.height / 2 === 26 && windowWidth - showBox.right === 12 && showBox.y === hideBox.y && showBox.height === hideBox.height,
-		JSON.stringify({ showBox, hideBox, windowWidth }),
+		"the show button keeps the Finder toolbar's margins: centred in a toolbar-high row, 12px from the right edge (beside the window controls), level with the hide button",
+		showBox !== null && hideBox !== null && showBox.y + showBox.height / 2 === 26 && windowWidth - showBox.right === 12 + gutter && showBox.y === hideBox.y && showBox.height === hideBox.height,
+		JSON.stringify({ showBox, hideBox, windowWidth, gutter }),
 	);
 	await shot("04-right-sidebar-hidden");
 	await page.locator('.settings-main-head button[aria-label="Show inspector"]').click();
