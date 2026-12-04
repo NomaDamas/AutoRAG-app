@@ -18,6 +18,7 @@ const mockRelay = vi.hoisted(() => {
 		searchPeer: vi.fn<() => Promise<unknown>>(),
 		createAgentToken: vi.fn<(mode: RelayAgentAccessMode, label?: string) => Promise<RelayAgentTokenCreated>>(),
 		revokeAgentToken: vi.fn<(id: string) => Promise<boolean>>(),
+		setAiAppMode: vi.fn<(mode: RelayAgentAccessMode) => Promise<RemoteRelayStatus>>(),
 		onChange: (fn: (status: RemoteRelayStatus) => void) => {
 			listeners.add(fn);
 			return () => {
@@ -80,6 +81,8 @@ function onlineStatus(overrides: Partial<RemoteRelayStatus> = {}): RemoteRelaySt
 		pairing: null,
 		mcpEndpoint: "https://relay.dazziapp.com/agent/gw-test-1/mcp",
 		searchEndpoint: "https://relay.dazziapp.com/agent/gw-test-1/api/search",
+		aiAppEndpoint: "https://relay.dazziapp.com/mcp",
+		aiAppMode: "pii-redacted",
 		...overrides,
 	};
 }
@@ -126,5 +129,27 @@ describe("RemoteAccessPage (consolidated Dazzi E2EE Relay)", () => {
 			checkbox.click();
 		});
 		expect(createBtn?.disabled).toBe(false);
+	});
+
+	it("shows the AI-app MCP URL with masking on, and turns masking off for AI apps", async () => {
+		mockRelay.remoteRelay.status.mockResolvedValue(onlineStatus());
+		mockRelay.remoteRelay.setAiAppMode.mockResolvedValue(onlineStatus({ aiAppMode: "full-access" }));
+		await act(async () => {
+			root.render(<RemoteAccessPage appSettings={DEFAULT_SETTINGS} onAppSettingsChanged={vi.fn()} onSettingsError={vi.fn()} />);
+		});
+
+		const section = container.querySelector("[data-settings-anchor='remote-relay-ai-apps'], #remote-relay-ai-apps") ?? container;
+		expect(section.textContent).toContain("AI apps (Claude, ChatGPT, Grok)");
+		expect(container.textContent).toContain("https://relay.dazziapp.com/mcp");
+		const toggle = container.querySelector("[aria-label='Mask personal data']") as HTMLElement;
+		expect(toggle.getAttribute("aria-checked")).toBe("true");
+		expect(container.textContent).not.toContain("Personal data masking is off");
+
+		await act(async () => {
+			toggle.click();
+		});
+		expect(mockRelay.remoteRelay.setAiAppMode).toHaveBeenCalledWith("full-access");
+		expect(container.textContent).toContain("Personal data masking is off");
+		expect((container.querySelector("[aria-label='Mask personal data']") as HTMLElement).getAttribute("aria-checked")).toBe("false");
 	});
 });

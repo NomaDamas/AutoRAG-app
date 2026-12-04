@@ -581,7 +581,15 @@
     "notePlaceholder": "What should it do instead? (e.g. work on a copy)",
     "sendNote": "Send",
     "prevQuestion": "Previous question",
-    "nextQuestion": "Next question"
+    "nextQuestion": "Next question",
+    "send": {
+      "headline": "Send this message?",
+      "channel": "Channel",
+      "to": "To",
+      "subject": "Subject",
+      "dontSend": "Don't send",
+      "send": "Send"
+    }
   },
   "automations": {
     "list": "Automation rules",
@@ -2066,8 +2074,7 @@
       "presetCustomEmpty": "Your own setup is saved here once you change something",
       "favoritesTitle": "Favorites Items",
       "favoritesDesc": "Toggle and reorder your favorite places. AI Agent and Automations can't be hidden.",
-      "lockedBadge": "Always shown",
-      "lockedHint": "AI Agent and Automations can't be hidden.",
+      "lockedHint": "AI Agent can't be hidden. It stays at the top of the sidebar even with Favorites turned off.",
       "customBadge": "Custom folder",
       "removeCustom": "Remove {{name}}",
       "addCustomFolder": "Add folder",
@@ -2076,7 +2083,6 @@
       "addCustomPathLabel": "Folder Path",
       "addCustomPathPlaceholder": "~/Projects or /Users/me/Work",
       "addCustomConfirm": "Add",
-      "sectionAlwaysShown": "Favorites section is always shown",
       "sectionCount": "{{visible}}/{{total}} shown",
       "emptyCloud": "No cloud drives connected.",
       "emptyConnections": "No connected app attachment folders.",
@@ -2285,8 +2291,7 @@
       "appearanceHint": "Choose the light or the dark theme.",
       "appearanceLight": "Light",
       "appearanceDark": "Dark",
-      "appLanguage": "App Language",
-      "appLanguageHint": "Choose the language for menus and settings.",
+      "appLanguage": "Display Language",
       "finderTitle": "Files",
       "showHiddenFiles": "Show Hidden Files",
       "showHiddenFilesHint": "Show files and folders whose names start with a period (.) in the file list.",
@@ -2446,7 +2451,13 @@
         "qrCopyLink": "Copy link",
         "qrExpires": "Expires at {{time}} (one-time)",
         "piiRiskConsent": "PII redaction is best-effort and cannot guarantee 100% removal. I understand sensitive information may still reach the external AI agent and accept this risk.",
-        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk."
+        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk.",
+        "aiAppTitle": "AI apps (Claude, ChatGPT, Grok)",
+        "aiAppHint": "Add this MCP server URL in the AI app, sign in with your Dazzi account, and pick this computer. No token or pairing code is needed.",
+        "aiAppUrl": "MCP server URL",
+        "aiAppMask": "Mask personal data",
+        "aiAppMaskHint": "Hides emails, phone numbers, national IDs, card numbers, and API keys on this computer before a reply leaves it.",
+        "aiAppUnmaskedWarning": "Personal data masking is off. File names and paths on this computer are sent to connected AI apps unmasked."
       },
       "deviceNever": "never",
       "deviceRename": "Rename {{name}}",
@@ -2634,6 +2645,10 @@
         "discover": "Refresh Models"
       },
       "searchModels": "Search models",
+      "detectDecision": "Detect decision models",
+      "detectingDecision": "Detecting…",
+      "detectFound": "Found {{count}} decision model(s)",
+      "detectNone": "No decision models found on your servers",
       "emptySearchModels": "No matching models.",
       "emptyRoleModels": "No supported models are available for this role. Connect the service first.",
       "emptyModels": "No models are available from connected services.",
@@ -2914,180 +2929,71 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "Search Telegram messages from the telecrawl archive."
+        "summary": "Search your Telegram chats."
       },
       "whatsapp": {
-        "summary": "Search WhatsApp messages from the wacrawl archive."
+        "summary": "Search your WhatsApp chats."
       },
       "slack": {
-        "summary": "Search Slack messages from the slacrawl archive."
+        "summary": "Search channels and conversations from the Slack app."
       },
       "discord": {
-        "summary": "Search Discord messages from the discrawl archive."
+        "summary": "Searches messages in the channels you choose, from the Discord app on this computer."
       },
       "clawgallery": {
-        "summary": "Search the clawgallery image archive."
+        "summary": "Search your ClawGallery image library."
       },
       "notion": {
-        "summary": "Search Notion documents from the notcrawl archive."
+        "summary": "Search Notion pages and documents."
       },
       "lark": {
-        "summary": "Search Lark messages and documents with lark-cli."
+        "summary": "Search Lark messages and documents."
       },
       "kakao": {
-        "summary": "Search KakaoTalk messages from the lazykatok archive."
+        "summary": "Search your KakaoTalk chats."
       },
       "github": {
-        "summary": "Index GitHub issues and PRs over the REST API."
+        "summary": "Search issues and pull requests in your repositories."
       },
       "githubGist": {
-        "summary": "Index GitHub Gists from the authenticated account."
+        "summary": "Search your GitHub Gists."
       },
       "cloudDrive": {
-        "summary": "Index an rclone remote by incremental mirroring."
+        "summary": "Search files in a cloud drive."
       },
       "mailcrawl": {
-        "summary": "Search mail and local .eml / .mbox archives with mailcrawl."
+        "summary": "Search your mailbox and .eml / .mbox mail files."
       },
       "obsidian": {
-        "summary": "Search an Obsidian vault, indexed by MinSync."
+        "summary": "Search the notes in an Obsidian vault."
       },
       "rss": {
-        "summary": "Index RSS 2.0 / Atom feeds by polling."
+        "summary": "Search new posts from the RSS and Atom feeds you follow."
       },
       "nogon": {
         "name": "Browser history",
         "summary": "Search the web pages you visited in your browser."
       },
       "calendar": {
-        "summary": "Query macOS Calendar events and Reminders live via EventKit MCP."
+        "summary": "Look up macOS Calendar events and Reminders as you ask."
       },
       "spotlight": {
-        "summary": "Query local files live with macOS Spotlight (mdfind)."
+        "summary": "Find files on this Mac with macOS Spotlight as you ask."
       },
       "wombat": {
-        "summary": "Search your past conversations with AI coding agents such as Claude Code and Codex, through wombat."
+        "summary": "Search past conversations with AI coding agents such as Claude Code and Codex."
       }
     },
-    "groups": {
-      "advancedRuntime": "Advanced · Runtime",
-      "advanced": "Advanced",
-      "contentScope": "Content scope",
-      "parserLanguages": "Parser (document languages)",
-      "telegram": "Telegram (telecrawl)",
-      "whatsapp": "WhatsApp (wacrawl)",
-      "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
-      "clawGallery": "ClawGallery",
-      "notion": "Notion (notcrawl)",
-      "lark": "Lark (lark-cli)",
-      "kakao": "KakaoTalk (lazykatok)",
-      "github": "GitHub",
-      "githubGist": "GitHub Gist",
-      "cloudDrive": "Cloud Drive (rclone)",
-      "mail": "Mail",
-      "obsidian": "Obsidian",
-      "rss": "RSS / News",
-      "nogon": "Browser history",
-      "calendar": "Apple Calendar & Reminders (EventKit MCP)",
-      "spotlight": "Spotlight (mdfind)",
-      "aiSessions": "AI sessions"
-    },
     "fields": {
-      "binaryPath": "Executable path",
-      "databasePath": "Database path",
-      "sourcePath": "Source path",
-      "configPath": "Config file path",
-      "syncSource": "Sync source",
-      "searchTimeoutMs": "Search timeout (ms)",
-      "indexTimeoutMs": "Indexing timeout (ms)",
-      "maxBufferBytes": "Max buffer (bytes)",
-      "env": "Environment variables",
-      "workspaceId": "Workspace id",
-      "guildId": "Guild id",
-      "defaultMode": "Default search mode",
-      "embeddingProvider": "Embedding provider",
-      "embeddingModel": "Embedding model",
-      "embedLimit": "Max embeddings",
-      "root": "Root path",
-      "workspacePath": "Working directory",
-      "timeoutMs": "Timeout (ms)",
       "vaultPath": "Archive path",
-      "configDir": "Config directory",
-      "vdrBackend": "VDR backend",
-      "syncVisual": "Sync visual data",
-      "embedderBaseUrl": "Embedder base URL",
-      "dataDir": "Data directory",
-      "sourceAdapter": "Source adapter",
       "repos": "Repositories (owner/repo)",
-      "tokenEnv": "Token env var name",
-      "baseUrl": "REST base URL",
-      "maxPages": "Max pages",
-      "maxDocuments": "Max documents",
-      "ghCliFallback": "Fall back to gh CLI token",
-      "statePath": "Incremental cursor path",
-      "maxGists": "Max Gists",
-      "provider": "Provider",
-      "remote": "Remote name",
-      "rcloneConfigPath": "rclone config path",
-      "extensions": "Include extensions",
-      "includeGlob": "Include globs",
-      "excludeGlob": "Exclude globs",
-      "exportFormats": "Export formats",
-      "maxBytesPerFile": "Max bytes per file",
-      "maxContentChars": "Max characters per document",
-      "concurrency": "Concurrency",
-      "bandwidthLimit": "Bandwidth limit",
-      "dryRun": "Dry run",
       "docLanguages": "Document languages",
-      "kordocOcr": "kordoc OCR",
-      "rcloneBinaryPath": "rclone executable path",
       "mailPaths": "Mail file/directory paths",
-      "account": "Account",
-      "mailbox": "Mailbox",
-      "backend": "Backend",
-      "source": "Source",
-      "fixture": "Fixture",
-      "himalayaConfig": "himalaya config",
       "feeds": "Feeds",
-      "maxItemsPerFeed": "Max items per feed",
-      "queries": "Queries",
-      "onlyIn": "Search directory (-onlyin)",
-      "maxResultsPerQuery": "Max results per query",
-      "semantic": "Enable semantic search",
       "requireWriteConfirmation": "Require confirmation before writes",
-      "mcpExposure": "MCP tool exposure",
-      "command": "MCP command",
-      "args": "MCP arguments",
-      "defaultOption": "(Default)",
-      "envAria": "Environment variables (JSON)",
-      "envEditorHint": "Environment variables injected into the child process. Keep secret tokens/passwords in OS env vars instead.",
       "hint": {
-        "binaryPathEmpty": "Leave empty to find it on PATH.",
-        "nativeConfig": "Dazzi never rewrites a native config you set yourself.",
-        "env": "Environment variables injected into the child process. Keep secrets in OS env vars.",
-        "workspace": "slacrawl search returns results only when a workspace is set.",
-        "embeddingProvider": "Provider used in the discrawl native config.",
-        "embeddingModel": "Model used in the discrawl native config.",
-        "envSimple": "Keep secrets in OS env vars.",
-        "defaultOn": "Default: on.",
-        "defaultOff": "Default: off.",
-        "tokenEnv": "This is the env var name that holds the token, not the token itself.",
-        "rcloneConfig": "A rclone.conf you set yourself is used read-only.",
-        "nogonSemantic": "Requires semantic search to be turned on for your browser history.",
         "requireWriteConfirmation": "When on, calendar and reminder writes require confirmation (--require-write-confirmation).",
-        "mcpExposure": "direct exposes tools directly to the model; codemode calls them through a script.",
-        "calendarCommand": "Leave empty to launch mcp-server-apple-events with npx.",
-        "agents": "Leave empty to read every installed agent (Claude Code, Codex, OpenCode, Gemini, Kiro and 15 more). Example: claude-code, codex",
-        "includeSubagents": "Also index subagent and sidechain conversations. Off by default.",
-        "includeEphemeral": "Also index sessions run headless, in benchmarks or in temporary folders. Off by default.",
-        "wombatDataDir": "The folder where wombat keeps its copy of the conversations and the index. Empty uses ~/.wombat."
-      },
-      "envError": {
-        "object": "Environment variables must be a JSON object.",
-        "string": "The value of '{{name}}' must be a string.",
-        "secret": "The value of '{{name}}' looks like a plaintext secret, so saving is refused. Move it to an OS env var.",
-        "json": "Not valid JSON."
+        "agents": "Leave empty to read every installed agent (Claude Code, Codex, OpenCode, Gemini, Kiro and 15 more). Example: claude-code, codex"
       },
       "list": {
         "removeItem": "Remove item",
@@ -3104,9 +3010,7 @@
         "addAria": "Add feed",
         "addLabel": "+ Add feed"
       },
-      "agents": "Agents",
-      "includeSubagents": "Include subagent sessions",
-      "includeEphemeral": "Include temporary sessions"
+      "agents": "Agents"
     },
     "cadence": {
       "min5": "5 min",
@@ -3199,17 +3103,20 @@
         "cloudDev": "Cloud & dev",
         "newsOther": "News & other"
       },
-      "empty": "No apps connected. Add one below.",
-      "connectApps": "Connect an app",
-      "connect": "Connect",
-      "promptTitle": "Connect {{name}}",
-      "promptDesc": "Enter a connection id. Leave it empty to use the template name.",
-      "promptLabel": "Connection id",
-      "promptConfirm": "Add connection",
       "macOnlyCalendar": "Only available on macOS (EventKit).",
       "macOnlySpotlight": "Only available on macOS (Spotlight).",
       "macOnlyWhatsapp": "Only available on macOS (WhatsApp).",
-      "disconnect": "Disconnect"
+      "search": "Search apps",
+      "noMatch": "No apps match “{{query}}”.",
+      "connected": "Connected",
+      "groupDescriptions": {
+        "messengers": "Search messages from chats and channels.",
+        "docsNotes": "Search documents, notes and image libraries.",
+        "aiSessions": "Search your conversations with AI coding agents.",
+        "mail": "Search the mail in your mailbox.",
+        "cloudDev": "Search files from cloud drives and developer tools.",
+        "newsOther": "Browser history, calendars, news and the rest."
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "Manage the settings for this connection.",
@@ -3342,6 +3249,65 @@
         "hour12": "Every 12 hours",
         "day1": "Every day"
       }
+    },
+    "chats": {
+      "connectChannels": "Connect {{count}} channels",
+      "save": "Save",
+      "retry": "Try again",
+      "searchChannels": "Search channels",
+      "selectAll": "Select all",
+      "unnamedServer": "Server · {{channels}}",
+      "unnamedServerEmpty": "Unnamed server",
+      "directMessages": "Direct messages",
+      "thread": "Thread",
+      "messages": "{{count}} messages",
+      "channelsRow": "Channels to read",
+      "channelsSome": "Reads only the channels you chose. Read-only.",
+      "channelsAll": "Reads every channel. Read-only.",
+      "unnamedChannel": "Unnamed channel",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "channelCount": "{{count}} channels",
+      "channelsPicked": "{{picked}} of {{count}} chosen",
+      "descServers": "Only messages in the channels you choose are searched. Choosing a server chooses every channel in it.",
+      "detected": "{{name}} app found",
+      "appMissing": "Needs the {{name}} app",
+      "connectChats": "Connect {{count}} chats",
+      "loading": "Loading from the {{name}} app…",
+      "emptyChannels": "Nothing from the {{name}} app yet. Connect now to read every channel, or open the channels you want in the app once and try again to pick them here.",
+      "emptyChats": "Nothing from the {{name}} app yet. Connect now to read every chat; once conversations arrive you can pick them here.",
+      "errorAppMissing": "The {{name}} app wasn't found on this computer. Install it, then try again.",
+      "errorToolMissing": "The tool that reads {{name}} wasn't found. Try reinstalling Dazzi.",
+      "errorFailed": "Couldn't load the list: {{detail}}",
+      "searchChats": "Search chats",
+      "unnamedWorkspace": "Workspace · {{channels}}",
+      "unnamedWorkspaceEmpty": "Unnamed workspace",
+      "chatsRow": "Chats to read",
+      "chatsSome": "Reads only the chats you picked. Read-only.",
+      "chatsAll": "Reads every chat. Read-only.",
+      "unnamedChat": "Unnamed chat",
+      "descWorkspaces": "Only messages in the channels you pick are searched. Picking a workspace picks every channel in it.",
+      "descChats": "Only messages in the chats you pick are searched."
+    },
+    "connect": {
+      "crumbAria": "Location",
+      "connect": "Connect",
+      "install": "Install {{name}}",
+      "needsName": "Needs",
+      "needsApp": "The {{name}} app on this computer",
+      "appInstalled": "installed",
+      "appMissing": "not installed",
+      "readName": "Access",
+      "readOnly": "Read-only. Dazzi reads what search needs and never sends or changes anything.",
+      "availabilityName": "This computer",
+      "notHere": "This app can't be connected on this computer."
+    },
+    "gmail": {
+      "title": "Send mail with Gmail",
+      "connect": "Connect",
+      "disconnect": "Disconnect",
+      "waiting": "Waiting for Google…",
+      "noClient": "This build has no Google sign-in set up."
     }
   },
   "localSpec": {
@@ -3458,7 +3424,6 @@
     "connectedTo": "Connected to {{name}}",
     "back": "Back",
     "more": "More",
-    "moreFor": "Menu for {{name}}",
     "add": "Add",
     "settings": "Settings",
     "collapse": "Collapse {{name}}",
@@ -3474,7 +3439,24 @@
       "name": "Name",
       "date": "Date modified",
       "size": "Size",
-      "kind": "Kind"
+      "kind": "Kind",
+      "ascending": "Ascending ↑",
+      "descending": "Descending ↓"
+    },
+    "askSheet": {
+      "folderSummary": "Summarize this folder",
+      "folderLatest": "What's the latest document?",
+      "fileSummary": "Summarize this file",
+      "fileKeyPoints": "Give me the key points in three lines",
+      "selectionCommon": "What do these have in common?",
+      "selectionDiff": "How do these differ?"
+    },
+    "askBar": {
+      "folder": "Ask about this folder",
+      "file": "Ask about this file",
+      "selection": "Ask about the {{count}} selected",
+      "expand": "Open in full screen",
+      "collapse": "Show smaller"
     },
     "view": {
       "options": "View options",
@@ -3482,8 +3464,6 @@
       "list": "List",
       "select": "Select"
     },
-    "folderInfo": "Folder info",
-    "askFolder": "Ask about this folder",
     "pathMenu": "Go to an enclosing folder",
     "select": {
       "all": "Select all",
@@ -3493,9 +3473,12 @@
       "count": "{{count}} selected",
       "move": "Move",
       "copy": "Copy",
-      "ask": "Ask AI",
       "trash": "Trash",
       "restore": "Restore"
+    },
+    "index": {
+      "ready": "AI searchable",
+      "reading": "Reading"
     },
     "swipe": {
       "trash": "Trash",
@@ -3505,17 +3488,10 @@
       "copy": "Copy",
       "move": "Move",
       "download": "Download",
-      "quickLook": "Quick Look",
       "info": "Get Info",
       "reveal": "Show in Enclosing Folder",
-      "askOne": "AI summary",
-      "askFolder": "Ask about this folder",
-      "askMany": "Ask AI about {{count}} items",
-      "magic": "Automations",
       "tools": "Quick actions",
-      "toolsHint": "Compress · Indexing · Duplicate",
-      "agent": "AI agent",
-      "script": "Script"
+      "toolsHint": "Indexing · Duplicate · Copy Path"
     },
     "picker": {
       "move": "Move {{count}} items",
@@ -3551,16 +3527,10 @@
       "uploaded": "Uploaded ‘{{name}}’",
       "uploadFailed": "Couldn't upload ‘{{name}}’.",
       "uploadedMany": "Uploaded {{count}} files",
-      "magicStarted": "Running ‘{{name}}’",
       "failed": "Failed: {{message}}"
     },
     "info": {
       "title": "Info",
-      "quickLook": "Quick Look",
-      "download": "Download",
-      "ask": "AI summary",
-      "askFolder": "Ask",
-      "move": "Move",
       "indexed": "Include in AI Agent",
       "indexedOn": "Its contents can be found",
       "indexedOff": "Only its name can be found",
@@ -3608,9 +3578,9 @@
       "open": "Running and queued tasks"
     },
     "rules": {
-      "add": "Create a rule with AI Agent",
-      "section": "Rules",
-      "foot": "Tell Dazzi what to do when files appear or change. You can set up rules through AI Agent.",
+      "section": "Automations ({{count}})",
+      "foot": "To create or change an automation, open Dazzi on your {{machine}}.",
+      "daemonHint": "Runs while the computer is on",
       "daemonToggle": "Run in background"
     },
     "ai": {
@@ -3622,15 +3592,44 @@
       "suggest2": "Tidy up my Downloads folder",
       "suggest3": "Summarize my latest meeting notes"
     },
+    "set": {
+      "loading": "Loading settings…",
+      "email": "Email",
+      "machine": "Connected {{machine}}",
+      "currentPlan": "Current plan",
+      "usage": "Usage this week",
+      "renewsOn": "Next payment",
+      "endsOn": "Ends on",
+      "language": "Language",
+      "hiddenFiles": "Show hidden files",
+      "answerModel": "Answer model",
+      "webSearch": "Web search",
+      "webSearchHint": "Also searches the web when answering",
+      "acOnly": "Only when plugged in",
+      "indexTime": "Indexing hours",
+      "timeAlways": "Always",
+      "timeNight": "Midnight to 6 AM",
+      "timeOffHours": "Outside work hours",
+      "exclude": "Excluded paths",
+      "excludeNone": "None",
+      "excludeHint": "Enter the paths to leave out of indexing, separated by commas.",
+      "signOutTitle": "Sign out?",
+      "signOutBody": "This also signs out Dazzi on your {{machine}}."
+    },
     "settingsHub": {
       "title": "Settings",
-      "connection": "Remote access · {{address}} · Dazzi {{version}}",
+      "plan": "Plan",
+      "ai": "AI",
       "signedOut": "Not signed in"
+    },
+    "browseSettings": {
+      "hint": "Choose what the Browse tab shows. Hiding an item here leaves the sidebar on your {{machine}} as it is.",
+      "sections": "Sections",
+      "showAll": "Show {{count}} hidden again",
+      "note": "A folder you add to the sidebar on your {{machine}} appears here too. The order follows the {{machine}} sidebar."
     },
     "create": {
       "newFolder": "New folder",
-      "newText": "New text document",
-      "newMarkdown": "New Markdown document",
       "upload": "Upload from this device",
       "uploadHint": "Photos · Files"
     },
