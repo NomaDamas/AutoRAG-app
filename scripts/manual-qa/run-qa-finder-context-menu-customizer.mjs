@@ -380,7 +380,10 @@ try {
 			(await editor.locator('[data-sidebar-switch="magic-editor:useSkills"]').count()) === 0,
 	);
 	await editor.locator('[data-action="test-magic-editor"]').click();
-	await editor.locator('[data-testid="magic-editor-verify-result"][data-verify-ok="true"]').waitFor({ timeout: 15_000 });
+	await editor.locator('[data-testid="magic-editor-verify-result"][data-verify-ok="true"]').waitFor({ timeout: 15_000 }).catch(async (error) => {
+		console.log(`DIAG editor=${JSON.stringify((await editor.innerText()).slice(0, 1500))}`);
+		throw error;
+	});
 	check(
 		"Manual Magic Action editor verifies batch script in temp folder",
 		(await editor.locator('[data-testid="magic-editor-verify-result"]').innerText()).includes("BATCH_COUNT=2"),
