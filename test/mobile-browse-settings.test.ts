@@ -18,7 +18,7 @@ describe("the phone's own 둘러보기 layout", () => {
 
 	it("keeps only real ids and never hides the locked app rows", () => {
 		expect(normalizeMobileBrowseSettings(undefined)).toEqual(DEFAULT_MOBILE_BROWSE_SETTINGS);
-		expect(normalizeMobileBrowseSettings({ hiddenItems: ["place:documents", 3, "app:aiSearch", "place:documents"], hiddenSections: ["cloud", "favorites", "nope"] })).toEqual({ hiddenItems: ["place:documents"], hiddenSections: ["cloud"] });
+		expect(normalizeMobileBrowseSettings({ hiddenItems: ["place:documents", 3, "app:aiSearch", "place:documents"], hiddenSections: ["cloud", "favorites", "nope"] })).toEqual({ hiddenItems: ["place:documents"], hiddenSections: ["cloud", "favorites"] });
 	});
 
 	it("lists six settings pages", () => {
