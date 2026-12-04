@@ -1,15 +1,15 @@
 /**
  * An app's own page before it is connected (Settings → 연결된 앱 → a card), laid out like an integration page: a
  * breadcrumb back to the gallery, the app's icon, name and what it brings into search, what it needs, and exactly one
- * action. Nothing is typed: the connection takes the template's own name (a free one when that is taken), and Discord
- * picks its channels right here.
+ * action. Nothing is typed: the connection takes the template's own name (a free one when that is taken), and a
+ * messenger picks the chats it reads right here.
  */
 
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import type { AutoRagConfigSnapshot, JsonValue } from "../../../../shared/settings-contract";
-import type { DiscordProbe } from "../../../../shared/discord-channels";
+import { CHAT_PICKER_TYPES, type ChatAppProbe } from "../../../../shared/chat-channels";
 import { newDatasourceEntry } from "../../../../shared/datasource-defaults";
 import { canonicalDatasourceTemplate, defaultConnectionAlias } from "../../../../shared/datasource-template";
 import { datasourceSupported } from "../../../../shared/messenger-platform";
@@ -18,7 +18,7 @@ import { hostPlatform } from "../../lib/shortcuts";
 import { cn } from "../../lib/cn";
 import { buttonClass } from "../primitives/button";
 import { appDownloadUrl, templateLabel, templateMeta } from "./datasourceTemplates";
-import { DiscordChannelPicker } from "./DiscordChannelPicker";
+import { ChatPicker, chatNoun } from "./ChatPicker";
 import { SourceIcon } from "./SourceIcon";
 import { asRecord } from "./configSupport";
 
@@ -59,16 +59,17 @@ export function ConnectAppPage({
 	const platform = hostPlatform();
 	const supported = datasourceSupported(kind, platform);
 	const downloadUrl = appDownloadUrl(kind, platform);
-	const isDiscord = kind === "discord";
-	const [probe, setProbe] = useState<DiscordProbe | null>(null);
-	const [channels, setChannels] = useState<{ readonly ids: string[]; readonly picked: number }>({ ids: [], picked: 0 });
+	const isChat = CHAT_PICKER_TYPES.has(kind);
+	const noun = chatNoun(kind);
+	const [probe, setProbe] = useState<ChatAppProbe | null>(null);
+	const [chats, setChats] = useState<{ readonly ids: string[]; readonly picked: number; readonly listed: number | null }>({ ids: [], picked: 0, listed: null });
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
 
 	useEffect(() => {
-		if (!isDiscord) return;
+		if (!isChat) return;
 		let live = true;
-		void settings.discordProbe().then(
+		void settings.chatProbe(kind).then(
 			(next) => {
 				if (live) setProbe(next);
 			},
@@ -79,17 +80,19 @@ export function ConnectAppPage({
 		return () => {
 			live = false;
 		};
-	}, [isDiscord]);
+	}, [isChat, kind]);
 
-	const appMissing = isDiscord && probe?.appInstalled === false;
-	const pickerShown = isDiscord && probe !== null && !appMissing;
+	const appMissing = isChat && probe?.appInstalled === false;
+	const pickerShown = isChat && probe !== null && !appMissing;
+	/** A list that came back empty (nothing archived yet) connects every chat; a list with chats needs a pick. */
+	const pickReady = !isChat || (pickerShown && chats.listed !== null && (chats.listed === 0 || chats.picked > 0));
 
 	async function connect(): Promise<void> {
 		setBusy(true);
 		setProblem(null);
 		try {
 			const alias = freeAlias(snapshot, kind);
-			const entry: Record<string, JsonValue> = { ...newDatasourceEntry(kind, alias), ...(isDiscord ? { channels: { ids: channels.ids } } : {}) };
+			const entry: Record<string, JsonValue> = { ...newDatasourceEntry(kind, alias), ...(chats.ids.length > 0 ? { channels: { ids: chats.ids } } : {}) };
 			onSaved(await settings.configSet(["datasources", alias], entry));
 			onConnected(alias);
 		} catch (cause) {
@@ -108,10 +111,12 @@ export function ConnectAppPage({
 		<button
 			type="button"
 			className={cn("linear-btn settings-btn-primary settings-connect-primary", buttonClass({ size: "md" }))}
-			disabled={!supported || busy || (isDiscord && (!pickerShown || channels.picked === 0))}
+			disabled={!supported || busy || !pickReady}
 			onClick={() => void connect()}
 		>
-			{isDiscord && channels.picked > 0 ? t("settingsSources.discord.connect", { count: channels.picked }) : t("settingsSources.connect.connect")}
+			{chats.picked > 0
+				? t(noun === "channels" ? "settingsSources.chats.connectChannels" : "settingsSources.chats.connectChats", { count: chats.picked })
+				: t("settingsSources.connect.connect")}
 		</button>
 	);
 
@@ -137,7 +142,7 @@ export function ConnectAppPage({
 						<dt>{t("settingsSources.connect.needsName")}</dt>
 						<dd>
 							{t("settingsSources.connect.needsApp", { name })}
-							{isDiscord && probe?.appInstalled === true ? <span className="settings-connect-ok"> · {t("settingsSources.connect.appInstalled")}</span> : null}
+							{isChat && probe?.appInstalled === true ? <span className="settings-connect-ok"> · {t("settingsSources.connect.appInstalled")}</span> : null}
 							{appMissing ? <span className="settings-connect-warn"> · {t("settingsSources.connect.appMissing")}</span> : null}
 						</dd>
 					</div>
@@ -155,9 +160,11 @@ export function ConnectAppPage({
 			</dl>
 			{pickerShown ? (
 				<section className="settings-connect-section">
-					<h2 className="settings-connect-section-title">{t("settingsSources.discord.channelsRow")}</h2>
-					<p className="linear-section-desc">{t("settingsSources.connect.channelsDesc")}</p>
-					<DiscordChannelPicker initialIds={[]} onChange={(ids, picked) => setChannels({ ids, picked })} />
+					<h2 className="settings-connect-section-title">{t(noun === "channels" ? "settingsSources.chats.channelsRow" : "settingsSources.chats.chatsRow")}</h2>
+					<p className="linear-section-desc">
+						{t(kind === "discord" ? "settingsSources.chats.descServers" : kind === "slack" ? "settingsSources.chats.descWorkspaces" : "settingsSources.chats.descChats")}
+					</p>
+					<ChatPicker type={kind} initialIds={[]} onChange={(ids, picked, listed) => setChats({ ids, picked, listed })} />
 				</section>
 			) : null}
 		</div>

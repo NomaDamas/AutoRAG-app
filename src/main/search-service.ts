@@ -26,6 +26,8 @@ import type { ReplyLanguage } from "./agents/profile-progress";
 import { verifyMagicActionInSandbox } from "./magic-action-sandbox";
 import { createMagicActionTools } from "./magic-action-tools";
 import { buildUnifiedWorkflowsPrompt, isMagicActionManagementQuery } from "./workflow-sandbox";
+import { buildMessengerToolsPrompt, createMessengerTools, isMessengerRelayQuery } from "./agents/messenger-tools";
+import type { MessengerService } from "./messenger-service";
 import { ensureEmbeddingForConfig } from "./embedding-daemon";
 import { OPENROUTER_DEFAULT_DECOMPOSITION_MODEL, resolveSllmDecisionModel } from "./decision-model";
 import { agentOptionsForSemantic, applySemanticPolicyToAgent } from "./semantic-policy";
@@ -1015,6 +1017,7 @@ export interface DefaultAgentFactoryOptions {
 	 * `subagent` tool. Read on each agent build; the definitions are static, so the prompt stays cache-stable.
 	 */
 	readonly subagents?: () => readonly SubagentDefinition[];
+	readonly messenger?: MessengerService;
 }
 
 type LibrarianAgentTool = NonNullable<AutoRAGAgentOptions["tools"]>[number];
@@ -1090,11 +1093,13 @@ export function createDefaultAgentFactory(options: DefaultAgentFactoryOptions): 
 								}),
 						}).tools,
 					);
+		const messengerTools: LibrarianAgentTool[] =
+			options.messenger === undefined ? [] : toLibrarianAgentTools(createMessengerTools({ messenger: options.messenger }));
 		const subagents = options.subagents?.() ?? [];
 		const agentOptions: AutoRAGAgentOptions = {
 			...baseOptions,
 			...(subagents.length > 0 ? { subagents } : {}),
-			tools: [...(baseOptions.tools ?? []), sandboxAutomationTool, ...magicActionTools],
+			tools: [...(baseOptions.tools ?? []), sandboxAutomationTool, ...magicActionTools, ...messengerTools],
 			...(sllm !== undefined ? { jev: { ...baseOptions.jev, sllm } } : {}),
 			model: resolved.model,
 			piAgentDir: agentDir,
@@ -1105,15 +1110,24 @@ export function createDefaultAgentFactory(options: DefaultAgentFactoryOptions): 
 			...(thinking !== undefined ? { thinking } : {}),
 		};
 		const semantic = readAppIndexing(raw).semanticSearch;
+		const workflowsPrompt = buildUnifiedWorkflowsPrompt(process.platform, {
+			includeMagicActions: magicActionTools.length > 0,
+		});
+		const systemPromptAddendum =
+			messengerTools.length > 0 ? `${workflowsPrompt}\n\n${buildMessengerToolsPrompt()}` : workflowsPrompt;
+		const routeToDirectAction =
+			magicActionTools.length > 0 || messengerTools.length > 0
+				? (query: string) =>
+						(magicActionTools.length > 0 && isMagicActionManagementQuery(query)) ||
+						(messengerTools.length > 0 && isMessengerRelayQuery(query))
+				: undefined;
 		// The agent would retrain inside this (Electron main) process; the app trains in a child process instead (`ltr-service`).
 		const agent = new InteractiveSearchAgent(
 			agentOptionsForSemantic(withoutAgentAutoTrain(agentOptions), semantic),
 			interaction,
 			{
-				systemPromptAddendum: buildUnifiedWorkflowsPrompt(process.platform, {
-					includeMagicActions: magicActionTools.length > 0,
-				}),
-				...(magicActionTools.length > 0 ? { routeToDirectAction: isMagicActionManagementQuery } : {}),
+				systemPromptAddendum,
+				...(routeToDirectAction === undefined ? {} : { routeToDirectAction }),
 			},
 		);
 		applySemanticPolicyToAgent(agent, semantic);

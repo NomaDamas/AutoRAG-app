@@ -64,7 +64,7 @@ export function createSettingsBridge(ipcRenderer: IpcRenderer): SettingsBridge {
 		mcpUpsert: (input) => ipcRenderer.invoke(SETTINGS_CHANNELS.mcpUpsert, input),
 		mcpRemove: (name) => ipcRenderer.invoke(SETTINGS_CHANNELS.mcpRemove, name),
 		mcpConnectInfo: () => ipcRenderer.invoke(SETTINGS_CHANNELS.mcpConnectInfo),
-		discordProbe: () => ipcRenderer.invoke(SETTINGS_CHANNELS.discordProbe),
-		discordChannels: () => ipcRenderer.invoke(SETTINGS_CHANNELS.discordChannels),
+		chatProbe: (type: string) => ipcRenderer.invoke(SETTINGS_CHANNELS.chatProbe, type),
+		chatList: (type: string) => ipcRenderer.invoke(SETTINGS_CHANNELS.chatList, type),
 	};
 }

@@ -7,7 +7,7 @@
 
 import { type ApprovalMode, DEFAULT_APPROVAL_MODE } from "./interaction-contract";
 import type { McpLaunch, McpPlatform } from "./mcp-connect";
-import type { DiscordChannelsResult, DiscordProbe } from "./discord-channels";
+import type { ChatAppProbe, ChatListResult } from "./chat-channels";
 import { DEFAULT_MOBILE_BROWSE_SETTINGS, DEFAULT_SIDEBAR_SETTINGS, type MobileBrowseSettings, type SidebarSettings } from "./sidebar-contract";
 import { DEFAULT_CONTEXT_MENU_SETTINGS, type ContextMenuSettings } from "./context-menu-contract";
 import { DEFAULT_SHORTCUT_SETTINGS, type ShortcutSettings } from "./shortcuts-contract";
@@ -53,8 +53,8 @@ export const SETTINGS_CHANNELS = {
 	mcpUpsert: "mcp:upsert",
 	mcpRemove: "mcp:remove",
 	mcpConnectInfo: "mcp:connectInfo",
-	discordProbe: "discord:probe",
-	discordChannels: "discord:channels",
+	chatProbe: "chats:probe",
+	chatList: "chats:list",
 	sourcesSync: "sources:sync",
 	refreshScheduleGet: "refreshSchedule:get",
 	refreshScheduleApply: "refreshSchedule:apply",
@@ -699,8 +699,8 @@ export interface SettingsBridge {
 	/** What another agent runs to use Dazzi's own MCP server. */
 	mcpConnectInfo(): Promise<McpConnectInfo>;
 
-	/** Whether the Discord app is on this computer, which is all a Discord connection needs. */
-	discordProbe(): Promise<DiscordProbe>;
-	/** Imports the Discord app's cache, then lists the channels a connection can read. */
-	discordChannels(): Promise<DiscordChannelsResult>;
+	/** Whether a messenger's app (`discord`, `slack`, `telegram`, `whatsapp`, `kakao`) is on this computer. */
+	chatProbe(type: string): Promise<ChatAppProbe>;
+	/** Imports what the messenger's app holds on this computer, then lists the chats a connection can read. */
+	chatList(type: string): Promise<ChatListResult>;
  }

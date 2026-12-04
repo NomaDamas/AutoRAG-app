@@ -317,6 +317,27 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 				</Section>
 			) : null}
 
+			<Section anchor="remote-relay-ai-apps" title={t("settingsCore.remote.relay.aiAppTitle")} description={t("settingsCore.remote.relay.aiAppHint")}>
+				<div className="settings-plain">
+					<PlainRow anchor="remote-relay-ai-mask" name={t("settingsCore.remote.relay.aiAppMask")} hint={t("settingsCore.remote.relay.aiAppMaskHint")}>
+						<Switch
+							checked={status.aiAppMode !== "full-access"}
+							disabled={busy}
+							onChange={() => void run(async () => setStatus(await bridge.setAiAppMode(status.aiAppMode === "full-access" ? "pii-redacted" : "full-access")))}
+							ariaLabel={t("settingsCore.remote.relay.aiAppMask")}
+						/>
+					</PlainRow>
+				</div>
+				<div className="settings-remote-card">
+					{copyRow(t("settingsCore.remote.relay.aiAppUrl"), status.aiAppEndpoint)}
+					{status.aiAppMode === "full-access" ? (
+						<p className="settings-remote-error" role="status">
+							{t("settingsCore.remote.relay.aiAppUnmaskedWarning")}
+						</p>
+					) : null}
+				</div>
+			</Section>
+
 			<Section anchor="remote-relay-agent" title={t("settingsCore.remote.relay.agentTitle")} description={t("settingsCore.remote.relay.agentHint")}>
 				<div className="settings-remote-card">
 					{copyRow(t("settingsCore.remote.relay.mcpEndpoint"), status.mcpEndpoint)}

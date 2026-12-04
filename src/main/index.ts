@@ -47,7 +47,7 @@ import type { AppAppearance, AppSettings, ConfigRefreshResult } from "../shared/
 import { resolveEffectiveShortcuts } from "../shared/shortcuts-contract";
 import { attachQuickLook, hideQuickLookOf, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, registerQuickLookIpc, setQuickLookDocumentEdit, setQuickLookEditHandoff, type QuickLookWindowOptions } from "../preview/node/register";
 import { PREVIEW_CHANNELS } from "../preview/shared/contract";
-import { AutoRAGLite, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, writeDefaultConfig } from "@autorag/librarian";
+import { AutoRAGLite, connectGmail, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, gmailLoginStatus, resolveGoogleClient, writeDefaultConfig } from "@autorag/librarian";
 import { readRawConfigObject, resolveConfigPath, resolveConfigReadOnly, writeConfigObject } from "@autorag/librarian/core";
 import { DEFAULT_CODE_FOLDER_NAMES, DEFAULT_SETTINGS, isJsonObject, SETTINGS_CHANNELS } from "../shared/settings-contract";
 import { LOCAL_REFRESH_METHODS } from "./index-refresh";
@@ -87,6 +87,7 @@ import { refreshAutoragIndex, resolveEffectiveConfig } from "./index-refresh";
 import { terminateMinSyncChildren } from "./minsync-watchdog";
 import { createFolderScanCoordinator, supportedExtensionsFromRegistry } from "./onboarding-scan";
 import { createAccountService } from "./account-service";
+import { createMessengerService } from "./messenger-service";
 import { resolveAnonymousDeviceId } from "./device-id";
 import { readDazziGuestCredential } from "./dazzi-plan-credential";
 import { quotaBlock } from "./quota-guard";
@@ -117,6 +118,7 @@ import { ANALYTICS_CHANNELS } from "../shared/analytics-contract";
 import { CONVERSION_CHANNELS } from "../shared/conversion-contract";
 import { SERVICES_CHANNELS } from "../shared/services-contract";
 import { createAutoRagConfigService } from "./autorag-config-service";
+import { createGmailConnectService, standInFetch, standInOpen } from "./gmail-connect";
 import { createModelStatusService, modelAcceptsImages } from "./model-status";
 import { createPastedImageStore } from "./pasted-images";
 import { createProviderAuthService, type ProviderAuthService } from "./provider-auth-service";
@@ -137,7 +139,7 @@ import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
 import { createEmbeddingSettingsService } from "./embedding-settings-service";
 import { createMcpSettingsService } from "./mcp-settings-service";
-import { createDiscordConnectService } from "./discord-connect";
+import { createChatSourcesService } from "./chat-sources";
 import { resolveMcpConnectInfo } from "./mcp-connect-info";
 import { answerQuestion, createDefaultAgentFactory, createSearchService } from "./search-service";
 import { createInteractionHub } from "./interaction-hub";
@@ -175,6 +177,7 @@ import {
 	registerDragOutIpcHandlers,
 	registerIndexActivityIpcHandlers,
 	registerErrorFixIpcHandlers,
+	registerGmailIpcHandlers,
 	registerInteractionIpcHandlers,
 	registerIndexProblemIpcHandlers,
 	registerModelDownloadIpcHandlers,
@@ -828,6 +831,11 @@ app.whenReady().then(async () => {
 		onTraining: (running) => sendToMainWindow(LTR_CHANNELS.training, running),
 	});
 	let pdfEditorSubagent: SubagentDefinition | undefined;
+	const messengerService = createMessengerService({
+		env: process.env,
+		readKey: () => readDazziPlanCredential(getAgentDir()),
+		openExternal: (url) => shell.openExternal(url),
+	});
 	const searchService = createSearchService({
 		afterAnsweredSearch: () => ltr.autoTrainIfDue(),
 		// The tab's head names the chat once it has answered, with the model that answered it.
@@ -852,6 +860,7 @@ app.whenReady().then(async () => {
 			language: () => currentLanguage,
 			// The PDF editor is built further down with the document-edit service; an agent is only built long after startup.
 			subagents: () => (pdfEditorSubagent === undefined ? [] : [pdfEditorSubagent]),
+			messenger: messengerService,
 		}),
 		chatStore,
 		sessions: createChatSessionIndex({ directory: chatSessionsDirectory }),
@@ -897,6 +906,26 @@ app.whenReady().then(async () => {
 		getMode: async () => (await settingsService.get()).approvalMode,
 		setMode: async (mode) => (await settingsService.set({ approvalMode: mode })).approvalMode,
 	});
+	// Settings → Apps → Send mail with Gmail. The login page opens in the person's own browser. The stand-in for
+	// Google exists only for the QA harness: it needs an unpackaged app and an explicit variable, and changes nothing else.
+	const googleStandIn = !app.isPackaged ? process.env.AUTORAG_QA_GOOGLE_STAND_IN : undefined;
+	// The login and the agent's Gmail channel both call the global fetch, so the stand-in sits there. The original is
+	// passed in: standInFetch's default would be this very global, and call itself.
+	if (googleStandIn !== undefined) globalThis.fetch = standInFetch(googleStandIn, globalThis.fetch.bind(globalThis));
+	registerGmailIpcHandlers(
+		createGmailConnectService({
+			configPath: () => resolveConfigPath({ flags: {}, env: process.env, cwd: process.cwd() }).configPath,
+			env: process.env,
+			openExternal:
+				googleStandIn === undefined
+					? async (url) => {
+							if (new URL(url).origin !== "https://accounts.google.com") throw new Error("Refused to open an address that is not Google's login page.");
+							await shell.openExternal(url);
+						}
+					: standInOpen(googleStandIn),
+			librarian: { connectGmail, gmailLoginStatus, resolveGoogleClient },
+		}),
+	);
 	let appliedApprovalMode: ApprovalMode | null = null;
 	let previousSettings: AppSettings | null = null;
 	const applyAppearance = (appearance: AppAppearance): void => {
@@ -1090,7 +1119,7 @@ app.whenReady().then(async () => {
 		providers: providerAuth,
 		embedding: embeddingService,
 		mcp: createMcpSettingsService({ agentDir: () => getAgentDir() }),
-		discord: createDiscordConnectService({ platform: process.platform, env: process.env, home: homedir() }),
+		chats: createChatSourcesService({ platform: process.platform, env: process.env, home: homedir() }),
 		mcpConnect: () => resolveMcpConnectInfo({ resourcesPath: process.resourcesPath, entryPath: join(import.meta.dirname, "mcp-server.js"), env: process.env, platform: process.platform }),
 		applyOsMenu: async (next, previous) => {
 			if (next.osMenuIntegration) {
@@ -1399,6 +1428,7 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.searchPeer, (_event, peerDeviceId: string, query: string, root?: string) => remoteRelay.searchPeer(peerDeviceId, query, root));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.setAiAppMode, (_event, mode: RelayAgentAccessMode) => remoteRelay.setAiAppMode(mode));
 	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
 	app.once("will-quit", () => {
 		void remoteRelay.stop();
