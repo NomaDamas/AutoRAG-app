@@ -22,11 +22,12 @@ const CHANNELS: DiscordChannelsResult = {
 			name: null,
 			dm: false,
 			channels: [
-				{ id: "c-release", name: "release", kind: "channel", messages: 127, threadIds: ["t-folded"] },
-				{ id: "c-general", name: "general", kind: "channel", messages: 40, threadIds: [] },
+				{ id: "c-release", name: "release", kind: "channel", messages: 127, threadIds: ["t-folded"], preview: null },
+				{ id: "c-general", name: "general", kind: "channel", messages: 40, threadIds: [], preview: null },
+				{ id: "c-777", name: null, kind: "channel", messages: 2, threadIds: [], preview: "lunch at noon?" },
 			],
 		},
-		{ id: "@me", name: null, dm: true, channels: [{ id: "d-1", name: "Alice", kind: "dm", messages: 9, threadIds: [] }] },
+		{ id: "@me", name: null, dm: true, channels: [{ id: "d-1", name: "Alice", kind: "dm", messages: 9, threadIds: [], preview: null }] },
 	],
 };
 
@@ -71,6 +72,17 @@ function checkbox(label: string): HTMLInputElement | null {
 	return row?.querySelector("input[type=checkbox]") ?? null;
 }
 
+/** Servers start folded; open each one the way a user clicks its arrow. */
+async function expandAll(): Promise<void> {
+	for (const button of [...document.body.querySelectorAll<HTMLButtonElement>(".settings-discord-expand[aria-expanded='false']")]) {
+		await act(async () => button.click());
+	}
+}
+
+function serverBox(index: number): HTMLInputElement | null {
+	return document.body.querySelectorAll<HTMLInputElement>(".settings-discord-server input[type=checkbox]")[index] ?? null;
+}
+
 describe("connecting Discord from Settings → 연결된 앱", () => {
 	it("says the Discord app was found and connects without asking for a connection id", async () => {
 		const onOpenSource = vi.fn();
@@ -80,6 +92,7 @@ describe("connecting Discord from Settings → 연결된 앱", () => {
 		expect(document.body.querySelector(".settings-modal input:not([type=checkbox], [type=search])")).toBeNull();
 		expect(bridge.settings.discordChannels).toHaveBeenCalledTimes(1);
 
+		await expandAll();
 		await act(async () => checkbox("release")?.click());
 		await act(async () => checkbox("Alice")?.click());
 		await act(async () => document.body.querySelector<HTMLButtonElement>(".settings-modal .settings-btn-primary")?.click());
@@ -88,14 +101,34 @@ describe("connecting Discord from Settings → 연결된 앱", () => {
 		expect(onOpenSource).toHaveBeenCalledWith("discord");
 	});
 
-	it("a server's own box selects every channel in it", async () => {
+	it("shows a spinner while the channels load", async () => {
+		bridge.settings.discordChannels.mockReturnValue(new Promise(() => undefined));
 		await renderApps();
 		await act(async () => discordRow()?.querySelector("button")?.click());
-		const serverBox = document.body.querySelector<HTMLInputElement>(".settings-discord-server input[type=checkbox]");
-		await act(async () => serverBox?.click());
+		const status = document.body.querySelector(".settings-discord-picker [role=status]");
+		expect(status?.textContent).toContain("불러오는 중");
+		expect(status?.querySelector(".animate-spin")).not.toBeNull();
+	});
+
+	it("servers come first, folded; ticking a server takes all its channels and opens it to untick some", async () => {
+		await renderApps();
+		await act(async () => discordRow()?.querySelector("button")?.click());
+		expect(checkbox("release")).toBeNull();
+		await act(async () => serverBox(0)?.click());
 		expect(checkbox("release")?.checked).toBe(true);
 		expect(checkbox("general")?.checked).toBe(true);
-		expect(checkbox("Alice")?.checked).toBe(false);
+		expect(checkbox("Alice")).toBeNull();
+		await act(async () => checkbox("general")?.click());
+		expect(serverBox(0)?.checked).toBe(false);
+		expect(serverBox(0)?.indeterminate).toBe(true);
+	});
+
+	it("a channel Discord never named is shown by its latest message", async () => {
+		await renderApps();
+		await act(async () => discordRow()?.querySelector("button")?.click());
+		await expandAll();
+		const unnamed = [...document.body.querySelectorAll(".settings-discord-channel")].find((row) => row.textContent?.includes("lunch at noon?"));
+		expect(unnamed?.textContent).toContain("이름 모를 채널");
 	});
 
 	it("nothing is saved until a channel is chosen", async () => {

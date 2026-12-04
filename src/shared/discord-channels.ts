@@ -7,7 +7,10 @@
 
 export interface DiscordChannelOption {
 	readonly id: string;
-	readonly name: string;
+	/** Null when Discord never named the channel anywhere on this computer. */
+	readonly name: string | null;
+	/** The latest message, shown to recognise a channel without a name; null when it has one. */
+	readonly preview: string | null;
 	readonly kind: "channel" | "thread" | "dm";
 	/** Archived messages in the channel and its folded threads. */
 	readonly messages: number;

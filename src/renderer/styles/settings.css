@@ -1482,13 +1482,63 @@
 	border-top: 1px solid var(--border-divider);
 }
 
-.settings-view .settings-modal label.settings-discord-server {
-	padding: var(--space-8) var(--space-10);
+.settings-view .settings-discord-server {
+	display: flex;
+	align-items: center;
+	padding-left: var(--space-4);
+}
+
+.settings-view .settings-modal .settings-discord-server label.settings-list-row {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: var(--space-8) var(--space-10) var(--space-8) var(--space-4);
 	font-weight: var(--weight-semibold);
 }
 
+.settings-view .settings-discord-expand {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border: 0;
+	border-radius: var(--radius-6);
+	background: transparent;
+	color: var(--text-muted);
+	transition: transform var(--dur-disclosure) ease;
+}
+
+.settings-view .settings-discord-expand.is-open {
+	transform: rotate(90deg);
+}
+
+.settings-view .settings-discord-loading {
+	flex-direction: row;
+	align-items: center;
+	color: var(--text-muted);
+	font-size: 12.5px;
+}
+
+.settings-view .settings-discord-name {
+	display: flex;
+	flex-direction: column;
+}
+
+.settings-view .settings-discord-unnamed {
+	color: var(--text-muted);
+	font-style: italic;
+}
+
+.settings-view .settings-discord-preview {
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: 11.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .settings-view .settings-modal label.settings-discord-channel {
-	padding: var(--space-6) var(--space-10) var(--space-6) 30px;
+	padding: var(--space-6) var(--space-10) var(--space-6) 52px;
 }
 
 .settings-view .settings-discord-name {

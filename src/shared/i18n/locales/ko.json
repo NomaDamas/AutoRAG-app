@@ -3360,7 +3360,13 @@
       "messages": "메시지 {{count}}개",
       "channelsRow": "읽을 채널",
       "channelsSome": "고른 채널만 읽어요. 읽기 전용입니다.",
-      "channelsAll": "모든 채널을 읽어요. 읽기 전용입니다."
+      "channelsAll": "모든 채널을 읽어요. 읽기 전용입니다.",
+      "unnamedChannel": "이름 모를 채널",
+      "unnamedServerEmpty": "이름 모를 서버",
+      "expand": "{{name}} 펼치기",
+      "collapse": "{{name}} 접기",
+      "channelCount": "채널 {{count}}개",
+      "channelsPicked": "{{count}}개 중 {{picked}}개 선택"
     }
   },
   "localSpec": {

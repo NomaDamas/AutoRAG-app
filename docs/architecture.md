@@ -259,8 +259,12 @@ second datasource or model configuration. The sidebar is searchable and grouped:
     (imports the app's cache, no token) and then a read-only `discrawl sql` that lists every server, channel, thread
     and DM holding messages. The ticked ones become `datasources.discord.channels.ids`, the allowlist the librarian
     applies to both Discord search paths; a ticked channel also writes the threads known to belong to it, because the
-    librarian matches each message's own channel id. The Desktop cache carries no server names, so an unnamed server
-    is labelled by its busiest channels. There is one Discord connection (one archive): 연결 on a connected Discord, and
+    librarian matches each message's own channel id. wiretap stores a server it saw as `Discord Desktop Guild <id>` and a
+    channel it never saw an object for as `channel-<digits>`; while wiretap runs, `discordCacheNames` reads the real
+    names out of the Discord app's own HTTP cache (gzip API answers: guild profiles, invites, the OAuth server list),
+    read-only. A server still unnamed is labelled by its busiest channels, a channel still unnamed by its latest
+    message. Servers come first, folded, with a three-state box; ticking one takes all its channels and opens it.
+    There is one Discord connection (one archive): 연결 on a connected Discord, and
     채널 선택 on its page, reopen the picker and rewrite only the list. The template shows no connector fields (server id,
     search mode, embedding, binary paths).
   - *Browser history* (template `nogon`, `datasources.<id>` with `type: "nogon"`) is what a person sees: the name,

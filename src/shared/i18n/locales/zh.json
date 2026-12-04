@@ -3360,7 +3360,13 @@
       "messages": "{{count}} 条消息",
       "channelsRow": "读取的频道",
       "channelsSome": "只读取所选频道。只读。",
-      "channelsAll": "读取所有频道。只读。"
+      "channelsAll": "读取所有频道。只读。",
+      "unnamedChannel": "未命名频道",
+      "unnamedServerEmpty": "未命名服务器",
+      "expand": "展开 {{name}}",
+      "collapse": "收起 {{name}}",
+      "channelCount": "{{count}} 个频道",
+      "channelsPicked": "已选 {{picked}} / {{count}}"
     }
   },
   "localSpec": {

@@ -3360,7 +3360,13 @@
       "messages": "メッセージ {{count}} 件",
       "channelsRow": "読むチャンネル",
       "channelsSome": "選んだチャンネルだけを読みます。読み取り専用です。",
-      "channelsAll": "すべてのチャンネルを読みます。読み取り専用です。"
+      "channelsAll": "すべてのチャンネルを読みます。読み取り専用です。",
+      "unnamedChannel": "名前のないチャンネル",
+      "unnamedServerEmpty": "名前のないサーバー",
+      "expand": "{{name}} を開く",
+      "collapse": "{{name}} を閉じる",
+      "channelCount": "チャンネル {{count}} 件",
+      "channelsPicked": "{{count}} 件中 {{picked}} 件を選択"
     }
   },
   "localSpec": {

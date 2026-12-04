@@ -3360,7 +3360,13 @@
       "messages": "{{count}} messages",
       "channelsRow": "Channels to read",
       "channelsSome": "Reads only the channels you chose. Read-only.",
-      "channelsAll": "Reads every channel. Read-only."
+      "channelsAll": "Reads every channel. Read-only.",
+      "unnamedChannel": "Unnamed channel",
+      "unnamedServerEmpty": "Unnamed server",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "channelCount": "{{count}} channels",
+      "channelsPicked": "{{picked}} of {{count}} chosen"
     }
   },
   "localSpec": {
