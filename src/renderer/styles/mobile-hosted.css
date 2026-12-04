@@ -77,6 +77,8 @@
 .phone-app .phone-hosted .settings-sidebar { display: none; }
 .phone-app .phone-hosted .settings-content { padding: 4px 16px calc(var(--phone-sa-bottom) + 96px); }
 .phone-app .phone-hosted .settings-content-wrap { max-width: none; }
+/* While a page loads, its line reads like every other phone screen's (.phone-empty): centered, 14px. */
+.phone-app .phone-hosted .settings-loading { display: grid; place-items: center; margin: 0; padding: 72px 32px; text-align: center; font-size: 14px; line-height: 20px; color: var(--phone-label-2); }
 /* A row stacks: label and hint, then its control; a phone has no room for the desktop's right column. */
 .phone-app .phone-hosted .linear-row { flex-direction: column; align-items: stretch; gap: 10px; }
 .phone-app .phone-hosted .linear-row-label { flex: none; }

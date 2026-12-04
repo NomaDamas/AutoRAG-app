@@ -158,7 +158,7 @@ type Overlay =
 	| { readonly type: "menu"; readonly kind: MenuKind; readonly head?: MenuHead | undefined; readonly entries: readonly FinderEntry[]; readonly open?: "magic" | "tools" | "tags" | undefined }
 	| { readonly type: "info"; readonly entry: FinderEntry }
 	| { readonly type: "picker"; readonly verb: "move" | "copy"; readonly entries: readonly FinderEntry[] }
-	| { readonly type: "ql"; readonly list: readonly FinderEntry[]; readonly index: number; readonly anchor?: readonly string[] }
+	| { readonly type: "ql"; readonly list: readonly FinderEntry[]; readonly index: number; readonly anchor?: readonly string[]; readonly info?: boolean }
 	| { readonly type: "alert"; readonly kind: "rename" | "newFolder" | "emptyTrash" | "deleteRule"; readonly entry?: FinderEntry; readonly rule?: AutomationRule }
 	| { readonly type: "evidence" }
 	| { readonly type: "activity" };
@@ -995,51 +995,61 @@ export function MobileApp(): ReactElement {
 	const overlayNode = ((): ReactNode => {
 		if (overlay === null) return null;
 		const close = (): void => setOverlay(null);
+		const infoSheet = (entry: FinderEntry, onClose: () => void, onQuickLook: () => void): ReactElement => (
+			<InfoSheet
+				entry={entry}
+				details={details}
+				status={files.indexStatus.get(entry.path)}
+				family={familyViewFor(entry.path, files.families)}
+				rules={entry.kind === "folder" ? rulesWatching(automationsView.state.rules, entry.path) : []}
+				tagColors={tagColors}
+				previewUrl={previewUrlFor(entry)}
+				onClose={onClose}
+				onQuickLook={onQuickLook}
+				onDownload={() => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
+				onAsk={() => askAi([entry])}
+				onMove={() => setOverlay({ type: "picker", verb: "move", entries: [entry] })}
+				onToggleIndex={(included) => run(files.setIndexed([entry], included), () => showToast(indexToast(entry.name, included)))}
+				onOpenMember={(path) => revealIn(dirname(path), path)}
+				onOpenRule={() => switchTab("automations")}
+			/>
+		);
 		switch (overlay.type) {
 			case "menu":
 				return <MenuLayer head={overlay.head} label={t("mobile.more")} onDismiss={close}>{menuBody(overlay)}</MenuLayer>;
-			case "info": {
-				const entry = overlay.entry;
-				return (
-					<InfoSheet
-						entry={entry}
-						details={details}
-						status={files.indexStatus.get(entry.path)}
-						family={familyViewFor(entry.path, files.families)}
-						rules={entry.kind === "folder" ? rulesWatching(automationsView.state.rules, entry.path) : []}
-						tagColors={tagColors}
-						previewUrl={previewUrlFor(entry)}
-						onClose={close}
-						onQuickLook={() => open(entry, listFor())}
-						onDownload={() => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
-						onAsk={() => askAi([entry])}
-						onMove={() => setOverlay({ type: "picker", verb: "move", entries: [entry] })}
-						onToggleIndex={(included) => run(files.setIndexed([entry], included), () => showToast(indexToast(entry.name, included)))}
-						onOpenMember={(path) => revealIn(dirname(path), path)}
-						onOpenRule={() => switchTab("automations")}
-					/>
-				);
-			}
+			case "info":
+				return infoSheet(overlay.entry, close, () => open(overlay.entry, listFor()));
 			case "picker": {
 				const start = route.kind === "folder" ? route.path : (overlay.entries[0] === undefined ? null : dirname(overlay.entries[0].path));
 				return <FolderPicker source={source} roots={pickerRoots} start={start} verb={overlay.verb} count={overlay.entries.length} onClose={close} onPick={(folder) => moveOrCopy(overlay.verb, overlay.entries, folder)} onError={showError} />;
 			}
-			case "ql":
+			case "ql": {
+				// 정보 rises over the preview and leaves it where it was; closing the sheet is back on the file.
+				const shown = overlay.list[overlay.index];
+				const closeInfo = (): void => setOverlay({ ...overlay, info: false });
 				return (
+					<>
 					<QuickLook
 						entries={overlay.list}
 						index={overlay.index}
 						previewUrl={previewUrlFor}
 						onIndex={(index) => setOverlay({ ...overlay, index })}
 						onClose={close}
-						onInfo={openInfo}
+						onInfo={(entry) => {
+							setDetails(null);
+							setOverlay({ ...overlay, info: true });
+							window.autorag.fs.details(entry.path).then(setDetails, () => undefined);
+						}}
 						onDownload={(entry) => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
 						onAsk={(entry) => askAi([entry])}
 						onMore={(entry) => setOverlay({ type: "menu", kind: "item", entries: [entry], head: menuHead([entry], <RowMeta entry={entry} ctx={ctx} />) })}
 						onTrash={(entry) => trash([entry])}
 						anchor={overlay.anchor}
 					/>
+					{overlay.info === true && shown !== undefined ? <div className="phone-over-ql">{infoSheet(shown, closeInfo, closeInfo)}</div> : null}
+					</>
 				);
+			}
 			case "alert":
 				if (overlay.kind === "rename" && overlay.entry !== undefined) {
 					const entry = overlay.entry;

@@ -425,6 +425,9 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-ql { --ql-edge: rgba(255, 255, 255, 0.16); position: absolute; z-index: 85; inset: 0; display: flex; flex-direction: column; background: #000; color: #fff; animation: phone-ql 0.3s var(--phone-ease); }
 .phone-ql.is-paper { --ql-edge: var(--phone-sep); background: var(--phone-page); color: var(--phone-label); }
 @keyframes phone-ql { from { opacity: 0; transform: scale(0.97); } }
+/* A sheet opened from the preview (정보) stands over it. */
+.phone-over-ql .phone-scrim { z-index: 86; }
+.phone-over-ql .phone-sheet { z-index: 87; }
 .phone-ql-top { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: flex; align-items: center; height: calc(var(--phone-sa-top) + 52px); padding: var(--phone-sa-top) 5px 0; transition: opacity 0.2s; }
 .phone-ql .phone-gbtn, .phone-ql .phone-nav-title { color: inherit; }
 .phone-ql .phone-gbtn:active { background: var(--ql-edge); }
