@@ -26,6 +26,8 @@ import type {
 } from "../../../../shared/settings-contract";
 import { isCalendarDatasourceType } from "../../../../shared/calendar-platform";
 import { newDatasourceEntry } from "../../../../shared/datasource-defaults";
+import type { DiscordProbe } from "../../../../shared/discord-channels";
+import { DiscordConnectDialog } from "./DiscordConnectDialog";
 import { canonicalDatasourceTemplate, defaultConnectionAlias } from "../../../../shared/datasource-template";
 import { datasourceSupported } from "../../../../shared/messenger-platform";
 import { t, type LocaleKey } from "../../../../shared/i18n/core";
@@ -530,7 +532,39 @@ export function AppsPage({
 	/** The connection 연결해제 asked about; it goes only after the confirmation. */
 	const [disconnecting, setDisconnecting] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [discordProbe, setDiscordProbe] = useState<DiscordProbe | null>(null);
+	const [discordPicker, setDiscordPicker] = useState(false);
 	const rows = sources?.sources ?? [];
+	// Discord reads the one archive the Discord app fills, so there is one connection: 연결 opens it again to change its channels.
+	const discordAlias = sourceAliases(snapshot).find((source) => source.type === "discord")?.alias ?? null;
+
+	useEffect(() => {
+		let live = true;
+		void settings.discordProbe().then(
+			(probe) => {
+				if (live) setDiscordProbe(probe);
+			},
+			() => undefined,
+		);
+		return () => {
+			live = false;
+		};
+	}, []);
+
+	async function saveDiscord(ids: string[]): Promise<void> {
+		setAddError(null);
+		try {
+			if (discordAlias !== null) {
+				onSaved(await settings.configPatch([{ path: ["datasources", discordAlias, "channels", "ids"], value: ids }]));
+			} else {
+				onSaved(await settings.configSet(["datasources", "discord"], { ...newDatasourceEntry("discord", "discord"), channels: { ids } }));
+				onOpenSource("discord");
+			}
+		} catch (cause) {
+			setAddError(cause instanceof Error ? cause.message : String(cause));
+		}
+		setDiscordPicker(false);
+	}
 
 	async function disconnect(alias: string): Promise<void> {
 		setBusy(true);
@@ -598,6 +632,9 @@ export function AppsPage({
 								// Calendar reads EventKit, WhatsApp reads the Mac app's database and Spotlight runs mdfind, so each can only be connected on a Mac; each names its own reason.
 								const macOnlyKey = templateId === "calendar" ? "settingsSources.apps.macOnlyCalendar" : templateId === "spotlight" ? "settingsSources.apps.macOnlySpotlight" : templateId === "whatsapp" ? "settingsSources.apps.macOnlyWhatsapp" : null;
 								const available = macOnlyKey === null || datasourceSupported(templateId, hostPlatform());
+								if (templateId === "discord") {
+									return <DiscordGalleryRow key={templateId} probe={discordProbe} connected={discordAlias !== null} onConnect={() => setDiscordPicker(true)} />;
+								}
 								return (
 									<div className="settings-list-row" key={templateId}>
 										<SourceIcon type={templateId} label={templateLabel(templateId)} />
@@ -626,6 +663,14 @@ export function AppsPage({
 					</ModalActions>
 				</ModalShell>
 			) : null}
+			{discordPicker ? (
+				<DiscordConnectDialog
+					initialIds={discordAlias === null ? [] : listOf(getAt(snapshot.config, ["datasources", discordAlias, "channels", "ids"]))}
+					editing={discordAlias !== null}
+					onCancel={() => setDiscordPicker(false)}
+					onConfirm={saveDiscord}
+				/>
+			) : null}
 			{addTemplate !== null ? (
 				<PromptModal
 					title={t("settingsSources.apps.promptTitle", { name: templateLabel(addTemplate) })}
@@ -639,6 +684,40 @@ export function AppsPage({
 				/>
 			) : null}
 		</>
+	);
+}
+
+/** Discord in the gallery: found on this computer → 연결 (or 채널 선택 once connected); not installed → its download page. */
+function DiscordGalleryRow({ probe, connected, onConnect }: { readonly probe: DiscordProbe | null; readonly connected: boolean; readonly onConnect: () => void }): ReactElement {
+	useTranslation();
+	const missing = probe?.appInstalled === false;
+	const meta = missing ? t("settingsSources.discord.appMissing") : probe?.appInstalled === true ? t("settingsSources.discord.detected") : t("settingsSources.templates.discord.summary");
+	const downloadUrl = appDownloadUrl("discord", hostPlatform());
+	return (
+		<div className="settings-list-row" data-template="discord">
+			<SourceIcon type="discord" label={templateLabel("discord")} />
+			<span className="settings-list-body">
+				<span className="settings-list-title">{templateLabel("discord")}</span>
+				<span className="settings-list-meta">{meta}</span>
+			</span>
+			{missing ? (
+				<button
+					type="button"
+					className={cn("linear-btn settings-apps-btn", buttonClass({ size: "md" }))}
+					onClick={() => {
+						const open = window.autorag?.fs?.openUrl;
+						if (downloadUrl !== undefined && typeof open === "function") void open(downloadUrl);
+					}}
+				>
+					{t("settingsSources.discord.install")}
+					<ExternalLink size={13} aria-hidden="true" focusable="false" />
+				</button>
+			) : (
+				<button type="button" className={cn("linear-btn settings-apps-btn", buttonClass({ size: "md" }))} onClick={onConnect}>
+					{connected ? t("settingsSources.discord.chooseChannels") : <><Plus size={14} aria-hidden="true" focusable="false" />{t("settingsSources.apps.connect")}</>}
+				</button>
+			)}
+		</div>
 	);
 }
 
@@ -676,6 +755,7 @@ export function SourceDetailPage({
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [fdaNeeded, setFdaNeeded] = useState(false);
 	const [fdaDialogOpen, setFdaDialogOpen] = useState(false);
+	const [discordPicker, setDiscordPicker] = useState(false);
 	const activity = useIndexActivity();
 	const liveSourceState = activityItem(activity, `source:${alias}`)?.state ?? null;
 	const sourceSyncActive = busy || liveSourceState === "running" || liveSourceState === "queued";
@@ -686,6 +766,7 @@ export function SourceDetailPage({
 	const row = sources?.sources.find((item) => item.id === alias) ?? null;
 	const enabled = entry !== null ? entry.enabled !== false : true;
 	const groups = template === undefined || MESSENGER_TYPES.has(type) ? [] : template.groups.filter((group) => !ADVANCED_GROUPS.has(group.title) && group.fields.length > 0);
+	const discordChannelIds = entry === null ? [] : listOf(getAt(entry, ["channels", "ids"]));
 	const pollingRaw = entry === null ? undefined : entry.pollingIntervalMs;
 	const polling = typeof pollingRaw === "number" ? pollingRaw : 0;
 
@@ -844,6 +925,15 @@ export function SourceDetailPage({
 					<button type="button" className="linear-btn settings-btn-quiet" disabled={sourceSyncActive || row === null} onClick={() => void syncNow()}>{t("settingsSources.indexing.rowRefreshTitle")}</button>
 					</div>
 				</Row>
+				{type === "discord" ? (
+					<Row
+						anchor="discord-channels"
+						name={t("settingsSources.discord.channelsRow")}
+						hint={discordChannelIds.length > 0 ? t("settingsSources.discord.channelsSome") : t("settingsSources.discord.channelsAll")}
+					>
+						<button type="button" className="linear-btn" onClick={() => setDiscordPicker(true)}>{t("settingsSources.discord.chooseChannels")}</button>
+					</Row>
+				) : null}
 				{template?.polling !== false ? (
 					<Row name={t("settingsSources.sourceDetail.intervalName")} hint={t("settingsSources.sourceDetail.intervalHint")}>
 						<SelectField
@@ -891,6 +981,17 @@ export function SourceDetailPage({
 						<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => void removeConnection()}>{t("settingsSources.sourceDetail.removeSection")}</button>
 					</ModalActions>
 				</ModalShell>
+			) : null}
+			{discordPicker ? (
+				<DiscordConnectDialog
+					initialIds={discordChannelIds}
+					editing
+					onCancel={() => setDiscordPicker(false)}
+					onConfirm={async (ids) => {
+						await run([{ path: ["datasources", alias, "channels", "ids"], value: ids }]);
+						setDiscordPicker(false);
+					}}
+				/>
 			) : null}
 			{fdaDialogOpen ? (
 				<FullDiskAccessDialog

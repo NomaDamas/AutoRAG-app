@@ -253,6 +253,16 @@ second datasource or model configuration. The sidebar is searchable and grouped:
   Hister, and Apple Calendar & Reminders); each configured connection gets its own page with enable,
   desktop-app requirement and download link, per-source AI access, sync,
   polling interval, description, and the template's connector fields.
+  - *Discord* asks for nothing but the Discord app. The gallery row says whether the app is on this computer
+    (`settings.discordProbe`, `desktopAppInstalled`) and offers its download page when it is not. 연결 asks for no
+    connection id: it opens `DiscordConnectDialog`, for which `src/main/discord-connect.ts` runs `discrawl wiretap`
+    (imports the app's cache, no token) and then a read-only `discrawl sql` that lists every server, channel, thread
+    and DM holding messages. The ticked ones become `datasources.discord.channels.ids`, the allowlist the librarian
+    applies to both Discord search paths; a ticked channel also writes the threads known to belong to it, because the
+    librarian matches each message's own channel id. The Desktop cache carries no server names, so an unnamed server
+    is labelled by its busiest channels. There is one Discord connection (one archive): 연결 on a connected Discord, and
+    채널 선택 on its page, reopen the picker and rewrite only the list. The template shows no connector fields (server id,
+    search mode, embedding, binary paths).
   - *Browser history* (template `nogon`, `datasources.<id>` with `type: "nogon"`) is what a person sees: the name,
     the summary, the settings group and the status lines are translated (`settingsSources.templates.nogon.*`,
     `main.datasourceStatus.browserHistory.*`), and neither Hister nor Nogon appears in the interface. A connection id

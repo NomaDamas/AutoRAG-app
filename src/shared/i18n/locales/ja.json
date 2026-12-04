@@ -2919,7 +2919,7 @@
         "summary": "slacrawl アーカイブから Slack メッセージを検索します。"
       },
       "discord": {
-        "summary": "discrawl アーカイブから Discord メッセージを検索します。"
+        "summary": "このコンピュータの Discord アプリから、選んだチャンネルのメッセージを検索します。"
       },
       "clawgallery": {
         "summary": "clawgallery 画像アーカイブを検索します。"
@@ -2973,7 +2973,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -3000,7 +2999,6 @@
       "maxBufferBytes": "最大バッファ (bytes)",
       "env": "環境変数",
       "workspaceId": "ワークスペース id",
-      "guildId": "ギルド id",
       "defaultMode": "デフォルトの検索モード",
       "embeddingProvider": "埋め込みプロバイダー",
       "embeddingModel": "埋め込みモデル",
@@ -3338,6 +3336,31 @@
         "hour12": "12時間ごと",
         "day1": "1日ごと"
       }
+    },
+    "discord": {
+      "detected": "Discord アプリが見つかりました。接続すると読むチャンネルを選べます。",
+      "appMissing": "Discord アプリをインストールすると接続できます。",
+      "install": "インストール",
+      "chooseChannels": "チャンネルを選択",
+      "connect": "{{count}} 件のチャンネルを接続",
+      "save": "保存",
+      "title": "読む Discord チャンネルを選ぶ",
+      "desc": "このコンピュータの Discord アプリから取り込んだチャンネルです。選んだチャンネルのメッセージだけを読み取り専用で検索に使い、Discord には何も送信・変更しません。",
+      "loading": "Discord アプリからチャンネルを読み込んでいます…",
+      "empty": "まだ取り込めるチャンネルがありません。読みたいチャンネルを Discord アプリで一度開いてから、もう一度お試しください。",
+      "errorAppMissing": "このコンピュータに Discord アプリが見つかりません。インストールしてからもう一度お試しください。",
+      "errorToolMissing": "Discord を読むツール (discrawl) が見つかりません。Dazzi を再インストールしてください。",
+      "errorFailed": "チャンネルを読み込めませんでした: {{detail}}",
+      "retry": "再試行",
+      "search": "チャンネルを検索",
+      "selectAll": "すべて選択",
+      "unnamedServer": "サーバー · {{channels}}",
+      "directMessages": "ダイレクトメッセージ",
+      "thread": "スレッド",
+      "messages": "メッセージ {{count}} 件",
+      "channelsRow": "読むチャンネル",
+      "channelsSome": "選んだチャンネルだけを読みます。読み取り専用です。",
+      "channelsAll": "すべてのチャンネルを読みます。読み取り専用です。"
     }
   },
   "localSpec": {

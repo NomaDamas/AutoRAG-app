@@ -2919,7 +2919,7 @@
         "summary": "从 slacrawl 存档中搜索 Slack 消息。"
       },
       "discord": {
-        "summary": "从 discrawl 存档中搜索 Discord 消息。"
+        "summary": "从这台电脑上的 Discord 应用中搜索所选频道的消息。"
       },
       "clawgallery": {
         "summary": "搜索 clawgallery 图片存档。"
@@ -2973,7 +2973,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -3000,7 +2999,6 @@
       "maxBufferBytes": "最大缓冲区 (bytes)",
       "env": "环境变量",
       "workspaceId": "工作区 id",
-      "guildId": "服务器 id",
       "defaultMode": "默认搜索模式",
       "embeddingProvider": "嵌入提供方",
       "embeddingModel": "嵌入模型",
@@ -3338,6 +3336,31 @@
         "hour12": "每 12 小时",
         "day1": "每天"
       }
+    },
+    "discord": {
+      "detected": "已找到 Discord 应用。连接后即可选择要读取的频道。",
+      "appMissing": "安装 Discord 应用后即可连接。",
+      "install": "安装",
+      "chooseChannels": "选择频道",
+      "connect": "连接 {{count}} 个频道",
+      "save": "保存",
+      "title": "选择要读取的 Discord 频道",
+      "desc": "这些频道来自这台电脑上的 Discord 应用。只有所选频道中的消息会以只读方式用于搜索，不会向 Discord 发送或更改任何内容。",
+      "loading": "正在从 Discord 应用加载频道…",
+      "empty": "还没有可导入的频道。请先在 Discord 应用中打开想读取的频道，然后重试。",
+      "errorAppMissing": "在这台电脑上找不到 Discord 应用。请安装后重试。",
+      "errorToolMissing": "找不到读取 Discord 的工具 (discrawl)。请尝试重新安装 Dazzi。",
+      "errorFailed": "无法加载频道：{{detail}}",
+      "retry": "重试",
+      "search": "搜索频道",
+      "selectAll": "全选",
+      "unnamedServer": "服务器 · {{channels}}",
+      "directMessages": "私信",
+      "thread": "帖子",
+      "messages": "{{count}} 条消息",
+      "channelsRow": "读取的频道",
+      "channelsSome": "只读取所选频道。只读。",
+      "channelsAll": "读取所有频道。只读。"
     }
   },
   "localSpec": {

@@ -1448,6 +1448,67 @@
 	accent-color: var(--accent);
 }
 
+/* The Discord channel picker: a wider modal whose channel list scrolls under a fixed search field and actions. */
+.settings-view .settings-modal.settings-discord-picker {
+	width: min(520px, calc(100% - 32px));
+}
+
+.settings-view .settings-discord-status {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-10);
+	margin-top: var(--space-16);
+}
+
+.settings-view .settings-modal input.settings-discord-search {
+	margin-top: var(--space-16);
+}
+
+.settings-view .settings-modal label.settings-discord-all {
+	margin-top: var(--space-10);
+	padding: var(--space-6) var(--space-4);
+	color: var(--text-muted);
+}
+
+.settings-view .settings-discord-list {
+	max-height: 340px;
+	overflow-y: auto;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-6);
+}
+
+.settings-view .settings-discord-group + .settings-discord-group {
+	border-top: 1px solid var(--border-divider);
+}
+
+.settings-view .settings-modal label.settings-discord-server {
+	padding: var(--space-8) var(--space-10);
+	font-weight: var(--weight-semibold);
+}
+
+.settings-view .settings-modal label.settings-discord-channel {
+	padding: var(--space-6) var(--space-10) var(--space-6) 30px;
+}
+
+.settings-view .settings-discord-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.settings-view .settings-discord-tag {
+	flex: none;
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
+.settings-view .settings-discord-channel .settings-list-meta {
+	flex: none;
+}
+
 /* A datasource detail page is a plain page, not the legacy expandable card. */
 .settings-view .settings-source.is-open {
 	border: 0;

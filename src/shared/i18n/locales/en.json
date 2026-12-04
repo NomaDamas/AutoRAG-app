@@ -2919,7 +2919,7 @@
         "summary": "Search Slack messages from the slacrawl archive."
       },
       "discord": {
-        "summary": "Search Discord messages from the discrawl archive."
+        "summary": "Searches messages in the channels you choose, from the Discord app on this computer."
       },
       "clawgallery": {
         "summary": "Search the clawgallery image archive."
@@ -2973,7 +2973,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -3000,7 +2999,6 @@
       "maxBufferBytes": "Max buffer (bytes)",
       "env": "Environment variables",
       "workspaceId": "Workspace id",
-      "guildId": "Guild id",
       "defaultMode": "Default search mode",
       "embeddingProvider": "Embedding provider",
       "embeddingModel": "Embedding model",
@@ -3338,6 +3336,31 @@
         "hour12": "Every 12 hours",
         "day1": "Every day"
       }
+    },
+    "discord": {
+      "detected": "Discord app found. Connect to choose which channels to read.",
+      "appMissing": "Install the Discord app to connect it.",
+      "install": "Install",
+      "chooseChannels": "Choose channels",
+      "connect": "Connect {{count}} channels",
+      "save": "Save",
+      "title": "Choose Discord channels to read",
+      "desc": "These channels come from the Discord app on this computer. Only messages in the channels you choose are used for search, read-only; nothing is sent to or changed in Discord.",
+      "loading": "Loading channels from the Discord app…",
+      "empty": "No channels to bring in yet. Open the channels you want in the Discord app once, then try again.",
+      "errorAppMissing": "The Discord app wasn't found on this computer. Install it, then try again.",
+      "errorToolMissing": "The tool that reads Discord (discrawl) wasn't found. Try reinstalling Dazzi.",
+      "errorFailed": "Couldn't load channels: {{detail}}",
+      "retry": "Try again",
+      "search": "Search channels",
+      "selectAll": "Select all",
+      "unnamedServer": "Server · {{channels}}",
+      "directMessages": "Direct messages",
+      "thread": "Thread",
+      "messages": "{{count}} messages",
+      "channelsRow": "Channels to read",
+      "channelsSome": "Reads only the channels you chose. Read-only.",
+      "channelsAll": "Reads every channel. Read-only."
     }
   },
   "localSpec": {

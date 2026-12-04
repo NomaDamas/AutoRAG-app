@@ -8,7 +8,7 @@ import type { AutoRagConfigSnapshot } from "../src/shared/settings-contract";
 // AppsPages reads `window.autorag.settings` while it is being imported; hoisted code runs before the imports,
 // so the one bridge object the module captures is the one the tests spy on.
 const bridge = vi.hoisted(() => {
-	const settings = { configSet: vi.fn() };
+	const settings = { configSet: vi.fn(), discordProbe: vi.fn(() => Promise.resolve({ appInstalled: true })) };
 	Reflect.set(globalThis, "autorag", { platform: "win32", settings });
 	return { settings };
 });
@@ -62,10 +62,6 @@ describe("adding a connection from Settings → 연결된 앱", () => {
 		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "slack-work"], { type: "slack", connector: { syncSource: "wiretap" } });
 	});
 
-	it("Discord has nothing to preset: discrawl's wiretap is its only no-token path already", async () => {
-		await connect("Discord", "discord");
-		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "discord"], {});
-	});
 
 	it("AI Sessions is offered in the gallery by that name and connects as a plain wombat entry", async () => {
 		const titles = [...host.querySelectorAll(".settings-list-title")].map((node) => node.textContent);

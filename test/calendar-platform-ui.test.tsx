@@ -8,7 +8,7 @@ import type { AutoRagConfigSnapshot } from "../src/shared/settings-contract";
 
 // AppsPages reads `window.autorag.settings` while it is being imported; hoisted code runs before the imports.
 vi.hoisted(() => {
-	Reflect.set(globalThis, "autorag", { platform: "darwin", settings: {} });
+	Reflect.set(globalThis, "autorag", { platform: "darwin", settings: { discordProbe: () => Promise.resolve({ appInstalled: null }) } });
 });
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
