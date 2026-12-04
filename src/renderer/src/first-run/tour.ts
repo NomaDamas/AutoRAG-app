@@ -169,7 +169,7 @@ export function placeBubble(
  * end, so with a long answer in a short window the first citation chip sits above the top, out of reach.
  */
 export function revealTarget(
-	element: { getBoundingClientRect(): { readonly top: number; readonly bottom: number }; scrollIntoView(options: ScrollIntoViewOptions): void },
+	element: { getBoundingClientRect(): { readonly top: number; readonly bottom: number }; scrollIntoView(options: { readonly block: "center" }): void },
 	viewportHeight: number,
 ): void {
 	const box = element.getBoundingClientRect();

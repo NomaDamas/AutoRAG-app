@@ -127,8 +127,8 @@ describe("grayCopy", () => {
 // The cursor taps the first citation chip; a long answer in a short window leaves it scrolled above the chat's top.
 describe("revealTarget", () => {
 	const chip = (top: number, bottom: number) => {
-		const scrolls: ScrollIntoViewOptions[] = [];
-		return { scrolls, element: { getBoundingClientRect: () => ({ top, bottom }), scrollIntoView: (options: ScrollIntoViewOptions) => scrolls.push(options) } };
+		const scrolls: { readonly block: "center" }[] = [];
+		return { scrolls, element: { getBoundingClientRect: () => ({ top, bottom }), scrollIntoView: (options: { readonly block: "center" }) => scrolls.push(options) } };
 	};
 
 	it("scrolls a target above or below the window into view", () => {
