@@ -1298,6 +1298,7 @@ app.whenReady().then(async () => {
 		}),
 		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
 		proxyToLocalUi,
+		localRendererRoot: join(import.meta.dirname, "../renderer"),
 		mintUiPairing: async () => {
 			await ensureLoopbackRemoteInfo();
 			return ensureRemoteHost().startPairing();

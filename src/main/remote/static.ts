@@ -69,6 +69,14 @@ export interface RemoteStaticFile {
 	readonly contentType: string;
 }
 
+/**
+ * A build asset whose name carries Vite's content hash (`/assets/<name>-<8 chars>.<ext>`): two builds that ship a file
+ * under the same name ship the same bytes, so a viewer may answer it from its own bundle.
+ */
+export function isContentHashedAssetPath(urlPath: string): boolean {
+	return /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/.test(urlPath);
+}
+
 /** Read one asset under `root`; `null` when the path escapes the root or is missing. */
 export async function readRemoteStatic(root: string, urlPath: string): Promise<RemoteStaticFile | null> {
 	const decoded = decodeURIComponent(urlPath);
