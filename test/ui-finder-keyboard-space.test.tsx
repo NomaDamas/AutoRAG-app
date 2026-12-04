@@ -100,3 +100,38 @@ describe("Space with a preview open", () => {
 		expect(closeOpenQuickLook).not.toHaveBeenCalled();
 	});
 });
+
+describe("⌃⇥ in the file list", () => {
+	function withCycle(): { readonly input: FinderKeyboardInput["actions"]; readonly cycleTab: Mock } {
+		const cycleTab = vi.fn();
+		const noop = vi.fn();
+		const input = new Proxy({ cycleTab } as Record<string, unknown>, { get: (target, name: string) => target[name] ?? noop }) as unknown as FinderKeyboardInput["actions"];
+		return { input, cycleTab };
+	}
+
+	it("is consumed by the page and steps to the next or previous tab, so focus never leaves the list", () => {
+		const { input, cycleTab } = withCycle();
+		act(() => root.render(<Harness path="/Users/me/Downloads" input={input} />));
+		const forward = press(document.body, "Tab", { ctrlKey: true });
+		const backward = press(document.body, "Tab", { ctrlKey: true, shiftKey: true });
+		expect(forward.defaultPrevented).toBe(true);
+		expect(backward.defaultPrevented).toBe(true);
+		expect(cycleTab.mock.calls).toEqual([[1], [-1]]);
+	});
+
+	it("works from an AI Agent tab's composer as well", () => {
+		const { input, cycleTab } = withCycle();
+		act(() => root.render(<Harness path="AI Agent" input={input} />));
+		const composer = host.querySelector<HTMLElement>("#composer")!;
+		composer.focus();
+		expect(press(composer, "Tab", { ctrlKey: true }).defaultPrevented).toBe(true);
+		expect(cycleTab).toHaveBeenCalledWith(1);
+	});
+
+	it("leaves plain Tab to the browser's own focus order", () => {
+		const { input, cycleTab } = withCycle();
+		act(() => root.render(<Harness path="/Users/me/Downloads" input={input} />));
+		expect(press(document.body, "Tab").defaultPrevented).toBe(false);
+		expect(cycleTab).not.toHaveBeenCalled();
+	});
+});

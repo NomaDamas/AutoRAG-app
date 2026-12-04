@@ -8,6 +8,7 @@ import {
 	closeWorkspaceTab,
 	closeSettingsInWorkspace,
 	createWorkspace,
+	cycleWorkspaceTab,
 	dropZoneAt,
 	evacuateWorkspace,
 	focusAiSearchInWorkspace,
@@ -240,6 +241,29 @@ describe("workspace focus memory", () => {
 });
 
 describe("workspace-wide tab commands", () => {
+	it("⌃⇥ steps through the focused pane's tabs and wraps at both ends", () => {
+		let ws = withTabs(createWorkspace("/a"), 1, "/b", "/c");
+		expect(activePath(ws, 1)).toBe("/c");
+		ws = cycleWorkspaceTab(ws, 1);
+		expect(activePath(ws, 1)).toBe("/a");
+		ws = cycleWorkspaceTab(ws, 1);
+		expect(activePath(ws, 1)).toBe("/b");
+		ws = cycleWorkspaceTab(ws, -1);
+		ws = cycleWorkspaceTab(ws, -1);
+		expect(activePath(ws, 1)).toBe("/c");
+		expect(ws.recentTabs[0]).toBe(tabId(ws, 1, "/c"));
+	});
+
+	it("⌃⇥ stays inside the focused pane and leaves a single-tab pane as it is", () => {
+		const single = createWorkspace("/a");
+		expect(cycleWorkspaceTab(single, 1)).toBe(single);
+		let ws = withTabs(sideBySide(), 2, "/c");
+		ws = cycleWorkspaceTab(ws, 1);
+		expect(ws.focusedPaneId).toBe(2);
+		expect(activePath(ws, 2)).toBe("/b");
+		expect(activePath(ws, 1)).toBe("/a");
+	});
+
 	it("selects an open Settings tab in another pane instead of opening a second one", () => {
 		let ws = withTabs(createWorkspace("/a"), 1, SETTINGS_PATH, "/b");
 		ws = moveTab(ws, tabId(ws, 1, "/b"), { kind: "split", paneId: 1, edge: "right" });

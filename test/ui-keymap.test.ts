@@ -67,6 +67,18 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("k", { meta: true }), { ...finder, typing: true })).toEqual({ type: "focusComposer" });
 	});
 
+	it("answers ⌃⇥ and ⌃⇧⇥ with the next and previous tab, from a text field too, so the key never leaves the page", () => {
+		expect(resolveKeyAction(key("Tab", { ctrl: true }), finder)).toEqual({ type: "cycleTab", delta: 1 });
+		expect(resolveKeyAction(key("Tab", { ctrl: true, shift: true }), finder)).toEqual({ type: "cycleTab", delta: -1 });
+		expect(resolveKeyAction(key("Tab", { ctrl: true }), { ...finder, typing: true })).toEqual({ type: "cycleTab", delta: 1 });
+		expect(resolveKeyAction(key("Tab", { ctrl: true }), { zone: "evidence", typing: false })).toEqual({ type: "cycleTab", delta: 1 });
+		expect(resolveKeyAction(key("Tab", { ctrl: true }), finder, undefined, "win32")).toEqual({ type: "cycleTab", delta: 1 });
+		// Plain Tab still moves focus between controls, and ⌘⇥ / ⌥⌃⇥ are not ours.
+		expect(resolveKeyAction(key("Tab"), finder)).toBeNull();
+		expect(resolveKeyAction(key("Tab", { meta: true }), finder)).toBeNull();
+		expect(resolveKeyAction(key("Tab", { ctrl: true, alt: true }), finder)).toBeNull();
+	});
+
 	it("maps ⇧⌘T to reopen the closed tab, even from a text field, and keeps ⌘T as new tab", () => {
 		expect(resolveKeyAction(key("T", { meta: true, shift: true }), finder)).toEqual({ type: "reopenTab" });
 		expect(resolveKeyAction(key("t", { ctrl: true, shift: true }), finder)).toEqual({ type: "reopenTab" });
