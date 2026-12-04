@@ -173,6 +173,13 @@ try {
 			[width, height],
 		);
 		await page.waitForFunction(([w]) => Math.abs(window.innerWidth - w) <= 1, [width], { timeout: 5000 });
+		// A width that folds or unfolds a sidebar slides it (#360e060f): the bar's width changes until the slide ends, and
+		// the bar re-fits on each change. Measure once no finite animation is running, not mid-slide.
+		await page.waitForFunction(
+			() => document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().iterations === Infinity),
+			null,
+			{ timeout: 5000 },
+		);
 		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 	};
 
