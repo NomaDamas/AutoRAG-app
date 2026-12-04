@@ -23,6 +23,7 @@ export interface DesktopAppEnv {
 const WINDOWS_APPS: Readonly<Record<string, { readonly folders: readonly string[]; readonly executable: string; readonly packagePrefixes: readonly string[] }>> = {
 	Discord: { folders: ["Discord"], executable: "Discord.exe", packagePrefixes: [] },
 	Slack: { folders: ["slack", "Slack"], executable: "slack.exe", packagePrefixes: ["com.tinyspeck.slackdesktop", "91750D7E.Slack"] },
+	"Microsoft Teams": { folders: ["Microsoft/Teams"], executable: "ms-teams.exe", packagePrefixes: ["MSTeams_"] },
 	Telegram: { folders: ["Telegram Desktop"], executable: "Telegram.exe", packagePrefixes: ["TelegramMessengerLLP.TelegramDesktop"] },
 	Notion: { folders: ["Notion"], executable: "Notion.exe", packagePrefixes: [] },
 	Obsidian: { folders: ["Obsidian"], executable: "Obsidian.exe", packagePrefixes: [] },

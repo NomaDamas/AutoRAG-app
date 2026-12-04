@@ -2946,6 +2946,9 @@
       "slack": {
         "summary": "Slack アプリのチャンネルと会話を検索します。"
       },
+      "teams": {
+        "summary": "ローカルの teamscrawl アーカイブから Microsoft Teams メッセージを検索します。"
+      },
       "discord": {
         "summary": "このコンピュータの Discord アプリから、選んだチャンネルのメッセージを検索します。"
       },
