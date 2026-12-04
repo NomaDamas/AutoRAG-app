@@ -569,23 +569,6 @@ export function SettingsView({
 	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 
-	// Settings' sidebar slides like the Finder's (DESIGN.md "Showing and hiding a sidebar"). The window's left column keeps
-	// its width while Settings is open, so the slide is this slot's: its width runs to or from zero while the sidebar keeps
-	// its own width inside, clipped, and stays drawn (inert) until it has slid out. Only a toggle slides: opening Settings
-	// with the sidebar hidden, or dragging its width, changes the slot at once. A folded sidebar opened over the pages
-	// (`sidebarOverlay`) takes no room in the row, so the slot stays at zero and the sidebar drops in instead of sliding.
-	const navInputRef = useRef({ hidden: sidebarHidden, overlay: sidebarOverlay, width: navWidth });
-	const navSlideRef = useRef(false);
-	const navInput = navInputRef.current;
-	if (navInput.hidden !== sidebarHidden || navInput.overlay !== sidebarOverlay || navInput.width !== navWidth) {
-		navSlideRef.current = navInput.hidden !== sidebarHidden && navInput.overlay === sidebarOverlay && !sidebarOverlay && navInput.width === navWidth;
-		navInputRef.current = { hidden: sidebarHidden, overlay: sidebarOverlay, width: navWidth };
-	}
-	const navDrawn = useLingering(!sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
-	// The show buttons stay while the sidebar that replaces them slides in over their place, as in the Finder's toolbar.
-	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
-	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
-
 	return (
 		<div className="settings-view settings-panel" role="region" aria-label={t("settings.title")}>
 			<div
