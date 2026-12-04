@@ -52,10 +52,20 @@ function chatCrawlerSql(): string {
 	].join(" ");
 }
 
+function teamsChatCrawlerSql(): string {
+	const live = "(m.deleted_at is null or m.deleted_at = 0) and coalesce(m.content_type, '') not like 'ThreadActivity/%' and coalesce(m.content_type, '') not like 'Event/%'";
+	const latestLive = "(l.deleted_at is null or l.deleted_at = 0) and coalesce(l.content_type, '') not like 'ThreadActivity/%' and coalesce(l.content_type, '') not like 'Event/%'";
+	return [
+		"select m.chat_jid as id, '' as group_id, '' as group_name, max(coalesce(m.chat_name, '')) as name, 'chat' as kind, count(*) as messages,",
+		`(select l.text from messages l where l.chat_jid = m.chat_jid and ${latestLive} and trim(coalesce(l.text, '')) <> '' order by l.ts desc limit 1) as latest`,
+		`from messages m where ${live} group by m.chat_jid`,
+	].join(" ");
+}
+
 const ARCHIVES: Readonly<Record<string, ArchiveSpec>> = {
 	telegram: { app: "Telegram", tool: "telecrawl", importArgs: ["--json", "import"], archive: [".telecrawl", "telecrawl.db"], sql: chatCrawlerSql() },
 	whatsapp: { app: "WhatsApp", tool: "wacrawl", importArgs: ["--json", "sync"], archive: [".wacrawl", "wacrawl.db"], sql: chatCrawlerSql() },
-	teams: { app: "Microsoft Teams", tool: "teamscrawl", importArgs: ["--json", "sync"], archive: [".teamscrawl", "teamscrawl.db"], sql: chatCrawlerSql() },
+	teams: { app: "Microsoft Teams", tool: "teamscrawl", importArgs: ["--json", "sync"], archive: [".teamscrawl", "teamscrawl.db"], sql: teamsChatCrawlerSql() },
 	kakao: {
 		app: "KakaoTalk",
 		tool: "lazykatok",

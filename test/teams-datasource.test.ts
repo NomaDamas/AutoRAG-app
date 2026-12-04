@@ -1,10 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DATASOURCE_TEMPLATE_CATALOG } from "../src/main/agents/profiles/datasource-connections-customizer";
 import { createChatSourcesService, type ChatRunResult } from "../src/main/chat-sources";
+import { probeBackendIndex } from "../src/main/datasource-index-probe";
+import { desktopAppInstalled } from "../src/main/desktop-apps";
 import { withSemanticPolicyApplied } from "../src/main/semantic-policy";
 import { CHAT_PICKER_TYPES } from "../src/shared/chat-channels";
 
@@ -29,14 +31,17 @@ function createTeamsHome(): string {
 				chat_name text not null default '',
 				sender_name text not null default '',
 				text text not null default '',
+				content_type text not null default '',
 				ts integer not null default 0,
 				deleted_at integer
 			);
 			insert into messages values
-				('t1|c1|m1', 't1:u1', 'c1', 'Project Alpha', 'Ann', 'Budget approved', 100, null),
-				('t1|c1|m2', 't1:u1', 'c1', 'Project Alpha', 'Bob', 'Shipped v1', 200, null),
-				('t1|c2|m3', 't1:u1', 'c2', '', 'Cid', 'Unnamed chat latest message', 300, null),
-				('t1|c2|m4', 't1:u1', 'c2', '', 'Cid', 'Soft deleted message', 350, 1);
+				('t1|c1|m1', 't1:u1', 'c1', 'Project Alpha', 'Ann', 'Budget approved', 'RichText/Html', 100, null),
+				('t1|c1|m2', 't1:u1', 'c1', 'Project Alpha', 'Bob', 'Shipped v1', 'Text', 200, null),
+				('t1|c1|m-sys', 't1:u1', 'c1', 'Project Alpha', '', '{"eventtime":250}', 'ThreadActivity/MemberJoined', 250, null),
+				('t1|c2|m3', 't1:u1', 'c2', '', 'Cid', 'Unnamed chat latest message', 'Text', 300, null),
+				('t1|c2|m4', 't1:u1', 'c2', '', 'Cid', 'Soft deleted message', 'Text', 350, 1),
+				('t1|c3|m5', 't1:u1', 'c3', 'System Only', '', '{"eventtime":400}', 'Event/Call', 400, null);
 		`);
 	} finally {
 		db.close();
@@ -89,5 +94,46 @@ describe("Microsoft Teams datasource (main process)", () => {
 			binary: "teamscrawl",
 			polling: true,
 		});
+	});
+
+	it("probes teams archive index counts and last_sync_at via teamscrawl status", async () => {
+		const root = mkdtempSync(join(tmpdir(), "dazzi-teams-probe-"));
+		tempRoots.push(root);
+		const bin = join(root, "teamscrawl");
+		writeFileSync(
+			bin,
+			`#!/usr/bin/env node
+process.stdout.write(JSON.stringify({ message_count: 14, last_sync_at: "2026-12-04T10:00:00Z" }));
+`,
+		);
+		chmodSync(bin, 0o755);
+
+		const result = await probeBackendIndex(
+			"teams",
+			{
+				id: "teams",
+				instanceId: "default",
+				connector: { databasePath: join(root, "teamscrawl.db") },
+				workspacePath: root,
+			},
+			bin,
+			process.env,
+		);
+		expect(result).toEqual({
+			count: 14,
+			at: "2026-12-04T10:00:00.000Z",
+		});
+	});
+
+	it("detects Microsoft Teams desktop app on macOS and Windows MSIX", async () => {
+		const root = mkdtempSync(join(tmpdir(), "dazzi-teams-app-"));
+		tempRoots.push(root);
+		mkdirSync(join(root, "Applications", "Microsoft Teams.app"), { recursive: true });
+		expect(await desktopAppInstalled("Microsoft Teams", { platform: "darwin", env: {}, home: root })).toBe(true);
+
+		const winRoot = mkdtempSync(join(tmpdir(), "dazzi-teams-win-"));
+		tempRoots.push(winRoot);
+		mkdirSync(join(winRoot, "Packages", "MSTeams_8wekyb3d8bbwe"), { recursive: true });
+		expect(await desktopAppInstalled("Microsoft Teams", { platform: "win32", env: { LOCALAPPDATA: winRoot }, home: winRoot })).toBe(true);
 	});
 });
