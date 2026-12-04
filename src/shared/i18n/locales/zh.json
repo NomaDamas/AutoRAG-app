@@ -1446,7 +1446,7 @@
       "preflightMissingKey": "嵌入器 {{id}} 需要 API 密钥,但未设置 {{env}}。请在建立索引前设置。",
       "preflightKeyEnvIgnored": "嵌入器 {{id}} 的 apiKeyEnv 指定为 {{configured}},但索引器只从 {{env}} 读取密钥,而 {{env}} 未设置。请把密钥放进 {{env}}。",
       "preflightBaseUrlV1": "{{url}} 处的嵌入器返回了 404。索引器会自行追加 /v1/embeddings,因此以 /v1 结尾的基础 URL 会使路径重复。请改用 {{suggested}}。",
-      "preflightStatus": "{{url}} 处的嵌入器拒绝了测试请求:HTTP {{status}} {{detail}}",
+      "preflightStatus": "{{url}} 处的嵌入器拒绝了测试请求: {{detail}}",
       "preflightUnreachable": "无法连接到 {{url}} 处的嵌入器:{{reason}}",
       "preflightTimeout": "{{url}} 处的嵌入器在 {{seconds}} 秒内没有响应测试请求。",
       "preflightNoVector": "{{url}} 处的嵌入器响应了测试请求,但没有可用的向量。",
@@ -4143,6 +4143,28 @@
       "single": "当{{event}}{{count}}{{kind}}时",
       "multiple": "当{{event}}{{count}}{{kind}}时",
       "any": "当{{event}}{{count}}{{kind}}时"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "没有权限。",
+      "busy": "其他程序正在使用。",
+      "notFound": "找不到该文件或文件夹。",
+      "noSpace": "磁盘空间不足。",
+      "exists": "已存在同名项目。",
+      "notEmpty": "文件夹不为空。",
+      "readOnly": "该位置是只读的。",
+      "nameTooLong": "名称太长。",
+      "auth": "请检查登录状态或 API 密钥。",
+      "rateLimit": "请求过多，请稍后重试。",
+      "timeout": "响应时间过长，请稍后重试。",
+      "network": "无法连接到网络或服务器。",
+      "server": "服务器出现问题，请稍后重试。",
+      "missingTool": "未安装所需的程序。",
+      "notAvailable": "找不到请求的地址或模型。",
+      "billing": "请检查付款信息或剩余额度。",
+      "badFile": "文件已损坏或格式不受支持。",
+      "unknown": "发生了意外问题，请稍后重试。"
     }
   }
 }

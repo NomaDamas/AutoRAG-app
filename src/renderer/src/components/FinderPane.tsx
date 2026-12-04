@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { isTagPath, isVirtualListing, RECENTS_PATH, tagNameOf } from "../../../shared/fs-contract";
@@ -199,7 +200,7 @@ export const FinderPane = memo(function FinderPane({
 					const outcome = await shell.directoryData.store.load(folder, "silent");
 					if (outcome.kind === "error") throw outcome.error;
 				})
-				.catch((error: unknown) => shell.onToast(error instanceof Error ? error.message : String(error)));
+				.catch((error: unknown) => shell.onToast(errorReason(error)));
 			return true;
 		},
 		[shell, t],

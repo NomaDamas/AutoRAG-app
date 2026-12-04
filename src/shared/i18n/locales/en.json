@@ -1446,7 +1446,7 @@
       "preflightMissingKey": "The embedder {{id}} needs an API key, but {{env}} is not set. Set it before indexing.",
       "preflightKeyEnvIgnored": "The embedder {{id}} sets apiKeyEnv to {{configured}}, but the indexer reads its key only from {{env}}, and {{env}} is not set. Put the key in {{env}}.",
       "preflightBaseUrlV1": "The embedder answered 404 at {{url}}. The indexer adds /v1/embeddings itself, so a base URL ending in /v1 doubles it. Use {{suggested}} instead.",
-      "preflightStatus": "The embedder at {{url}} refused the test request: HTTP {{status}} {{detail}}",
+      "preflightStatus": "The embedder at {{url}} refused the test request: {{detail}}",
       "preflightUnreachable": "Cannot reach the embedder at {{url}}: {{reason}}",
       "preflightTimeout": "The embedder at {{url}} did not answer the test request within {{seconds}} s.",
       "preflightNoVector": "The embedder at {{url}} answered the test request without a usable vector.",
@@ -4143,6 +4143,28 @@
       "single": "When {{kind}} {{event}} {{count}}",
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "You don’t have permission.",
+      "busy": "Another program is using it.",
+      "notFound": "The file or folder can’t be found.",
+      "noSpace": "There isn’t enough disk space.",
+      "exists": "Something with the same name already exists.",
+      "notEmpty": "The folder isn’t empty.",
+      "readOnly": "The location is read-only.",
+      "nameTooLong": "The name is too long.",
+      "auth": "Check your sign-in or API key.",
+      "rateLimit": "Too many requests. Try again in a moment.",
+      "timeout": "It took too long to respond. Try again in a moment.",
+      "network": "Couldn’t reach the internet or the server.",
+      "server": "The server had a problem. Try again in a moment.",
+      "missingTool": "A program it needs isn’t installed.",
+      "notAvailable": "The address or model can’t be found.",
+      "billing": "Check your billing or remaining credits.",
+      "badFile": "The file is damaged or in a format that isn’t supported.",
+      "unknown": "Something unexpected went wrong. Try again in a moment."
     }
   }
 }

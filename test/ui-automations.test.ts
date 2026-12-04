@@ -190,7 +190,7 @@ describe("how the last run went", () => {
 		expect(failReason(run({ exitCode: null, timedOut: true }))).toBe("시간 초과");
 		expect(failReason(run({ exitCode: null, error: "spawn hwp5 ENOENT" }))).toBe("‘hwp5’ 프로그램을 찾을 수 없음");
 		expect(failReason(run({ exitCode: 2 }))).toBe("오류 코드 2");
-		expect(failReason(run({ exitCode: null, error: "EACCES: permission denied" }))).toBe("EACCES: permission denied");
+		expect(failReason(run({ exitCode: null, error: "EACCES: permission denied" }))).toBe("권한이 없습니다.");
 		await setAppLanguage("en");
 		expect(failReason(run({ exitCode: null, error: "spawn hwp5 ENOENT" }))).toBe("Program ‘hwp5’ was not found");
 	});

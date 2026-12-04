@@ -9,6 +9,7 @@
  * options its factory reads.
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { EmbeddingDaemonSection } from "./ToolVersions";
 import { useTranslation } from "react-i18next";
@@ -220,7 +221,7 @@ export function IndexingPage({
 		try {
 			setSchedule(await settings.refreshScheduleApply());
 		} catch (cause) {
-			setLocalError(cause instanceof Error ? cause.message : String(cause));
+			setLocalError(errorReason(cause));
 		}
 	}
 
@@ -243,7 +244,7 @@ export function IndexingPage({
 			if (!result.ok && result.error !== null) setLocalError(result.error);
 			setSources(await settings.sourcesList());
 		} catch (cause) {
-			setLocalError(cause instanceof Error ? cause.message : String(cause));
+			setLocalError(errorReason(cause));
 		} finally {
 			markPending("local", false);
 		}
@@ -258,7 +259,7 @@ export function IndexingPage({
 			if (!result.ok && result.error !== null) setLocalError(result.error);
 			setSources(await settings.sourcesList());
 		} catch (cause) {
-			setLocalError(cause instanceof Error ? cause.message : String(cause));
+			setLocalError(errorReason(cause));
 		} finally {
 			markPending(key, false);
 		}
@@ -476,7 +477,7 @@ function ScheduleNote({ status }: { readonly status: RefreshScheduleStatus | nul
 		return status.wanted ? <Note>{t("settingsSources.indexing.scheduleUnsupported")}</Note> : null;
 	}
 	const parts: ReactElement[] = [];
-	if (status.error !== null) parts.push(<Note key="error">{t("settingsSources.indexing.scheduleRegisterFailed", { error: status.error })}</Note>);
+	if (status.error !== null) parts.push(<Note key="error">{t("settingsSources.indexing.scheduleRegisterFailed", { error: errorReason(status.error) })}</Note>);
 	if (status.wanted && !status.installed && status.error === null) {
 		parts.push(<Note key="missing">{t("settingsSources.indexing.scheduleNotRegistered")}</Note>);
 	}
@@ -539,7 +540,7 @@ export function AppsPage({
 			onSaved(await settings.configRemove(["datasources", alias]));
 			setDisconnecting(null);
 		} catch (cause) {
-			setAddError(cause instanceof Error ? cause.message : String(cause));
+			setAddError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}
@@ -553,7 +554,7 @@ export function AppsPage({
 			setAddTemplate(null);
 			onOpenSource(alias);
 		} catch (cause) {
-			setAddError(cause instanceof Error ? cause.message : String(cause));
+			setAddError(errorReason(cause));
 			setAddTemplate(null);
 		}
 	}
@@ -694,7 +695,7 @@ export function SourceDetailPage({
 		try {
 			await settings.refreshScheduleApply();
 		} catch (cause) {
-			setLocalError(cause instanceof Error ? cause.message : String(cause));
+			setLocalError(errorReason(cause));
 		}
 	}
 	const problem = localError ?? error;
@@ -715,7 +716,7 @@ export function SourceDetailPage({
 			if (!result.ok && result.error !== null) setLocalError(result.error);
 			await refresh();
 		} catch (cause) {
-			setLocalError(cause instanceof Error ? cause.message : String(cause));
+			setLocalError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}
@@ -727,7 +728,7 @@ export function SourceDetailPage({
 			onSaved(await settings.configRemove(["datasources", alias]));
 			setConfirmDelete(false);
 		} catch (cause) {
-			setLocalError(cause instanceof Error ? cause.message : String(cause));
+			setLocalError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}

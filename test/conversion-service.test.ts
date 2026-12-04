@@ -142,7 +142,7 @@ describe("conversion service: run", () => {
 			failed: 1,
 			files: [{ source: request.inputs[0] as string, state: "failed", outputs: [], error: "the document is corrupt" }],
 		});
-		await expect(service(failing).run({ id: "1", path, newName: "broken.pdf" })).rejects.toThrow("the document is corrupt");
+		await expect(service(failing).run({ id: "1", path, newName: "broken.pdf" })).rejects.toThrow(t("errors.reason.badFile"));
 		expect(await readdir(root)).toEqual(["broken.hwpx"]);
 	});
 

@@ -7,6 +7,7 @@
  * (`RemoteAccessPage`).
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppUpdateSnapshot } from "../../../../shared/update-contract";
@@ -52,7 +53,7 @@ export function GeneralPage({
 			const key = patch.defaultFileManager !== undefined || patch.defaultFileManagerInterceptReveal !== undefined
 				? "settingsCore.general.defaultFileManagerError"
 				: "settingsCore.general.osMenuError";
-			onSettingsError(t(key, { error: message }));
+			onSettingsError(t(key, { error: errorReason(message) }));
 		}
 	}
 	const quickSearch = typeof autorag.quickSearch?.status === "function";
@@ -192,7 +193,7 @@ function AppUpdateRow(): ReactElement | null {
 			hint = t("settingsCore.general.appUpdateReady", { version: state.version });
 			break;
 		case "error":
-			hint = t("settingsCore.general.appUpdateError", { message: state.message });
+			hint = t("settingsCore.general.appUpdateError", { message: errorReason(state.message) });
 			break;
 		case "idle":
 			hint = t(state.checkedAt === null ? "settingsCore.general.appUpdateCurrent" : "settingsCore.general.appUpdateLatest", { version: currentVersion });

@@ -1,3 +1,4 @@
+import { t } from "../src/shared/i18n/core";
 import { describe, expect, it } from "vitest";
 import { preflightEmbedder } from "../src/main/embedder-preflight";
 
@@ -58,7 +59,7 @@ describe("preflightEmbedder", () => {
 
 		expect(outcome.ok).toBe(false);
 		if (outcome.ok) return;
-		expect(outcome.message).toContain("404");
+		expect(outcome.message).toContain(t("errors.reason.notAvailable"));
 		expect(outcome.message).not.toContain("/v1");
 	});
 
@@ -74,8 +75,8 @@ describe("preflightEmbedder", () => {
 
 		expect(unauthorized.ok).toBe(false);
 		expect(credits.ok).toBe(false);
-		if (!unauthorized.ok) expect(unauthorized.message).toMatch(/401.*Missing Authentication header/su);
-		if (!credits.ok) expect(credits.message).toMatch(/402.*Insufficient credits/su);
+		if (!unauthorized.ok) expect(unauthorized.message).toContain(t("errors.reason.auth"));
+		if (!credits.ok) expect(credits.message).toContain(t("errors.reason.billing"));
 	});
 
 	it("fails before any request when OPENAI_API_KEY is unset, naming both variables", async () => {

@@ -1446,7 +1446,7 @@
       "preflightMissingKey": "エンベッダー {{id}} には API キーが必要ですが、{{env}} が設定されていません。インデックス作成の前に設定してください。",
       "preflightKeyEnvIgnored": "エンベッダー {{id}} は apiKeyEnv に {{configured}} を指定していますが、インデクサーはキーを {{env}} からしか読まず、{{env}} が設定されていません。キーを {{env}} に設定してください。",
       "preflightBaseUrlV1": "{{url}} のエンベッダーが 404 を返しました。インデクサーは /v1/embeddings を自分で付け足すため、/v1 で終わるベース URL ではパスが二重になります。{{suggested}} を使ってください。",
-      "preflightStatus": "{{url}} のエンベッダーがテストリクエストを拒否しました: HTTP {{status}} {{detail}}",
+      "preflightStatus": "{{url}} のエンベッダーがテストリクエストを拒否しました: {{detail}}",
       "preflightUnreachable": "{{url}} のエンベッダーに接続できません: {{reason}}",
       "preflightTimeout": "{{url}} のエンベッダーが {{seconds}} 秒以内にテストリクエストへ応答しませんでした。",
       "preflightNoVector": "{{url}} のエンベッダーが、使えるベクトルのないままテストリクエストに応答しました。",
@@ -4143,6 +4143,28 @@
       "single": "{{kind}}を{{count}}{{event}}とき",
       "multiple": "{{kind}}を{{count}}{{event}}とき",
       "any": "{{kind}}を{{count}}{{event}}とき"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "権限がありません。",
+      "busy": "ほかのアプリが使用しています。",
+      "notFound": "ファイルまたはフォルダが見つかりません。",
+      "noSpace": "ディスクの空き容量が足りません。",
+      "exists": "同じ名前のものがすでにあります。",
+      "notEmpty": "フォルダが空ではありません。",
+      "readOnly": "読み取り専用の場所です。",
+      "nameTooLong": "名前が長すぎます。",
+      "auth": "サインインまたは API キーを確認してください。",
+      "rateLimit": "リクエストが多すぎます。しばらくしてから、もう一度お試しください。",
+      "timeout": "応答に時間がかかりすぎています。しばらくしてから、もう一度お試しください。",
+      "network": "インターネットまたはサーバーに接続できませんでした。",
+      "server": "サーバーで問題が発生しました。しばらくしてから、もう一度お試しください。",
+      "missingTool": "必要なプログラムがインストールされていません。",
+      "notAvailable": "指定したアドレスまたはモデルが見つかりません。",
+      "billing": "支払い情報や残りのクレジットを確認してください。",
+      "badFile": "ファイルが破損しているか、対応していない形式です。",
+      "unknown": "予期しない問題が発生しました。しばらくしてから、もう一度お試しください。"
     }
   }
 }

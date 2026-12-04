@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useLatestCallback } from "./useLatestCallback";
@@ -613,7 +614,7 @@ export function useFinderController(
 
 	/** Failures surface verbatim — the operator sees the real message. */
 	const reportError = useCallback(
-		(error: unknown) => (errorToastRef.current ?? toastRef.current)?.(conversionErrorMessage(error)),
+		(error: unknown) => (errorToastRef.current ?? toastRef.current)?.(errorReason(error)),
 		[],
 	);
 
@@ -1119,7 +1120,7 @@ export function useFinderController(
 				.ejectLocation(item.path)
 				.then(() => showToast(t("finderComponents.ejected", { name: item.label })))
 				.catch((error: unknown) => {
-					reportError(new Error(t("finderComponents.ejectFailed", { name: item.label, error: error instanceof Error ? error.message : String(error) })));
+					reportError(new Error(t("finderComponents.ejectFailed", { name: item.label, error: errorReason(error) })));
 				})
 				.finally(() => {
 					// Success or refusal, the sidebar shows what is actually mounted now.
@@ -1335,7 +1336,7 @@ export function useFinderController(
 		() =>
 			source.onIndexRefreshed((error) => {
 				if (error !== null) {
-					reportError(new Error(t("finderComponents.indexRefreshFailed", { error })));
+					reportError(new Error(t("finderComponents.indexRefreshFailed", { error: errorReason(error) })));
 				}
 				setIndexRevision((value) => value + 1);
 			}),
@@ -1890,7 +1891,7 @@ export function useFinderController(
 				.setTags(targets, change)
 				.then((result) => {
 					const first = result.failed[0];
-					if (first !== undefined) showToast(t("finderComponents.tagChangeFailed", { name: basename(first.path), message: first.message }));
+					if (first !== undefined) showToast(t("finderComponents.tagChangeFailed", { name: basename(first.path), message: errorReason(first.message) }));
 					const changed = viewEntries.filter((row) => result.ok.includes(row.path));
 					if (changed.length > 0) {
 						source
@@ -2143,7 +2144,7 @@ export function useFinderController(
 		})
 			.catch((error: unknown) => {
 				if (error instanceof Error && error.message === "Task cancelled") return;
-				showToast(conversionErrorMessage(error));
+				showToast(errorReason(error));
 			})
 			.finally(() => {
 				backgroundConvertRef.current.delete(pending.id);

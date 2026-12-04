@@ -5,6 +5,7 @@
  * panel does and only lays it out for a phone.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Download, Eye, FileText, FolderInput, FolderOpen, FolderPlus, Globe, Sparkles } from "lucide-react";
@@ -160,7 +161,7 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 			},
 			(cause: unknown) => {
 				if (live) setFolders([]);
-				onError(cause instanceof Error ? cause.message : String(cause));
+				onError(errorReason(cause));
 			},
 		);
 		return () => {
@@ -186,7 +187,7 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 					disabled={path === null}
 					onClick={() => {
 						if (path === null) return;
-						source.createFolder(path).then(() => setTick((value) => value + 1), (cause: unknown) => onError(cause instanceof Error ? cause.message : String(cause)));
+						source.createFolder(path).then(() => setTick((value) => value + 1), (cause: unknown) => onError(errorReason(cause)));
 					}}
 				>
 					<FolderPlus size={20} strokeWidth={2.1} />

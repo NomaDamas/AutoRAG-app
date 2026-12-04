@@ -7,6 +7,7 @@
  * goes through the shared `useAutomationsShell`.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Bot, FolderOpen, MessageCircle, Plus, Trash2, Zap } from "lucide-react";
@@ -42,7 +43,7 @@ export function RulesBody({ state, daemonBusy, onSetDaemon, onOpen, onAdd }: {
 					<Switch checked={running} label={t("mobile.rules.daemonToggle")} disabled={daemonBusy || state.daemon === null} onChange={onSetDaemon} />
 				</div>
 			)}
-			{state.error === null ? null : <div className="phone-notice is-warn" role="alert">{state.error}</div>}
+			{state.error === null ? null : <div className="phone-notice is-warn" role="alert">{errorReason(state.error)}</div>}
 			{state.configError !== null ? (
 				<div className="phone-empty">
 					<b>{t("automations.errors.config")}</b>
