@@ -219,7 +219,18 @@ try {
 	await shot("03-assistant-chat");
 
 	const colours = await page.evaluate(() => { const col = document.querySelector(".inspector-column"); const panel = document.querySelector('[data-testid="app-customizer-panel"]:not([hidden])'); const head = document.querySelector(".inspector-head"); const bg = (el) => { for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c !== "rgba(0, 0, 0, 0)") return c; } return null; }; return { head: bg(head), panel: bg(panel), col: bg(col) }; });
-	check("the right sidebar's top band is the same colour as the chat below it", colours.head === colours.panel, JSON.stringify(colours));
+	// The right column is drawn like the file inspector (f960d936): its top band is the window colour of the toolbar row,
+	// the chat under it the column's one grey (--bg-subtle).
+	const tokens = await page.evaluate(() => {
+		const resolve = (name) => {
+			const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: `position:fixed;visibility:hidden;background:var(${name})` }));
+			const colour = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return colour;
+		};
+		return { window: resolve("--bg-window"), subtle: resolve("--bg-subtle") };
+	});
+	check("the right sidebar is drawn like the file inspector: a window-coloured top band over the grey chat", colours.head === tokens.window && colours.panel === tokens.subtle, JSON.stringify({ colours, tokens }));
 	// 4. Hide / show the right sidebar.
 	const hideBox = await box('.inspector-head button[aria-label="Hide inspector"]');
 	await page.locator('.inspector-head button[aria-label="Hide inspector"]').click();

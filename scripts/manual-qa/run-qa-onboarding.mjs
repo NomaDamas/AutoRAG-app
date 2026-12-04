@@ -116,7 +116,8 @@ const advance = async (page, id) => {
 	return page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).click();
 };
 
-const DEMO_STEPS = ["ask", "cite", "evidence"];
+// The tour's own order (tourSteps in src/renderer/src/first-run/tour.ts); "anything" is a readout step with Next.
+const DEMO_STEPS = ["ask", "cite", "evidence", "anything"];
 let app;
 try {
 	app = await launchFinder({ userDataDir, env, onboarding: true, language: "ko" });
