@@ -24,6 +24,7 @@ import {
 	ipcMain,
 	nativeTheme,
 	Notification,
+	powerMonitor,
 	powerSaveBlocker,
 	protocol,
 	safeStorage,
@@ -1549,7 +1550,10 @@ app.whenReady().then(async () => {
 		onSignedIn: () => providerAuth.syncAutoragCatalog(),
 		// A chat agent built on the guest key keeps that key for Jev, rerank and decomposition; sign-in, sign-out or a dropped
 		// guest key must reach the next question, so idle agents are rebuilt (their conversation resumes from its file).
-		onCredentialChanged: () => void searchService.resetAgents(),
+		onCredentialChanged: () => {
+			void searchService.resetAgents();
+			void remoteRelay.handleAccountChanged();
+		},
 	});
 	registerAccountIpcHandlers(accountService);
 	// Dictation for AI Search: the hosted speech-to-text endpoint with the account key, and the OS microphone permission.
@@ -1572,6 +1576,7 @@ app.whenReady().then(async () => {
 		})
 		.catch(() => undefined);
 	app.once("will-quit", () => void accountService.dispose());
+	powerMonitor.on("resume", () => void remoteRelay.handleNetworkResume());
 
 	const firstRun: FirstRunService = createFirstRunService({
 		userDataDir,

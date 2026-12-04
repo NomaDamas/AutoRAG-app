@@ -179,6 +179,10 @@ export interface E2eeRelayService {
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	openPeerUi(peerDeviceId: string): Promise<string>;
 	closePeerUi(peerDeviceId: string): Promise<void>;
+	/** Reconciles relay connection on sign-in, sign-out, or account switch (clears stale peers and reconnects with fresh token). */
+	handleAccountChanged(): Promise<void>;
+	/** Forces an immediate reconnect after OS sleep/wake instead of waiting on a dead TCP socket or backoff timer. */
+	handleNetworkResume(): Promise<void>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	/**
 	 * Pastes into `destDir` on this machine. Each item is a peer reference (`dazzi-peer://`) or a plain path of this
@@ -1272,9 +1276,20 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		socket = created;
+		let lastActivityAt = Date.now();
 		created.onopen = () => {
 			if (mine !== generation) return;
+			lastActivityAt = Date.now();
 			pingTimer = setInterval(() => {
+				if (mine !== generation) return;
+				if (Date.now() - lastActivityAt > PING_INTERVAL_MS * 2.5) {
+					try {
+						created.close();
+					} catch {
+						// already closed
+					}
+					return;
+				}
 				try {
 					send({ type: "ping" });
 				} catch {
@@ -1283,7 +1298,10 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			}, PING_INTERVAL_MS);
 		};
 		created.onmessage = (event) => {
-			if (mine === generation) onMessage(event.data);
+			if (mine === generation) {
+				lastActivityAt = Date.now();
+				onMessage(event.data);
+			}
 		};
 		created.onerror = () => {
 			if (mine === generation && connectionState !== "online") lastError = "connection failed";
@@ -1633,6 +1651,38 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		},
 		async closePeerUi(peerId) {
 			closePeerUiServer(peerId);
+		},
+		async handleAccountChanged() {
+			const current = await load();
+			accountToken = null;
+			cancelReconnect();
+			generation += 1;
+			clearConnection();
+			for (const peerId of [...peerUiServers.keys()]) closePeerUiServer(peerId);
+			for (const peerId of [...lanSockets.keys()]) closeLanSocket(peerId);
+			peers.clear();
+			const token = await deps.readAccountToken();
+			if (token === null) {
+				connectionState = "off";
+				lastError = "login_required";
+				emit();
+				return;
+			}
+			reconnectDelay = RECONNECT_BASE_MS;
+			if (current.enabled) {
+				await openSocket();
+			} else {
+				connectionState = "off";
+				lastError = null;
+				emit();
+			}
+		},
+		async handleNetworkResume() {
+			const current = await load();
+			if (!current.enabled) return;
+			cancelReconnect();
+			reconnectDelay = RECONNECT_BASE_MS;
+			await openSocket();
 		},
 		async preparePeerQuickLook(peerId, remotePath, options) {
 			const previewPath = `/remote/preview?path=${encodeURIComponent(remotePath)}`;

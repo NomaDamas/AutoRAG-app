@@ -392,4 +392,31 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		const listing = (await one.service.browsePeer(twoId, "/home")) as { entries: Array<{ name: string }> };
 		expect(listing.entries[0]?.name).toBe(SECRET_NAME);
 	});
+
+	it("disconnects cleanly on sign-out and reconnects with a fresh token on account change", async () => {
+		const hub = await startHub();
+		cleanup.push(() => hub.close());
+		const dir = await mkdtemp(join(tmpdir(), "relay-acct-"));
+		cleanup.push(() => rm(dir, { recursive: true, force: true }));
+		let currentToken: string | null = ACCOUNT_TOKEN;
+		const m = machine(dir, "AccountSwitchMac", {
+			readAccountToken: async () => currentToken,
+		});
+		cleanup.push(() => m.service.stop());
+
+		await m.service.connect({ relayUrl: hub.url });
+		await m.waitFor((s) => s.state === "online");
+
+		currentToken = null;
+		await m.service.handleAccountChanged();
+		const signedOut = await m.service.status();
+		expect(signedOut.state).toBe("off");
+		expect(signedOut.error).toBe("login_required");
+		expect(signedOut.peers).toEqual([]);
+
+		currentToken = ACCOUNT_TOKEN;
+		await m.service.handleAccountChanged();
+		const reconnected = await m.waitFor((s) => s.state === "online");
+		expect(reconnected.error).toBeNull();
+	});
 });
