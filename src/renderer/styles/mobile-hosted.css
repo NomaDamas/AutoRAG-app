@@ -13,7 +13,8 @@
  * for a finger, and the composer and the cards are flat with a hairline. */
 .phone-app .phone-hosted .ai { background: transparent; }
 .phone-app .phone-hosted .ai > .ai-head { display: none; }
-.phone-app .phone-hosted .ai .ai-body { padding: 12px 16px 16px; }
+/* The conversation sits 8px inside the 16px margin the composer and the bar keep, so bubbles read as content, not chrome. */
+.phone-app .phone-hosted .ai .ai-body { padding: 12px 24px 16px; }
 .phone-app .phone-hosted .ai .ai-body > div { max-width: none; }
 .phone-app .phone-hosted .ai .ai-body, .phone-app .phone-hosted .ai .assistant-prose { user-select: text; -webkit-user-select: text; }
 .phone-app .phone-hosted .ai .assistant-prose { font-size: 14px; line-height: 1.6; color: var(--phone-label); }
