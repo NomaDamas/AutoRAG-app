@@ -92,6 +92,11 @@ try {
 	await page.waitForSelector(".fr-root[data-screen]", { timeout: 30_000 });
 	info(`the first run opened on the ${await screen(page)} screen`);
 
+	// ai: the AI choice comes before the folders (#654); the default (cloud) goes straight on to them
+	await page.waitForSelector('.fr-root[data-screen="ai"] [data-action="ai-continue"]', { timeout: 60_000 });
+	await sweep(app, page, "00-ai", '[data-action="ai-continue"]');
+	await page.locator('[data-action="ai-continue"]').click();
+
 	// folders
 	await page.waitForSelector('.fr-root[data-screen="folders"]', { timeout: 60_000 });
 	await sweep(app, page, "01-folders", '[data-action="folders-start"]');

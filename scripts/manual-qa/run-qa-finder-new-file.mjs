@@ -27,7 +27,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { finderWindow, launchFinder } from "./launch-finder.mjs";
-import { cssAttr, chord } from "./platform.mjs";
+import { cssAttr, chord, isMac } from "./platform.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EVIDENCE = join(ROOT, ".omo", "evidence", "ai-finder-app", "qa-new-file");
@@ -197,9 +197,10 @@ try {
 
 	await page.locator(".list").click({ position: { x: 40, y: 200 } });
 	const before7b = listNames(top);
-	// ⌥⌘N is a dead-key chord on macOS, so dispatch the event the app listens for.
-	await page.evaluate(() =>
-		window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", altKey: true, metaKey: true, bubbles: true })),
+	// ⌥⌘N is a dead-key chord on macOS, so dispatch the event the app listens for (Ctrl+Alt+N on Windows and Linux).
+	await page.evaluate(
+		(mac) => window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", altKey: true, metaKey: mac, ctrlKey: !mac, bubbles: true })),
+		isMac,
 	);
 	const viaChord = await waitForNewName(before7b, "⌥⌘N text file");
 	await page.keyboard.press("Escape");

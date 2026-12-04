@@ -189,7 +189,9 @@ async function english() {
 		check("several folders collapse to the first and a count", rowB.includes("Notes and 1 more") && rowB.includes("Markdown files change"), rowB);
 		check("every rule has an on switch", (await page.$$eval('[role="row"][data-rule-id] [role="switch"]', (nodes) => nodes.map((node) => node.getAttribute("aria-checked")))).join() === "true,true,true");
 		check("no banner or line about the background service (the window turns it on by itself)", (await page.locator("[data-daemon]").count()) === 0);
-		check("the right column is the AI chat for making or changing a rule", (await text(page, INSPECTOR)).includes(en.automations.assistant.caption), await text(page, INSPECTOR));
+		// #668: the assistant opens with the chat welcome (title and description), as the Settings assistant does.
+		const inspectorText = await text(page, INSPECTOR);
+		check("the right column is the AI chat for making or changing a rule", [en.automations.assistant.title, en.automations.assistant.desc].every((line) => inspectorText.includes(line)), inspectorText);
 		await page.screenshot({ path: join(EVIDENCE, "01-list-en.png") });
 
 		// 3. A rule's own page: its card, its run history, the problem a failed run left.
@@ -198,7 +200,8 @@ async function english() {
 		let detail = await text(page, DETAIL(ruleC.id));
 		check("a rule's page names it, says it is running, and has Settings and Run history", detail.includes(ruleC.id) && detail.includes(en.automations.detail.runOn) && detail.includes(en.automations.detail.settings) && detail.includes(en.automations.detail.history), detail);
 		check("the page's card says when and what", detail.includes("HWP files arrive in Downloads") && detail.includes(en.automations.detail.task), detail);
-		check("a failed run names its problem", detail.includes("Program ‘hwp5-qa-missing’ was not found") && detail.includes("spawn hwp5-qa-missing ENOENT"), detail);
+		// The page says why in words (#668 errorReason); the raw error stays out of it.
+		check("a failed run names its problem", detail.includes("Program ‘hwp5-qa-missing’ was not found") && detail.includes(en.errors.reason.missingTool) && !detail.includes("ENOENT"), detail);
 		check("the run line carries the failed (orange) dot", (await page.locator(`${DETAIL(ruleC.id)} [data-run] [data-run-tone]`).first().getAttribute("data-run-tone")) === "error");
 		check("the page's path leads back to Automations", (await text(page, 'nav[aria-label="breadcrumb"]')).includes(en.places.automations) && (await page.locator("[data-crumb-current]").innerText()) === ruleC.id);
 		await page.screenshot({ path: join(EVIDENCE, "02-failed-rule-en.png") });
@@ -215,7 +218,8 @@ async function english() {
 		const allRuns = await text(page, "[data-automation-all-runs]");
 		check("All runs lists every rule's run with the rule's name and how it ended", allRuns.includes(en.automations.all.title) && allRuns.includes(`${ruleA.id} · ${en.automations.inspector.runDone}`) && allRuns.includes(ruleB.id) && allRuns.includes(ruleC.id), allRuns);
 		await page.screenshot({ path: join(EVIDENCE, "03-all-runs-en.png") });
-		await page.locator("[data-automation-all-runs] [data-run]", { hasText: ruleB.id }).click();
+		// The line opens the run's files (#598); its rule's name inside it opens the rule.
+		await page.locator("[data-automation-all-runs] [data-run]", { hasText: ruleB.id }).locator('[data-action="run-open-automation"]').click();
 		await page.waitForSelector(DETAIL(ruleB.id));
 		check("a run line opens its rule, whose path keeps All runs", (await page.locator('[data-action="automation-crumb-all"]').count()) === 1);
 		await page.locator('[data-action="automation-crumb-all"]').click();
