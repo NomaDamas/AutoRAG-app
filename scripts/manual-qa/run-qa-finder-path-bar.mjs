@@ -360,26 +360,29 @@ check(
 		const foldedFolder = page.locator('.path-more-menu [role="menuitem"][data-crumb-path]').first();
 		await foldedFolder.waitFor({ state: "visible", timeout: 5000 });
 		const foldedWant = await foldedFolder.getAttribute("data-copy-path");
-		{
-			const box = await foldedFolder.boundingBox();
-			const diag = await page.evaluate(([x, y]) => {
-				const hit = document.elementFromPoint(x, y)?.closest("[data-copy-path]");
-				return { hit: hit?.getAttribute("data-copy-path") ?? null, items: [...document.querySelectorAll('.path-more-menu [role="menuitem"]')].map((item) => ({ copy: item.getAttribute("data-copy-path"), rect: item.getBoundingClientRect().toJSON() })) };
-			}, [box.x + box.width / 2, box.y + box.height / 2]);
-			console.log(`DIAG folded box=${JSON.stringify(box)} ${JSON.stringify(diag)}`);
-		}
-		await page.evaluate(() => {
-			window.__diagEvents = [];
-			for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "contextmenu"]) document.addEventListener(type, (event) => window.__diagEvents.push({ type, button: event.button, x: event.clientX, y: event.clientY, copy: event.target instanceof Element ? (event.target.closest("[data-copy-path]")?.getAttribute("data-copy-path") ?? null) : null, menu: document.querySelector(".path-more-menu") !== null }), true);
-		});
-		await foldedFolder.click({ button: "right" });
+		// Right-click where the item is now: on the Windows runner the dropdown sat a row away from where it was first
+		// measured (the click landed on the next item, C:\\Users). Aim at a point the item is actually under.
+		const foldedAt = await page
+			.waitForFunction(
+				(want) => {
+					const item = [...document.querySelectorAll('.path-more-menu [role="menuitem"][data-copy-path]')].find((node) => node.getAttribute("data-copy-path") === want);
+					if (item === undefined) return null;
+					const rect = item.getBoundingClientRect();
+					const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+					return document.elementFromPoint(point.x, point.y)?.closest("[data-copy-path]") === item ? point : null;
+				},
+				foldedWant,
+				{ timeout: 3000 },
+			)
+			.then((handle) => handle.jsonValue(), () => null);
+		check("the folded item is under the pointer before the right-click", foldedAt !== null, foldedWant);
+		await page.mouse.click(foldedAt?.x ?? 0, foldedAt?.y ?? 0, { button: "right" });
 		await copyMenu.waitFor({ state: "visible", timeout: 5000 });
 		await page.waitForTimeout(200);
 		await page.screenshot({ path: join(EVIDENCE, "copy-menu-folded.png") });
 		await copyItem.click();
 		await page.waitForFunction(() => document.querySelector('[data-path-menu] [role="menu"]') === null, { timeout: 5000 });
 		const foldedClip = await readClipboard();
-		console.log(`DIAG events=${JSON.stringify(await page.evaluate(() => window.__diagEvents))}`);
 		check("right-click folded dropdown item copies its path", foldedClip === foldedWant, JSON.stringify({ got: foldedClip, want: foldedWant }));
 
 		// 5. Escape closes the copy menu without copying; clicking the empty bar to dismiss does not open the editor.
