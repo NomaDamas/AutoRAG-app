@@ -370,6 +370,7 @@ export interface ProviderSummary {
 	readonly authSource: "stored" | "environment" | "none" | "runtime";
 	readonly apiKeyEnv: string | null;
 	readonly models: readonly ModelCatalogEntry[];
+	readonly imageModels?: readonly ModelCatalogEntry[];
 }
 
 /** A local loopback or custom OpenAI-compatible server the renderer adds/edits. */

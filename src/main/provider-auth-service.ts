@@ -21,6 +21,7 @@ import { isJsonObject } from "../shared/settings-contract";
 import { ALLOWED_AGENT_APIS, isAllowedAgentApi } from "../shared/model-config";
 import type { ProviderCredentialService } from "./provider-credentials";
 import {
+	discoverImageModels,
 	OPENROUTER_PROVIDER_ID,
 	refreshOpenRouterCatalog,
 	registerDazziProvider,
@@ -462,7 +463,38 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 				models: [],
 			});
 		}
-		return autoragFirst([...runtimeProviders, ...extraProviders]);
+		const combined = autoragFirst([...runtimeProviders, ...extraProviders]);
+		const configuredIds = combined.filter((p) => p.authConfigured).map((p) => p.id);
+		if (configuredIds.length === 0) return combined;
+		try {
+			const openRouterKey = deps.env.OPENROUTER_API_KEY?.trim();
+			const discovered = await discoverImageModels({
+				providers: configuredIds,
+				...(openRouterKey ? { openRouterApiKey: openRouterKey } : {}),
+				signal: AbortSignal.timeout(4_000),
+			});
+			const byProvider = new Map<string, ProviderSummary["models"][number][]>();
+			for (const item of discovered) {
+				const list = byProvider.get(item.provider) ?? [];
+				const owner = combined.find((p) => p.id === item.provider);
+				list.push({
+					provider: item.provider,
+					id: item.id,
+					name: item.name,
+					api: item.protocol,
+					available: true,
+					baseUrl: owner?.baseUrl ?? null,
+					apiKeyEnv: owner?.apiKeyEnv ?? null,
+				});
+				byProvider.set(item.provider, list);
+			}
+			return combined.map((provider) => {
+				const imageModels = byProvider.get(provider.id);
+				return imageModels && imageModels.length > 0 ? { ...provider, imageModels } : provider;
+			});
+		} catch {
+			return combined;
+		}
 	}
 
 	async function start(providerId: string, authType: ProviderAuthKind): Promise<ProviderLoginStartResult> {

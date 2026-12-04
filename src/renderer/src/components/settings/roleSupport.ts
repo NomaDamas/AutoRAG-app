@@ -69,7 +69,15 @@ export function rerankOptionsFor(connected: readonly ProviderSummary[]): RoleOpt
 }
 
 export function imageGenOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
-	return connected.flatMap((provider) => imageGenModelsFor(provider.id).map((model) => ({ provider, model: staticCatalogEntry(provider, model.id, model.label) })));
+	return connected.flatMap((provider) => {
+		if (provider.imageModels && provider.imageModels.length > 0) {
+			return provider.imageModels.map((model) => ({ provider, model }));
+		}
+		return imageGenModelsFor(provider.id).map((model) => ({
+			provider,
+			model: staticCatalogEntry(provider, model.id, model.label),
+		}));
+	});
 }
 
 export function imageGenConfigUpdates(entry: ModelCatalogEntry): AutoRagConfigUpdate[] {

@@ -107,6 +107,47 @@ describe("Settings image generation model role", () => {
 		const cleanupOps = providerRoleCleanup(cfg, "dazzi");
 		expect(cleanupOps).toContainEqual({ path: ["imageGeneration"], remove: true });
 	});
+
+	it("prefers dynamic provider.imageModels when present (OpenRouter, Codex, Google)", () => {
+		const openRouter: ProviderSummary = {
+			id: "openrouter",
+			name: "OpenRouter",
+			kind: "runtime",
+			authConfigured: true,
+			authSource: "environment",
+			authKinds: ["api_key"],
+			subscription: false,
+			baseUrl: "https://openrouter.ai/api/v1",
+			apiKeyEnv: "OPENROUTER_API_KEY",
+			models: [],
+			imageModels: [
+				{
+					provider: "openrouter",
+					id: "bytedance-seed/seedream-5-5",
+					name: "ByteDance Seed: Seedream 5.5",
+					api: "openrouter-images",
+					available: true,
+					baseUrl: "https://openrouter.ai/api/v1",
+					apiKeyEnv: "OPENROUTER_API_KEY",
+				},
+			],
+		};
+		const codex: ProviderSummary = {
+			id: "openai-codex",
+			name: "OpenAI Codex",
+			kind: "runtime",
+			authConfigured: true,
+			authSource: "stored",
+			authKinds: ["oauth"],
+			subscription: true,
+			baseUrl: "https://chatgpt.com/backend-api",
+			apiKeyEnv: null,
+			models: [],
+		};
+		const options = imageGenOptionsFor([openRouter, codex]);
+		expect(options.some((o) => o.provider.id === "openrouter" && o.model.id === "bytedance-seed/seedream-5-5")).toBe(true);
+		expect(options.some((o) => o.provider.id === "openai-codex" && o.model.id === "gpt-image-codex")).toBe(true);
+	});
 });
 
 describe("ImageGenerationCard progressive diffusion loading", () => {

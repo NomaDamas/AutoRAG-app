@@ -131,11 +131,25 @@ const IMAGE_GEN_MODELS_BY_PROVIDER: Readonly<Record<string, readonly RoleModelSp
 		{ id: "gpt-image-2.5-sunburst", label: "GPT-Image-2.5 Sunburst" },
 		{ id: "gpt-image-2.5-flare", label: "GPT-Image-2.5 Flare" },
 	],
+	openrouter: [
+		{ id: "openai/gpt-image-2.6-sunburst", label: "OpenAI: GPT Image 2.6 Sunburst" },
+		{ id: "openai/gpt-image-2.6-flare", label: "OpenAI: GPT Image 2.6 Flare" },
+		{ id: "google/gemini-nano-banana-2.1", label: "Google: Nano Banana 2.1" },
+		{ id: "black-forest-labs/flux-3-1-image", label: "Black Forest Labs: FLUX 3.1 Image" },
+		{ id: "bytedance-seed/seedream-5-5", label: "ByteDance Seed: Seedream 5.5" },
+	],
+	"openai-codex": [
+		{ id: "gpt-image-codex", label: "ChatGPT / Codex Image Generation" },
+	],
 	openai: [
 		{ id: "gpt-image-2.6-sunburst", label: "GPT-Image-2.6 Sunburst" },
 		{ id: "gpt-image-2.6-flare", label: "GPT-Image-2.6 Flare" },
 		{ id: "gpt-image-2.5-sunburst", label: "GPT-Image-2.5 Sunburst" },
 		{ id: "gpt-image-2.5-flare", label: "GPT-Image-2.5 Flare" },
+	],
+	google: [
+		{ id: "gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image" },
+		{ id: "gemini-3-pro-image-preview", label: "Gemini 3 Pro Image" },
 	],
 };
 
