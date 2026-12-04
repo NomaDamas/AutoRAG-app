@@ -21,15 +21,7 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": [
-		"src/main",
-		"src/preload",
-		"src/shared",
-		"src/preview/shared",
-		"src/preview/node",
-		"test",
-		"electron.vite.config.ts"
-	],
+	"include": ["src/main","src/preload","src/shared","src/preview/shared","src/preview/node","test","electron.vite.config.ts"],
 	"exclude": [
 		"test/ui-document-editor.test.tsx",
 		"test/ui-pdf-editor.test.tsx",
