@@ -2446,7 +2446,13 @@
         "qrCopyLink": "复制链接",
         "qrExpires": "过期时间：{{time}}（一次性）",
         "piiRiskConsent": "PII 脱敏属于尽力而为（best-effort）机制，无法保证 100% 清除。我理解敏感信息仍可能发送给外部 AI 代理并愿意承担相关风险。",
-        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。"
+        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。",
+        "aiAppTitle": "连接 AI 应用 (Claude、ChatGPT、Grok)",
+        "aiAppHint": "在 AI 应用中添加此 MCP 服务器地址，使用 Dazzi 账号登录并选择这台电脑，无需令牌或配对码。",
+        "aiAppUrl": "MCP 服务器地址",
+        "aiAppMask": "遮蔽个人敏感信息",
+        "aiAppMaskHint": "在回复离开这台电脑之前隐藏邮箱、电话号码、身份证号、银行卡号和 API 密钥等个人信息。",
+        "aiAppUnmaskedWarning": "个人信息遮蔽已关闭，这台电脑上的文件名和路径将原样发送给已连接的 AI 应用。"
       },
       "deviceNever": "从未",
       "deviceRename": "重命名 {{name}}",
