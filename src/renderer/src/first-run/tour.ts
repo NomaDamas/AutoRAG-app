@@ -163,3 +163,15 @@ export function placeBubble(
 	if (room.below >= size.height) return { left: clampX(midX), top: anchor.top + anchor.height + GAP, side: "below" };
 	return { left: clampX(midX), top: clampY(anchor.top + anchor.height - size.height - GAP), side: "center" };
 }
+
+/**
+ * Bring a click target the cursor is about to point at into the window. The chat follows a streaming answer to its
+ * end, so with a long answer in a short window the first citation chip sits above the top, out of reach.
+ */
+export function revealTarget(
+	element: { getBoundingClientRect(): { readonly top: number; readonly bottom: number }; scrollIntoView(options: ScrollIntoViewOptions): void },
+	viewportHeight: number,
+): void {
+	const box = element.getBoundingClientRect();
+	if (box.top < 0 || box.bottom > viewportHeight) element.scrollIntoView({ block: "center" });
+}
