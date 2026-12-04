@@ -22,8 +22,8 @@ describe("initialScreen", () => {
 		finishedAt: null,
 	});
 
-	it("asks for the folders before any run, and shows the run once one is under way", () => {
-		expect(initialScreen(status("idle"))).toBe("folders");
+	it("asks where answers are made before any run, and shows the run once one is under way", () => {
+		expect(initialScreen(status("idle"))).toBe("ai");
 		expect(initialScreen(status("scanning"))).toBe("setup");
 		expect(initialScreen(status("failed"))).toBe("setup");
 		expect(initialScreen(status("ready"))).toBe("ready");

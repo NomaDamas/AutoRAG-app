@@ -3672,9 +3672,39 @@
     "defaultFileManagerOpenSettings": "設定を開く"
   },
   "firstRun": {
+    "back": "戻る",
+    "ai": {
+      "title": "AIをどこで使いますか？",
+      "lead": "回答をどこで作るかを決めます。あとから設定で変更できます。",
+      "recommended": "おすすめ",
+      "continue": "続ける",
+      "cloud": {
+        "title": "{{app}} クラウド",
+        "body": "回答に必要な部分だけを {{app}} のサーバーで処理します。読んだファイルは収集しません。"
+      },
+      "local": {
+        "title": "このコンピュータ",
+        "body": "Ollama や LM Studio などのローカル AI を接続します。すべての処理がこのコンピュータ内で行われます。"
+      }
+    },
+    "server": {
+      "title": "サーバーを接続してください",
+      "lead": "Ollama や LM Studio のように、このコンピュータで実行中のサーバーだけを接続できます。",
+      "connect": "接続",
+      "connecting": "接続しています…",
+      "later": "あとで接続"
+    },
+    "model": {
+      "title": "モデルを選択してください",
+      "connected": "✓ {{name}} に接続しました。",
+      "search": "モデルを検索",
+      "none": "モデルが見つかりません。",
+      "hint": "あとから設定で変更できます。",
+      "done": "完了"
+    },
     "folders": {
       "title": "{{app}}がこのフォルダを読み込みます",
-      "lead": "ここにあるファイルはすぐに検索できます。外したいフォルダはクリックしてオフにしてください。",
+      "lead": "読み終わると、ファイルを内容で探せます。不要なフォルダはクリックして外せます。",
       "groupLabel": "読み込むフォルダ",
       "kind": {
         "desktop": "デスクトップ",
@@ -3728,6 +3758,12 @@
       "counts": "バックグラウンドで読み込み中 · {{processed}} / {{total}}個",
       "reading": "バックグラウンドで読み込み中"
     },
+    "indexDone": {
+      "title": "ファイルをすべて読み込みました",
+      "body": "{{files}}個のファイルを読み込みました。ファイルについて何でも質問できます。",
+      "bodyNoCount": "ファイルについて何でも質問できます。",
+      "ask": "質問する"
+    },
     "cinema": {
       "title": "{{name}}へようこそ",
       "subtitleMac": "あなたのAIファインダー",
@@ -3764,8 +3800,6 @@
     },
     "signin": {
       "title": "{{app}}をはじめる",
-      "lead": "プランと使用量はアカウントに紐づきます。ファイルと検索インデックスはこのMacに保存されます。",
-      "leadPc": "プランと使用量はアカウントに紐づきます。ファイルと検索インデックスはこのPCに保存されます。",
       "busy": "ブラウザでログイン中…",
       "busyNote": "認証が完了すると自動的に戻ります。",
       "cancel": "キャンセル",
@@ -3780,17 +3814,17 @@
       "verifyingCode": "確認中…",
       "resendCode": "コードを再送",
       "resendIn": "{{seconds}}秒後に再送",
-      "useDifferentEmail": "別のメールを使う",
+      "useDifferentEmail": "別のメールアドレスでログイン",
       "signedIn": "ログインが完了しました",
       "otherAccount": "別のアカウントでログイン",
-      "offline": "サーバーに接続できないため、最後に確認した情報を表示しています。",
-      "agreeLead": "続行すると、Dazziの以下に同意したものとみなされます:",
+      "offline": "サーバーに接続できないため、\n最後に確認した情報を表示しています。",
+      "agreeLead": "続行すると、Dazziの以下に同意したものとみなされます",
       "agreeTerms": "利用規約",
       "agreePrivacy": "プライバシーポリシー",
       "agreeUse": "受け入れ可能な利用ポリシー",
       "google": "Googleで続ける",
       "github": "GitHubで続ける",
-      "later": "あとで",
+      "later": "ゲストとして続行",
       "continue": "はじめる",
       "marketingOptIn": "Dazziのお知らせや特典をメールで受け取る(任意)",
       "marketingOptInHint": "配信はいつでも停止できます。ログインコードと請求に関するメールは同意の有無にかかわらず送信されます。"

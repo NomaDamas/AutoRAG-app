@@ -74,6 +74,7 @@ import { allTabs, canCloseWorkspaceTab, closeSettingsInWorkspace, createWorkspac
 import { CONTENT_MIN_WIDTH, sameWindowColumns, windowColumns, windowColumnsSlide, type WindowColumnsInput } from "./state/window-layout";
 import { useWindowPanels } from "./hooks/useWindowPanels";
 import { FirstRun, type FirstRunHost } from "./first-run/FirstRun";
+import { FirstIndexDone } from "./first-run/FirstIndexDone";
 import { showAiSearchAlone } from "./first-run/tour";
 import { Tutorials } from "./first-run/Tutorials";
 import type { TutorialEffect, TutorialFacts } from "./first-run/tutorial-steps";
@@ -1397,6 +1398,15 @@ export function App(): ReactElement {
 						}}
 					/>
 				)}
+				<FirstIndexDone
+					covered={firstRunCovered}
+					hold={firstRun}
+					onAsk={() => {
+						// Another screen opens the AI 에이전트 tab; on that tab the composer takes the focus.
+						finder?.focusAiSearch();
+						deliverToAi({});
+					}}
+				/>
 				{sidebarDocked ? (
 					<PaneGrip
 						grip="sidebar"

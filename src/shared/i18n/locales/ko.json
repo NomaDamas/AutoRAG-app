@@ -3672,9 +3672,39 @@
     "defaultFileManagerOpenSettings": "설정 보기"
   },
   "firstRun": {
+    "back": "뒤로가기",
+    "ai": {
+      "title": "AI를 어디서 사용할까요?",
+      "lead": "답변을 어디서 만들지 정해요. 나중에 설정에서 바꿀 수 있어요.",
+      "recommended": "추천",
+      "continue": "계속",
+      "cloud": {
+        "title": "{{app}} 클라우드",
+        "body": "답을 만들 때 필요한 부분만 {{app}} 서버에서 처리해요. 읽은 파일은 수집하지 않아요."
+      },
+      "local": {
+        "title": "내 컴퓨터",
+        "body": "Ollama, LM Studio 같은 로컬 AI를 연결해요. 모든 처리가 이 컴퓨터 안에서 진행돼요."
+      }
+    },
+    "server": {
+      "title": "서버를 연결해주세요",
+      "lead": "Ollama, LM Studio처럼 이 컴퓨터에서 실행 중인 서버만 연결할 수 있어요.",
+      "connect": "연결",
+      "connecting": "연결하는 중…",
+      "later": "나중에 연결"
+    },
+    "model": {
+      "title": "모델을 선택해주세요",
+      "connected": "✓ {{name}}에 연결했어요.",
+      "search": "모델 검색",
+      "none": "찾은 모델이 없어요.",
+      "hint": "나중에 설정에서 바꿀 수 있어요.",
+      "done": "완료"
+    },
     "folders": {
       "title": "{{app}}가 이 폴더들을 읽을게요",
-      "lead": "여기 있는 파일은 바로 검색할 수 있어요. 빼고 싶은 폴더는 눌러서 꺼 주세요.",
+      "lead": "다 읽으면 파일을 내용으로 찾을 수 있어요. 필요 없는 폴더는 눌러서 뺄 수 있어요.",
       "groupLabel": "읽을 폴더",
       "kind": {
         "desktop": "바탕화면",
@@ -3728,6 +3758,12 @@
       "counts": "뒤에서 파일을 읽는 중 · {{processed}} / {{total}}개",
       "reading": "뒤에서 파일을 읽는 중"
     },
+    "indexDone": {
+      "title": "파일을 모두 읽었습니다",
+      "body": "파일 {{files}}개를 읽었습니다. 이제 내 파일에 무엇이든 물어볼 수 있습니다.",
+      "bodyNoCount": "이제 내 파일에 무엇이든 물어볼 수 있습니다.",
+      "ask": "물어보기"
+    },
     "cinema": {
       "title": "{{name}}에 오신 걸 환영해요",
       "subtitleMac": "당신의 AI 파인더",
@@ -3764,8 +3800,6 @@
     },
     "signin": {
       "title": "{{app}} 시작하기",
-      "lead": "플랜과 사용량은 계정에 연결됩니다. 파일과 검색 인덱스는 이 Mac에 저장됩니다.",
-      "leadPc": "플랜과 사용량은 계정에 연결됩니다. 파일과 검색 인덱스는 이 PC에 저장됩니다.",
       "busy": "브라우저에서 로그인 중…",
       "busyNote": "인증이 끝나면 자동으로 돌아옵니다.",
       "cancel": "취소",
@@ -3780,17 +3814,17 @@
       "verifyingCode": "확인 중…",
       "resendCode": "코드 다시 보내기",
       "resendIn": "{{seconds}}초 후 재전송",
-      "useDifferentEmail": "다른 이메일 사용",
+      "useDifferentEmail": "다른 이메일로 로그인",
       "signedIn": "로그인을 완료했어요",
       "otherAccount": "다른 계정으로 로그인",
-      "offline": "서버에 연결할 수 없어 마지막으로 확인한 정보를 보여줍니다.",
-      "agreeLead": "계속하면 Dazzi의 다음 정책에 동의합니다:",
+      "offline": "서버에 연결할 수 없어\n마지막으로 확인한 정보를 표시합니다.",
+      "agreeLead": "계속하면 Dazzi의 다음 정책에 동의합니다",
       "agreeTerms": "이용약관",
       "agreePrivacy": "개인정보처리방침",
       "agreeUse": "수용 가능한 사용 정책",
       "google": "Google로 계속",
       "github": "GitHub로 계속",
-      "later": "나중에 할게요",
+      "later": "게스트로 계속하기",
       "continue": "시작하기",
       "marketingOptIn": "Dazzi 소식과 혜택을 이메일로 받기 (선택)",
       "marketingOptInHint": "언제든 수신을 거부할 수 있어요. 로그인 코드와 결제 메일은 동의와 관계없이 발송됩니다."
