@@ -80,6 +80,28 @@ export const SORT_KEY_BY_COLUMN: Readonly<Record<string, SortKey>> = {
 	kind: "kind",
 };
 
+/** localStorage key that remembers the last sort across launches ("none" once it was cleared). */
+export const SORT_STORAGE_KEY = "autorag.finder.sort";
+
+/** The stored last sort; anything unreadable counts as no sort, the folder's natural order. */
+export function parseStoredSort(raw: string | null): SortState | null {
+	if (raw === null || raw === "none") return null;
+	try {
+		const value: unknown = JSON.parse(raw);
+		if (typeof value !== "object" || value === null) return null;
+		const { key, dir, flipped } = value as { key?: unknown; dir?: unknown; flipped?: unknown };
+		const known = SORT_OPTIONS.find((option) => option.key === key)?.key;
+		if (known === undefined || (dir !== 1 && dir !== -1) || typeof flipped !== "boolean") return null;
+		return { key: known, dir, flipped };
+	} catch {
+		return null;
+	}
+}
+
+export function serializeSort(sort: SortState | null): string {
+	return sort === null ? "none" : JSON.stringify({ key: sort.key, dir: sort.dir, flipped: sort.flipped });
+}
+
 export function cycleSort(current: SortState | null, key: SortKey): SortState | null {
 	if (current !== null && current.key === key) {
 		return current.flipped ? null : { key, dir: current.dir === 1 ? -1 : 1, flipped: true };
