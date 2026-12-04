@@ -254,11 +254,11 @@ try {
 	await page.screenshot({ path: join(EVIDENCE, "07-source-detail.png") });
 
 	// Add a new datasource from the gallery.
-	await nav("All Connections");
-	await page.locator(".settings-list-row:has-text('RSS') button", { hasText: "Connect" }).click();
-	await page.locator(".settings-modal input").fill("news");
-	await page.locator(".settings-modal button", { hasText: "Add connection" }).click();
-	check("gallery add writes datasources.<alias> with type", Boolean(await waitFor(() => readConfig().datasources.news?.type === "rss")));
+	// Connected apps is a card grid (#650); a card opens the app's connect page, which names the connection itself (#697).
+	await nav("Connected apps");
+	await page.locator('.settings-app-card[data-template="rss"]').click();
+	await page.locator(".settings-connect-primary").click();
+	check("gallery add writes datasources.<alias> with type", Boolean(await waitFor(() => Object.values(readConfig().datasources).some((source) => source?.type === "rss"))));
 
 	// --- Config pages -----------------------------------------------------
 	await nav("Web Search");
