@@ -378,7 +378,9 @@ async function english() {
 		// 10. Create from a recommendation, delete from the rule's own page.
 		const recs = await page.locator("[data-quiet-recommendations] [data-template]").count();
 		check("the quiet recommendations are offered under the rules", recs > 0, String(recs));
-		await page.locator('[data-quiet-recommendations] [data-action="automation-template-add"]').first().click();
+		// The recommendations mix right-click actions (summary, translate: they add to the right-click menu, #591) with folder
+		// rules (RECOMMENDATIONS in AutomationsView.tsx); this step adds a folder rule.
+		await page.locator('[data-quiet-recommendations] [data-template]:not([data-template="summary"]):not([data-template="translate"]) [data-action="automation-template-add"]:not([disabled])').first().click();
 		await page.waitForFunction(() => document.querySelectorAll('[role="row"][data-rule-id]').length === 4, null, { timeout: 30_000 });
 		const created = (await rowIds(page)).find((id) => ![ruleA.id, ruleB.id, ruleC.id].includes(id));
 		check("Add writes a new rule to the rules file and lists it", created !== undefined && readRules().length === 4 && readRules().some((rule) => rule.id === created), JSON.stringify(await rowIds(page)));
