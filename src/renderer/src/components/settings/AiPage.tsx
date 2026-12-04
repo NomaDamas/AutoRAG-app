@@ -37,7 +37,7 @@ import {
 	visualParseOptionsFor,
 } from "./roleSupport";
 import { EmbeddingPicker } from "./EmbeddingPicker";
-import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, shouldAdoptManagedDecomposition } from "../../../../shared/ai-roles";
+import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, type RoleProviderRef, shouldAdoptManagedDecomposition } from "../../../../shared/ai-roles";
 import {
 	decompositionConfigUpdates,
 	jevConfigUpdates,
@@ -88,7 +88,8 @@ interface MenuState {
 }
 
 /** Roles currently served by a provider, from the shared config. */
-function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, providerId: string, t: TFunction): readonly string[] {
+function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, provider: RoleProviderRef, t: TFunction): readonly string[] {
+	const providerId = provider.id;
 	const out: string[] = [];
 	const model = asRecord(getAt(snapshot.config, ["model"]));
 	if (stringOf(model?.provider) === providerId) out.push(t("settingsCore.ai.role.answer"));
@@ -97,7 +98,7 @@ function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, providerId: string,
 	const rerank = asRecord(getAt(snapshot.config, ["rerank"]));
 	if (stringOf(rerank?.provider) === providerId) out.push(t("settingsCore.ai.role.rerank"));
 	const jev = asRecord(getAt(snapshot.config, ["jev"]));
-	const jevBackend = jevBackendFor(providerId);
+	const jevBackend = jevBackendFor(provider);
 	if (jevBackend !== undefined && stringOf(jev?.backend) === jevBackend) out.push(t("settingsCore.ai.role.jev"));
 	const visualParse = asRecord(getAt(snapshot.config, ["visualParse"]));
 	const visualModel = asRecord(asRecord(visualParse?.extractor)?.model);
@@ -222,7 +223,7 @@ export function AiPage({
 			setNotice(t("settingsCore.ai.envKeyCannotRemove", { name: provider.name }));
 			return;
 		}
-		const ops = providerRoleCleanup(snapshot.config, provider.id);
+		const ops = providerRoleCleanup(snapshot.config, provider);
 		try {
 			if (ops.length > 0) await run(ops);
 			if (provider.kind === "local" || provider.kind === "custom") await settings.providersRemove(provider.id);
@@ -280,7 +281,7 @@ export function AiPage({
 				</div>
 				<div className="ai-services">
 					{connected.map((provider) => {
-						const used = rolesUsingProvider(snapshot, provider.id, t);
+						const used = rolesUsingProvider(snapshot, provider, t);
 						const meta = `${provider.subscription ? t("settingsCore.ai.subscriptionAccount") : t(KIND_LABEL_KEY[provider.kind])}${provider.baseUrl === null ? "" : ` · ${provider.baseUrl}`}${used.length > 0 ? ` · ${t("settingsCore.ai.usedFor", { roles: used.join(", ") })}` : ""}`;
 						return (
 							<div className="ai-service-row" key={provider.id} title={meta}>

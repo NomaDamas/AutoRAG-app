@@ -27,11 +27,12 @@ const bridge = vi.hoisted(() => {
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
 const { AiPage } = await import("../src/renderer/src/components/settings/AiPage");
-const { providerRoleCleanup, roleSelectionFor, visualParseLabel, visualParseOcrLabel, visualParseOcrOptionsFor } = await import(
+const { jevOptionsFor, providerRoleCleanup, roleSelectionFor, visualParseLabel, visualParseOcrLabel, visualParseOcrOptionsFor } = await import(
 	"../src/renderer/src/components/settings/roleSupport"
 );
 const { jevBackendFor, jevModelsFor, ocrModelsFor } = await import("../src/shared/ai-roles");
 const {
+	jevConfigUpdates,
 	visualParseOcrConfigUpdates,
 	visualParseOcrLocalConfigUpdates,
 	visualParseOcrOffConfigUpdates,
@@ -354,5 +355,46 @@ describe("visual parse settings integration (unified Jev decision model)", () =>
 		expect(document.body.querySelector('[data-special-value="kordoc"]')).not.toBeNull();
 		expect(document.body.querySelector('[data-special-value="tesseract"]')).not.toBeNull();
 		expect(document.body.querySelector('[data-special-value="off"]')).not.toBeNull();
+	});
+});
+
+describe("decision model on a connected custom Alibaba server", () => {
+	const workspace = "https://ws-abc123.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+	const alibaba = provider("custom-alibaba", "Alibaba", {
+		kind: "custom",
+		baseUrl: workspace,
+		apiKeyEnv: "AUTORAG_PROVIDER_CUSTOM_ALIBABA_API_KEY",
+		models: [model("custom-alibaba", "qwen4-max", { baseUrl: workspace })],
+	});
+	const saved = { jev: { backend: "alibaba-decision", model: "decision-model" } };
+
+	it("offers decision-model for the server and writes the alibaba-decision backend when picked", () => {
+		const options = jevOptionsFor([alibaba]);
+		expect(options.map((option) => [option.provider.id, option.model.id])).toEqual([["custom-alibaba", "decision-model"]]);
+		expect(jevConfigUpdates(options[0]!.model)).toEqual([{ path: ["jev"], value: { model: "decision-model", backend: "alibaba-decision" } }]);
+	});
+
+	it("reads the saved decision model back as selected on that server and frees it on disconnect", () => {
+		expect(roleSelectionFor("jev", saved, [alibaba])).toEqual({ kind: "model", provider: "custom-alibaba", modelId: "decision-model" });
+		expect(providerRoleCleanup(saved, alibaba)).toEqual([{ path: ["jev"], remove: true }]);
+	});
+
+	it("lets the user pick decision-model from the Settings decision-model picker", async () => {
+		bridge.configPatch.mockResolvedValue(snapshot(saved));
+		await render([alibaba]);
+		await act(async () => {
+			(host.querySelector('.settings-trigger[data-role="jev"]') as HTMLButtonElement).click();
+		});
+		const serverRow = [...document.querySelectorAll("button.settings-menu-item")].find((button) => button.textContent?.includes("Alibaba")) as HTMLButtonElement | undefined;
+		expect(serverRow).toBeDefined();
+		await act(async () => {
+			serverRow!.click();
+		});
+		const option = [...(document.querySelector('[data-provider-submenu="custom-alibaba"]')?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.includes("Alibaba Decision Model")) as HTMLButtonElement | undefined;
+		expect(option).toBeDefined();
+		await act(async () => {
+			option!.click();
+		});
+		expect(bridge.configPatch).toHaveBeenCalledWith([{ path: ["jev"], value: { model: "decision-model", backend: "alibaba-decision" } }]);
 	});
 });

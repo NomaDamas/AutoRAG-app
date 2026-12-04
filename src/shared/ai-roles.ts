@@ -133,12 +133,36 @@ export function isOfficialOcrModel(providerId: string, modelId: string): boolean
 	return (OCR_MODELS_BY_PROVIDER[providerId] ?? []).some((spec) => spec.id === modelId);
 }
 
-export function jevBackendFor(providerId: string): JevBackend | undefined {
-	return JEV_BACKEND_BY_PROVIDER[providerId];
+/** A provider as the role pickers see it: its id, plus the endpoint a user-added server was pointed at. */
+export interface RoleProviderRef {
+	readonly id: string;
+	readonly baseUrl?: string | null;
 }
 
-export function jevModelsFor(providerId: string): readonly RoleModel[] {
-	const backend = JEV_BACKEND_BY_PROVIDER[providerId];
+/**
+ * Endpoints that serve a decision model whatever id the user gave the provider: a custom OpenAI-compatible server
+ * pointed at one of these also answers its backend's typed questions on the same base URL and key.
+ */
+const DECISION_GATEWAYS: ReadonlyArray<{ readonly backend: JevBackend; readonly baseUrl: RegExp }> = [
+	{
+		backend: "alibaba-decision",
+		baseUrl: /^https:\/\/(?:(?:[a-z0-9-]+\.)*maas|dashscope[a-z-]*)\.aliyuncs\.com\/compatible-mode\/v1\/?$/iu,
+	},
+];
+
+export function decisionGatewayBackend(baseUrl: string): JevBackend | undefined {
+	return DECISION_GATEWAYS.find((gateway) => gateway.baseUrl.test(baseUrl))?.backend;
+}
+
+export function jevBackendFor(provider: string | RoleProviderRef): JevBackend | undefined {
+	const { id, baseUrl } = typeof provider === "string" ? { id: provider, baseUrl: null } : provider;
+	const known = JEV_BACKEND_BY_PROVIDER[id];
+	if (known !== undefined || baseUrl === null || baseUrl === undefined) return known;
+	return decisionGatewayBackend(baseUrl);
+}
+
+export function jevModelsFor(provider: string | RoleProviderRef): readonly RoleModel[] {
+	const backend = jevBackendFor(provider);
 	if (backend === undefined) return [];
 	return JEV_MODELS_BY_BACKEND[backend].map(({ id, label, labelKey }) => ({
 		id,
