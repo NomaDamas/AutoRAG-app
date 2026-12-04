@@ -276,7 +276,16 @@ function QuickLookWindow({ bridge }: { readonly bridge: QuickLookWindowBridge })
 	const chrome = useMemo<QuickLookChrome>(() => ({ bridge, toolbar, report, resize, hideTitle: setTitleHidden, app }), [bridge, toolbar, report, resize, app]);
 
 
-	const kind: StageKind = load === null ? "fallback" : load.bundle !== null ? "bundle" : load.folder !== null ? "folder" : load.document === null ? "error" : viewerForExtension(extensionOf(load.name));
+	const kind: StageKind =
+		load === null || load.loading === true
+			? "fallback"
+			: load.bundle !== null
+				? "bundle"
+				: load.folder !== null
+					? "folder"
+					: load.document === null
+						? "error"
+						: viewerForExtension(extensionOf(load.name));
 	const measured = load !== null && SELF_SIZED[kind] !== true;
 
 	useEffect(() => {
@@ -365,7 +374,12 @@ function QuickLookWindow({ bridge }: { readonly bridge: QuickLookWindowBridge })
 					onLoadCapture={onMediaEvent}
 					onLoadedMetadataCapture={onMediaEvent}
 				>
-					{bundle !== null ? (
+					{load.loading === true ? (
+						<div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-ql-muted" data-testid="quicklook-loading">
+							<div className="h-6 w-6 animate-spin rounded-full border-2 border-ql-button border-t-ql-ink" />
+							<span className="max-w-[320px] truncate text-[13px]">{load.name}</span>
+						</div>
+					) : bundle !== null ? (
 						<BundleView bundle={bundle} />
 					) : folder !== null ? (
 						<FolderView folder={folder} />

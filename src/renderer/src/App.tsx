@@ -239,6 +239,7 @@ export function App(): ReactElement {
 	const closingRef = useRef<Bounds | null>(null);
 	const remoteFrameRef = useRef<HTMLIFrameElement | null>(null);
 	const remoteFrameRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
+	const remoteQuickLookSeqRef = useRef(0);
 	const openQuickLook = useCallback((target: QuickLookTarget) => {
 		const open = previewRef.current;
 		if (open?.path === target.path && target.anchor === undefined) closingRef.current = iconRect(open.path);
@@ -1125,9 +1126,24 @@ export function App(): ReactElement {
 				const fallbackName = remotePath.split(/[\\/]/).pop() ?? remotePath;
 				const displayName = typeof data.name === "string" && data.name !== "" ? data.name : fallbackName;
 				const anchor = Array.isArray(data.anchor) ? data.anchor : undefined;
+				const reqSeq = ++remoteQuickLookSeqRef.current;
+				setRemoteStreamPreview(null);
+				void window.autorag.preview
+					.show(
+						{
+							path: remotePath,
+							name: displayName,
+							kind: "file",
+							loading: true,
+							...(anchor ? { anchor } : {}),
+						},
+						null,
+					)
+					.catch(() => undefined);
 				void window.autorag.remoteRelay
 					.preparePeerQuickLook(peerId, remotePath)
 					.then((prepared) => {
+						if (reqSeq !== remoteQuickLookSeqRef.current) return undefined;
 						if (prepared.kind === "native") {
 							setRemoteStreamPreview(null);
 							return window.autorag.preview.show(
@@ -1140,6 +1156,7 @@ export function App(): ReactElement {
 								null,
 							);
 						}
+						void window.autorag.preview.hide(null).catch(() => undefined);
 						if (prepared.kind === "stream") {
 							setRemoteStreamPreview({
 								peerId,
@@ -1162,10 +1179,15 @@ export function App(): ReactElement {
 						});
 						return undefined;
 					})
-					.catch(() => undefined);
+					.catch(() => {
+						if (reqSeq === remoteQuickLookSeqRef.current) {
+							void window.autorag.preview.hide(null).catch(() => undefined);
+						}
+					});
 				return;
 			}
 			if (data?.type === "dazzi:remote-quicklook-hide") {
+				remoteQuickLookSeqRef.current += 1;
 				setRemoteStreamPreview(null);
 				void window.autorag.preview.hide(null).catch(() => undefined);
 			}
