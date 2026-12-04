@@ -55,39 +55,55 @@ const HANGUL = /[\uac00-\ud7a3]/u;
 /** The overlay's current screen, or null once it is gone. */
 const screenOf = (page) => page.evaluate(() => document.querySelector(".fr-root")?.getAttribute("data-screen") ?? null);
 
+const __t0 = Date.now();
+const step = (what) => console.log(`STEP +${Math.round((Date.now() - __t0) / 1000)}s ${what}`);
 for (const { os, lang: injected } of CASES) {
+	step(`case ${os}: launch`);
 	const userDataDir = join(WORK, `profile-${os}`);
 	const env = { AUTORAG_HOME: join(WORK, `home-${os}`), AUTORAG_CONFIG: join(WORK, `config-${os}`, "config.json"), AUTORAG_SKIP_DUPEY_CHECK: "1" };
 	const app = await launchFinder({ userDataDir, env, onboarding: true, language: null, args: injected === null ? [] : ["-AppleLanguages", `(${os})`] });
 	try {
+		step("window");
 		const page = await finderWindow(app, 20_000);
+		step("preferred languages");
 		const lang = injected ?? resolve(await app.evaluate(({ app: electron }) => electron.getPreferredSystemLanguages()));
+		step("fr-root");
 		await page.waitForSelector(".fr-root[data-screen]", { timeout: 30_000 });
+		step("screen");
 		const screen = await screenOf(page);
 		const label = `${os}/${screen}`;
+		step("title");
 		await page.waitForSelector(".fr-root h1.fr-title", { timeout: 60_000 });
+		step("html lang");
 		const htmlLang = await page.evaluate(() => document.documentElement.lang);
 		check(`${label}: <html lang> is ${lang}`, htmlLang === lang, htmlLang);
+		step("settings.get");
 		const stored = await page.evaluate(() => window.autorag.settings.get().then((settings) => settings.language));
 		check(`${label}: the settings report ${lang}`, stored === lang, stored);
+		step("innerText");
 		const text = (await page.locator(".fr-root").innerText()).replace(/\s+/g, " ").trim();
 		if (lang !== "ko") check(`${label}: no Korean on screen`, !HANGUL.test(text), text.match(/\S*[\uac00-\ud7a3]\S*/u)?.[0] ?? "");
 		else check(`${label}: the copy is Korean, not a raw key`, HANGUL.test(text) && !text.includes("firstRun."), text.slice(0, 80));
+		step("screenshot");
 		await page.locator(".fr-root").screenshot({ path: join(EVIDENCE, `${os}-${screen}.png`) });
 	} catch (error) {
 		check(`${os}: opened`, false, error instanceof Error ? error.message : String(error));
 	} finally {
 		// The first index is still running, and closing the last window then asks before quitting
 		// (`closeDecision`), so a plain close would wait on that dialog forever. End the process instead.
+		step("finally: kill");
 		const child = app.process();
 		const exited = new Promise((done) => child.once("exit", done));
 		child.kill("SIGKILL");
 		await Promise.race([exited, new Promise((done) => setTimeout(done, 10_000))]);
+		step("killUnder");
 		killUnder(WORK);
 	}
 }
 
+step("rmRetry");
 await rmRetry(WORK);
+step("done");
 if (failures.length > 0) {
 	console.log(`\n${failures.length} check(s) failed`);
 	process.exit(1);
