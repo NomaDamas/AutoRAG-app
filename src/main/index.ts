@@ -87,6 +87,7 @@ import { refreshAutoragIndex, resolveEffectiveConfig } from "./index-refresh";
 import { terminateMinSyncChildren } from "./minsync-watchdog";
 import { createFolderScanCoordinator, supportedExtensionsFromRegistry } from "./onboarding-scan";
 import { createAccountService } from "./account-service";
+import { createMessengerService } from "./messenger-service";
 import { resolveAnonymousDeviceId } from "./device-id";
 import { readDazziGuestCredential } from "./dazzi-plan-credential";
 import { quotaBlock } from "./quota-guard";
@@ -830,6 +831,11 @@ app.whenReady().then(async () => {
 		onTraining: (running) => sendToMainWindow(LTR_CHANNELS.training, running),
 	});
 	let pdfEditorSubagent: SubagentDefinition | undefined;
+	const messengerService = createMessengerService({
+		env: process.env,
+		readKey: () => readDazziPlanCredential(getAgentDir()),
+		openExternal: (url) => shell.openExternal(url),
+	});
 	const searchService = createSearchService({
 		afterAnsweredSearch: () => ltr.autoTrainIfDue(),
 		// The tab's head names the chat once it has answered, with the model that answered it.
@@ -854,6 +860,7 @@ app.whenReady().then(async () => {
 			language: () => currentLanguage,
 			// The PDF editor is built further down with the document-edit service; an agent is only built long after startup.
 			subagents: () => (pdfEditorSubagent === undefined ? [] : [pdfEditorSubagent]),
+			messenger: messengerService,
 		}),
 		chatStore,
 		sessions: createChatSessionIndex({ directory: chatSessionsDirectory }),
