@@ -383,13 +383,24 @@ function createFsearchBackend(deps: FileNameSearchDeps, warn: (message: string) 
 	};
 }
 
+/** Whether `path` is `folder` or inside it, compared the way Windows does (any case, either separator). */
+function withinWindowsFolder(path: string, folder: string): boolean {
+	const normalize = (value: string): string => value.replaceAll("/", "\\").replace(/\\+$/u, "").toLowerCase();
+	const candidate = normalize(path);
+	const base = normalize(folder);
+	return candidate === base || candidate.startsWith(`${base}\\`);
+}
+
 function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: string) => void): FileNameSearchBackend {
 	let client: EverythingSearchClient | undefined;
+	/** The folders the instance indexes; a scope outside them is not Everything's to answer. */
+	let indexed: readonly string[] = [];
 	async function getClient(): Promise<EverythingSearchClient> {
 		if (client === undefined) {
 			const folders = (await deps.locations())
 				.filter((location) => location.scanned && location.available && location.path !== RECENTS_PATH)
 				.map((location) => location.path);
+			indexed = folders;
 			if (deps.everythingFactory === undefined) {
 				throw new Error("everythingFactory is required on win32");
 			}
@@ -399,12 +410,16 @@ function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: strin
 	}
 	return {
 		async search(query, scope) {
+			const everything = await getClient();
+			// Everything answers an empty list for a folder it does not index (a connection's own folder): that is
+			// "not mine to answer", so the caller walks the disk, not "nothing there".
+			if (scope !== undefined && !indexed.some((folder) => withinWindowsFolder(scope, folder))) return null;
 			const request: EverythingSearchRequest = {
 				query: everythingRegexQuery(query),
 				maxResults: SEARCH_MAX_RESULTS,
 				...(scope === undefined ? {} : { path: scope }),
 			};
-			const result = await (await getClient()).search(request);
+			const result = await everything.search(request);
 			return result.ok ? result.results.map((entry) => entry.path) : null;
 		},
 		async ensureDaemon() {
