@@ -145,15 +145,15 @@ describe("Settings → 단축키 (Key-press recording, UI editing, conflict swap
 		});
 		expect(bridge.settings.set).not.toHaveBeenCalled();
 
-		// Enter recording again and press ⌘⇧P (even with Korean IME glyph 'ㅍ' on KeyP)
+		// Enter recording again and press ⌘⇧Y, which no default uses (even with Korean IME glyph 'ㅛ' on KeyY)
 		await act(async () => {
 			renameRecordBtn?.click();
 		});
 		await act(async () => {
 			window.dispatchEvent(
 				new KeyboardEvent("keydown", {
-					key: "ㅍ",
-					code: "KeyP",
+					key: "ㅛ",
+					code: "KeyY",
 					metaKey: true,
 					shiftKey: true,
 					bubbles: true,
@@ -163,8 +163,8 @@ describe("Settings → 단축키 (Key-press recording, UI editing, conflict swap
 		});
 		await settle();
 
-		expect(currentSettings.shortcuts.overrides.rename).toBe("Mod+Shift+P");
-		expect(host.querySelector('[data-shortcut-record="rename"]')?.textContent).toContain("⌘⇧P");
+		expect(currentSettings.shortcuts.overrides.rename).toBe("Mod+Shift+Y");
+		expect(host.querySelector('[data-shortcut-record="rename"]')?.textContent).toContain("⌘⇧Y");
 
 		// Record conflicting chord ⌘D (used by duplicate) -> shows conflict notice + swap button
 		await act(async () => {
@@ -192,7 +192,7 @@ describe("Settings → 단축키 (Key-press recording, UI editing, conflict swap
 		await settle();
 
 		expect(currentSettings.shortcuts.overrides.rename).toBe("Mod+D");
-		expect(currentSettings.shortcuts.overrides.duplicate).toBe("Mod+Shift+P");
+		expect(currentSettings.shortcuts.overrides.duplicate).toBe("Mod+Shift+Y");
 	});
 
 	it("records from the keyboard only: the keycaps wait for keys, show held modifiers, and offer no picker or 저장", async () => {
@@ -222,10 +222,10 @@ describe("Settings → 단축키 (Key-press recording, UI editing, conflict swap
 
 		// The full chord applies at once.
 		await act(async () => {
-			window.dispatchEvent(new KeyboardEvent("keydown", { key: "P", code: "KeyP", metaKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "Y", code: "KeyY", metaKey: true, shiftKey: true, bubbles: true, cancelable: true }));
 		});
 		await settle();
-		expect(currentSettings.shortcuts.overrides.focusSearch).toBe("Mod+Shift+P");
+		expect(currentSettings.shortcuts.overrides.focusSearch).toBe("Mod+Shift+Y");
 		expect(host.querySelector('[data-shortcut-record="focusSearch"]')?.getAttribute("aria-pressed")).toBe("false");
 
 		// Per-row reset restores focusSearch to ⌘F

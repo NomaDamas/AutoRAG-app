@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAppLanguage } from "../src/shared/i18n";
+import en from "../src/shared/i18n/locales/en.json";
+import ko from "../src/shared/i18n/locales/ko.json";
 import { DEFAULT_SETTINGS, type AppSettings, type AutoRagConfigSnapshot } from "../src/shared/settings-contract";
 
 const setSettingsMock = vi.hoisted(() => {
@@ -71,7 +73,7 @@ describe("GeneralPage default file manager intercept switch", () => {
 		await renderWith({ ...DEFAULT_SETTINGS, defaultFileManager: true, defaultFileManagerInterceptReveal: true });
 		const interceptRow = host.querySelector('[data-settings-row="default-file-manager-intercept"]');
 		expect(interceptRow).not.toBeNull();
-		expect(interceptRow?.textContent).toContain("바탕화면 폴더·새 Finder 창도 Dazzi로 열기");
+		expect(interceptRow?.textContent).toContain(ko.settingsCore.general.defaultFileManagerInterceptMac);
 
 		const toggle = interceptRow?.querySelector<HTMLButtonElement>('[role="switch"]');
 		expect(toggle?.getAttribute("aria-checked")).toBe("true");
@@ -106,6 +108,6 @@ describe("GeneralPage default file manager intercept switch", () => {
 			await flush();
 		});
 		const interceptRow = host.querySelector('[data-settings-row="default-file-manager-intercept"]');
-		expect(interceptRow?.textContent).toContain("Open Desktop folders and new Finder windows in Dazzi");
+		expect(interceptRow?.textContent).toContain(en.settingsCore.general.defaultFileManagerInterceptMac);
 	});
 });
