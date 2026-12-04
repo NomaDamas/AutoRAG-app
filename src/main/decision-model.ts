@@ -14,7 +14,7 @@ import { getAgentDir, type ModelRuntime } from "@earendil-works/pi-coding-agent"
 import { BackendError, type BackendRequest, type BackendResponse, type JevBackend, type Question, type RawAnswer, type State } from "jev-use";
 import { type TSchema, Type } from "typebox";
 import { JEV_SLLM_BACKEND } from "../shared/ai-roles";
-import { decisionGatewayFor, getSystemOneEnvApiKey, registerDecisionProviders, SYSTEM_ONE_DEFAULT_MODELS } from "./decision-providers";
+import { getSystemOneEnvApiKey, registerDecisionProviders, SYSTEM_ONE_CARRIER_PROVIDER_ID, SYSTEM_ONE_DEFAULT_MODELS, systemOneDecisionProvider, systemOneServerFor } from "./decision-providers";
 
 /** Default decomposition / sLLM model when signed in to Dazzi Models vs signed out. */
 export const DAZZI_DEFAULT_DECOMPOSITION_MODEL: AgentModelConfig = {
@@ -265,26 +265,30 @@ function createPiDecisionBackend(options: {
 	return {
 		name: options.provider,
 		async judge(request: BackendRequest): Promise<BackendResponse> {
-			const catalog = options.runtime.getModelsOfType("classifier", options.provider);
+			const server = systemOneServerFor(options.runtime, options.provider);
+			const catalog = options.runtime.getModelsOfType("classifier", server === undefined ? options.provider : SYSTEM_ONE_CARRIER_PROVIDER_ID);
 			const template = catalog[0];
 			if (template === undefined) {
 				throw new BackendError(options.provider, `${options.provider} has no decision models in catalog`, 404);
 			}
-			const id = request.model ?? options.model ?? DECISION_PROVIDER_DEFAULT_MODELS[options.provider] ?? template.id;
-			const model = catalog.find((entry) => entry.id === id) ?? {
+			const named = request.model ?? options.model;
+			if (server !== undefined && named === undefined) {
+				throw new BackendError(options.provider, `${options.provider} needs a decision model; pick one in Settings`, 400);
+			}
+			const id = named ?? DECISION_PROVIDER_DEFAULT_MODELS[options.provider] ?? template.id;
+			const asked = {
 				...template,
 				id,
 				name: id,
 				input: ["text" as const],
 				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 			};
+			const model = server !== undefined ? { ...asked, baseUrl: server.baseUrl } : (catalog.find((entry) => entry.id === id) ?? asked);
 			const keys = wireQuestionKeys(request.questions.map((q) => q.id));
 			const textState = typeof request.state === "string" ? request.state : undefined;
-			// An explicit key for the provider wins; otherwise a connected server on the same gateway lends its endpoint and key.
-			const gateway = getSystemOneEnvApiKey(options.provider, cleanEnv) === undefined ? decisionGatewayFor(options.runtime, options.provider) : undefined;
-			const gatewayKey = gateway === undefined ? undefined : (await options.runtime.getAuth(gateway.providerId))?.auth.apiKey;
+			const serverKey = server === undefined ? undefined : (await options.runtime.getAuth(server.providerId))?.auth.apiKey;
 			const result = await options.runtime.classify(
-				gateway === undefined ? model : { ...model, baseUrl: gateway.baseUrl },
+				model,
 				{
 					state: request.state as unknown as JsonObject,
 					questions: Object.fromEntries(request.questions.map((q, i) => [keys[i]!, toClassifierQuestion(q, model.api)])),
@@ -293,7 +297,7 @@ function createPiDecisionBackend(options: {
 					timeoutMs: JEV_TIMEOUT_MS,
 					maxRetries: 1,
 					env: cleanEnv,
-					...(gatewayKey === undefined ? {} : { apiKey: gatewayKey }),
+					...(serverKey === undefined ? {} : { apiKey: serverKey }),
 					...(model.api === "openai-decisions" && textState !== undefined
 						? { onPayload: (payload: unknown) => (typeof payload === "object" && payload !== null ? { ...payload, input: textState } : payload) }
 						: {}),
@@ -429,6 +433,8 @@ export function createSllmDecisionBackend(target: SllmDecisionTarget): JevBacken
 }
 
 export interface ResolvedDecisionBackends {
+	/** True when the app, not the pinned librarian, resolved the backend (a table provider or a connected System One server). */
+	readonly appOwned?: boolean;
 	readonly primary?: JevBackend;
 	readonly fallback?: JevBackend;
 }
@@ -441,7 +447,7 @@ export async function resolveDecisionBackendsForConfig(
 ): Promise<ResolvedDecisionBackends> {
 	const agentDir = env.PI_CODING_AGENT_DIR ?? getAgentDir();
 	const runtime = await openPlanRuntime(agentDir, env).catch(() => undefined);
-	if (runtime !== undefined) registerDecisionProviders(runtime, env);
+	if (runtime !== undefined) registerDecisionProviders(runtime);
 	const sllmTarget = await resolveSllmDecisionModel(
 		config,
 		env,
@@ -464,8 +470,7 @@ export async function resolveDecisionBackendsForConfig(
 		DECISION_PROVIDER_ORDER.find(
 			(provider) =>
 				(getSystemOneEnvApiKey(provider, cleanEnv) ?? getEnvApiKey(provider, cleanEnv)) !== undefined ||
-				runtime?.hasConfiguredAuth(provider) === true ||
-				(runtime !== undefined && decisionGatewayFor(runtime, provider) !== undefined),
+				runtime?.hasConfiguredAuth(provider) === true,
 		);
 
 	let primary: JevBackend | undefined;
@@ -487,5 +492,6 @@ export async function resolveDecisionBackendsForConfig(
 	if (primary === undefined) {
 		return sllmBackend === undefined ? {} : { primary: sllmBackend };
 	}
-	return { primary, ...(sllmBackend === undefined ? {} : { fallback: sllmBackend }) };
+	const appOwned = chosen !== undefined && (systemOneDecisionProvider(chosen) !== undefined || (runtime !== undefined && systemOneServerFor(runtime, chosen) !== undefined));
+	return { primary, ...(appOwned ? { appOwned } : {}), ...(sllmBackend === undefined ? {} : { fallback: sllmBackend }) };
 }

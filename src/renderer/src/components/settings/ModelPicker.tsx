@@ -95,6 +95,7 @@ export function RolePicker({
 	selected = null,
 	onPick,
 	onSpecial,
+	detect,
 }: {
 	readonly role: string;
 	readonly models: readonly { readonly provider: ProviderSummary; readonly model: ModelCatalogEntry }[];
@@ -102,6 +103,7 @@ export function RolePicker({
 	readonly selected?: RolePickerSelection;
 	readonly onPick: (entry: ModelCatalogEntry) => void;
 	readonly onSpecial: (special: string) => void;
+	readonly detect?: { readonly running: boolean; readonly message: string | null; readonly onDetect: () => void } | undefined;
 }): ReactElement {
 	const { t } = useTranslation();
 	const [query, setQuery] = useState("");
@@ -264,6 +266,25 @@ export function RolePicker({
 					</>
 				)}
 			</div>
+			{detect === undefined ? null : (
+				<>
+					<div className="settings-menu-sep" />
+					<button
+						type="button"
+						className="settings-menu-item"
+						data-action="detect-decision"
+						disabled={detect.running}
+						onMouseEnter={() => {
+							cancelClose();
+							setSubmenu(null);
+						}}
+						onClick={detect.onDetect}
+					>
+						<span>{detect.running ? t("settingsCore.ai.detectingDecision") : t("settingsCore.ai.detectDecision")}</span>
+					</button>
+					{detect.message === null ? null : <p className="settings-menu-empty">{detect.message}</p>}
+				</>
+			)}
 			{activeBucket !== null && submenu !== null ? (
 				<ProviderSubmenu
 					refObj={submenuRef}

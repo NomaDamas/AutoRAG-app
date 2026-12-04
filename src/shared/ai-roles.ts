@@ -10,7 +10,7 @@ export { providerConnectRoute, withoutAutorag } from "./account-contract";
  * account service read one source.
  */
 
-export type JevBackend = "dazzi" | "typesafe" | "openrouter" | "vercel-ai-gateway" | "bivia" | "alibaba-decision" | "openai" | "cloudflare-workers-ai";
+export type JevBackend = "dazzi" | "typesafe" | "openrouter" | "vercel-ai-gateway" | "bivia" | "openai" | "cloudflare-workers-ai";
 
 /**
  * `jev.backend` that makes the small chat model (`jev.sllm.model`, else the question-decomposition model) the decision
@@ -49,7 +49,6 @@ const JEV_BACKEND_BY_PROVIDER: Readonly<Record<string, JevBackend>> = {
 	openrouter: "openrouter",
 	"vercel-ai-gateway": "vercel-ai-gateway",
 	bivia: "bivia",
-	"alibaba-decision": "alibaba-decision",
 	openai: "openai",
 	"cloudflare-workers-ai": "cloudflare-workers-ai",
 };
@@ -79,7 +78,6 @@ const JEV_MODELS_BY_BACKEND: Readonly<Record<JevBackend, readonly RoleModelSpec[
 		{ id: "typesafe-ai/jev", labelKey: "finderState.roles.jevLatest" },
 	],
 	bivia: [{ id: "dec-1", label: "Bivia (dec-1)" }],
-	"alibaba-decision": [{ id: "decision-model", label: "Alibaba Decision Model" }],
 	openai: [{ id: "gpt-6-luna", label: "GPT-6 Luna" }],
 	"cloudflare-workers-ai": [
 		{ id: "@cf/cloudflare/clef-omni", label: "Clef Omni" },
@@ -133,41 +131,31 @@ export function isOfficialOcrModel(providerId: string, modelId: string): boolean
 	return (OCR_MODELS_BY_PROVIDER[providerId] ?? []).some((spec) => spec.id === modelId);
 }
 
-/** A provider as the role pickers see it: its id, plus the endpoint a user-added server was pointed at. */
+/** A provider as the role pickers see it: its id, plus the models detection found answering on its `/systemone` endpoint. */
 export interface RoleProviderRef {
 	readonly id: string;
-	readonly baseUrl?: string | null;
+	readonly decisionModels?: readonly string[] | undefined;
 }
 
-/**
- * Endpoints that serve a decision model whatever id the user gave the provider: a custom OpenAI-compatible server
- * pointed at one of these also answers its backend's typed questions on the same base URL and key.
- */
-const DECISION_GATEWAYS: ReadonlyArray<{ readonly backend: JevBackend; readonly baseUrl: RegExp }> = [
-	{
-		backend: "alibaba-decision",
-		baseUrl: /^https:\/\/(?:(?:[a-z0-9-]+\.)*maas|dashscope[a-z-]*)\.aliyuncs\.com\/compatible-mode\/v1\/?$/iu,
-	},
-];
-
-export function decisionGatewayBackend(baseUrl: string): JevBackend | undefined {
-	return DECISION_GATEWAYS.find((gateway) => gateway.baseUrl.test(baseUrl))?.backend;
+export function jevBackendFor(provider: string | RoleProviderRef): string | undefined {
+	const { id, decisionModels } = typeof provider === "string" ? { id: provider, decisionModels: undefined } : provider;
+	return JEV_BACKEND_BY_PROVIDER[id] ?? (decisionModels !== undefined && decisionModels.length > 0 ? id : undefined);
 }
 
-export function jevBackendFor(provider: string | RoleProviderRef): JevBackend | undefined {
-	const { id, baseUrl } = typeof provider === "string" ? { id: provider, baseUrl: null } : provider;
-	const known = JEV_BACKEND_BY_PROVIDER[id];
-	if (known !== undefined || baseUrl === null || baseUrl === undefined) return known;
-	return decisionGatewayBackend(baseUrl);
-}
-
+/** The curated models of a known backend first, then the provider's other decision models (its catalog and what detection found), once each. */
 export function jevModelsFor(provider: string | RoleProviderRef): readonly RoleModel[] {
-	const backend = jevBackendFor(provider);
-	if (backend === undefined) return [];
-	return JEV_MODELS_BY_BACKEND[backend].map(({ id, label, labelKey }) => ({
-		id,
-		label: labelKey === undefined ? (label ?? id) : t(labelKey),
-	}));
+	const id = typeof provider === "string" ? provider : provider.id;
+	const backend = JEV_BACKEND_BY_PROVIDER[id];
+	const curated: RoleModel[] =
+		backend === undefined
+			? []
+			: JEV_MODELS_BY_BACKEND[backend].map(({ id: modelId, label, labelKey }) => ({
+					id: modelId,
+					label: labelKey === undefined ? (label ?? modelId) : t(labelKey),
+				}));
+	const known = new Set(curated.map((model) => model.id));
+	const extra = (typeof provider === "string" ? [] : (provider.decisionModels ?? [])).filter((model) => !known.has(model)).map((model) => ({ id: model, label: model }));
+	return [...curated, ...extra];
 }
 
 export function rerankModelsFor(providerId: string): readonly RoleModel[] {

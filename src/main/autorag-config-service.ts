@@ -834,7 +834,7 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 				await registerDazziProvider(runtime, deps.env);
 				await registerOpenRouterDynamicCatalog(runtime);
 				await registerUpstageProvider(runtime, deps.env);
-				registerDecisionProviders(runtime, deps.env);
+				registerDecisionProviders(runtime);
 				// The plan's list is the server's: ask for it (bounded; signed out or offline, the snapshot stands).
 				await refreshDazziCatalog(runtime, agentDir);
 				if (

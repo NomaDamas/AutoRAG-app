@@ -286,7 +286,7 @@ export function createAiCustomizerToolkit(deps: AiCustomizerToolkitDeps): Custom
 				entry = staticCatalogEntry(provider, match.id, match.label);
 				updates =
 					role === "jev"
-						? jevConfigUpdates(entry)
+						? jevConfigUpdates(entry, provider)
 						: role === "rerank"
 							? rerankConfigUpdates(entry)
 							: visualParseOcrRemoteConfigUpdates(entry, snapshot.config);

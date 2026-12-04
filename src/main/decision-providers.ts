@@ -6,19 +6,18 @@ import {
 } from "@earendil-works/pi-ai";
 import { typesafeSystemOneApi } from "@earendil-works/pi-ai/api/typesafe-system-one.lazy";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { decisionGatewayBackend } from "../shared/ai-roles";
 
 /**
  * A decision provider that speaks the System One dialect (`POST <baseUrl>/systemone`) but is not in pi-ai's
  * catalog. Adding another one is one entry in {@link SYSTEM_ONE_DECISION_PROVIDERS}: registration, credential
  * detection, the env bridge, the default model, and provider order all derive from the table.
+ * A vendor whose address is per workspace (Alibaba Model Studio) does not belong here: a key alone cannot reach it,
+ * so it is a custom server whose decision models Detect finds.
  */
 export interface SystemOneDecisionProvider {
 	readonly id: string;
 	readonly name: string;
 	readonly baseUrl: string;
-	/** Env var holding a workspace-specific base URL; it wins over `baseUrl` (a `models.json` override wins over both). */
-	readonly baseUrlEnv?: string;
 	/** API key env vars, first non-empty wins; the first is the one Dazzi stores a credential under. */
 	readonly apiKeyEnvVars: readonly string[];
 	readonly defaultModel: string;
@@ -35,17 +34,6 @@ export const SYSTEM_ONE_DECISION_PROVIDERS: readonly SystemOneDecisionProvider[]
 		defaultModel: "dec-1",
 		modelName: "Bivia (dec-1)",
 		contextWindow: 64000,
-	},
-	{
-		// Alibaba Cloud Model Studio's `decision-model`; its endpoint is `<workspace gateway>/compatible-mode/v1/systemone`.
-		id: "alibaba-decision",
-		name: "Alibaba Decision Model",
-		baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-		baseUrlEnv: "ALIBABA_BASE_URL",
-		apiKeyEnvVars: ["ALIBABA_API_KEY", "DASHSCOPE_API_KEY"],
-		defaultModel: "decision-model",
-		modelName: "Alibaba Decision Model",
-		contextWindow: 268288,
 	},
 ];
 
@@ -74,11 +62,8 @@ export function getSystemOneEnvApiKey(
 	return undefined;
 }
 
-export function systemOneProvider(
-	spec: SystemOneDecisionProvider,
-	env: Record<string, string | undefined> = process.env,
-): Provider {
-	const baseUrl = (spec.baseUrlEnv === undefined ? undefined : env[spec.baseUrlEnv]) || spec.baseUrl;
+export function systemOneProvider(spec: SystemOneDecisionProvider): Provider {
+	const { baseUrl } = spec;
 	const models: ClassifierModel<"typesafe-system-one">[] = [
 		{
 			type: "classifier",
@@ -107,25 +92,25 @@ export function systemOneProvider(
 	});
 }
 
-export function registerDecisionProviders(runtime: ModelRuntime, env: Record<string, string | undefined> = process.env): void {
+export function registerDecisionProviders(runtime: ModelRuntime): void {
 	for (const spec of SYSTEM_ONE_DECISION_PROVIDERS) {
 		if (runtime.getModelsOfType("classifier", spec.id).length === 0) {
-			runtime.registerNativeProvider(systemOneProvider(spec, env));
+			runtime.registerNativeProvider(systemOneProvider(spec));
 		}
 	}
 }
 
-export interface DecisionGateway {
+export const SYSTEM_ONE_CARRIER_PROVIDER_ID = "typesafe";
+
+export interface SystemOneServer {
 	readonly providerId: string;
 	readonly baseUrl: string;
 }
 
-/** The connected provider whose endpoint also serves this decision provider (a custom server pointed at its gateway). */
-export function decisionGatewayFor(runtime: ModelRuntime, decisionProviderId: string): DecisionGateway | undefined {
-	for (const provider of runtime.getProviders()) {
-		if (provider.id === decisionProviderId || !runtime.hasConfiguredAuth(provider.id)) continue;
-		const baseUrl = runtime.getModels(provider.id)[0]?.baseUrl;
-		if (baseUrl !== undefined && decisionGatewayBackend(baseUrl) === decisionProviderId) return { providerId: provider.id, baseUrl };
-	}
-	return undefined;
+/** A connected provider with no decision models of its own, named as the decision backend: asked on its own endpoint and key over pi's System One dialect. */
+export function systemOneServerFor(runtime: ModelRuntime, providerId: string): SystemOneServer | undefined {
+	if (systemOneDecisionProvider(providerId) !== undefined || runtime.getModelsOfType("classifier", providerId).length > 0) return undefined;
+	if (!runtime.hasConfiguredAuth(providerId)) return undefined;
+	const baseUrl = runtime.getModels(providerId)[0]?.baseUrl;
+	return baseUrl === undefined ? undefined : { providerId, baseUrl };
 }
