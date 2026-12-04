@@ -68,8 +68,8 @@ async function settingsPicker(page) {
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-panel");
 	await page.locator(".settings-nav-item", { hasText: "AI Models" }).first().click();
-	// The row is "Document understanding"; its picker is the only trigger on the page that opens a dialog.
-	await page.locator(".linear-row", { hasText: "Document understanding" }).locator('.settings-trigger[aria-haspopup="dialog"]').click();
+	// "Document understanding" shows its choice as text with a Change button that opens the modal (#599).
+	await page.locator('[data-action="embedding-change"]').click();
 	await page.waitForSelector('input[name="embedding-profile"]');
 	return page.locator('input[name="embedding-profile"]').evaluateAll((inputs) =>
 		inputs.map((input) => ({
