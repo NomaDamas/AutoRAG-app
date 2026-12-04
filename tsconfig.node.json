@@ -169,6 +169,9 @@
 		"test/visual-parse-settings.test.tsx",
 		"test/chat-scroll.test.tsx",
 		"test/ui-tab-strip-motion.test.tsx",
-		"test/ui-sidebar-slide.test.tsx"
+		"test/ui-sidebar-slide.test.tsx",
+		"test/ui-privacy-page.test.tsx",
+		"test/ui-window-panels.test.tsx",
+		"test/ui-toolbar-compact.test.tsx"
 	]
 }

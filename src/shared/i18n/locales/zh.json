@@ -2044,9 +2044,11 @@
         "duplicates": "重复文件 版本 整理 dupey",
         "ltr": "排序学习 ltr 排名 模型 训练 重排 xgboost 日志 搜索记录 训练数据 reranker",
         "apps": "连接 应用 数据源 即时通讯 邮件 云盘",
-        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制"
+        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制",
+        "privacy": "隐私 机密 遮蔽 屏蔽 api 密钥 密码 令牌 验证码 otp mcp 远程代理"
       },
-      "mcp": "MCP 服务器"
+      "mcp": "MCP 服务器",
+      "privacy": "隐私"
     },
     "view": {
       "navAria": "设置导航",
@@ -4003,8 +4005,8 @@
       "textBoxPlaceholder": "输入文本…",
       "textBoxMove": "拖动以移动",
       "textBoxResize": "调整文本框宽度",
-      "redactHint": "拖动框选要遮盖的区域，将以纯黑覆盖。",
-      "whiteoutHint": "拖动框选要覆盖的区域，将以纯白覆盖。",
+      "redactHint": "拖动框选的区域中的文字和图像将从文件中彻底删除，并替换为黑框和占位符（redacted-1）。",
+      "whiteoutHint": "拖动框选的区域中的文字和图像将从文件中彻底删除，并以白色填充。",
       "drawHint": "在页面上自由绘制，松开鼠标即保存。",
       "shapeHint": "在页面上拖动绘制所选图形。",
       "textColor": "文字颜色",
@@ -4232,5 +4234,18 @@
       "multiple": "当{{event}}{{count}}{{kind}}时",
       "any": "当{{event}}{{count}}{{kind}}时"
     }
+  },
+  "settingsPrivacy": {
+    "title": "隐私",
+    "desc": "隐藏 API 密钥、密码和验证码,避免它们进入索引或 AI 模型读取的内容。",
+    "redact": {
+      "name": "遮蔽机密信息",
+      "hint": "在写入索引的内容和发送给 AI 模型的内容中,把 API 密钥、密码和验证码替换为 [REDACTED]。扫描会让索引和搜索略慢,因此默认关闭。开启或关闭后会重新读取一次文档。"
+    },
+    "mcp": {
+      "name": "为远程代理 (MCP) 遮蔽",
+      "hint": "MCP 服务器返回给远程 AI 代理的回答中,同样隐藏这些机密信息。默认开启,关闭后将发送原文。"
+    },
+    "imageNote": "仅遮蔽文本。图片中的文字不会被遮蔽,用于视觉解析而发送给视觉模型的页面图片会原样发出。如果图片本身不能离开这台 Mac,请使用本地视觉模型。"
   }
 }

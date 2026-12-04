@@ -386,6 +386,11 @@ export type PdfEditOperation =
 			readonly height: number;
 			/** Solid fill color (`#000000` for redaction, `#FFFFFF` for whiteout). */
 			readonly color: string;
+			/**
+			 * Kind of information removed (`name`, `phone`, ...). A non-white box prints `<label>-<n>` on it, numbered per
+			 * label in the document; `redacted` when omitted. Whiteout prints nothing.
+			 */
+			readonly label?: string;
 	  }
 	| {
 			readonly kind: "drawShape";
@@ -857,7 +862,8 @@ export function isPdfEditOperation(value: unknown): value is PdfEditOperation {
 				Number.isFinite(op.height) &&
 				op.height > 0.002 &&
 				op.height <= 1 &&
-				isHexColor(op.color)
+				isHexColor(op.color) &&
+				(op.label === undefined || (typeof op.label === "string" && /^[A-Za-z0-9_-]{1,24}$/u.test(op.label)))
 			);
 		case "drawShape":
 			return (
