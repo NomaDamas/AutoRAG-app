@@ -179,7 +179,8 @@ try {
 			check("06-tour-anything @ 820×560: the inspector opened for the evidence step folds again", inspector === "folded", String(inspector));
 		}
 		if (id === "ask" || id === "cite") {
-			await page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout: 60_000 });
+			// The cite ring waits on the real demo answer, which reads the demo files first: minutes on a slow machine.
+			await page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout: id === "cite" ? 180_000 : 60_000 });
 			// The answer streams in while the cursor already rides on the chat; click once the control it points at
 			// (the send button, a citation chip) is the one under it, as a person would.
 			const want = id === "ask" ? /\bsend\b/u : /\bcite\b/u;
