@@ -52,7 +52,8 @@
 .phone-app .phone-hosted .ai .composer.is-start > div > p { margin-top: 22px; }
 
 /* Composer: a white card with a hairline, the send button inside it; the mode menu stays on its left. */
-.phone-app .phone-hosted .ai .composer { padding: 6px 12px 6px; background: transparent; }
+/* The chat screen keeps a 16px margin on both sides (a 4-column grid, 16px gutters), the same edge the top bar's buttons stand on. */
+.phone-app .phone-hosted .ai .composer { padding: 6px 16px 6px; background: transparent; }
 .phone-app .phone-hosted .ai .composer > div { max-width: none; }
 .phone-app .phone-hosted .ai .compose-box { gap: 4px; padding: 12px 8px 8px 14px; border: 1px solid var(--phone-sep); border-radius: 16px; background: var(--phone-plain); box-shadow: none; }
 .phone-app .phone-hosted .ai .compose-box textarea { font-size: 14px; }
@@ -66,7 +67,7 @@
 .phone-app .phone-hosted .ai .composer [role="alertdialog"] button, .phone-app .phone-hosted .ai .composer [role="dialog"] button { min-height: 44px; border-radius: 12px; font-size: 16px; }
 
 /* 대화 기록: a full-width card under the top bar instead of the desktop popover. */
-.phone-app .phone-hosted .ai .history { left: 12px; right: 12px; top: 8px; width: auto; max-height: calc(100% - 16px); border: 1px solid var(--phone-sep); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
+.phone-app .phone-hosted .ai .history { left: 16px; right: 16px; top: 8px; width: auto; max-height: calc(100% - 16px); border: 1px solid var(--phone-sep); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
 .phone-app .phone-hosted .ai .history input { height: 44px; padding: 0 14px; font-size: 16px; }
 .phone-app .phone-hosted .ai .history-item { min-height: 48px; padding: 10px 12px; font-size: 16px; }
 
