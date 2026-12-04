@@ -1118,7 +1118,9 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 		}
 		const from = composerStartTop.current;
 		composerStartTop.current = null;
-		if (from === null || from === top || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		// In the chat sheet the whole sheet rises from the bottom edge; a composer sliding down inside it at the same
+		// time reads as the sheet opening from its middle.
+		if (from === null || from === top || phoneSheet !== undefined || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 		// It was in the middle on the last paint: slide it from there to where it now sits.
 		form.animate([{ transform: `translateY(${from - top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
 	});

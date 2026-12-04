@@ -1,7 +1,8 @@
 /**
  * An automation run from a file's menu, on a phone: one alert in the middle of the screen that shows the run,
  * then what it printed. It reads the same run store as the desktop dialog (`hooks/useMagicAction`), so a run
- * sent to the background keeps going and its row in the activity bar opens it here again.
+ * sent to the background keeps going and its row in the activity bar opens it here again. Opened from the ask
+ * bar's mark it is the same content as a sheet from the bottom edge, where the mark is.
  */
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
@@ -12,7 +13,7 @@ import { basename } from "../state/paths";
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
-export function MagicResult(): ReactElement | null {
+export function MagicResult({ sheet = false }: { readonly sheet?: boolean }): ReactElement | null {
 	const { t } = useTranslation();
 	const { dialogOpen, run } = useMagicActionSession();
 	const [copied, setCopied] = useState(false);
@@ -82,7 +83,8 @@ export function MagicResult(): ReactElement | null {
 	return (
 		<>
 			<button type="button" className="phone-scrim is-magic" aria-label={run.status === "running" ? t("magicAction.minimize") : t("magicAction.close")} onClick={dismissMagicActionDialog} />
-			<div className="phone-alert phone-magic" role="dialog" aria-modal="true" aria-label={title} data-testid="magic-action-dialog" data-run-status={run.status}>
+			<div className={sheet ? "phone-alert phone-magic is-sheet" : "phone-alert phone-magic"} role="dialog" aria-modal="true" aria-label={title} data-testid="magic-action-dialog" data-run-status={run.status}>
+				{sheet ? <span className="phone-grabber" aria-hidden="true" /> : null}
 				<h4>{title}</h4>
 				<small className="phone-magic-file">{target}</small>
 				{body}

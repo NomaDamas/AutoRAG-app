@@ -323,6 +323,15 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-askbar:active { background: var(--phone-cell-press); }
 .phone-askbar > svg { color: var(--phone-accent); }
 .phone-askbar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A run sent to the background is the bar's own mark: the ring while it runs, a check or a failure mark until its result is opened. */
+.phone-askbar.has-mark { gap: 0; padding: 0 0 0 4px; }
+.phone-askbar.has-mark:active { background: var(--phone-page); }
+.phone-askbar-mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: none; }
+.phone-askbar-mark:active, .phone-askbar-main:active { background: var(--phone-cell-press); }
+.phone-askbar-main { flex: 1; min-width: 0; height: 40px; margin-right: 4px; padding: 0 10px 0 6px; overflow: hidden; border: 0; border-radius: 12px; background: none; text-align: left; font: inherit; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.phone-run-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--phone-accent); color: #fff; animation: phone-fade 0.2s ease; }
+.phone-run-mark.is-error { background: var(--phone-red); }
+.phone-run-mark b { font-size: 17px; line-height: 1; font-weight: 800; }
 .phone-acc-count { display: grid; place-items: center; min-width: 28px; height: 22px; padding: 0 8px; border-radius: 8px; background: var(--phone-fill); font-size: 12px; font-weight: 500; color: var(--phone-body); }
 .phone-acc-btn { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--phone-accent); color: #fff; font-size: 14px; font-weight: 500; }
 /* Background work is the AI's: its ring is sunflower yellow. */
@@ -443,6 +452,9 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-scrim.is-magic { z-index: 89; }
 .phone-magic { top: 50%; display: flex; flex-direction: column; max-height: calc(100% - var(--phone-sa-top) - var(--phone-sa-bottom) - 96px); padding-top: 24px; }
 .phone-magic h4 { margin: 0; font-size: 18px; word-break: keep-all; }
+/* The same run opened from the ask bar's mark: a sheet from the bottom edge. */
+.phone-magic.is-sheet { top: auto; left: 0; bottom: 0; width: 100%; max-height: 80%; padding: 0 16px calc(var(--phone-sa-bottom) + 16px); transform: none; border-radius: 24px 24px 0 0; text-align: left; animation: phone-sheet 0.36s var(--phone-ease); }
+.phone-magic.is-sheet .phone-grabber { margin-bottom: 12px; }
 .phone-magic-file { display: block; flex: none; margin: 4px 0 16px; overflow: hidden; font-size: 13px; line-height: 18px; color: var(--phone-label-2); text-overflow: ellipsis; white-space: nowrap; }
 .phone-magic-out { min-height: 0; margin-bottom: 16px; padding: 12px 14px; overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; background: var(--phone-fill); text-align: left; scrollbar-width: none; }
 .phone-alert p.phone-magic-note { margin: 0 0 16px; font-size: 15px; line-height: 23px; color: var(--phone-body); }

@@ -41,6 +41,7 @@ import {
 	LayoutGrid,
 	Link2,
 	List,
+	Check,
 	ChevronDown,
 	Maximize2,
 	Minimize2,
@@ -83,7 +84,7 @@ import { useBackgroundTasks } from "../hooks/useBackgroundTasks";
 import { openErrorFixDialog, useErrorFixStore } from "../hooks/useErrorFix";
 import { useIndexActivity } from "../hooks/useIndexActivity";
 import { useIndexProblem } from "../hooks/useIndexProblem";
-import { openMagicActionDialog, startMagicActionRun, useMagicActionStore } from "../hooks/useMagicAction";
+import { openMagicActionDialog, startMagicActionRun, useMagicActionSession, useMagicActionStore } from "../hooks/useMagicAction";
 import { cn } from "../lib/cn";
 import { deliverToDock, mergeDelivery, type AiDelivery, type AiDeliveryRequest } from "../state/ai-delivery";
 import { rulesWatching } from "../state/automations";
@@ -465,6 +466,17 @@ export function MobileApp(): ReactElement {
 		onOpenMagicAction: (id) => openMagicActionDialog(id),
 		onOpenAiSettings: () => openSettingsPage("ai"),
 	});
+	// A phone shows two kinds only: what the person started and sent to the background (an automation run from a
+	// file's menu, a conversion), and what needs them (an index problem, a repair). Indexing and a model download
+	// run on the computer on their own and are read in Settings, so they take no room on the phone.
+	const isUserRun = (entry: { readonly id: string }): boolean => entry.id.startsWith("magic-action:") || entry.id.startsWith("task:");
+	const phoneActivities = activities.filter((entry) => isUserRun(entry) || entry.id.startsWith("error-fix:") || entry.id === "index-problem");
+	// A run opened from the ask bar's mark rises from the bottom edge, where it was tapped; one just started stays the alert.
+	const [magicSheet, setMagicSheet] = useState(false);
+	const magicDialogOpen = useMagicActionSession().dialogOpen;
+	useEffect(() => {
+		if (!magicDialogOpen) setMagicSheet(false);
+	}, [magicDialogOpen]);
 
 	/* ------------------------------------------------------- File actions -- */
 
@@ -1124,15 +1136,16 @@ export function MobileApp(): ReactElement {
 					/>
 				);
 			case "activity":
-				return <ActivitySheet entries={activities} onClose={close} />;
+				return <ActivitySheet entries={phoneActivities} onClose={close} />;
 		}
 	})();
 
 	/* ------------------------------------------------------------ Bottom -- */
 
 	const pendingApprovals = openRequests.size;
-	const primaryActivity = activities[0];
-	const accessory = primaryActivity === undefined || searchOpen || selecting ? null : (
+	const accessoryOf = (list: typeof phoneActivities): ReactElement | null => {
+		const primaryActivity = list[0];
+		return primaryActivity === undefined || searchOpen || selecting ? null : (
 		<button type="button" className="phone-accessory" onClick={() => setOverlay({ type: "activity" })} aria-label={t("mobile.activity.open")} data-testid="phone-accessory">
 			<ProgressRing percent={primaryActivity.tone === "queued" ? 0 : primaryActivity.percent} tone={primaryActivity.tone === "error" ? "error" : undefined}>
 				<Sparkles size={13} strokeWidth={1.6} />
@@ -1141,9 +1154,10 @@ export function MobileApp(): ReactElement {
 				<b>{primaryActivity.headline}</b>
 				<small>{primaryActivity.title}</small>
 			</span>
-			{activities.length > 1 ? <span className="phone-acc-count">+{activities.length - 1}</span> : null}
+			{list.length > 1 ? <span className="phone-acc-count">+{list.length - 1}</span> : null}
 		</button>
-	);
+		);
+	};
 	const tabIcon = (id: MobileTab): ReactElement => {
 		if (id === "browse") return <FolderOpen size={24} strokeWidth={1.8} />;
 		if (id === "settings") return <SettingsIcon size={24} strokeWidth={1.8} />;
@@ -1157,12 +1171,32 @@ export function MobileApp(): ReactElement {
 		if (route.kind !== "folder") return null;
 		return { label: t("mobile.askBar.folder"), attachments: [{ kind: "folder", id: route.path, name: folderTitle(route.path) }] };
 	})();
-	const askBar = askTarget === null ? null : (
+	// Where the ask bar shows, a run the person sent to the background is the bar's own mark instead of a row over
+	// it: a ring while it runs, then a check or a failure mark that stays until its result has been opened.
+	const barRun = askTarget === null ? undefined : phoneActivities.find(isUserRun);
+	const askBar = askTarget === null ? null : barRun === undefined ? (
 		<button type="button" className="phone-askbar" onClick={() => openAiSheet(askTarget.attachments)} data-testid="phone-askbar">
 			<Sparkles size={20} strokeWidth={1.6} aria-hidden="true" />
 			<span>{askTarget.label}</span>
 		</button>
+	) : (
+		<div className="phone-askbar has-mark">
+			<button type="button" className="phone-askbar-mark" aria-label={barRun.ariaLabel} title={barRun.title} data-tone={barRun.tone} data-testid="phone-askbar-mark" onClick={() => {
+				setMagicSheet(true);
+				barRun.onSelect?.();
+			}}>
+				{barRun.tone === "ok" ? (
+					<span className="phone-run-mark"><Check size={18} strokeWidth={2.8} aria-hidden="true" /></span>
+				) : barRun.tone === "error" ? (
+					<span className="phone-run-mark is-error" aria-hidden="true"><b>!</b></span>
+				) : (
+					<ProgressRing percent={barRun.tone === "queued" ? 0 : barRun.percent}><Sparkles size={13} strokeWidth={1.6} /></ProgressRing>
+				)}
+			</button>
+			<button type="button" className="phone-askbar-main" onClick={() => openAiSheet(askTarget.attachments)} data-testid="phone-askbar">{askTarget.label}</button>
+		</div>
 	);
+	const accessory = accessoryOf(askTarget === null ? phoneActivities : phoneActivities.filter((entry) => !isUserRun(entry)));
 	const selectionButton = (action: ReturnType<typeof selectionActions>[number]): ReactElement => {
 		const off = selection.length === 0;
 		const paths = selection.map((entry) => entry.path);
@@ -1301,7 +1335,7 @@ export function MobileApp(): ReactElement {
 			{bottom}
 			{overlayNode}
 			<ErrorFixDialog onOpenSettings={(page) => openSettingsPage(page)} onOpenSource={(alias) => openSettingsPage(`source:${alias}`)} />
-			<MagicResult />
+			<MagicResult sheet={magicSheet} />
 		</div>
 	);
 }
