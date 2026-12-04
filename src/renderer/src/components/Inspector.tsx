@@ -199,7 +199,8 @@ const ACTION_ICONS: Readonly<Record<FileActionIcon, (props: { readonly size?: nu
 
 /** What the right sidebar shows when it has nothing to say yet: the Dazzi mark, centred, with no caption. */
 /**
- * The right sidebar with nothing to show: the faded monochrome Dazzi mark, centred (Figma 247:5981, 367:8769).
+ * The right sidebar with nothing to show: the faded monochrome Dazzi mark at 56px, centred (Figma 247:5981, 367:8769) —
+ * quiet, since the eye is on the files beside it; the chat welcome is where the mark takes its colour.
  * Dark mode has its own lighter mark, with its fade already in the image.
  */
 export function FadedDazziMark({ reserveDock = false, caption }: { readonly reserveDock?: boolean; readonly caption?: string } = {}): ReactElement {
@@ -207,8 +208,8 @@ export function FadedDazziMark({ reserveDock = false, caption }: { readonly rese
 		// `reserveDock`: a sidebar without the chat bar (Settings, the empty AI Search evidence) keeps the 68px it takes, so the mark sits where the
 		// Finder's empty inspector shows it, centred above its chat bar. `caption` says what will appear there.
 		<div className={cn("inspector-empty flex flex-1 min-h-0 flex-col items-center justify-center gap-12", reserveDock && "pb-68")}>
-			<img className="size-67 object-contain opacity-50 dark:hidden" src={dazziMarkMono} alt="" aria-hidden="true" draggable={false} />
-			<img className="hidden size-67 object-contain dark:block" src={dazziMarkMonoDark} alt="" aria-hidden="true" draggable={false} />
+			<img className="size-56 object-contain opacity-50 dark:hidden" src={dazziMarkMono} alt="" aria-hidden="true" draggable={false} />
+			<img className="hidden size-56 object-contain dark:block" src={dazziMarkMonoDark} alt="" aria-hidden="true" draggable={false} />
 			{caption === undefined ? null : <p className="m-0 px-16 text-center text-meta leading-[18px] text-ink-muted">{caption}</p>}
 		</div>
 	);

@@ -30,6 +30,7 @@ import {
 	UPSTAGE_PROVIDER_ID,
 } from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
+import { BIVIA_API_KEY_ENV, BIVIA_PROVIDER_ID, registerBiviaProvider } from "./bivia-provider";
 import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { t } from "../shared/i18n/core";
 
@@ -163,6 +164,7 @@ const ENV_BRIDGES: ReadonlyArray<{ readonly providerId: string; readonly envName
 	{ providerId: "nvidia", envName: "NVIDIA_API_KEY" },
 	{ providerId: UPSTAGE_PROVIDER_ID, envName: UPSTAGE_API_KEY_ENV },
 	{ providerId: "zai", envName: "ZAI_API_KEY" },
+	{ providerId: BIVIA_PROVIDER_ID, envName: BIVIA_API_KEY_ENV },
 ];
 
 const CREDENTIAL_ONLY_PROVIDERS: ReadonlyArray<{
@@ -277,6 +279,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		await registerDazziProvider(created, deps.env);
 		await registerOpenRouterDynamicCatalog(created);
 		await registerUpstageProvider(created, deps.env);
+		registerBiviaProvider(created);
 		return created;
 	});
 	/** Process env values this service injected, keyed by env name. */
@@ -523,10 +526,13 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			await deps.credentials.remove(credentialOnly.apiKeyEnv);
 			return;
 		}
-		await (await runtimePromise).logout(providerId);
 		releaseEnv(providerId);
+		await (await runtimePromise).logout(providerId);
 		if (providerId === UPSTAGE_PROVIDER_ID) {
 			await deps.credentials.remove(UPSTAGE_API_KEY_ENV).catch(() => undefined);
+		}
+		if (providerId === BIVIA_PROVIDER_ID) {
+			await deps.credentials.remove(BIVIA_API_KEY_ENV).catch(() => undefined);
 		}
 	}
 

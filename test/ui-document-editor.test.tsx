@@ -48,6 +48,17 @@ function createMockHost(initial: DocumentEditorLoad): MockEditorHost {
 			saves.push(request);
 			return nextSaveResult;
 		}),
+		imageSave: vi.fn(async (request) => ({
+			ok: true as const,
+			path: request.outputPath ?? request.path,
+			size: 128,
+			modifiedAt: new Date().toISOString(),
+			mtimeMs: initial.mtimeMs + 15,
+		})),
+		imagePickSavePath: vi.fn(async () => null),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(async () => ({ ok: true as const, size: 100, modifiedAt: new Date().toISOString(), mtimeMs: initial.mtimeMs + 20, pageCount: 1, snapshotId: "snap-1" })),
 		pdfExtract: vi.fn(async () => ({ outputPath: "/tmp/out.pdf", name: "out.pdf", pageCount: 1 })),
 		pdfSplit: vi.fn(async () => ({ outputs: [{ outputPath: "/tmp/out-p1.pdf", name: "out-p1.pdf", pageCount: 1 }] })),
@@ -404,8 +415,9 @@ describe("DocumentEditorTab UI", () => {
 			await Promise.resolve();
 		});
 
-		// PDF tab omits the redundant DocumentEditorTab header bar and reuses the exact shared right-sidebar chat UI (.customizer-panel)
-		expect(el.querySelector(".doc-editor__header")).toBeNull();
+		// A PDF tab shares the editor header (name, saved state, AI Edit) and the shared right-sidebar chat UI (.customizer-panel)
+		expect(el.querySelector(".doc-editor__header")).not.toBeNull();
+		expect(el.querySelector('.doc-editor__header [data-save-state="saved"]')).not.toBeNull();
 		const sidebarEl = el.querySelector<HTMLElement>("[data-document-editor-sidebar]");
 		expect(sidebarEl).not.toBeNull();
 		expect(sidebarEl!.classList.contains("customizer-panel")).toBe(true);

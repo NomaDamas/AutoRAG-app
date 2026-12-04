@@ -23,7 +23,7 @@ import type { ChatStore } from "./chat-store";
 import { saveMagicActionToHistory } from "./magic-action-history";
 import { OS_REQUEST_CHANNELS } from "../shared/os-request-contract";
 import { SETTINGS_CHANNELS, type EmbeddingChangeRequest, type JsonValue, type McpServerInput, type ProviderAuthKind, type ProviderServerInput, type SettingsBridge } from "../shared/settings-contract";
-import { ACCOUNT_CHANNELS, isAccountSignInOptions, isPaidPlanId } from "../shared/account-contract";
+import { ACCOUNT_CHANNELS, isAccountSignInOptions, isMarketingConsentSource, isPaidPlanId } from "../shared/account-contract";
 import { isPickPathKind, ONBOARDING_CHANNELS } from "../shared/onboarding-contract";
 import { isRevealLightFrame, type RevealLightFrame } from "../shared/reveal-light";
 import { isServiceRunRequest, SERVICES_CHANNELS } from "../shared/services-contract";
@@ -67,18 +67,26 @@ import type { MagicActionService } from "./magic-action-service";
 import type { DocumentEditService } from "./document-edit-service";
 import { isVersionDiffSummaryRequest, type VersionDiffSummaryService } from "./version-diff-summary";
 import { openDocumentForEditor, saveDocumentText } from "./document-editor-io";
+import { saveEditedImage } from "./image-editor-io";
 import type { PdfEditorIo } from "./pdf-editor-io";
 import { decodeImageForPdf, MAIN_DECODED_IMAGE_EXTENSIONS } from "./pdf-image-decode";
 import { createPdfAssetBridge, type PdfAssetBridge } from "./pdf-asset-bridge";
+import { createImageAssetBridge, type ImageAssetBridge } from "./image-asset-bridge";
 import { isDocumentEditRequest, type DocumentEditEvent } from "../preview/shared/annotation";
 import {
 	DOCUMENT_EDITOR_CHANNELS,
 	isDocumentEditorAiCapture,
 	isDocumentEditorSaveRequest,
+	isImageEditorSaveRequest,
+	isImagePickSavePathRequest,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
 	isPdfFormSaveRequest,
 	isPdfSplitRequest,
+	type ImageAssetRequest,
+	type ImageAssetResult,
+	type ImageChangedEvent,
+	type ImagePickSavePathRequest,
 	type PdfAssetRequest,
 	type PdfAssetResult,
 } from "../shared/document-editor-contract";
@@ -450,6 +458,8 @@ export function registerSettingsIpcHandlers(service: SettingsBridge): void {
 	ipcMain.handle(SETTINGS_CHANNELS.mcpUpsert, (_event, input: unknown) => service.mcpUpsert(requireMcpServerInput(input)));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpRemove, (_event, name: unknown) => service.mcpRemove(requireNonEmptyString(name, "MCP server name")));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpConnectInfo, () => service.mcpConnectInfo());
+	ipcMain.handle(SETTINGS_CHANNELS.discordProbe, () => service.discordProbe());
+	ipcMain.handle(SETTINGS_CHANNELS.discordChannels, () => service.discordChannels());
 }
 
 /** AutoRAG account: every renderer-supplied sign-in, plan and promo payload is validated here. */
@@ -468,6 +478,12 @@ export function registerAccountIpcHandlers(service: AccountService): void {
 		if (typeof email !== "string" || email.trim().length === 0) throw new TypeError("account:verifyEmailOtp expects a non-empty email string");
 		if (typeof code !== "string" || !/^\d{6}$/u.test(code.trim())) throw new TypeError("account:verifyEmailOtp expects a 6-digit code");
 		return service.verifyEmailOtp(email, code);
+	});
+	ipcMain.handle(ACCOUNT_CHANNELS.marketingConsent, () => service.marketingConsent());
+	ipcMain.handle(ACCOUNT_CHANNELS.setMarketingConsent, (_event, subscribed: unknown, source: unknown) => {
+		if (typeof subscribed !== "boolean") throw new TypeError("account:setMarketingConsent expects subscribed as a boolean");
+		if (!isMarketingConsentSource(source)) throw new TypeError("account:setMarketingConsent expects \"app-signup\" or \"app-settings\"");
+		return service.setMarketingConsent(subscribed, source);
 	});
 	ipcMain.handle(ACCOUNT_CHANNELS.cancelSignIn, () => service.cancelSignIn());
 	ipcMain.handle(ACCOUNT_CHANNELS.signOut, () => service.signOut());
@@ -636,6 +652,10 @@ export function registerDocumentEditorIpcHandlers(
 	sendEvent: (event: DocumentEditEvent) => void,
 	pickPdfFiles?: () => Promise<readonly string[]>,
 	assets: PdfAssetBridge = createPdfAssetBridge(),
+	pickImageSavePath?: (request: ImagePickSavePathRequest) => Promise<string | null>,
+	imageAssets: ImageAssetBridge = createImageAssetBridge(),
+	sendImageChanged?: (event: ImageChangedEvent) => void,
+	onImageSavedCopy?: (sourcePath: string, savedPath: string) => void | Promise<void>,
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -644,6 +664,20 @@ export function registerDocumentEditorIpcHandlers(
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.save, (_event, request: unknown) => {
 		if (!isDocumentEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
 		return saveDocumentText(request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageSave, async (_event, request: unknown) => {
+		if (!isImageEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		const saved = await saveEditedImage(request);
+		if (saved.ok && saved.path !== request.path && onImageSavedCopy !== undefined) {
+			await Promise.resolve(onImageSavedCopy(request.path, saved.path)).catch((error: unknown) => {
+				console.error("image copy version-family link failed", error);
+			});
+		}
+		return saved;
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imagePickSavePath, (_event, request: unknown) => {
+		if (!isImagePickSavePathRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		return pickImageSavePath ? pickImageSavePath(request) : null;
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfApply, (_event, request: unknown) => {
 		if (!isPdfApplyRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
@@ -708,9 +742,17 @@ export function registerDocumentEditorIpcHandlers(
 		// The agent asks this same editor window to render text boxes, notes, stamps, images and to find text,
 		// so its edits look exactly like the toolbar's.
 		const renderAsset = (asset: PdfAssetRequest): Promise<PdfAssetResult> => assets.request(sender, asset, runId);
-		return service.start(runId, request, { send: sendEvent, screenshot, renderAsset });
+		const renderImageAsset = (asset: ImageAssetRequest): Promise<ImageAssetResult> => imageAssets.request(sender, asset, runId);
+		return service.start(runId, request, {
+			send: sendEvent,
+			screenshot,
+			renderAsset,
+			renderImageAsset,
+			...(sendImageChanged === undefined ? {} : { onImageChanged: sendImageChanged }),
+		});
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfAssetReply, (_event, id: unknown, reply: unknown) => assets.reply(id, reply));
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageAssetReply, (_event, id: unknown, reply: unknown) => imageAssets.reply(id, reply));
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.aiCancel, async (_event, runId: unknown) => {
 		if (typeof runId !== "string" || runId === "") return;
 		await service.cancel(runId);

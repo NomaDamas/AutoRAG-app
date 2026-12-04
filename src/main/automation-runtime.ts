@@ -14,6 +14,7 @@ import {
 	verifyBeforeSave,
 } from "./workflow-sandbox";
 import { librarianCommand, runLibrarianCli } from "./automation-service";
+import { isInProgressDownloadOrTempFile } from "./automation-temp-filter";
 
 /**
  * The librarian agent's `manage_automations` tool, kept off the app's own binary.
@@ -121,6 +122,7 @@ interface ManageAutomationsParams {
 	readonly action: string;
 	readonly id?: string;
 	readonly automation?: Record<string, unknown>;
+	readonly events?: readonly { readonly type: string; readonly path: string }[];
 }
 
 interface PatchableTool {
@@ -131,6 +133,18 @@ interface PatchableTool {
 
 const SANDBOX_VERIFY_GUIDANCE =
 	" IMPORTANT: Before finalizing a new or edited automation rule, ALWAYS verify it works in an isolated temporary folder using `test_automation_in_sandbox` with realistic sample fixtures matching the user's goal. Inspect `ok`, `exitCode`, `stdout`, `stderr`, `error`, `retriggerWarnings`, and `diff` (`created`/`modified`/`deleted` files and previews). If verification fails or the result does not achieve the user's goal, fix the rule (command/script/agent task/globs/events) and re-test until it passes (up to 3 retries), then save the verified rule with `manage_automations`.";
+
+/**
+ * Browsers and chat apps remember each download by the path they saved it to. A rule that moves or renames files
+ * in a folder they save into (Downloads, Desktop) leaves every moved file marked "deleted" in the browser's
+ * download list, and its open and show-in-folder links stop working. The files are fine, but people read it as
+ * data loss (observed: a sort-by-type rule on ~/Downloads and ~/Desktop moved each file about two seconds after
+ * it landed, and Chrome listed all of them as deleted). The agent writes these rules from a plain request
+ * ("sort my Downloads by type"), so it is told here to say so before saving and to leave unfinished downloads alone.
+ */
+export const DOWNLOAD_FOLDER_GUIDANCE_MARKER = "download list";
+const DOWNLOAD_FOLDER_GUIDANCE =
+	" DOWNLOAD FOLDERS: browsers and chat apps track each download by its saved path. If a rule moves or renames files inside a folder they save into (e.g. ~/Downloads, ~/Desktop), moved files may appear as deleted in the browser's download list and its open / show-in-folder links stop working, even though the files themselves remain safe in their new location. When creating or summarizing such a rule, simply mention this in one plain sentence as a heads-up (no need to block saving or ask for extra confirmation). In any command or agent task that moves files, skip in-progress or temporary download files (`.crdownload`, `.download`, `.part`, `.partial`, `.opdownload`, `.tmp`, and names starting with `.` or `~$`) and only touch regular files that still exist when the run starts.";
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
 	return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -246,7 +260,10 @@ export function runAutomationToolOnNode(
 	if (typeof tool.description === "string" && !tool.description.includes(TEST_AUTOMATION_IN_SANDBOX_TOOL_NAME)) {
 		tool.description = `${tool.description}${SANDBOX_VERIFY_GUIDANCE}`;
 	}
-	const onNode = runOnNode(tool.execute.bind(tool), findNode);
+	if (typeof tool.description === "string" && !tool.description.includes(DOWNLOAD_FOLDER_GUIDANCE_MARKER)) {
+		tool.description = `${tool.description}${DOWNLOAD_FOLDER_GUIDANCE}`;
+	}
+	const onNode = runOnNode<ManageAutomationsParams, readonly unknown[], unknown>(tool.execute.bind(tool), findNode);
 	tool.execute = async (toolCallId: string, params: ManageAutomationsParams, ...rest: unknown[]) => {
 		if (params.action === "install_service" && standaloneInstall !== undefined) {
 			const cli = librarianCommand({
@@ -295,6 +312,26 @@ export function runAutomationToolOnNode(
 				const savedRes = await onNode(toolCallId, params, ...rest);
 				if (isCancelledByUser(savedRes)) return savedRes;
 				return appendTextNote(savedRes, formatSandboxPassNote(gate.verification, gate.autoVerified));
+			}
+		}
+
+		if (params.action === "run" && Array.isArray(params.events) && params.events.length > 0) {
+			const safeEvents = params.events.filter(
+				(ev) => typeof ev?.path === "string" && !isInProgressDownloadOrTempFile(ev.path),
+			);
+			if (safeEvents.length === 0) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: `Skipped automation ${params.id ?? ""}: all ${params.events.length} event(s) were in-progress download or temporary files.`,
+						},
+					],
+					details: { action: "run", id: params.id, skipped: true },
+				};
+			}
+			if (safeEvents.length !== params.events.length) {
+				return onNode(toolCallId, { ...params, events: safeEvents }, ...rest);
 			}
 		}
 

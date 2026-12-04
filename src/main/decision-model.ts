@@ -14,6 +14,7 @@ import { getAgentDir, type ModelRuntime } from "@earendil-works/pi-coding-agent"
 import { BackendError, type BackendRequest, type BackendResponse, type JevBackend, type Question, type RawAnswer, type State } from "jev-use";
 import { type TSchema, Type } from "typebox";
 import { JEV_SLLM_BACKEND } from "../shared/ai-roles";
+import { BIVIA_DEFAULT_MODEL, BIVIA_PROVIDER_ID, getBiviaEnvApiKey, registerBiviaProvider } from "./bivia-provider";
 
 /** Default decomposition / sLLM model when signed in to Dazzi Models vs signed out. */
 export const DAZZI_DEFAULT_DECOMPOSITION_MODEL: AgentModelConfig = {
@@ -100,6 +101,7 @@ const DECISION_PROVIDER_DEFAULT_MODELS: Readonly<Record<string, string>> = {
 	"vercel-ai-gateway": "typesafe-ai/jev-1.13.0",
 	"cloudflare-workers-ai": "typesafe/jev",
 	opencode: "jev-1.13",
+	[BIVIA_PROVIDER_ID]: BIVIA_DEFAULT_MODEL,
 };
 
 const DECISION_PROVIDER_ORDER: readonly string[] = Object.keys(DECISION_PROVIDER_DEFAULT_MODELS);
@@ -435,6 +437,7 @@ export async function resolveDecisionBackendsForConfig(
 ): Promise<ResolvedDecisionBackends> {
 	const agentDir = env.PI_CODING_AGENT_DIR ?? getAgentDir();
 	const runtime = await openPlanRuntime(agentDir, env).catch(() => undefined);
+	if (runtime !== undefined) registerBiviaProvider(runtime);
 	const sllmTarget = await resolveSllmDecisionModel(
 		config,
 		env,
@@ -455,7 +458,10 @@ export async function resolveDecisionBackendsForConfig(
 		configuredBackend ??
 		(readDazziLoginToken(agentDir) !== undefined ? "dazzi" : undefined) ??
 		DECISION_PROVIDER_ORDER.find(
-			(provider) => getEnvApiKey(provider, cleanEnv) !== undefined || runtime?.hasConfiguredAuth(provider) === true,
+			(provider) =>
+				(provider === BIVIA_PROVIDER_ID
+					? getBiviaEnvApiKey(cleanEnv) !== undefined
+					: getEnvApiKey(provider, cleanEnv) !== undefined) || runtime?.hasConfiguredAuth(provider) === true,
 		);
 
 	let primary: JevBackend | undefined;

@@ -33,7 +33,7 @@ afterEach(async () => {
 
 describe("shortcuts-contract fixed catalog & normalization", () => {
 	it("contains only existing default-bound shortcuts, keeps dismiss (Esc) locked, and rejects arbitrary unknown actions", () => {
-		expect(SHORTCUT_IDS.length).toBe(26);
+		expect(SHORTCUT_IDS.length).toBe(28);
 		expect(SHORTCUT_CATALOG.map((item) => item.id)).toEqual([...SHORTCUT_IDS]);
 
 		for (const locked of ["dismiss", "escape", "esc", "닫기", "취소"]) {
@@ -255,6 +255,9 @@ describe("resolveKeyAction with custom ShortcutSettings", () => {
 		expect(resolveKeyAction({ key: "g", meta: true, shift: true, alt: false }, { zone: "finder", typing: true }, mac)).toEqual({
 			type: "editPath",
 		});
+		// A Mac Finder preset saved when ⇧⌘G was still an override keeps that preset after it became the default.
+		const storedMacFinder = { overrides: { ...MAC_FINDER_SHORTCUT_OVERRIDES, editPath: "Mod+Shift+G" } };
+		expect(activeShortcutPreset(storedMacFinder)).toBe("macFinder");
 
 		const win = shortcutSettingsForPreset("windowsExplorer");
 		expect(win.overrides).toEqual(WINDOWS_EXPLORER_SHORTCUT_OVERRIDES);

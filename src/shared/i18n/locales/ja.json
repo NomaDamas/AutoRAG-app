@@ -1478,8 +1478,8 @@
           "description": "このコンピューターで分析し、文書は外部に送信されません。"
         },
         "localMultimodal": {
-          "label": "このコンピューター — マルチモーダル 画像・音声・動画+テキスト (EmbeddingGemma 2)",
-          "description": "EmbeddingGemma 2 をローカルで実行し、文書、画像ファイル(PNG/JPG/WebP)、音声・動画ファイル(時間区間ごとに検索)を同じ意味空間に直接埋め込んで検索します。",
+          "label": "このコンピューター — 文書と画像をまとめて",
+          "description": "このコンピューターで文書と写真（PNG・JPG・WebP）をまとめて分析し、写真も内容で探せるようにします。文書が外部に送信されることはありません。(EmbeddingGemma 2 を使用)",
           "needsFfmpeg": "音声と動画には ffmpeg が必要ですが、見つかりませんでした。インストール(例: `brew install ffmpeg`)して Dazzi を再起動してください。画像とテキストは ffmpeg なしで動作します。"
         },
         "dazzi": {
@@ -2044,9 +2044,11 @@
         "duplicates": "重複ファイル バージョン 整理 dupey",
         "ltr": "順位学習 ltr ランキング モデル 学習 並べ替え xgboost ログ 検索履歴 学習データ reranker",
         "apps": "接続 アプリ データソース メッセンジャー メール クラウド",
-        "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー"
+        "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー",
+        "privacy": "プライバシー シークレット マスク 伏せ字 api キー パスワード トークン ワンタイムコード otp mcp リモートエージェント"
       },
-      "mcp": "MCP サーバー"
+      "mcp": "MCP サーバー",
+      "privacy": "プライバシー"
     },
     "view": {
       "navAria": "設定のナビゲーション",
@@ -2175,12 +2177,13 @@
         "commandHint": "選択したファイルパスは位置引数 (\"$@\") と環境変数 DAZZI_FILES_JSON、DAZZI_FILE、DAZZI_FILE_COUNT で渡されます。",
         "save": "保存",
         "test": "一時フォルダでテスト",
-        "testing": "一時フォルダでテスト中…",
-        "testPassed": "一時フォルダのテストに成功",
-        "testFailed": "一時フォルダのテストに失敗 — 修正して再テストしてください",
-        "testCreated": "作成: {{files}}",
-        "testModified": "変更: {{files}}",
-        "testDeleted": "削除: {{files}}",
+        "testing": "テスト中…",
+        "testPassed": "テスト完了",
+        "testFailed": "テスト失敗",
+        "testCreated": "新規ファイル {{count}} 件 · {{files}}",
+        "testModified": "変更 {{count}} 件 · {{files}}",
+        "testDeleted": "削除 {{count}} 件 · {{files}}",
+        "testShowResult": "結果を見る",
         "commandPlaceholderWindows": "例：Get-FileHash -Algorithm SHA256 -LiteralPath $args または python ~\\scripts\\process.py @args",
         "commandHintWindows": "Windows PowerShell で実行され、選択したファイルパスは $args 配列と環境変数 $env:DAZZI_FILES_JSON、$env:DAZZI_FILE、$env:DAZZI_FILE_COUNT で渡されます。",
         "modeReadShort": "読み取りのみ",
@@ -2242,6 +2245,8 @@
         "viewList": "リスト表示",
         "viewColumns": "カラム表示",
         "quickLook": "クイックルック",
+        "toggleSidebar": "サイドバーを表示/非表示",
+        "toggleInspector": "情報パネルを表示/非表示",
         "openItem": "選択項目を開く",
         "newFolder": "新規フォルダ",
         "newFile": "新規テキストファイル",
@@ -2291,13 +2296,13 @@
       "osMenu": "ファイルの右クリックメニューに追加",
       "osMenuHint": "Finder（macOS）やエクスプローラー（Windows）でファイルを右クリックすると、‘Dazziに質問’ と ‘Dazziで表示’ が表示されます。",
       "defaultFileManagerSection": "既定のファイルマネージャー",
-      "defaultFileManager": "既定のファイルマネージャーとして使用",
-      "defaultFileManagerHintMac": "他アプリの「Finderで表示」やフォルダを開く操作を Finder の代わりに Dazzi で開きます。オフにすると Finder に戻ります。",
-      "defaultFileManagerHintWin": "フォルダを開く操作や Win+E をエクスプローラーの代わりに Dazzi で開きます。コントロールパネルなどの仮想フォルダは安全にエクスプローラーへ戻ります。",
-      "defaultFileManagerInterceptReveal": "他アプリの「フォルダに表示」も引き継ぐ",
-      "defaultFileManagerInterceptRevealHint": "Chrome や VS Code などが開くエクスプローラーウィンドウを検出し、Dazzi で対象ファイルを選択して開きます。",
-      "defaultFileManagerInterceptMac": "デスクトップのフォルダや新しい Finder ウィンドウも Dazzi で開く",
-      "defaultFileManagerInterceptMacHint": "デスクトップのフォルダをダブルクリックしたり新しい Finder ウィンドウを開いたときに、そのウィンドウを閉じて Dazzi で開きます。macOS のオートメーション（Finder）権限が必要です。",
+      "defaultFileManager": "フォルダを常に Dazzi で開く",
+      "defaultFileManagerHintMac": "フォルダを開くか、他のアプリで「Finder に表示」を押すと、Finder の代わりに Dazzi が開きます。オフにすると Finder に戻ります。",
+      "defaultFileManagerHintWin": "フォルダを開くか Win+E を押すと、エクスプローラーの代わりに Dazzi が開きます。コントロール パネルなどのシステム フォルダはエクスプローラーで開きます。",
+      "defaultFileManagerInterceptReveal": "他のアプリの「ファイルの場所を開く」も Dazzi で開く",
+      "defaultFileManagerInterceptRevealHint": "Chrome、VS Code などでファイルの場所を開くと、そのファイルを選択した状態で Dazzi が開きます。",
+      "defaultFileManagerInterceptMac": "新しい Finder ウィンドウも Dazzi で開く",
+      "defaultFileManagerInterceptMacHint": "デスクトップでフォルダをダブルクリックするか、新しい Finder ウィンドウを開くと Dazzi で開きます。Finder のオートメーション権限が必要です。",
       "defaultFileManagerError": "既定のファイルマネージャー設定を変更できませんでした：{{error}}",
       "autoUpdates": "更新を自動インストール",
       "autoUpdatesHint": "新しいバージョンをバックグラウンドでダウンロードし、アプリの終了時にインストールします。",
@@ -2524,7 +2529,11 @@
       "resetInMinutes": "{{minutes}}分",
       "planManage": "プランの管理",
       "resetIn": "{{time}}後にリセット",
-      "usedPercent": "{{percent}}% 使用済み"
+      "usedPercent": "{{percent}}% 使用済み",
+      "marketingName": "お知らせ・特典メールの受信",
+      "marketingHint": "任意です。ログインコードと請求メールは引き続き送信されます。",
+      "marketingRecordedOn": "{{date}}にNomaDamasが受信への同意を記録しました。Dazziのお知らせや特典をメールでお送りします。",
+      "marketingRecordedOff": "{{date}}にNomaDamasが配信停止を記録しました。今後、広告メールはお送りしません。"
     },
     "ai": {
       "kind": {
@@ -2574,19 +2583,19 @@
       "jevSllm": "設定しない",
       "rerankModel": "検索結果の並べ替え",
       "rerankHint": "質問に最も関連する文書を一番上に表示します。",
-      "visualParseModel": "高度な視覚パース (VLM)",
-      "visualParseHint": "基本パースを維持したまま、判定モデルが図表・複雑な表と分類したページを VLM で補助ミラーに追加パースします。",
-      "visualParseOcrModel": "OCR モデル",
-      "visualParseOcrHint": "スキャン・手書き・基本パーサーで欠落したテキストを読み取ります。ローカル OCR と接続済みプロバイダーの公式 OCR API（Mistral OCR、Nemotron Parse、Upstage Document Parse、GLM-OCR）のみ表示されます。",
+      "visualParseModel": "グラフ・表の読み取り",
+      "visualParseHint": "グラフ・図・複雑な表があるページを AI がもう一度読み取り、内容を正確に探せるようにします。元の分析結果はそのまま残ります。",
+      "visualParseOcrModel": "スキャン文書の文字の読み取り",
+      "visualParseOcrHint": "スキャンした文書、手書き、写真に撮ったページなど、文字をそのまま読めないページから文字を認識します。",
       "visualParseOcrAuto": "自動 (ローカル PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "ローカル PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "ローカル Tesseract",
       "visualParseOcr": "自動 (ローカル PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "今すぐ実行",
       "visualParseRunningBtn": "実行中…",
-      "visualParseRunning": "高度な視覚パース (VLM/OCR) を実行しています…",
-      "visualParseDone": "高度な視覚パースが完了しました ({{written}} 件のファイルを更新)。",
-      "visualParseFailed": "高度な視覚パースに失敗しました。",
+      "visualParseRunning": "グラフ・表とスキャン文書を読み取っています…",
+      "visualParseDone": "グラフ・表とスキャン文書の読み取りが完了しました ({{written}} 件のファイルを更新)。",
+      "visualParseFailed": "グラフ・表とスキャン文書を読み取れませんでした。",
       "subDocUnderstanding": "文書の理解",
       "selectRole": "{{label}} を選択",
       "login": {
@@ -2905,59 +2914,59 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "telecrawl アーカイブから Telegram メッセージを検索します。"
+        "summary": "Telegram のチャットを検索します。"
       },
       "whatsapp": {
-        "summary": "wacrawl アーカイブから WhatsApp メッセージを検索します。"
+        "summary": "WhatsApp のチャットを検索します。"
       },
       "slack": {
-        "summary": "slacrawl アーカイブから Slack メッセージを検索します。"
+        "summary": "Slack アプリのチャンネルと会話を検索します。"
       },
       "discord": {
-        "summary": "discrawl アーカイブから Discord メッセージを検索します。"
+        "summary": "このコンピュータの Discord アプリから、選んだチャンネルのメッセージを検索します。"
       },
       "clawgallery": {
-        "summary": "clawgallery 画像アーカイブを検索します。"
+        "summary": "ClawGallery の画像ライブラリを検索します。"
       },
       "notion": {
-        "summary": "notcrawl アーカイブから Notion ドキュメントを検索します。"
+        "summary": "Notion のページとドキュメントを検索します。"
       },
       "lark": {
-        "summary": "lark-cli で Lark のメッセージとドキュメントを検索します。"
+        "summary": "Lark のメッセージとドキュメントを検索します。"
       },
       "kakao": {
-        "summary": "lazykatok アーカイブから KakaoTalk メッセージを検索します。"
+        "summary": "カカオトークのチャットを検索します。"
       },
       "github": {
-        "summary": "GitHub の issue と PR を REST API でインデックスします。"
+        "summary": "リポジトリの Issue と PR を検索します。"
       },
       "githubGist": {
-        "summary": "認証済みアカウントの GitHub Gist をインデックスします。"
+        "summary": "自分の GitHub Gist を検索します。"
       },
       "cloudDrive": {
-        "summary": "rclone リモートを増分ミラーリングしてインデックスします。"
+        "summary": "クラウドドライブのファイルを検索します。"
       },
       "mailcrawl": {
-        "summary": "mailcrawl でメールとローカルの .eml / .mbox アーカイブを検索します。"
+        "summary": "メールボックスと .eml / .mbox メールファイルを検索します。"
       },
       "obsidian": {
-        "summary": "MinSync で Obsidian の保管庫を検索します。"
+        "summary": "Obsidian Vault のノートを検索します。"
       },
       "rss": {
-        "summary": "RSS 2.0 / Atom フィードをポーリングしてインデックスします。"
+        "summary": "購読している RSS・Atom フィードの新しい記事を検索します。"
       },
       "nogon": {
         "name": "ブラウザ履歴",
         "summary": "ブラウザで閲覧したウェブページを検索します。"
       },
       "calendar": {
-        "summary": "EventKit MCP 経由で macOS のカレンダー予定とリマインダーをライブ照会します。"
+        "summary": "macOS のカレンダーの予定とリマインダーをその都度調べます。"
       },
       "spotlight": {
-        "summary": "macOS Spotlight (mdfind) でローカルファイルをライブ照会します。"
+        "summary": "macOS Spotlight でこの Mac のファイルをその都度探します。"
       },
       "wombat": {
-        "summary": "Claude Code や Codex などの AI コーディングエージェントとの過去の会話を wombat で検索します。"
+        "summary": "Claude Code や Codex などの AI コーディングエージェントとの過去の会話を検索します。"
       }
     },
     "groups": {
@@ -2968,7 +2977,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -2995,7 +3003,6 @@
       "maxBufferBytes": "最大バッファ (bytes)",
       "env": "環境変数",
       "workspaceId": "ワークスペース id",
-      "guildId": "ギルド id",
       "defaultMode": "デフォルトの検索モード",
       "embeddingProvider": "埋め込みプロバイダー",
       "embeddingModel": "埋め込みモデル",
@@ -3190,21 +3197,23 @@
         "cloudDev": "クラウド・開発",
         "newsOther": "ニュース・その他"
       },
-      "empty": "接続済みのアプリがありません。下から追加してください。",
-      "connectApps": "アプリを接続",
-      "connect": "接続",
-      "promptTitle": "{{name}} を接続",
-      "promptDesc": "接続 ID を入力してください。空欄にするとテンプレート名を使います。",
-      "promptLabel": "接続 ID",
-      "promptConfirm": "接続を追加",
       "macOnlyCalendar": "macOS（EventKit）でのみ利用できます。",
       "macOnlySpotlight": "macOS（Spotlight）でのみ利用できます。",
       "macOnlyWhatsapp": "macOS（WhatsApp）でのみ利用できます。",
-      "disconnect": "接続を解除"
+      "search": "アプリを検索",
+      "noMatch": "「{{query}}」に一致するアプリはありません。",
+      "connected": "接続済み",
+      "groupDescriptions": {
+        "messengers": "チャットやチャンネルのメッセージを検索します。",
+        "docsNotes": "文書、ノート、画像ライブラリを検索します。",
+        "aiSessions": "AI コーディングエージェントとの会話を検索します。",
+        "mail": "メールボックスのメールを検索します。",
+        "cloudDev": "クラウドドライブと開発ツールの資料を検索します。",
+        "newsOther": "ブラウザ履歴、予定、ニュースなどその他の資料です。"
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "この接続の設定を管理します。",
-      "statusSection": "接続状態",
       "enabledName": "有効",
       "enabledHint": "オフにすると、この接続を検索から一時的に除外します。",
       "appRow": "{{name}} デスクトップアプリ",
@@ -3334,6 +3343,47 @@
         "hour12": "12時間ごと",
         "day1": "1日ごと"
       }
+    },
+    "discord": {
+      "detected": "Discord アプリを検出",
+      "appMissing": "Discord アプリが必要",
+      "connect": "{{count}} 件のチャンネルを接続",
+      "save": "保存",
+      "loading": "Discord アプリからチャンネルを読み込んでいます…",
+      "empty": "まだ取り込めるチャンネルがありません。読みたいチャンネルを Discord アプリで一度開いてから、もう一度お試しください。",
+      "errorAppMissing": "このコンピュータに Discord アプリが見つかりません。インストールしてからもう一度お試しください。",
+      "errorToolMissing": "Discord を読むツール (discrawl) が見つかりません。Dazzi を再インストールしてください。",
+      "errorFailed": "チャンネルを読み込めませんでした: {{detail}}",
+      "retry": "再試行",
+      "search": "チャンネルを検索",
+      "selectAll": "すべて選択",
+      "unnamedServer": "サーバー · {{channels}}",
+      "directMessages": "ダイレクトメッセージ",
+      "thread": "スレッド",
+      "messages": "メッセージ {{count}} 件",
+      "channelsRow": "読むチャンネル",
+      "channelsSome": "選んだチャンネルだけを読みます。読み取り専用です。",
+      "channelsAll": "すべてのチャンネルを読みます。読み取り専用です。",
+      "unnamedChannel": "名前のないチャンネル",
+      "unnamedServerEmpty": "名前のないサーバー",
+      "expand": "{{name}} を開く",
+      "collapse": "{{name}} を閉じる",
+      "channelCount": "チャンネル {{count}} 件",
+      "channelsPicked": "{{count}} 件中 {{picked}} 件を選択"
+    },
+    "connect": {
+      "crumbAria": "現在地",
+      "connect": "接続",
+      "install": "{{name}} をインストール",
+      "needsName": "必要なもの",
+      "needsApp": "このコンピュータの {{name}} アプリ",
+      "appInstalled": "インストール済み",
+      "appMissing": "未インストール",
+      "readName": "アクセス",
+      "readOnly": "読み取り専用です。検索に必要な内容だけを読み、何も送信・変更しません。",
+      "availabilityName": "このコンピュータ",
+      "notHere": "このコンピュータでは接続できません。",
+      "channelsDesc": "選んだチャンネルのメッセージだけを検索します。サーバーを選ぶと、その中のチャンネルがすべて選ばれます。"
     }
   },
   "localSpec": {
@@ -3343,7 +3393,7 @@
       "appleMemory": "{{minMemoryGb}}GB 以上のユニファイドメモリが必要です。(現在 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple シリコン(Pro・Max・Ultra チップ、ユニファイドメモリ {{minMemoryGb}}GB 以上)が必要です。",
       "noCudaGpu": "VRAM {{minVramGb}}GB 以上の CUDA 対応 NVIDIA GPU が見つかりませんでした。",
-      "gpuVram": "{{minVramGb}}GB 以上のグラフィックスメモリが必要です。(現在 {{vramGb}}GB)",
+      "gpuVram": "グラフィックスメモリが {{minVramGb}}GB 以上のコンピューターで使えます。このコンピューターは {{vramGb}}GB です。",
       "unsupportedPlatform": "この OS ではローカル埋め込みに対応していません。",
       "hardwareUnreadable": "このコンピューターのスペックを確認できませんでした。"
     }
@@ -3788,7 +3838,9 @@
       "google": "Googleで続ける",
       "github": "GitHubで続ける",
       "later": "あとで",
-      "continue": "はじめる"
+      "continue": "はじめる",
+      "marketingOptIn": "Dazziのお知らせや特典をメールで受け取る(任意)",
+      "marketingOptInHint": "配信はいつでも停止できます。ログインコードと請求に関するメールは同意の有無にかかわらず送信されます。"
     }
   },
   "tutorials": {
@@ -3838,6 +3890,13 @@
     "rowName": "フルディスクアクセス"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "ほかのアプリがこのファイルを使用しているため、変更を保存できませんでした。ファイルを開いているアプリを閉じてから、もう一度お試しください。",
+      "noPermission": "このファイルを変更する権限がないため、保存できませんでした。読み取り専用になっていないか確認してください。",
+      "notFound": "ファイルが見つかりません。移動または削除されていないか確認してください。",
+      "diskFull": "ディスクの空き容量が足りないため、保存できませんでした。空き容量を確保してから、もう一度お試しください。",
+      "unknown": "変更を適用できませんでした。しばらくしてから、もう一度お試しください。"
+    },
     "unsupportedFile": "{{name}} は Dazzi で直接編集できないファイル形式です。",
     "loading": "ドキュメントを読み込んでいます…",
     "loadFailed": "ドキュメントを開けませんでした: {{message}}",
@@ -3998,8 +4057,8 @@
       "textBoxPlaceholder": "テキストを入力…",
       "textBoxMove": "ドラッグして移動",
       "textBoxResize": "テキストボックスの幅を調整",
-      "redactHint": "隠す範囲をドラッグすると黒く塗りつぶします。",
-      "whiteoutHint": "消す範囲をドラッグすると白く塗りつぶします。",
+      "redactHint": "ドラッグした範囲の文字と画像をファイルから完全に削除し、黒い枠とプレースホルダー(redacted-1)に置き換えます。",
+      "whiteoutHint": "ドラッグした範囲の文字と画像をファイルから完全に削除し、白で塗りつぶします。",
       "drawHint": "ページ上をドラッグして描画します。離すと保存されます。",
       "shapeHint": "ページ上をドラッグして図形を描きます。",
       "textColor": "文字色",
@@ -4035,6 +4094,7 @@
       "scopeAllPages": "すべてのページ",
       "scopeCurrentPage": "現在のページ",
       "scopeSelectedPages": "選択した{{count}}ページ",
+      "watermarkDone": "完了",
       "applyWatermark": "透かしを適用",
       "pageNumbersTitle": "ページ番号とヘッダー・フッター",
       "pageNumberPosition": "番号の位置",
@@ -4074,8 +4134,15 @@
       "findNoMatch": "一致なし",
       "findPrev": "前の候補",
       "findNext": "次の候補",
-      "aiEmptyTitle": "AIと同時にPDFを編集",
-      "aiEmptyDesc": "ツールバーで直接編集しながら、透かし・ページ番号・墨消し・回転・フォーム入力・プロパティ・分割・結合をAIに同時に任せられます。ページに印を付けて依頼することも可能です。",
+      "aiEmptyTitle": "この PDF をどう直しましょうか？",
+      "aiEmptyDesc": "自分で編集しながら、AI に任せることもできます。修正はいつでも元に戻せます。",
+      "suggestions": {
+        "highlight": "重要な文に蛍光ペンを引いて",
+        "signHere": "署名する場所を探して印を付けて",
+        "upright": "横向きのページをまっすぐに直して",
+        "summaryNote": "最初のページに要約メモを付けて"
+      },
+      "redone": "PDF の編集をやり直しました。",
       "aiPlaceholder": "PDFの編集内容を入力…",
       "signatureShort": "署名",
       "textShort": "テキスト",
@@ -4102,6 +4169,95 @@
       "words": "{{count}}語",
       "chars": "{{count}}文字",
       "pages": "{{count}}ページ"
+    },
+    "image": {
+      "tools": {
+        "select": "選択",
+        "crop": "切り抜き",
+        "pen": "ペン",
+        "highlighter": "蛍光ペン",
+        "line": "直線",
+        "arrow": "矢印",
+        "rect": "四角形",
+        "ellipse": "楕円",
+        "text": "テキスト",
+        "mosaic": "モザイク"
+      },
+      "actions": {
+        "rotateLeft": "左に90°回転",
+        "rotateRight": "右に90°回転",
+        "flipH": "左右反転",
+        "flipV": "上下反転",
+        "resize": "サイズ調整",
+        "adjust": "カラー調整",
+        "color": "カラーと線の太さ",
+        "fill": "塗りつぶし",
+        "deleteSelected": "選択項目を削除",
+        "revert": "元に戻す",
+        "save": "保存",
+        "saveAs": "別名で保存…",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "zoomFit": "画面に合わせる",
+        "zoomActual": "実際のサイズ (100%)"
+      },
+      "crop": {
+        "free": "自由",
+        "apply": "切り抜きを適用",
+        "cancel": "キャンセル",
+        "hint": "画像上をドラッグして切り抜く範囲を選択してください"
+      },
+      "resize": {
+        "title": "サイズ調整",
+        "width": "幅 (px)",
+        "height": "高さ (px)",
+        "lockAspect": "縦横比を固定",
+        "apply": "適用"
+      },
+      "adjust": {
+        "title": "カラー調整",
+        "brightness": "明るさ",
+        "contrast": "コントラスト",
+        "saturation": "彩度",
+        "blur": "ぼかし",
+        "grayscale": "グレースケール",
+        "sepia": "セピア",
+        "reset": "リセット"
+      },
+      "saveAs": {
+        "title": "画像を書き出す",
+        "format": "形式",
+        "quality": "品質",
+        "export": "書き出す…",
+        "readOnlyHint": "この形式は直接上書きできないため、新しいコピーとして保存されます。",
+        "savedCopy": "コピーを保存しました: {{name}}"
+      },
+      "text": {
+        "placeholder": "テキストを入力してEnter…",
+        "defaultText": "テキスト",
+        "font": "フォント",
+        "size": "文字サイズ",
+        "fonts": {
+          "sans": "ゴシック (Sans)",
+          "serif": "明朝 (Serif)",
+          "mono": "等幅 (Mono)",
+          "rounded": "丸ゴシック (Rounded)"
+        }
+      },
+      "sidebarTitle": "画像エディタ",
+      "sidebarDesc": "上のツールバーから切り抜き、回転、反転、サイズ調整、注釈（ペン・矢印・図形・テキスト・モザイク）、カラー調整を行って保存できます。",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "画像をどのように編集しますか？",
+      "aiEmptyDesc": "回転、切り抜き、色調補正、矢印・図形・テキスト追加、モザイク処理を指示するとすぐ適用され、元に戻せます。",
+      "aiPlaceholder": "AIに画像編集を指示してください… (Enterで実行)",
+      "suggestions": {
+        "enhance": "明るさとコントラストをくっきり補正して",
+        "squareCrop": "中央基準で1:1の正方形に切り抜いて",
+        "rotateRight": "画像を右に90度回転して",
+        "mosaic": "右下の領域をモザイクで隠して"
+      }
     }
   },
   "rightClickWhen": {
@@ -4130,5 +4286,18 @@
       "multiple": "{{kind}}を{{count}}{{event}}とき",
       "any": "{{kind}}を{{count}}{{event}}とき"
     }
+  },
+  "settingsPrivacy": {
+    "title": "プライバシー",
+    "desc": "APIキー、パスワード、ワンタイムコードがインデックスやAIモデルが読む内容に入らないよう伏せます。",
+    "redact": {
+      "name": "シークレットを伏せる",
+      "hint": "インデックスに保存する内容とAIモデルに送る内容で、APIキー、パスワード、ワンタイムコードを [REDACTED] に置き換えます。検査のためインデックスと検索が少し遅くなるので、初期設定はオフです。オン・オフを切り替えると、ドキュメントを一度読み直します。"
+    },
+    "mcp": {
+      "name": "リモートエージェント(MCP)向けに伏せる",
+      "hint": "MCPサーバーがリモートのAIエージェントに返す回答で、同じシークレットを伏せます。初期設定はオンで、オフにすると原文のまま送ります。"
+    },
+    "imageNote": "伏せるのはテキストだけです。画像の中の文字は伏せられず、視覚解析でビジョンモデルに送るページ画像はそのまま送信されます。画像自体をこのMacの外に出したくない場合は、ローカルのビジョンモデルを使ってください。"
   }
 }

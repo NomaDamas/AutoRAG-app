@@ -12,7 +12,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { LocaleKey } from "../../../shared/i18n/core";
-import { ChartNoAxesColumn, Copy, FileText, Globe, Keyboard, ListOrdered, MonitorSmartphone, MousePointerClick, PanelLeft, Plug, RefreshCw, Server, Settings, Sparkles, User, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Copy, FileText, Globe, Keyboard, ListOrdered, MonitorSmartphone, MousePointerClick, PanelLeft, Plug, RefreshCw, Server, Settings, ShieldCheck, Sparkles, User, type LucideIcon } from "lucide-react";
 import type { AppSettings, AutoRagConfigSnapshot, DataSourcesSnapshot } from "../../../shared/settings-contract";
 import { isAppCustomizerSurface, type AppCustomizerSurface } from "../../../shared/app-customizer-contract";
 import { canonicalDatasourceTemplate } from "../../../shared/datasource-template";
@@ -20,7 +20,9 @@ import { isJsonObject } from "../../../shared/settings-contract";
 import { AccountPage, PlanPage } from "./settings/AccountPlanPages";
 import { AiPage } from "./settings/AiPage";
 import { LtrPage } from "./settings/LtrPage";
+import { PrivacyPage } from "./settings/PrivacyPage";
 import { AppsPage, IndexingPage, SourceDetailPage } from "./settings/AppsPages";
+import { ConnectAppPage } from "./settings/ConnectAppPage";
 import { DuplicatesPage, WebPage } from "./settings/ConfigPages";
 import { GeneralPage } from "./settings/GeneralPage";
 import { AppCustomizerPanel } from "./settings/AppCustomizerPanel";
@@ -43,10 +45,11 @@ import { Keycap } from "./primitives/Keycap";
 
 const autorag = { settings };
 
-export type StaticSettingsCategory = "account" | "plan" | "general" | "sidebar" | "contextMenu" | "shortcuts" | "remote" | "about" | "ai" | "web" | "ltr" | "mcp" | "indexing" | "reading" | "duplicates" | "apps";
+export type StaticSettingsCategory = "account" | "plan" | "general" | "sidebar" | "contextMenu" | "shortcuts" | "remote" | "privacy" | "about" | "ai" | "web" | "ltr" | "mcp" | "indexing" | "reading" | "duplicates" | "apps";
 /** Legacy ids stay accepted so an old deep link still lands on a page. 검색 범위 (`scope`) is part of 인덱싱 now. */
 type LegacyCategory = "llm" | "embedding" | "reranker" | "sources" | "deep" | "light" | "scope";
-export type SettingsCategory = StaticSettingsCategory | LegacyCategory | `source:${string}`;
+/** `source:<alias>` is one connection's page; `connect:<template>` is an app's page before it is connected. */
+export type SettingsCategory = StaticSettingsCategory | LegacyCategory | `source:${string}` | `connect:${string}`;
 
 type NavLabelKey =
 	| "settingsCore.nav.account"
@@ -56,6 +59,7 @@ type NavLabelKey =
 	| "settingsCore.nav.contextMenu"
 	| "settingsCore.nav.shortcuts"
 	| "settingsCore.nav.remote"
+	| "settingsCore.nav.privacy"
 	| "settingsCore.nav.ai"
 	| "settingsCore.nav.web"
 	| "settingsCore.nav.indexing"
@@ -92,6 +96,7 @@ export const PAGES = [
 	{ id: "contextMenu", labelKey: "settingsCore.nav.contextMenu", icon: MousePointerClick, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.contextMenu" },
 	{ id: "shortcuts", labelKey: "settingsCore.nav.shortcuts", icon: Keyboard, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.shortcuts" },
 	{ id: "remote", labelKey: "settingsCore.nav.remote", icon: MonitorSmartphone, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.remote" },
+	{ id: "privacy", labelKey: "settingsCore.nav.privacy", icon: ShieldCheck, groupKey: "settingsCore.nav.group.basic", keywordsKey: "settingsCore.nav.keywords.privacy" },
 	{ id: "ai", labelKey: "settingsCore.nav.ai", icon: Sparkles, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.ai" },
 	{ id: "web", labelKey: "settingsCore.nav.web", icon: Globe, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.web" },
 	{ id: "ltr", labelKey: "settingsCore.nav.ltr", icon: ListOrdered, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.ltr" },
@@ -113,6 +118,10 @@ export function normalizeCategory(category: SettingsCategory): SettingsCategory 
 
 export function sourceAliasOf(category: SettingsCategory): string | null {
 	return category.startsWith("source:") ? category.slice("source:".length) : null;
+}
+
+export function connectTemplateOf(category: SettingsCategory): string | null {
+	return category.startsWith("connect:") ? category.slice("connect:".length) : null;
 }
 
 function sourceType(raw: unknown, alias: string): string {
@@ -146,6 +155,7 @@ function errorMessage(error: unknown): string {
  */
 function customizerSurfaceOf(page: SettingsCategory): AppCustomizerSurface {
 	if (sourceAliasOf(page) !== null) return "source";
+	if (connectTemplateOf(page) !== null) return "apps";
 	return isAppCustomizerSurface(page) ? page : "all";
 }
 
@@ -297,7 +307,23 @@ export function SettingsPageContent({
 	if (data.loading || appSettings === null || snapshot === null) return <p className="linear-section-desc settings-loading">{t("common.loading")}</p>;
 	const page = normalizeCategory(category);
 	const sourceAlias = sourceAliasOf(page);
-	if (sourceAlias !== null) return <SourceDetailPage key={sourceAlias} snapshot={snapshot} onSaved={saveSnapshot} alias={sourceAlias} sources={sources} sourcesPending={!sourcesReady} setSources={setSources} />;
+	if (sourceAlias !== null) return <SourceDetailPage key={sourceAlias} snapshot={snapshot} onSaved={saveSnapshot} alias={sourceAlias} sources={sources} sourcesPending={!sourcesReady} setSources={setSources} onOpenApps={() => onNavigate("apps")} />;
+	const connectTemplate = connectTemplateOf(page);
+	if (connectTemplate !== null) {
+		return (
+			<ConnectAppPage
+				key={connectTemplate}
+				snapshot={snapshot}
+				onSaved={saveSnapshot}
+				template={connectTemplate}
+				onConnected={(alias) => {
+					onNavigate(`source:${alias}`);
+					void autorag.settings.sourcesList().then(setSources, () => undefined);
+				}}
+				onBack={() => onNavigate("apps")}
+			/>
+		);
+	}
 	switch (page) {
 		case "account":
 			return <AccountPage />;
@@ -315,6 +341,8 @@ export function SettingsPageContent({
 			return <ShortcutsPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
 		case "remote":
 			return <RemoteAccessPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
+		case "privacy":
+			return <PrivacyPage snapshot={snapshot} onSaved={saveSnapshot} />;
 		case "ai":
 			return <AiPage snapshot={snapshot} onSaved={saveSnapshot} assistantRevision={data.assistantRevision} />;
 		case "ltr":
@@ -335,7 +363,7 @@ export function SettingsPageContent({
 		case "mcp":
 			return <McpPage key={data.assistantRevision} />;
 		default:
-			return <AppsPage snapshot={snapshot} onSaved={saveSnapshot} sources={sources} sourcesPending={!sourcesReady} onOpenSource={(alias) => onNavigate(`source:${alias}`)} />;
+			return <AppsPage snapshot={snapshot} onSaved={saveSnapshot} sources={sources} sourcesPending={!sourcesReady} onOpenSource={(alias) => onNavigate(`source:${alias}`)} onOpenTemplate={(template) => onNavigate(`connect:${template}`)} />;
 	}
 }
 
@@ -351,6 +379,7 @@ export function SettingsView({
 	inspectorHidden,
 	onShowInspector,
 	sidebarHidden = false,
+	sidebarOverlay = false,
 	onHideSidebar,
 	onShowSidebar,
 	searchRef,
@@ -366,6 +395,8 @@ export function SettingsView({
 	readonly onShowInspector: () => void;
 	/** The window's left sidebar is hidden: Settings hides its own too, and the content's top-left offers it back. */
 	readonly sidebarHidden?: boolean;
+	/** The window is too narrow for the sidebar, which was opened over the pages from its show button. */
+	readonly sidebarOverlay?: boolean;
 	readonly onHideSidebar?: () => void;
 	readonly onShowSidebar?: () => void;
 	/** The window's focus-search shortcut lands here while Settings is open (the Finder's search box is hidden). */
@@ -517,7 +548,7 @@ export function SettingsView({
 
 	return (
 		<div className="settings-view settings-panel" role="region" aria-label={t("settings.title")}>
-			{sidebarHidden ? null : <aside className="settings-sidebar" style={{ width: navWidth }} aria-label={t("settingsCore.view.navAria")}>
+			{sidebarHidden ? null : <aside className={cn("settings-sidebar", sidebarOverlay && "settings-sidebar--overlay")} style={{ width: navWidth }} aria-label={t("settingsCore.view.navAria")} data-window-panel="sidebar" data-panel-state={sidebarOverlay ? "overlay" : "docked"}>
 				{/* Level with the Finder sidebar's head: room for the traffic lights, the sidebar toggle at the right, and the window drags from it. */}
 				<div className="settings-sidebar-head">
 					{onHideSidebar === undefined ? null : (
@@ -527,7 +558,7 @@ export function SettingsView({
 					)}
 				</div>
 				<div className="sidebar-search flex-none px-10 pt-2 pb-8">
-					<label className="side-search settings-search flex items-center gap-7 h-30 pl-9 pr-6 border border-transparent rounded-8 bg-hover text-ink-muted transition-[background,border-color,box-shadow,color] duration-(--dur-color) ease-[ease] hover:bg-hover-strong focus-within:bg-window focus-within:border-accent focus-within:text-accent-hover focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
+					<label className="side-search settings-search flex items-center gap-7 h-30 pl-9 pr-6 border border-transparent rounded-8 bg-hover text-ink-muted transition-[background,border-color,box-shadow,color] duration-(--dur-color) ease-[ease] hover:bg-hover-strong focus-within:border-accent">
 						<SearchIcon className="flex-none" />
 						<input
 							ref={searchRef}
@@ -563,7 +594,8 @@ export function SettingsView({
 								<div className="settings-sidebar-group-title">{t(group.groupKey)}</div>
 								{group.pages.map((page) => {
 									const Icon = page.icon;
-									const active = sourceAlias === null && normalizeCategory(category) === page.id;
+									// An app's page before it is connected belongs to 모든 연결, which stays lit.
+									const active = sourceAlias === null && (normalizeCategory(category) === page.id || (page.id === "apps" && connectTemplateOf(category) !== null));
 									return (
 										<button key={page.id} type="button" data-settings-nav={page.id} className={`settings-nav-item${active ? " is-active" : ""}`} aria-current={active ? "true" : undefined} onClick={() => setCategory(page.id)}>
 											<span className="settings-nav-icon" aria-hidden="true">
@@ -593,15 +625,15 @@ export function SettingsView({
 					</button>
 				</div>
 			</aside>}
-			<div className="settings-main">
+			<div className="settings-main" data-sidebar-button={sidebarHidden && onShowSidebar !== undefined ? "" : undefined}>
 				<div className="settings-main-head">
 					{sidebarHidden && onShowSidebar !== undefined ? (
-						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
+						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} data-action="show-sidebar" title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					) : null}
 					{inspectorHidden ? (
-						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} title={t("toolbar.showInspector")} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
+						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} data-action="show-inspector" title={t("toolbar.showInspector")} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
 							<InspectorToggleIcon open={false} />
 						</button>
 					) : null}

@@ -9,10 +9,10 @@
  * options its factory reads.
  */
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { EmbeddingDaemonSection } from "./ToolVersions";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, ExternalLink, Minus, Plus, RefreshCw } from "lucide-react";
+import { ChevronRight, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import type {
 	AutoRagConfigSnapshot,
 	ConfigRefreshResult,
@@ -25,15 +25,16 @@ import type {
 	ScheduledRunRecord,
 } from "../../../../shared/settings-contract";
 import { isCalendarDatasourceType } from "../../../../shared/calendar-platform";
-import { newDatasourceEntry } from "../../../../shared/datasource-defaults";
-import { canonicalDatasourceTemplate, defaultConnectionAlias } from "../../../../shared/datasource-template";
+import type { DiscordProbe } from "../../../../shared/discord-channels";
+import { DiscordChannelPicker } from "./DiscordChannelPicker";
+import { canonicalDatasourceTemplate } from "../../../../shared/datasource-template";
 import { datasourceSupported } from "../../../../shared/messenger-platform";
 import { t, type LocaleKey } from "../../../../shared/i18n/core";
 import { excludePath, includePath } from "../../../../shared/index-scope-edit";
 import { readScheduleSettings, scheduleUpdates, type ScheduleSettings } from "../../../../shared/refresh-schedule-settings";
 import { hostPlatform } from "../../lib/shortcuts";
-import { ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, templateMeta, type FieldSpec } from "./datasourceTemplates";
-import { ModalShell, ModalActions, Note, PlainRow, PromptModal, Row, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
+import { appDownloadUrl, ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, templateMeta, type FieldSpec } from "./datasourceTemplates";
+import { ModalShell, ModalActions, Note, PlainRow, Row, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
 import { SelectField } from "./SelectField";
 import { SourceIcon } from "./SourceIcon";
 import { asRecord, getAt, listOf, listUpdate, stringOf, useConfigWriter } from "./configSupport";
@@ -51,13 +52,13 @@ import { REFRESH_INTERVALS } from "../../../../shared/settings-options";
 
 const settings = window.autorag.settings;
 
-const GALLERY_GROUPS: readonly { readonly title: LocaleKey; readonly ids: readonly string[] }[] = [
-	{ title: "settingsSources.apps.groups.messengers", ids: ["slack", "kakao", "discord", "telegram", "whatsapp", "lark"] },
-	{ title: "settingsSources.apps.groups.docsNotes", ids: ["notion", "obsidian", "clawgallery"] },
-	{ title: "settingsSources.apps.groups.aiSessions", ids: ["wombat"] },
-	{ title: "settingsSources.apps.groups.mail", ids: ["mailcrawl"] },
-	{ title: "settingsSources.apps.groups.cloudDev", ids: ["cloud-drive", "github", "github-gist"] },
-	{ title: "settingsSources.apps.groups.newsOther", ids: ["rss", "nogon", "calendar", "spotlight"] },
+const GALLERY_GROUPS: readonly { readonly title: LocaleKey; readonly description: LocaleKey; readonly ids: readonly string[] }[] = [
+	{ title: "settingsSources.apps.groups.messengers", description: "settingsSources.apps.groupDescriptions.messengers", ids: ["slack", "kakao", "discord", "telegram", "whatsapp", "lark"] },
+	{ title: "settingsSources.apps.groups.docsNotes", description: "settingsSources.apps.groupDescriptions.docsNotes", ids: ["notion", "obsidian", "clawgallery"] },
+	{ title: "settingsSources.apps.groups.aiSessions", description: "settingsSources.apps.groupDescriptions.aiSessions", ids: ["wombat"] },
+	{ title: "settingsSources.apps.groups.mail", description: "settingsSources.apps.groupDescriptions.mail", ids: ["mailcrawl"] },
+	{ title: "settingsSources.apps.groups.cloudDev", description: "settingsSources.apps.groupDescriptions.cloudDev", ids: ["cloud-drive", "github", "github-gist"] },
+	{ title: "settingsSources.apps.groups.newsOther", description: "settingsSources.apps.groupDescriptions.newsOther", ids: ["rss", "nogon", "calendar", "spotlight"] },
 ];
 
 function sourceAliases(snapshot: AutoRagConfigSnapshot): readonly { readonly alias: string; readonly type: string }[] {
@@ -510,12 +511,57 @@ function ScheduleNote({ status }: { readonly status: RefreshScheduleStatus | nul
 
 /* ================================================================== Apps == */
 
+/** Why a template cannot be connected on this computer, or null when it can. KakaoTalk is not offered at all elsewhere. */
+function unavailableReason(templateId: string): string | null {
+	if (datasourceSupported(templateId, hostPlatform())) return null;
+	// Calendar reads EventKit, WhatsApp reads the Mac app's database and Spotlight runs mdfind: each names its own reason.
+	if (templateId === "calendar") return t("settingsSources.apps.macOnlyCalendar");
+	if (templateId === "spotlight") return t("settingsSources.apps.macOnlySpotlight");
+	if (templateId === "whatsapp") return t("settingsSources.apps.macOnlyWhatsapp");
+	return t("settingsSources.meta.notOnThisComputer");
+}
+
+/** One app in the gallery: its icon, name, one status line, and what it brings into search in two lines. */
+function AppCard({
+	type,
+	name,
+	status,
+	summary,
+	disabled = false,
+	onOpen,
+}: {
+	readonly type: string;
+	readonly name: string;
+	readonly status: ReactNode;
+	readonly summary: string | null;
+	readonly disabled?: boolean;
+	readonly onOpen: () => void;
+}): ReactElement {
+	return (
+		<button type="button" className="settings-app-card" data-template={type} disabled={disabled} onClick={onOpen}>
+			<span className="settings-app-card-head">
+				<SourceIcon type={type} label={name} large />
+				<span className="settings-app-card-title">
+					<span className="settings-app-card-name">{name}</span>
+					{status === null ? null : <span className="settings-app-card-status">{status}</span>}
+				</span>
+			</span>
+			{summary === null ? null : <span className="settings-app-card-summary">{summary}</span>}
+		</button>
+	);
+}
+
+/**
+ * 연결된 앱, laid out like an integrations directory: the title with a search field, the connections already made, then
+ * every app by group as cards. A card opens the app's own page (`connect:<template>`), or its connection once connected;
+ * nothing here asks for a name or opens a dialog.
+ */
 export function AppsPage({
 	snapshot,
-	onSaved,
 	sources,
 	sourcesPending,
 	onOpenSource,
+	onOpenTemplate,
 }: {
 	readonly snapshot: AutoRagConfigSnapshot;
 	readonly onSaved: (next: AutoRagConfigSnapshot) => void;
@@ -523,122 +569,102 @@ export function AppsPage({
 	/** The first datasource scan has not answered yet: `sources` is unknown, not empty. */
 	readonly sourcesPending: boolean;
 	readonly onOpenSource: (alias: string) => void;
+	readonly onOpenTemplate: (template: string) => void;
 }): ReactElement {
 	useTranslation();
-	const [addTemplate, setAddTemplate] = useState<string | null>(null);
-	const [addError, setAddError] = useState<string | null>(null);
-	/** The connection 연결해제 asked about; it goes only after the confirmation. */
-	const [disconnecting, setDisconnecting] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [query, setQuery] = useState("");
+	const [discordProbe, setDiscordProbe] = useState<DiscordProbe | null>(null);
 	const rows = sources?.sources ?? [];
+	const aliases = sourceAliases(snapshot);
 
-	async function disconnect(alias: string): Promise<void> {
-		setBusy(true);
-		setAddError(null);
-		try {
-			onSaved(await settings.configRemove(["datasources", alias]));
-			setDisconnecting(null);
-		} catch (cause) {
-			setAddError(cause instanceof Error ? cause.message : String(cause));
-		} finally {
-			setBusy(false);
-		}
-	}
+	useEffect(() => {
+		let live = true;
+		void settings.discordProbe().then(
+			(probe) => {
+				if (live) setDiscordProbe(probe);
+			},
+			() => undefined,
+		);
+		return () => {
+			live = false;
+		};
+	}, []);
 
-	async function addConnection(templateId: string, alias: string): Promise<void> {
-		setAddError(null);
-		try {
-			const entry = newDatasourceEntry(templateId, alias);
-			onSaved(await settings.configSet(["datasources", alias], entry));
-			setAddTemplate(null);
-			onOpenSource(alias);
-		} catch (cause) {
-			setAddError(cause instanceof Error ? cause.message : String(cause));
-			setAddTemplate(null);
-		}
+	const needle = query.trim().toLowerCase();
+	const matches = (...texts: readonly string[]): boolean => needle === "" || texts.some((text) => text.toLowerCase().includes(needle));
+	const mine = rows.filter((row) => matches(sourceTitle(row), templateLabel(row.type)));
+	const groups = GALLERY_GROUPS.map((group) => ({
+		group,
+		ids: group.ids.filter((id) => {
+			const template = TEMPLATE_BY_ID[id];
+			if (template === undefined) return false;
+			// KakaoTalk is read through a macOS-only program (lazykatok): it is not offered at all elsewhere.
+			if (id === "kakao" && !datasourceSupported(id, hostPlatform())) return false;
+			return matches(templateLabel(id), t(template.summary));
+		}),
+	})).filter((entry) => entry.ids.length > 0);
+
+	function templateStatus(id: string, connectedAlias: string | null, reason: string | null): ReactNode {
+		if (reason !== null) return reason;
+		if (connectedAlias !== null) return <><StatusDot tone="ok" />{t("settingsSources.apps.connected")}</>;
+		if (id === "discord" && discordProbe?.appInstalled === true) return t("settingsSources.discord.detected");
+		if (id === "discord" && discordProbe?.appInstalled === false) return t("settingsSources.discord.appMissing");
+		return null;
 	}
 
 	return (
-		<>
-			<SettingsPageHead title={t("settingsSources.apps.title")} description={t("settingsSources.apps.desc")} />
-			{addError !== null ? <div className="settings-error" role="alert">{addError}</div> : null}
-			<div className="settings-apps">
-			<Section title={t("settingsSources.apps.myConnections")}>
-				{rows.length === 0 ? <p className="settings-apps-empty">{sourcesPending ? t("settingsSources.common.checking") : t("settingsSources.apps.empty")}</p> : null}
-				<div className="settings-list settings-apps-mine">
-					{rows.map((row) => (
-						// The name opens the connection's own page; 연결해제 removes it after a confirmation (Figma 387:4551).
-						<div className="settings-list-row" key={row.id}>
-							<button type="button" className="settings-apps-open" onClick={() => onOpenSource(row.id)}>
-								<SourceIcon type={row.type} label={templateLabel(row.type)} />
-								<span className="settings-list-body">
-									<span className="settings-list-title">{sourceTitle(row)}</span>
-									<span className="settings-list-meta">{sourceMeta(row)}</span>
-								</span>
-							</button>
-							<button type="button" className={cn("linear-btn settings-apps-btn", buttonClass({ size: "md" }))} disabled={busy} onClick={() => setDisconnecting(row.id)}>
-								<Minus size={14} aria-hidden="true" focusable="false" />{t("settingsSources.apps.disconnect")}
-							</button>
-						</div>
-					))}
-				</div>
-			</Section>
-			{/* Figma 403:6999: a rule closes 내 연결 before 앱 연결하기. */}
-			<hr className="settings-apps-divider" />
-			<Section title={t("settingsSources.apps.connectApps")}>
-				{GALLERY_GROUPS.map((group) => (
-					<div key={group.title}>
-						<div className="settings-apps-group">{t(group.title)}</div>
-						<div className="settings-list">
-							{group.ids.map((templateId) => {
-								const template = TEMPLATE_BY_ID[templateId];
-								if (template === undefined) return null;
-								// KakaoTalk is read through a macOS-only program (lazykatok): it is not offered at all elsewhere.
-								if (templateId === "kakao" && !datasourceSupported(templateId, hostPlatform())) return null;
-								// Calendar reads EventKit, WhatsApp reads the Mac app's database and Spotlight runs mdfind, so each can only be connected on a Mac; each names its own reason.
-								const macOnlyKey = templateId === "calendar" ? "settingsSources.apps.macOnlyCalendar" : templateId === "spotlight" ? "settingsSources.apps.macOnlySpotlight" : templateId === "whatsapp" ? "settingsSources.apps.macOnlyWhatsapp" : null;
-								const available = macOnlyKey === null || datasourceSupported(templateId, hostPlatform());
-								return (
-									<div className="settings-list-row" key={templateId}>
-										<SourceIcon type={templateId} label={templateLabel(templateId)} />
-										<span className="settings-list-body">
-											<span className="settings-list-title">{templateLabel(templateId)}</span>
-											<span className="settings-list-meta">{available || macOnlyKey === null ? t(template.summary) : t(macOnlyKey)}</span>
-										</span>
-										<button type="button" className={cn("linear-btn settings-apps-btn", buttonClass({ size: "md" }))} disabled={!available} onClick={() => setAddTemplate(templateId)}>
-											<Plus size={14} aria-hidden="true" focusable="false" />{t("settingsSources.apps.connect")}
-										</button>
-									</div>
-								);
-							})}
-						</div>
-					</div>
-				))}
-			</Section>
+		<div className="settings-apps">
+			<div className="settings-apps-head">
+				<SettingsPageHead title={t("settingsSources.apps.title")} description={t("settingsSources.apps.desc")} />
+				<label className="settings-apps-search">
+					<Search size={14} aria-hidden="true" focusable="false" />
+					<input type="search" value={query} placeholder={t("settingsSources.apps.search")} aria-label={t("settingsSources.apps.search")} onChange={(event) => setQuery(event.target.value)} />
+				</label>
 			</div>
-			{disconnecting !== null ? (
-				<ModalShell className="settings-alert" onClose={() => setDisconnecting(null)}>
-					<h2>{t("settingsSources.sourceDetail.confirmTitle")}</h2>
-					<p>{t("settingsSources.sourceDetail.confirmBody", { alias: disconnecting })}</p>
-					<ModalActions>
-						<button type="button" className="linear-btn" onClick={() => setDisconnecting(null)}>{t("common.cancel")}</button>
-						<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => void disconnect(disconnecting)}>{t("settingsSources.apps.disconnect")}</button>
-					</ModalActions>
-				</ModalShell>
+			{rows.length > 0 || sourcesPending ? (
+				<section className="settings-apps-section" data-apps-section="mine">
+					<h2 className="settings-apps-section-title">{t("settingsSources.apps.myConnections")}</h2>
+					{rows.length === 0 ? <p className="settings-apps-empty">{t("settingsSources.common.checking")}</p> : null}
+					<div className="settings-app-grid">
+						{mine.map((row) => (
+							<AppCard
+								key={row.id}
+								type={row.type}
+								name={sourceTitle(row)}
+								status={<><StatusDot tone={sourceTone(row)} />{sourceMeta(row)}</>}
+								summary={null}
+								onOpen={() => onOpenSource(row.id)}
+							/>
+						))}
+					</div>
+				</section>
 			) : null}
-			{addTemplate !== null ? (
-				<PromptModal
-					title={t("settingsSources.apps.promptTitle", { name: templateLabel(addTemplate) })}
-					description={t("settingsSources.apps.promptDesc")}
-					label={t("settingsSources.apps.promptLabel")}
-					placeholder={defaultConnectionAlias(addTemplate)}
-					initialValue={defaultConnectionAlias(addTemplate) === addTemplate ? "" : defaultConnectionAlias(addTemplate)}
-					confirmLabel={t("settingsSources.apps.promptConfirm")}
-					onCancel={() => { setAddTemplate(null); setAddError(null); }}
-					onSubmit={(value) => void addConnection(addTemplate, value)}
-				/>
-			) : null}
-		</>
+			{groups.map(({ group, ids }) => (
+				<section className="settings-apps-section" key={group.title}>
+					<h2 className="settings-apps-section-title">{t(group.title)}</h2>
+					<p className="settings-apps-section-desc">{t(group.description)}</p>
+					<div className="settings-app-grid">
+						{ids.map((id) => {
+							const template = TEMPLATE_BY_ID[id];
+							const connectedAlias = aliases.find((source) => source.type === id)?.alias ?? null;
+							const reason = unavailableReason(id);
+							return (
+								<AppCard
+									key={id}
+									type={id}
+									name={templateLabel(id)}
+									status={templateStatus(id, connectedAlias, reason)}
+									summary={template === undefined ? null : t(template.summary)}
+									disabled={reason !== null}
+									onOpen={() => (connectedAlias !== null ? onOpenSource(connectedAlias) : onOpenTemplate(id))}
+								/>
+							);
+						})}
+					</div>
+				</section>
+			))}
+			{needle !== "" && groups.length === 0 && mine.length === 0 ? <p className="settings-apps-empty">{t("settingsSources.apps.noMatch", { query: query.trim() })}</p> : null}
+		</div>
 	);
 }
 
@@ -660,6 +686,7 @@ export function SourceDetailPage({
 	sources,
 	sourcesPending,
 	setSources,
+	onOpenApps,
 }: {
 	readonly snapshot: AutoRagConfigSnapshot;
 	readonly onSaved: (next: AutoRagConfigSnapshot) => void;
@@ -668,6 +695,8 @@ export function SourceDetailPage({
 	/** The first datasource scan has not answered yet: `sources` is unknown, not empty. */
 	readonly sourcesPending: boolean;
 	readonly setSources: (next: DataSourcesSnapshot) => void;
+	/** Back to 연결된 앱 (the breadcrumb). */
+	readonly onOpenApps?: () => void;
 }): ReactElement {
 	useTranslation();
 	const { run, error } = useConfigWriter(onSaved);
@@ -676,6 +705,8 @@ export function SourceDetailPage({
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [fdaNeeded, setFdaNeeded] = useState(false);
 	const [fdaDialogOpen, setFdaDialogOpen] = useState(false);
+	/** The channels the inline picker has ticked; null until it has loaded. */
+	const [discordPicked, setDiscordPicked] = useState<string[] | null>(null);
 	const activity = useIndexActivity();
 	const liveSourceState = activityItem(activity, `source:${alias}`)?.state ?? null;
 	const sourceSyncActive = busy || liveSourceState === "running" || liveSourceState === "queued";
@@ -686,6 +717,7 @@ export function SourceDetailPage({
 	const row = sources?.sources.find((item) => item.id === alias) ?? null;
 	const enabled = entry !== null ? entry.enabled !== false : true;
 	const groups = template === undefined || MESSENGER_TYPES.has(type) ? [] : template.groups.filter((group) => !ADVANCED_GROUPS.has(group.title) && group.fields.length > 0);
+	const discordChannelIds = entry === null ? [] : listOf(getAt(entry, ["channels", "ids"]));
 	const pollingRaw = entry === null ? undefined : entry.pollingIntervalMs;
 	const polling = typeof pollingRaw === "number" ? pollingRaw : 0;
 
@@ -763,13 +795,24 @@ export function SourceDetailPage({
 	}, [usesProtectedStore]);
 	return (
 		<div className="settings-source is-open" data-source-id={alias}>
-			<SettingsPageHead title={sourceTitle({ id: alias, type })} description={template !== undefined ? t(template.summary) : t("settingsSources.sourceDetail.fallbackSummary")} />
+			<nav className="settings-connect-crumb" aria-label={t("settingsSources.connect.crumbAria")}>
+				<button type="button" onClick={() => onOpenApps?.()} disabled={onOpenApps === undefined}>{t("settingsSources.apps.title")}</button>
+				<ChevronRight size={13} aria-hidden="true" focusable="false" />
+				<span aria-current="page">{sourceTitle({ id: alias, type })}</span>
+			</nav>
+			<header className="settings-connect-head">
+				<SourceIcon type={type} label={templateLabel(type)} large />
+				<div className="settings-connect-title">
+					<h1 className="linear-title">{sourceTitle({ id: alias, type })}</h1>
+					<p className="linear-desc">{template !== undefined ? t(template.summary) : t("settingsSources.sourceDetail.fallbackSummary")}</p>
+				</div>
+			</header>
 			{problem !== null ? <div className="settings-error" role="alert">{problem}</div> : null}
 			{row?.install.state === "unsupported" && isCalendarDatasourceType(type) ? <Note>{t("settingsSources.sourceDetail.macOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "kakao" ? <Note>{t("settingsSources.sourceDetail.kakaoOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "whatsapp" ? <Note>{t("settingsSources.sourceDetail.whatsappOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "spotlight" ? <Note>{t("settingsSources.sourceDetail.spotlightOnlyNote")}</Note> : null}
-			<Section title={t("settingsSources.sourceDetail.statusSection")}>
+			<Section anchor="status">
 				<Row name={t("settingsSources.sourceDetail.enabledName")} hint={t("settingsSources.sourceDetail.enabledHint")}>
 					<Switch
 						checked={enabled}
@@ -856,6 +899,23 @@ export function SourceDetailPage({
 					</Row>
 				) : null}
 			</Section>
+			{type === "discord" ? (
+				<Section anchor="discord-channels" title={t("settingsSources.discord.channelsRow")}>
+					<p className="linear-section-desc">{discordChannelIds.length > 0 ? t("settingsSources.discord.channelsSome") : t("settingsSources.discord.channelsAll")}</p>
+					<DiscordChannelPicker initialIds={discordChannelIds} onChange={(ids) => setDiscordPicked(ids)} />
+					<div className="settings-discord-save">
+						<button
+							type="button"
+							data-action="discord-save"
+							className={cn("linear-btn settings-btn-primary", buttonClass({ size: "md" }))}
+							disabled={discordPicked === null || discordPicked.length === 0 || discordPicked.join(",") === discordChannelIds.join(",")}
+							onClick={() => discordPicked !== null && void run([{ path: ["datasources", alias, "channels", "ids"], value: discordPicked }])}
+						>
+							{t("settingsSources.discord.save")}
+						</button>
+					</div>
+				</Section>
+			) : null}
 			{template !== undefined && groups.length > 0 ? (
 				<Section title={t("settingsSources.sourceDetail.templateSection", { label: templateLabel(type) })}>
 					{groups.map((group) => (
@@ -875,7 +935,7 @@ export function SourceDetailPage({
 					))}
 				</Section>
 			) : null}
-			<Section title={t("settingsSources.sourceDetail.removeSection")}>
+			<Section anchor="remove">
 				<Row name={t("settingsSources.sourceDetail.removeSection")} hint={t("settingsSources.sourceDetail.removeHint")}>
 					<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => setConfirmDelete(true)}>
 						{t("settingsSources.sourceDetail.removeSection")}
@@ -925,27 +985,4 @@ function ConnectorFieldRow({ field, value, onChange }: { readonly field: FieldSp
 			<ConnectorFieldInput field={field} value={value} onChange={onChange} />
 		</Row>
 	);
-}
-
-/** Official download pages the app links to when a connector needs a desktop app. */
-const TEMPLATE_APP_URLS: Readonly<Record<string, string>> = {
-	telegram: "https://macos.telegram.org/",
-	whatsapp: "https://www.whatsapp.com/download/mac",
-	slack: "https://slack.com/downloads/mac",
-	discord: "https://discord.com/download",
-	notion: "https://www.notion.com/desktop",
-	lark: "https://www.larksuite.com/download",
-	kakao: "https://apps.apple.com/kr/app/kakaotalk/id869223134",
-	obsidian: "https://obsidian.md/download",
-};
-
-/** The same pages for Windows where the Mac one is a different link (`slack.com/downloads/windows`). */
-const WINDOWS_APP_URLS: Readonly<Record<string, string>> = {
-	telegram: "https://desktop.telegram.org/",
-	whatsapp: "https://www.whatsapp.com/download",
-	slack: "https://slack.com/downloads/windows",
-};
-
-function appDownloadUrl(type: string, platform: string): string | undefined {
-	return (platform === "win32" ? WINDOWS_APP_URLS[type] : undefined) ?? TEMPLATE_APP_URLS[type];
 }

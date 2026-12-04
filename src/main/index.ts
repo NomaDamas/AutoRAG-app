@@ -137,6 +137,7 @@ import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
 import { createEmbeddingSettingsService } from "./embedding-settings-service";
 import { createMcpSettingsService } from "./mcp-settings-service";
+import { createDiscordConnectService } from "./discord-connect";
 import { resolveMcpConnectInfo } from "./mcp-connect-info";
 import { answerQuestion, createDefaultAgentFactory, createSearchService } from "./search-service";
 import { createInteractionHub } from "./interaction-hub";
@@ -148,6 +149,7 @@ import { createMagicActionService } from "./magic-action-service";
 import { createDocumentEditService } from "./document-edit-service";
 import { createPdfEditorIo } from "./pdf-editor-io";
 import { createPdfAssetBridge } from "./pdf-asset-bridge";
+import { createImageAssetBridge } from "./image-asset-bridge";
 import { createPdfEditorSubagent } from "./pdf-editor-subagent";
 import { createOriginalCopier } from "./pdf-original-copy";
 import type { SubagentDefinition } from "@autorag/librarian";
@@ -197,7 +199,13 @@ import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { normalizeOsLaunchRequest, OS_REQUEST_CHANNELS, parseOsRequestArgv, type OsLaunchRequest } from "../shared/os-request-contract";
 import { DEFAULT_FILE_MANAGER_CHANNELS } from "../shared/default-file-manager-contract";
-import { createDefaultFileManagerService, parseExternalOpenArgv } from "./default-file-manager";
+import {
+	classifyDefaultOpenTarget,
+	createDefaultFileManagerService,
+	createMacDiskImageMountDetector,
+	createRecentHandoffGuard,
+	parseExternalOpenArgv,
+} from "./default-file-manager";
 import { installMacRevealHook } from "./mac-reveal-hook";
 import { createMacFinderWatcher, type MacFinderWatcher } from "./mac-finder-watcher";
 import { createWindowsExplorerWatcher, type WindowsExplorerWatcher } from "./windows-explorer-watcher";
@@ -483,16 +491,59 @@ const earlyExternalRequests: OsLaunchRequest[] = [];
 let pushExternalRequest: (request: OsLaunchRequest) => void = (request) => {
 	earlyExternalRequests.push(request);
 };
+const isMacDiskImageMount = process.platform === "darwin" ? createMacDiskImageMountDetector() : async () => false;
+const recentNativeHandoff = createRecentHandoffGuard(3_000);
+let suppressOsWatchers: (ms: number) => void = () => undefined;
+
+async function handOffToNativeOs(disposition: Awaited<ReturnType<typeof classifyDefaultOpenTarget>>): Promise<void> {
+	if (disposition.kind === "ignore" || disposition.kind === "dazzi-folder") return;
+	recentNativeHandoff.mark(disposition.path);
+	if (disposition.kind === "native-finder") {
+		suppressOsWatchers(3_000);
+		const child = spawn("/usr/bin/open", ["-a", "Finder", disposition.path], { detached: true, stdio: "ignore" });
+		child.unref();
+		return;
+	}
+	if (disposition.kind === "native-explorer") {
+		suppressOsWatchers(3_000);
+		const child = spawn("explorer.exe", [disposition.path], { detached: true, stdio: "ignore", windowsHide: false });
+		child.unref();
+		return;
+	}
+	// `native-open`: regular files (.dmg, .pkg, .exe, .msi, .pdf, ...) or macOS bundles (.app, .sparsebundle, .pages, ...).
+	suppressOsWatchers(3_000);
+	const message = await shell.openPath(disposition.path);
+	if (message !== "") {
+		console.warn("[default-file-manager] native open handoff failed:", disposition.path, message);
+	}
+}
+
+async function routeDefaultOpenPath(filePath: string): Promise<void> {
+	if (recentNativeHandoff.wasRecentlyHandedOff(filePath)) return;
+	const disposition = await classifyDefaultOpenTarget(filePath, {
+		platform: process.platform,
+		statKind: diskKindOf,
+		isMacDiskImageMount,
+	});
+	if (disposition.kind === "dazzi-folder") {
+		const request = normalizeOsLaunchRequest({ action: "open", paths: [disposition.path] });
+		if (request !== null) pushExternalRequest(request);
+		return;
+	}
+	await handOffToNativeOs(disposition);
+}
 
 // macOS sends `open-file` when Dazzi is the default handler for `public.folder` (e.g. `open /some/dir`).
+// Non-folders (.dmg, .pkg, .app, .sparsebundle, regular files) and mounted disk images (/Volumes/<DMG>)
+// are never hijacked into Dazzi — they are handed back to their native OS handler / Finder.
 app.on("open-file", (event, filePath) => {
 	event.preventDefault();
-	const request = normalizeOsLaunchRequest({ action: "open", paths: [filePath] });
-	if (request !== null) pushExternalRequest(request);
+	void routeDefaultOpenPath(filePath);
 });
 
+app.setMaxListeners(24);
 app.whenReady().then(async () => {
-	// Windows virtual shell targets (`::{CLSID}`, Control Panel, Network, etc.) must hand back to explorer.exe.
+	// Windows virtual shell targets (`::{CLSID}`, Control Panel, Network, GodMode .{GUID}, etc.) must hand back to explorer.exe.
 	if (process.platform === "win32" && externalLaunch?.kind === "fallback-explorer") {
 		const child = spawn("explorer.exe", [externalLaunch.rawTarget], { detached: true, stdio: "ignore", windowsHide: false });
 		child.unref();
@@ -502,10 +553,33 @@ app.whenReady().then(async () => {
 	nativeTheme.on("updated", () => {
 		sendToAllWindows(APPEARANCE_CHANNELS.changed, nativeTheme.shouldUseDarkColors ? "dark" : "light");
 	});
+	// Classify default-file-manager launch targets before handing over to the running app or opening a window:
+	// only real folders open in Dazzi; .dmg/.exe/.msi/.zip/packages/mounted DMG volumes hand off to the OS and exit.
+	let externalFolderPaths: string[] = [];
+	if (externalLaunch?.kind === "paths") {
+		let handedOffAny = false;
+		for (const targetPath of externalLaunch.paths) {
+			const disposition = await classifyDefaultOpenTarget(targetPath, {
+				platform: process.platform,
+				statKind: diskKindOf,
+				isMacDiskImageMount,
+			});
+			if (disposition.kind === "dazzi-folder") {
+				externalFolderPaths.push(disposition.path);
+			} else if (disposition.kind !== "ignore") {
+				handedOffAny = true;
+				await handOffToNativeOs(disposition);
+			}
+		}
+		if (externalFolderPaths.length === 0 && handedOffAny) {
+			app.exit(0);
+			return;
+		}
+	}
 	// A menu or default-file-manager request goes to the app that is already running: the helper process hands it over and exits.
 	const externalOsRequest: OsLaunchRequest | null =
-		externalLaunch?.kind === "paths"
-			? normalizeOsLaunchRequest({ action: "open", paths: externalLaunch.paths })
+		externalFolderPaths.length > 0
+			? normalizeOsLaunchRequest({ action: "open", paths: externalFolderPaths })
 			: externalLaunch?.kind === "new-window"
 				? { action: "focus", paths: [] }
 				: null;
@@ -518,8 +592,21 @@ app.whenReady().then(async () => {
 	const osRequests = createOsRequestService({ kindOf: diskKindOf, onQueued: () => onOsRequestQueued() });
 	pushExternalRequest = (request) => void osRequests.push(request);
 	const macRevealHook = installMacRevealHook((paths) => {
-		const request = normalizeOsLaunchRequest({ action: "reveal", paths });
-		if (request !== null) void osRequests.push(request);
+		void (async () => {
+			// DiskImageMounter opens newly mounted .dmg volumes via NSFileViewer (`misc`/`mvis`).
+			// Hand mounted disk-image roots back to Finder so the DMG installer window opens normally.
+			const keepForDazzi: string[] = [];
+			for (const targetPath of paths) {
+				if (await isMacDiskImageMount(targetPath)) {
+					await handOffToNativeOs({ kind: "native-finder", path: targetPath });
+				} else {
+					keepForDazzi.push(targetPath);
+				}
+			}
+			if (keepForDazzi.length === 0) return;
+			const request = normalizeOsLaunchRequest({ action: "reveal", paths: keepForDazzi });
+			if (request !== null) void osRequests.push(request);
+		})();
 	});
 	app.once("will-quit", () => macRevealHook.uninstall());
 	const listener = await listenForOsRequests(endpoint, (request) => void osRequests.push(request));
@@ -614,6 +701,7 @@ app.whenReady().then(async () => {
 	// "Reveal in Finder / Show in Explorer" calls from inside Dazzi can briefly suppress interception.
 	const macFinderWatcher: MacFinderWatcher = createMacFinderWatcher({
 		platform: process.platform,
+		isDiskImageMount: isMacDiskImageMount,
 		onIntercept: (event) => {
 			const request = normalizeOsLaunchRequest({ action: event.action, paths: [event.path] });
 			if (request !== null) void osRequests.push(request);
@@ -628,6 +716,10 @@ app.whenReady().then(async () => {
 		},
 		onError: (message) => console.warn("[default-file-manager] explorer watcher:", message),
 	});
+	suppressOsWatchers = (ms) => {
+		macFinderWatcher.suppressFor(ms);
+		windowsExplorerWatcher.suppressFor(ms);
+	};
 	// Listings, watches, Finder metadata, places, dupey scans, and the index
 	// badges run in the fs worker, off this event loop; a native fault there
 	// ends only that process (FS roadmap #101). Main keeps the Electron-only
@@ -998,6 +1090,7 @@ app.whenReady().then(async () => {
 		providers: providerAuth,
 		embedding: embeddingService,
 		mcp: createMcpSettingsService({ agentDir: () => getAgentDir() }),
+		discord: createDiscordConnectService({ platform: process.platform, env: process.env, home: homedir() }),
 		mcpConnect: () => resolveMcpConnectInfo({ resourcesPath: process.resourcesPath, entryPath: join(import.meta.dirname, "mcp-server.js"), env: process.env, platform: process.platform }),
 		applyOsMenu: async (next, previous) => {
 			if (next.osMenuIntegration) {
@@ -1499,6 +1592,24 @@ app.whenReady().then(async () => {
 			return result.canceled ? [] : result.filePaths;
 		},
 		pdfAssets,
+		async ({ defaultPath, format }) => {
+			const filters =
+				format === "jpeg"
+					? [{ name: "JPEG", extensions: ["jpg", "jpeg"] }]
+					: format === "webp"
+						? [{ name: "WebP", extensions: ["webp"] }]
+						: [{ name: "PNG", extensions: ["png"] }];
+			const parent = mainWindow;
+			const result =
+				parent === null || parent.isDestroyed()
+					? await dialog.showSaveDialog({ defaultPath, filters })
+					: await dialog.showSaveDialog(parent, { defaultPath, filters });
+			return result.canceled ? null : (result.filePath ?? null);
+		},
+		createImageAssetBridge(),
+		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.imageChanged, event),
+		(sourcePath, savedPath) =>
+			workerHost.client.call("linkDerivedVersion", [sourcePath, savedPath]).then(() => undefined),
 	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;

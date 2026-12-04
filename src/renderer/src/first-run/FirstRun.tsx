@@ -37,6 +37,13 @@ export interface FirstRunHost {
 	resetAi(): void;
 	/** True while the layer covers the Finder completely (the Finder is inert meanwhile). */
 	setCovered(covered: boolean): void;
+	/**
+	 * Bring the inspector into view for the evidence step: docked when the window has room for it, else opened over
+	 * the content, since a window narrower than the sidebars folds it (`useWindowPanels`).
+	 */
+	showInspector(): void;
+	/** Close the inspector `showInspector` opened over the content, once the step that needed it is over; a docked one stays. */
+	releaseInspector(): void;
 }
 
 const onboarding = (): typeof window.autorag.onboarding => window.autorag.onboarding;
@@ -623,6 +630,14 @@ function Tour({
 	const stepRef = useRef(step);
 	stepRef.current = step;
 
+	// The evidence step frames the inspector, which a narrow window has folded: open it for the step, and fold it again
+	// after, so it does not cover the chat the next step points at.
+	useEffect(() => {
+		if (step !== "evidence") return;
+		hostRef.current.showInspector();
+		return () => hostRef.current.releaseInspector();
+	}, [step]);
+
 	// After the reveal there is no cinema timer to wait on, so the first step opens at once. A tour with nothing to show ends rather than sit empty.
 	useEffect(() => {
 		if (!skipCinemaRef.current || stepRef.current !== null) return;
@@ -922,7 +937,7 @@ function openLegal(baseUrl: string | undefined, route: AccountLegalRoute): void 
 }
 
 /** The end of the first run: Google, GitHub, or an in-app email code, or "나중에 할게요". No plan choice here; plans live in Settings. */
-function SignInSheet({ platform, onFinish }: { readonly platform: string; readonly onFinish: () => void }): ReactElement {
+export function SignInSheet({ platform, onFinish }: { readonly platform: string; readonly onFinish: () => void }): ReactElement {
 	const { t } = useTranslation();
 	const [account, setAccount] = useState<AccountStatus | null>(null);
 	const [email, setEmail] = useState("");
@@ -931,6 +946,9 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [resendIn, setResendIn] = useState(0);
+	// Marketing email is opt-in: the box starts empty and only a tick is sent to the account.
+	const [marketingOptIn, setMarketingOptIn] = useState(false);
+	const marketingRecorded = useRef(false);
 	const account$ = window.autorag.account;
 	useEffect(() => {
 		let live = true;
@@ -956,6 +974,12 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 
 	const signedIn = account?.state === "signedIn";
 	const signingIn = account?.state === "signingIn";
+	// Whichever way the sign-in finished (Google, GitHub, email code), the account now exists.
+	useEffect(() => {
+		if (!signedIn || !marketingOptIn || marketingRecorded.current) return;
+		marketingRecorded.current = true;
+		void account$.setMarketingConsent(true, "app-signup").catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+	}, [account$, marketingOptIn, signedIn]);
 	const signIn = (provider: "google" | "github"): void => {
 		setError(null);
 		void account$
@@ -1111,6 +1135,13 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 										{busy ? t("firstRun.signin.sendingCode") : t("firstRun.signin.continueEmail")}
 									</button>
 								</form>
+								<label className="fr-consent">
+									<input type="checkbox" data-consent="marketing" checked={marketingOptIn} disabled={busy} onChange={(event) => setMarketingOptIn(event.target.checked)} />
+									<span>
+										<strong>{t("firstRun.signin.marketingOptIn")}</strong>
+										<small>{t("firstRun.signin.marketingOptInHint")}</small>
+									</span>
+								</label>
 								<p className="fr-signin-legal">
 									{t("firstRun.signin.agreeLead")}{" "}
 									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "terms")}>

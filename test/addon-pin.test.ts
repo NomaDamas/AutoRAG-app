@@ -23,6 +23,11 @@ function fakeCanvas(dir: string): void {
 	write(join(dir, "index.js"), '(globalThis.__addonPinProbe ??= []).push(__filename);\nmodule.exports = {};\n');
 }
 
+function fakeSharp(dir: string): void {
+	write(join(dir, "package.json"), JSON.stringify({ name: "sharp", main: "lib/index.js" }));
+	write(join(dir, "lib", "index.js"), '(globalThis.__addonPinProbe ??= []).push(__filename);\nmodule.exports = {};\n');
+}
+
 function fakeKordoc(dir: string): void {
 	write(join(dir, "package.json"), JSON.stringify({ name: "kordoc", type: "module", exports: { ".": { import: "./dist/index.js", require: "./dist/index.cjs" } } }));
 	write(join(dir, "dist", "index.cjs"), "module.exports = {};\n");
@@ -94,13 +99,37 @@ describe("pinWorkerAddons", () => {
 		expect(pinWorkerAddons(worker)).toEqual([]);
 	});
 
+	it("pins sharp alongside canvas (nested copy first) and pins each independently when the other fails or is absent", () => {
+		const { root, worker } = scaffold();
+		const kordoc = join(root, "node_modules", "kordoc");
+		fakeKordoc(kordoc);
+		fakePdfjs(join(kordoc, "node_modules", "pdfjs-dist"));
+		fakeCanvas(join(kordoc, "node_modules", "pdfjs-dist", "node_modules", "@napi-rs", "canvas"));
+		fakeSharp(join(kordoc, "node_modules", "sharp"));
+		fakeSharp(join(root, "node_modules", "sharp"));
+
+		const pinned = pinWorkerAddons(worker);
+
+		expect(pinned).toHaveLength(2);
+		expect(pinned[0]).toContain(join("pdfjs-dist", "node_modules", "@napi-rs", "canvas"));
+		expect(pinned[1]).toContain(join("kordoc", "node_modules", "sharp", "lib", "index.js"));
+		expect(probe()).toEqual(pinned);
+
+		const sharpOnly = scaffold();
+		fakeKordoc(join(sharpOnly.root, "node_modules", "kordoc"));
+		fakeSharp(join(sharpOnly.root, "node_modules", "sharp"));
+
+		const sharpPinned = pinWorkerAddons(sharpOnly.worker);
+		expect(sharpPinned).toEqual([join(sharpOnly.root, "node_modules", "sharp", "lib", "index.js")]);
+	});
+
 	it("resolves the real install, so a kordoc or pdf.js upgrade that moves the canvas is noticed", () => {
 		const real = findParseWorker(new URL("../src/main/parse-isolation.ts", import.meta.url).href);
 		expect(real).not.toBeNull();
 
 		const pinned = pinWorkerAddons(real as URL);
 
-		expect(pinned).toHaveLength(1);
-		expect(pinned[0]?.replaceAll("\\", "/")).toMatch(/@napi-rs\/canvas\/index\.js$/u);
+		expect(pinned.length).toBeGreaterThanOrEqual(1);
+		expect(pinned.some((p) => p.replaceAll("\\", "/").endsWith("@napi-rs/canvas/index.js"))).toBe(true);
 	});
 });

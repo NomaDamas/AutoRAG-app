@@ -142,6 +142,7 @@ describe("dupey derived layer", () => {
 			result: vi.fn(async (): Promise<FsVersionFamiliesResult> => ({ families: [], scannedAt: null, error: null })),
 			applyDirChanges: vi.fn(async () => true),
 			reverify: vi.fn(async () => true),
+			linkDerivedVersion: vi.fn(async () => ({ families: [], scannedAt: null, error: null })),
 			refresh: vi.fn(async () => ({ families: [], scannedAt: null, error: null })),
 			start: vi.fn(async () => ({ families: [], scannedAt: null, error: null })),
 			stop: vi.fn(),

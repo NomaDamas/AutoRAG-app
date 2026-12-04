@@ -241,7 +241,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 					{copyRow(t("settingsCore.remote.relay.fingerprint"), status.fingerprint)}
 					{copyRow(t("settingsCore.remote.relay.gatewayId"), status.gatewayId)}
 					<details className="settings-remote-advanced">
-						<summary>{t("settingsCore.remote.advanced")}</summary>
+						<summary>{t("settingsCore.remote.details")}</summary>
 						<div className="settings-remote-field">
 							<span className="settings-remote-detail__name">{t("settingsCore.remote.relay.url")}</span>
 							<input
