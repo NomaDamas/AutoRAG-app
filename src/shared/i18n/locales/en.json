@@ -1478,8 +1478,8 @@
           "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
-          "label": "This computer — Multimodal: images, audio, video + text (EmbeddingGemma 2)",
-          "description": "Runs EmbeddingGemma 2 locally to embed documents, standalone images (PNG/JPG/WebP), and audio and video files (searched by time range) into one shared semantic search space.",
+          "label": "This computer — documents and images",
+          "description": "Analyzes documents and photos (PNG, JPG, WebP) together on this computer, so photos can be found by what's in them too. Nothing is sent outside. (Uses EmbeddingGemma 2)",
           "needsFfmpeg": "Audio and video need ffmpeg, which was not found. Install it (for example `brew install ffmpeg`) and restart Dazzi; images and text work without it."
         },
         "dazzi": {
@@ -1498,7 +1498,7 @@
         "httpStatus": "The embedding server responded with HTTP {{status}}.",
         "badJson": "Could not read the embedding server response as JSON.",
         "noVector": "The embedding server did not return a vector.",
-        "dimensionMismatch": "The embedding server dimension is {{actual}}, but {{expected}} was specified.",
+        "dimensionUnknown": "The on-device embedding server did not report how large its vectors are. Wait for it to finish starting and try again.",
         "serverRequired": "A server address is required.",
         "badProtocol": "The server type must be OpenAI or TEI.",
         "unauthorized": "The server rejected the credentials (HTTP {{status}}). Check the API key.",
@@ -2044,9 +2044,11 @@
         "duplicates": "duplicate files versions cleanup dupey",
         "ltr": "learning to rank ltr ranking model train reorder xgboost log search history training data reranker",
         "apps": "connections apps data sources messenger mail cloud",
-        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy"
+        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy",
+        "privacy": "privacy secrets mask redact api key password token one-time code otp mcp remote agent"
       },
-      "mcp": "MCP Servers"
+      "mcp": "MCP Servers",
+      "privacy": "Privacy"
     },
     "view": {
       "navAria": "Settings navigation",
@@ -2175,12 +2177,13 @@
         "commandHint": "Selected paths are passed as positional arguments (\"$@\") and in env vars DAZZI_FILES_JSON, DAZZI_FILE, and DAZZI_FILE_COUNT.",
         "save": "Save",
         "test": "Test in temp folder",
-        "testing": "Testing in temp folder…",
-        "testPassed": "Temp folder test passed",
-        "testFailed": "Temp folder test failed — fix and re-test",
-        "testCreated": "Created: {{files}}",
-        "testModified": "Modified: {{files}}",
-        "testDeleted": "Deleted: {{files}}",
+        "testing": "Testing…",
+        "testPassed": "Test passed",
+        "testFailed": "Test failed",
+        "testCreated": "{{count}} new · {{files}}",
+        "testModified": "{{count}} changed · {{files}}",
+        "testDeleted": "{{count}} deleted · {{files}}",
+        "testShowResult": "Show result",
         "commandPlaceholderWindows": "e.g. Get-FileHash -Algorithm SHA256 -LiteralPath $args or python ~\\scripts\\process.py @args",
         "commandHintWindows": "Runs in Windows PowerShell with selected paths passed in $args and env vars $env:DAZZI_FILES_JSON, $env:DAZZI_FILE, and $env:DAZZI_FILE_COUNT.",
         "modeReadShort": "Read only",
@@ -2242,6 +2245,8 @@
         "viewList": "View as List",
         "viewColumns": "View as Columns",
         "quickLook": "Quick Look",
+        "toggleSidebar": "Show or Hide Sidebar",
+        "toggleInspector": "Show or Hide Inspector",
         "openItem": "Open Selected Item",
         "newFolder": "New Folder",
         "newFile": "New Text File",
@@ -2291,13 +2296,13 @@
       "osMenu": "Add to File Right-Click Menu",
       "osMenuHint": "Right-click a file in Finder (macOS) or File Explorer (Windows) to see ‘Ask Dazzi’ and ‘Show in Dazzi’.",
       "defaultFileManagerSection": "Default File Manager",
-      "defaultFileManager": "Use as Default File Manager",
-      "defaultFileManagerHintMac": "Open folders and ‘Reveal in Finder’ requests from other apps in Dazzi instead of Finder. Turning this off restores Finder.",
-      "defaultFileManagerHintWin": "Open folders and Win+E in Dazzi instead of File Explorer. System virtual folders like Control Panel safely fall back to Explorer.",
-      "defaultFileManagerInterceptReveal": "Also intercept ‘Show in folder’ from other apps",
-      "defaultFileManagerInterceptRevealHint": "Detect File Explorer windows opened by apps like Chrome or VS Code and reveal the selected file in Dazzi instead.",
-      "defaultFileManagerInterceptMac": "Open Desktop folders and new Finder windows in Dazzi",
-      "defaultFileManagerInterceptMacHint": "Detect newly opened Finder windows (such as double-clicking a Desktop folder), close them, and open the folder in Dazzi. Requires macOS Automation permission for Finder.",
+      "defaultFileManager": "Always open folders in Dazzi",
+      "defaultFileManagerHintMac": "Opening a folder or choosing ‘Show in Finder’ in another app opens Dazzi instead of Finder. Turning this off returns to Finder.",
+      "defaultFileManagerHintWin": "Opening a folder or pressing Win+E opens Dazzi instead of File Explorer. System folders such as Control Panel still open in File Explorer.",
+      "defaultFileManagerInterceptReveal": "Also open ‘Open file location’ from other apps in Dazzi",
+      "defaultFileManagerInterceptRevealHint": "Opening a file’s location from Chrome, VS Code and other apps opens Dazzi with that file selected.",
+      "defaultFileManagerInterceptMac": "Also open new Finder windows in Dazzi",
+      "defaultFileManagerInterceptMacHint": "Double-clicking a folder on the Desktop or opening a new Finder window opens Dazzi. Requires Finder automation permission.",
       "defaultFileManagerError": "Could not update the default file manager setting: {{error}}",
       "autoUpdates": "Install Updates Automatically",
       "autoUpdatesHint": "Download new versions in the background and install them when you quit the app.",
@@ -2574,19 +2579,19 @@
       "jevSllm": "None",
       "rerankModel": "Search result ordering",
       "rerankHint": "Puts the documents most relevant to the question at the top.",
-      "visualParseModel": "Advanced visual parsing (VLM)",
-      "visualParseHint": "Keeps base mirrors intact; parses pages routed as charts, diagrams, or complex tables with a VLM into a supplementary mirror.",
-      "visualParseOcrModel": "OCR model",
-      "visualParseOcrHint": "Reads scanned pages, handwriting, or text missed by the base parser. Shows local OCR engines plus official provider OCR APIs (Mistral OCR, Nemotron Parse, Upstage Document Parse, GLM-OCR).",
+      "visualParseModel": "Read charts and tables",
+      "visualParseHint": "AI takes a second look at pages with charts, diagrams, or complex tables so their content can be found accurately. The original results stay as they are.",
+      "visualParseOcrModel": "Read text in scans",
+      "visualParseOcrHint": "Recognizes text on pages where it can't be read directly, such as scanned documents, handwriting, or photographed pages.",
       "visualParseOcrAuto": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "Local PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "Local Tesseract",
       "visualParseOcr": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "Run now",
       "visualParseRunningBtn": "Running…",
-      "visualParseRunning": "Running advanced visual parsing (VLM/OCR)…",
-      "visualParseDone": "Advanced visual parsing finished ({{written}} file(s) updated).",
-      "visualParseFailed": "Advanced visual parsing failed.",
+      "visualParseRunning": "Reading charts, tables, and scans…",
+      "visualParseDone": "Finished reading charts, tables, and scans ({{written}} file(s) updated).",
+      "visualParseFailed": "Couldn't read charts, tables, and scans.",
       "subDocUnderstanding": "Document Understanding",
       "selectRole": "Select {{label}}",
       "login": {
@@ -3204,7 +3209,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "Manage the settings for this connection.",
-      "statusSection": "Connection status",
       "enabledName": "Enabled",
       "enabledHint": "Turn off to temporarily exclude this connection from search.",
       "appRow": "{{name}} desktop app",
@@ -3343,7 +3347,7 @@
       "appleMemory": "Requires at least {{minMemoryGb}} GB of unified memory. (Currently {{memoryGb}} GB)",
       "appleSiliconRequired": "You need Apple silicon (a Pro, Max or Ultra chip with at least {{minMemoryGb}} GB of unified memory).",
       "noCudaGpu": "No CUDA-capable NVIDIA GPU with at least {{minVramGb}} GB of VRAM was found.",
-      "gpuVram": "Requires at least {{minVramGb}} GB of graphics memory. (Currently {{vramGb}} GB)",
+      "gpuVram": "Needs a computer with at least {{minVramGb}} GB of graphics memory. This one has {{vramGb}} GB.",
       "unsupportedPlatform": "Local embedding isn't supported on this operating system.",
       "hardwareUnreadable": "Couldn't read this computer's hardware."
     }
@@ -3868,6 +3872,13 @@
     "rowName": "Full Disk Access"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "Another program is using this file, so the change couldn't be saved. Close the program that has it open, then try again.",
+      "noPermission": "You don't have permission to change this file, so it couldn't be saved. Check that it isn't read-only.",
+      "notFound": "The file can't be found. Check whether it was moved or deleted.",
+      "diskFull": "There isn't enough disk space to save. Free up some space, then try again.",
+      "unknown": "The change couldn't be applied. Try again in a moment."
+    },
     "unsupportedFile": "{{name}} cannot be edited directly in Dazzi.",
     "loading": "Loading document…",
     "loadFailed": "Couldn't open the document: {{message}}",
@@ -4028,8 +4039,8 @@
       "textBoxPlaceholder": "Type text…",
       "textBoxMove": "Drag to move",
       "textBoxResize": "Resize text box width",
-      "redactHint": "Drag to cover sensitive content in solid black.",
-      "whiteoutHint": "Drag to cover an area in solid white.",
+      "redactHint": "Drag to permanently delete the text and images under the box from the file and replace them with a black box and a placeholder (redacted-1).",
+      "whiteoutHint": "Drag to permanently delete the text and images under the box from the file and fill it with white.",
       "drawHint": "Draw freely on the page. Release to save.",
       "shapeHint": "Drag on the page to draw the selected shape.",
       "textColor": "Color",
@@ -4065,6 +4076,7 @@
       "scopeAllPages": "All pages",
       "scopeCurrentPage": "Current page",
       "scopeSelectedPages": "{{count}} selected pages",
+      "watermarkDone": "Done",
       "applyWatermark": "Apply watermark",
       "pageNumbersTitle": "Page numbers & header/footer",
       "pageNumberPosition": "Position",
@@ -4104,8 +4116,15 @@
       "findNoMatch": "No matches",
       "findPrev": "Previous match",
       "findNext": "Next match",
-      "aiEmptyTitle": "Co-edit PDF with AI",
-      "aiEmptyDesc": "Keep editing with the toolbar while AI adds watermarks, page numbers, redactions, rotations, form fills, metadata, splits, or merges in real time—or mark up the page first.",
+      "aiEmptyTitle": "How should we edit this PDF?",
+      "aiEmptyDesc": "Edit it yourself, or hand parts to AI. You can undo any edit.",
+      "suggestions": {
+        "highlight": "Highlight the key sentences",
+        "signHere": "Find where to sign and mark it",
+        "upright": "Turn sideways pages upright",
+        "summaryNote": "Add a summary note on the first page"
+      },
+      "redone": "Redid the PDF edit.",
       "aiPlaceholder": "Describe edits to this PDF…",
       "signatureShort": "Sign",
       "textShort": "Text",
@@ -4132,6 +4151,95 @@
       "words": "{{count}} words",
       "chars": "{{count}} chars",
       "pages": "{{count}} pages"
+    },
+    "image": {
+      "tools": {
+        "select": "Select",
+        "crop": "Crop",
+        "pen": "Pen",
+        "highlighter": "Highlighter",
+        "line": "Line",
+        "arrow": "Arrow",
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "text": "Text",
+        "mosaic": "Mosaic Redact"
+      },
+      "actions": {
+        "rotateLeft": "Rotate Left 90°",
+        "rotateRight": "Rotate Right 90°",
+        "flipH": "Flip Horizontal",
+        "flipV": "Flip Vertical",
+        "resize": "Adjust Size",
+        "adjust": "Adjust Color",
+        "color": "Color & Stroke",
+        "fill": "Fill Shape",
+        "deleteSelected": "Delete Selected",
+        "revert": "Revert to Original",
+        "save": "Save",
+        "saveAs": "Save As…",
+        "zoomIn": "Zoom In",
+        "zoomOut": "Zoom Out",
+        "zoomFit": "Zoom to Fit",
+        "zoomActual": "Actual Size (100%)"
+      },
+      "crop": {
+        "free": "Free",
+        "apply": "Apply Crop",
+        "cancel": "Cancel",
+        "hint": "Drag on the image to select a crop area"
+      },
+      "resize": {
+        "title": "Adjust Size",
+        "width": "Width (px)",
+        "height": "Height (px)",
+        "lockAspect": "Lock aspect ratio",
+        "apply": "Apply"
+      },
+      "adjust": {
+        "title": "Adjust Color",
+        "brightness": "Brightness",
+        "contrast": "Contrast",
+        "saturation": "Saturation",
+        "blur": "Blur",
+        "grayscale": "Grayscale",
+        "sepia": "Sepia",
+        "reset": "Reset"
+      },
+      "saveAs": {
+        "title": "Export Image",
+        "format": "Format",
+        "quality": "Quality",
+        "export": "Export…",
+        "readOnlyHint": "This format cannot be overwritten directly and will be saved as a new copy.",
+        "savedCopy": "Saved copy: {{name}}"
+      },
+      "text": {
+        "placeholder": "Type text and press Enter…",
+        "defaultText": "Text",
+        "font": "Font",
+        "size": "Font size",
+        "fonts": {
+          "sans": "Sans",
+          "serif": "Serif",
+          "mono": "Monospace",
+          "rounded": "Rounded"
+        }
+      },
+      "sidebarTitle": "Image Editor",
+      "sidebarDesc": "Use the toolbar above to crop, rotate, flip, resize, annotate with pen, arrows, shapes, text, or mosaic redaction, adjust colors, and save.",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "How would you like to edit this image?",
+      "aiEmptyDesc": "Ask to rotate, crop, resize, adjust colors, add arrows, shapes, text, or mosaic redaction. Every AI edit can be undone.",
+      "aiPlaceholder": "Tell AI how to edit this image… (Enter to run)",
+      "suggestions": {
+        "enhance": "Enhance brightness and contrast cleanly",
+        "squareCrop": "Crop to a centered 1:1 square",
+        "rotateRight": "Rotate the image 90 degrees clockwise",
+        "mosaic": "Blur out the bottom-right corner with mosaic"
+      }
     }
   },
   "rightClickWhen": {
@@ -4160,5 +4268,18 @@
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
     }
+  },
+  "settingsPrivacy": {
+    "title": "Privacy",
+    "desc": "Hide API keys, passwords and one-time codes so they do not end up in the index or in what an AI model reads.",
+    "redact": {
+      "name": "Mask secrets",
+      "hint": "Replaces API keys, passwords and one-time codes with [REDACTED] in what is indexed and in what goes to an AI model. Off by default because scanning slows indexing and search a little. Turning it on or off reads your documents again once."
+    },
+    "mcp": {
+      "name": "Mask secrets for remote agents (MCP)",
+      "hint": "Hides the same secrets in the answers the MCP server gives a remote AI agent. On by default. Turn it off to send the original text."
+    },
+    "imageNote": "Only text is masked. Text inside images is not, and a page image sent to a vision model for visual parsing leaves as is. Use a local vision model if the images themselves must stay on this Mac."
   }
 }

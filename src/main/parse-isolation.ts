@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { totalmem } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { KordocParseFn } from "@autorag/librarian";
@@ -21,13 +22,23 @@ import { pinWorkerAddons } from "./addon-pin";
  * for: the canvas add-on's own threads outlive the worker that loaded it.
  */
 
-export const PARSE_HEAP_LIMIT_MB = 2048;
 /** Importing kordoc (pdf.js and friends) takes ~100 ms warm; this only bounds a worker that never comes up. */
 export const PARSE_STARTUP_TIMEOUT_MS = 30_000;
 /** A worker idle this long is terminated, so a finished refresh does not keep kordoc's heap resident. */
 export const PARSE_IDLE_MS = 30_000;
-/** pdf.js and wasm engines grow over many documents; a fresh worker every so often bounds it. */
-export const PARSE_RECYCLE_AFTER = 500;
+
+const GIB = 1024 ** 3;
+
+/**
+ * Worker heap cap and recycle cadence for a host with `totalMemoryBytes` of RAM. pdf.js and wasm engines grow over
+ * many documents and V8 returns that memory to the OS only when the worker ends, so a small machine gets a smaller
+ * heap and a fresher worker than a workstation.
+ */
+export function resolveParsePoolLimits(totalMemoryBytes: number): { readonly maxHeapMb: number; readonly recycleAfter: number } {
+	if (totalMemoryBytes <= 8 * GIB) return { maxHeapMb: 512, recycleAfter: 100 };
+	if (totalMemoryBytes <= 16 * GIB) return { maxHeapMb: 1024, recycleAfter: 200 };
+	return { maxHeapMb: 2048, recycleAfter: 500 };
+}
 
 /** What kordoc answers for one document: markdown on success, its own error code on failure. */
 export type ParseOutcome =
@@ -77,7 +88,9 @@ interface WorkerReply {
 export function createParsePool(options: ParsePoolOptions): ParsePool {
 	const startupTimeoutMs = options.startupTimeoutMs ?? PARSE_STARTUP_TIMEOUT_MS;
 	const idleMs = options.idleMs ?? PARSE_IDLE_MS;
-	const recycleAfter = options.recycleAfter ?? PARSE_RECYCLE_AFTER;
+	const hostLimits = resolveParsePoolLimits(totalmem());
+	const recycleAfter = options.recycleAfter ?? hostLimits.recycleAfter;
+	const maxHeapMb = options.maxHeapMb ?? hostLimits.maxHeapMb;
 	let worker: Worker | null = null;
 	let ready: Promise<void> = Promise.resolve();
 	let pending: Pending | null = null;
@@ -112,7 +125,7 @@ export function createParsePool(options: ParsePoolOptions): ParsePool {
 	}
 
 	function spawn(): Worker {
-		const created = new Worker(options.workerUrl, { resourceLimits: { maxOldGenerationSizeMb: options.maxHeapMb ?? PARSE_HEAP_LIMIT_MB } });
+		const created = new Worker(options.workerUrl, { resourceLimits: { maxOldGenerationSizeMb: maxHeapMb } });
 		created.unref();
 		const { promise, resolve, reject } = Promise.withResolvers<void>();
 		promise.catch(() => undefined);

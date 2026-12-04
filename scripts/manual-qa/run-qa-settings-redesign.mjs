@@ -217,19 +217,20 @@ try {
 	const local = models === null ? undefined : Object.values(models.providers ?? {}).find((provider) => provider.baseUrl?.startsWith(serverUrl));
 	check("local server discovery writes discovered models to Pi models.json", local !== undefined && local.models.some((model) => model.id === "qa-chat"), JSON.stringify(models));
 
-	// --- Embedding: plan + apply propagates to datasources ---------------
-	await page.locator(".settings-trigger[aria-haspopup='dialog']").click();
+	// --- Embedding: the vector size is whatever the server answers with ---
+	// The stand-in server above returns EMBED_DIM-long vectors and nothing in the app knows that number: Apply has to
+	// send a sample call and write the length that came back (a table value, such as 1024, would be wrong here).
+	await page.locator("[data-action='embedding-change']").click();
 	await page.waitForSelector(".settings-modal input[name='embedding-profile']");
-	await page.locator(".settings-modal .settings-list-row").filter({ has: page.locator(".settings-list-title", { hasText: /^This computer \(MinSync/u }) }).click();
-	await page.locator(".settings-modal button", { hasText: "Review Plan" }).click();
-	const planText = await waitFor(async () => { const text = await page.locator(".settings-modal").innerText(); return text.includes("mail") ? text : null; });
-	check("embedding plan lists per-datasource adoption", planText !== null && planText.includes("mail") && planText.includes("slack"), planText ?? "");
-	await page.screenshot({ path: join(EVIDENCE, "05-embedding-plan.png") });
+	await page.locator(".settings-modal .settings-list-row").filter({ has: page.locator(".settings-list-title", { hasText: /^My own server$/u }) }).click();
+	await page.locator(".settings-modal input[name='embedding-server-url']").fill(serverUrl);
+	await page.screenshot({ path: join(EVIDENCE, "05-embedding-own-server.png") });
 	await page.locator(".settings-modal button", { hasText: "Apply" }).click();
-	const applied = await waitFor(() => (readConfig().minSync?.embedder?.id === "native:Qwen/Qwen3-Embedding-0.6B" ? readConfig() : null), 30000);
-	check("embedding apply writes minSync.embedder", applied !== null, JSON.stringify(readConfig().minSync));
-	// mailcrawl embeds through the shared embedding server: no embedding override is written into its env, and the user's own variables stay.
+	const applied = await waitFor(() => (readConfig().minSync?.embedder?.dimension === EMBED_DIM ? readConfig() : null), 30000);
+	check("embedding apply writes the vector size the server answered with", applied !== null, JSON.stringify(readConfig().minSync));
+	check("embedding apply writes the server address and a model id", typeof readConfig().minSync?.embedder?.baseUrl === "string" && readConfig().minSync.embedder.baseUrl.startsWith(serverUrl) && typeof readConfig().minSync.embedder.id === "string", JSON.stringify(readConfig().minSync));
 	const mailEnv = readConfig().datasources.mail.connector.env ?? {};
+	// mailcrawl embeds through the shared embedding server: no embedding override is written into its env, and the user's own variables stay.
 	check("embedding change writes no embedding override into the mailcrawl CLI env", !Object.keys(mailEnv).some((key) => /^MAILCRAWL_(EMBED|NATIVE_)/.test(key)), JSON.stringify(mailEnv));
 	check("propagation preserves unrelated CLI env", mailEnv.MAILCRAWL_KIWI_MODEL === "/keep/me");
 	check("propagation preserves other datasource config", readConfig().datasources.slack.connector.workspace === "T0QA");
@@ -237,6 +238,9 @@ try {
 	const settled = await waitFor(async () => ((await page.locator(".settings-modal").innerText()).includes("Applied") ? true : null), 60000);
 	check("embedding apply reports the per-source rebuild result", Boolean(settled), await page.locator(".settings-modal").innerText());
 	await page.screenshot({ path: join(EVIDENCE, "06-embedding-applied.png") });
+	// The picker shows the new choice after the change.
+	const shown = await page.locator("[data-testid='embedding-current']").innerText();
+	check("the picker shows the chosen server", /own server/iu.test(shown), shown);
 	await page.locator(".settings-modal button", { hasText: "Close" }).click();
 
 	// --- Datasource detail writes ----------------------------------------

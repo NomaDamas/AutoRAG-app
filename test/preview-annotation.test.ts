@@ -44,12 +44,13 @@ describe("text probe", () => {
 });
 
 describe("documentEditMode", () => {
-	it("edits text formats in place, package formats through a scratch folder, and PDFs through pdf tools; nothing else is offered", () => {
+	it("edits text formats in place, package formats through a scratch folder, PDFs through pdf tools, and images in the image editor; nothing else is offered", () => {
 		for (const ext of ["md", "txt", "html", "csv", "json", "py", "MD"]) expect(documentEditMode(ext)).toBe("text");
 		for (const ext of ["docx", "pptx", "xlsx", "hwp", "hwpx", "odt"]) expect(documentEditMode(ext)).toBe("package");
 		expect(documentEditMode("pdf")).toBe("pdf");
 		expect(documentEditMode("PDF")).toBe("pdf");
-		for (const ext of ["png", "mp4", "zip", "doc", ""]) expect(documentEditMode(ext)).toBeNull();
+		for (const ext of ["png", "jpg", "PNG"]) expect(documentEditMode(ext)).toBe("image");
+		for (const ext of ["mp4", "zip", "doc", ""]) expect(documentEditMode(ext)).toBeNull();
 	});
 });
 

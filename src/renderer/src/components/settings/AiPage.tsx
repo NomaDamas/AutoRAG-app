@@ -37,7 +37,7 @@ import {
 	visualParseOptionsFor,
 } from "./roleSupport";
 import { EmbeddingPicker } from "./EmbeddingPicker";
-import { JEV_SLLM_BACKEND, jevBackendFor, shouldAdoptManagedDecomposition } from "../../../../shared/ai-roles";
+import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, shouldAdoptManagedDecomposition } from "../../../../shared/ai-roles";
 import {
 	decompositionConfigUpdates,
 	jevConfigUpdates,
@@ -101,11 +101,15 @@ function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, providerId: string,
 	if (jevBackend !== undefined && stringOf(jev?.backend) === jevBackend) out.push(t("settingsCore.ai.role.jev"));
 	const visualParse = asRecord(getAt(snapshot.config, ["visualParse"]));
 	const visualModel = asRecord(asRecord(visualParse?.extractor)?.model);
-	if (visualParse?.enabled !== false && stringOf(visualModel?.provider) === providerId) {
+	// A VLM extractor (or `ocr.engine: "vlm"`) with no model named reads with the hosted default, which the plan serves.
+	const hostedDefault = providerId === DEFAULT_VISUAL_VLM.provider;
+	const implicitVlm = hostedDefault && visualModel === null && stringOf(asRecord(visualParse?.extractor)?.kind) === "vlm";
+	if (visualParse?.enabled !== false && (stringOf(visualModel?.provider) === providerId || implicitVlm)) {
 		out.push(t("settingsCore.ai.role.visualParse"));
 	}
 	const visualOcrModel = asRecord(asRecord(visualParse?.ocr)?.model);
-	if (visualParse?.enabled !== false && visualParse?.ocr !== false && stringOf(visualOcrModel?.provider) === providerId) {
+	const implicitOcr = hostedDefault && visualOcrModel === null && stringOf(asRecord(visualParse?.ocr)?.engine) === "vlm";
+	if (visualParse?.enabled !== false && visualParse?.ocr !== false && (stringOf(visualOcrModel?.provider) === providerId || implicitOcr)) {
 		out.push(t("settingsCore.ai.role.visualParseOcr"));
 	}
 	return out;

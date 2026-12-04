@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
 	documentEditorSurface,
+	imageMimeForExtension,
 	isDocumentEditorAiCapture,
 	isDocumentEditorSaveRequest,
+	isImageEditorSaveRequest,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
 	wysiwygFormatForExtension,
@@ -44,7 +46,7 @@ describe("document editor contract classification", () => {
 		expect(documentEditorSurface("tsv")).toBe("code");
 		expect(documentEditorSurface("py")).toBe("code");
 	});
-	it("routes Office/HWP/OpenDocument to package, PDF to pdf, and rejects media", () => {
+	it("routes Office/HWP/OpenDocument to package, PDF to pdf, images to image, and rejects video/unsupported media", () => {
 		expect(documentEditorSurface("docx")).toBe("package");
 		expect(documentEditorSurface("pptx")).toBe("package");
 		expect(documentEditorSurface("xlsx")).toBe("package");
@@ -53,8 +55,46 @@ describe("document editor contract classification", () => {
 		expect(documentEditorSurface("odt")).toBe("package");
 		expect(documentEditorSurface("pdf")).toBe("pdf");
 		expect(documentEditorSurface(".PDF")).toBe("pdf");
-		expect(documentEditorSurface("png")).toBeNull();
+		expect(documentEditorSurface("png")).toBe("image");
+		expect(documentEditorSurface(".JPG")).toBe("image");
+		expect(documentEditorSurface("jpeg")).toBe("image");
+		expect(documentEditorSurface("webp")).toBe("image");
+		expect(documentEditorSurface("gif")).toBe("image");
+		expect(documentEditorSurface("bmp")).toBe("image");
+		expect(documentEditorSurface("avif")).toBe("image");
+		expect(documentEditorSurface("tiff")).toBe("image");
+		expect(documentEditorSurface("heic")).toBe("image");
 		expect(documentEditorSurface("mp4")).toBeNull();
+		expect(documentEditorSurface("mp3")).toBeNull();
+		expect(documentEditorSurface("zip")).toBeNull();
+	});
+
+	it("validates image editor save requests and maps image MIME types", () => {
+		expect(imageMimeForExtension("png")).toBe("image/png");
+		expect(imageMimeForExtension(".JPG")).toBe("image/jpeg");
+		expect(imageMimeForExtension("webp")).toBe("image/webp");
+		expect(imageMimeForExtension("heic")).toBe("image/heic");
+		expect(imageMimeForExtension("mp4")).toBeNull();
+
+		expect(
+			isImageEditorSaveRequest({
+				path: "/tmp/photo.png",
+				dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+				expectedMtimeMs: 1234,
+			}),
+		).toBe(true);
+		expect(
+			isImageEditorSaveRequest({
+				path: "/tmp/photo.png",
+				outputPath: "/tmp/photo-edited.jpg",
+				dataUrl: "data:image/jpeg;base64,/9j/4AAQ=",
+				force: true,
+			}),
+		).toBe(true);
+		expect(isImageEditorSaveRequest({ path: "", dataUrl: "data:image/png;base64,iVBORw0KGgo=" })).toBe(false);
+		expect(isImageEditorSaveRequest({ path: "/tmp/photo.png", dataUrl: "data:text/plain;base64,aGk=" })).toBe(false);
+		expect(isImageEditorSaveRequest({ path: "/tmp/photo.png", dataUrl: "not-a-data-url" })).toBe(false);
+		expect(isImageEditorSaveRequest({ path: "/tmp/photo.png", outputPath: "", dataUrl: "data:image/png;base64,iVBORw0KGgo=" })).toBe(false);
 	});
 
 	it("validates PDF apply and extract requests", () => {

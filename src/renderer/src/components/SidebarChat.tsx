@@ -1,5 +1,6 @@
 import {
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -9,14 +10,15 @@ import {
 	type ReactNode,
 	type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUp, RotateCcw, Square } from "lucide-react";
-import dazziMarkMono from "../assets/dazzi-mark-mono.png";
-import dazziMarkMonoDark from "../assets/dazzi-mark-mono-dark.png";
+import dazziMark from "../assets/dazzi-mark.png";
 import { appendTranscript } from "../../../shared/voice-contract";
 import { parseAnswerBlocks, parseInline, type InlineSegment } from "../state/answer-markdown";
 import { VoiceButton } from "./InspectorChat";
 import { ScrollToBottomButton } from "./ScrollToBottomButton";
 import { SeedLoader } from "./SeedLoader";
+import { handleChatBodyScroll, smoothScrollChatToBottom, syncChatScrollToBottom } from "../state/chat-scroll";
 
 function renderInlineSegments(segments: readonly InlineSegment[]): ReactElement[] {
 	return segments.map((seg, idx) => {
@@ -78,7 +80,89 @@ export function SidebarReplyBody({ text }: { readonly text: string }): ReactElem
 	);
 }
 
-/** Shared right-sidebar empty state matching Dazzi's faded monochrome Dazzi mark (Figma 367:8865). */
+/**
+ * The welcome's sunflower hands itself to the first answer loader: when the welcome leaves (the first request was
+ * sent), it notes where its mark was, and the next {@link SidebarChatProgress} to appear flies a copy of the mark from
+ * there to its own loader, the petals turning away to leave the seed head — the loader itself.
+ */
+let markHandoff: { readonly rect: DOMRect; readonly at: number } | null = null;
+/** A loader that appears later than this after the welcome left is not its answer: no flight. */
+const HANDOFF_WINDOW_MS = 1500;
+const HANDOFF_FLIGHT_MS = 520;
+
+function takeMarkHandoff(): DOMRect | null {
+	const handoff = markHandoff;
+	markHandoff = null;
+	if (handoff === null || performance.now() - handoff.at > HANDOFF_WINDOW_MS) return null;
+	if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true) return null;
+	return handoff.rect;
+}
+
+/** The mark flying from the welcome to the loader in `slot`; `onLanded` once it is there (or cannot fly). */
+function MarkHandoffFlight({ from, slot, onLanded }: { readonly from: DOMRect; readonly slot: RefObject<HTMLSpanElement | null>; readonly onLanded: () => void }): ReactElement {
+	const flyerRef = useRef<HTMLDivElement | null>(null);
+	const petalsRef = useRef<HTMLImageElement | null>(null);
+	const seedsRef = useRef<HTMLSpanElement | null>(null);
+	useLayoutEffect(() => {
+		const flyer = flyerRef.current;
+		const target = slot.current;
+		if (flyer === null || target === null || typeof flyer.animate !== "function") {
+			onLanded();
+			return;
+		}
+		const to = target.getBoundingClientRect();
+		const scale = to.width / from.width;
+		const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+		const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+		const timing = { duration: HANDOFF_FLIGHT_MS, fill: "forwards" } as const;
+		const flight = flyer.animate(
+			[
+				{ transform: "translate(0px, 0px) scale(1)" },
+				// A slight arc: out and up a little before it settles beside the reply.
+				{ transform: `translate(${dx * 0.35}px, ${dy * 0.25 - 14}px) scale(${1 - (1 - scale) * 0.35})`, offset: 0.35 },
+				{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+			],
+			{ ...timing, easing: "cubic-bezier(0.55, 0, 0.2, 1)" },
+		);
+		const petals = petalsRef.current?.animate(
+			[
+				{ opacity: 1, transform: "scale(1) rotate(0deg)" },
+				{ opacity: 1, transform: "scale(1.06) rotate(25deg)", offset: 0.2 },
+				{ opacity: 0, transform: "scale(0.5) rotate(140deg)", offset: 0.65 },
+				{ opacity: 0, transform: "scale(0.5) rotate(140deg)" },
+			],
+			{ ...timing, easing: "ease-in-out" },
+		);
+		const seeds = seedsRef.current?.animate(
+			[
+				{ opacity: 0, transform: "scale(0.35) rotate(-120deg)" },
+				{ opacity: 0, transform: "scale(0.35) rotate(-120deg)", offset: 0.3 },
+				{ opacity: 1, transform: "scale(1.08) rotate(8deg)", offset: 0.85 },
+				{ opacity: 1, transform: "scale(1) rotate(0deg)" },
+			],
+			{ ...timing, easing: "ease-out" },
+		);
+		flight.onfinish = onLanded;
+		return () => {
+			flight.onfinish = null;
+			flight.cancel();
+			petals?.cancel();
+			seeds?.cancel();
+		};
+		// The flight runs once, from where the welcome's mark was.
+	}, []);
+	return createPortal(
+		<div ref={flyerRef} className="mark-handoff" style={{ left: from.left, top: from.top, width: from.width, height: from.height }} aria-hidden="true">
+			<img ref={petalsRef} src={dazziMark} alt="" className="mark-handoff__petals" draggable={false} />
+			<span ref={seedsRef} className="mark-handoff__seeds">
+				<SeedLoader size={from.width} />
+			</span>
+		</div>,
+		document.body,
+	);
+}
+
+/** Shared right-sidebar empty state: the Dazzi sunflower in colour, small, close above the title (Figma 367:8865). */
 export function SidebarChatEmpty({
 	title,
 	description,
@@ -92,11 +176,20 @@ export function SidebarChatEmpty({
 }): ReactElement {
 	const riseClass = rise ? " customizer-rise" : "";
 	const riseStyle = rise ? ({ "--rise-i": 0 } as CSSProperties) : undefined;
+	const markRef = useRef<HTMLImageElement | null>(null);
+	// When the welcome leaves, note where its mark was so the first answer loader can take it over.
+	useLayoutEffect(() => {
+		const mark = markRef.current;
+		return () => {
+			if (mark === null || !mark.isConnected) return;
+			const rect = mark.getBoundingClientRect();
+			if (rect.width > 0) markHandoff = { rect, at: performance.now() };
+		};
+	}, []);
 	return (
 		<div className="customizer-panel__empty">
 			<div className={`customizer-panel__empty-orb${riseClass}`} style={riseStyle} aria-hidden="true">
-				<img src={dazziMarkMono} alt="" className="customizer-panel__empty-logo customizer-panel__empty-logo--light" draggable={false} />
-				<img src={dazziMarkMonoDark} alt="" className="customizer-panel__empty-logo customizer-panel__empty-logo--dark" draggable={false} />
+				<img ref={markRef} src={dazziMark} alt="" className="customizer-panel__empty-logo" draggable={false} />
 			</div>
 			<h3 className={`customizer-panel__empty-title${riseClass}`} style={riseStyle}>
 				{title}
@@ -111,9 +204,19 @@ export function SidebarChatEmpty({
 
 /** Shared live-thinking shimmer row matching Finder Inspector & Settings right-sidebar chats. */
 export function SidebarChatProgress({ text }: { readonly text: string }): ReactElement {
+	const slotRef = useRef<HTMLSpanElement | null>(null);
+	const [arriving, setArriving] = useState<DOMRect | null>(null);
+	// The first loader after the welcome left takes its mark over (see markHandoff).
+	useLayoutEffect(() => {
+		const from = takeMarkHandoff();
+		if (from !== null) setArriving(from);
+	}, []);
 	return (
 		<div className="customizer-turn__progress" role="status">
-			<SeedLoader />
+			<span ref={slotRef} className="inline-flex flex-none" style={arriving !== null ? { visibility: "hidden" } : undefined}>
+				<SeedLoader />
+			</span>
+			{arriving !== null ? <MarkHandoffFlight from={arriving} slot={slotRef} onLanded={() => setArriving(null)} /> : null}
 			<span className="shimmer min-w-0 truncate" title={text}>
 				{text}
 			</span>
@@ -279,26 +382,19 @@ export function SidebarChatShell({
 	const [awayFromBottom, setAwayFromBottom] = useState(false);
 
 	useEffect(() => {
-		const container = scrollRef.current;
-		if (container !== null && followRef.current) {
-			container.scrollTop = container.scrollHeight;
-		}
+		syncChatScrollToBottom(scrollRef.current, followRef.current);
 	}, [followKey, running]);
 
 	const onBodyScroll = (): void => {
-		const body = scrollRef.current;
-		if (body === null) return;
-		const away = body.scrollHeight - body.scrollTop - body.clientHeight > 120;
+		const away = handleChatBodyScroll(scrollRef.current);
 		followRef.current = !away;
 		setAwayFromBottom(away);
 	};
 
 	const scrollToBottom = (): void => {
-		const body = scrollRef.current;
-		if (body === null) return;
 		followRef.current = true;
 		setAwayFromBottom(false);
-		body.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
+		smoothScrollChatToBottom(scrollRef.current);
 	};
 
 	return (

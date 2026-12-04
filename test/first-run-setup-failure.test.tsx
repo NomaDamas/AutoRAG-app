@@ -29,6 +29,8 @@ const host: FirstRunHost = {
 	typeDraft: vi.fn(),
 	resetAi: vi.fn(),
 	setCovered: vi.fn(),
+	showInspector: vi.fn(),
+	releaseInspector: vi.fn(),
 } as unknown as FirstRunHost;
 
 let listeners: ((next: SetupStatus) => void)[] = [];

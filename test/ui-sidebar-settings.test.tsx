@@ -406,13 +406,9 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 		const panelOf = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-testid="app-customizer-panel"]:not([hidden])');
 		expect(panelOf()?.getAttribute("data-surface")).toBe("contextMenu");
 
-		// The assistant has no header band: it shows the faded Dazzi mark once (a light and a dark image, one shown per
-		// appearance), centered in its empty state
+		// The assistant has no header band: it shows the colour Dazzi mark once, small, above its welcome
 		const marks = [...(panelOf()?.querySelectorAll<HTMLImageElement>("img") ?? [])];
-		expect(marks.map((img) => img.className)).toEqual([
-			"customizer-panel__empty-logo customizer-panel__empty-logo--light",
-			"customizer-panel__empty-logo customizer-panel__empty-logo--dark",
-		]);
+		expect(marks.map((img) => img.className)).toEqual(["customizer-panel__empty-logo"]);
 		expect(panelOf()?.querySelector("header")).toBeNull();
 		expect(panelOf()?.querySelector('[data-action="reset-customizer-chat"]')).toBeNull();
 

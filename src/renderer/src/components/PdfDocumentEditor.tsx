@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import {
@@ -14,7 +14,6 @@ import {
 	Copy,
 	Crop,
 	Droplets,
-	ExternalLink,
 	EyeOff,
 	FileInput,
 	FileOutput,
@@ -28,9 +27,9 @@ import {
 	Layers,
 	Loader2,
 	Minus,
-	PanelRight,
 	Pencil,
 	PenLine,
+	Redo2,
 	RotateCcw,
 	RotateCw,
 	Scissors,
@@ -42,6 +41,7 @@ import {
 	StickyNote,
 	Trash2,
 	Type,
+	Undo2,
 	Upload,
 	X,
 } from "lucide-react";
@@ -57,6 +57,7 @@ import {
 } from "../../../shared/document-editor-contract";
 import { cn } from "../lib/cn";
 import { canvasCharEdges, findPageTextMatches, type PdfSearchHit } from "../lib/pdf-search";
+import { editErrorMessage } from "../lib/edit-error";
 import { loadLocalImageAsPngDataUrl } from "../lib/pdf-image-load";
 import { ensurePdfWorker } from "../lib/pdf-worker";
 import { DazziFilePickerModal } from "./DazziFilePickerModal";
@@ -363,7 +364,7 @@ function SignaturePadModal({
 
 	return (
 		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs" role="dialog" aria-modal="true" aria-label={t("documentEditor.pdf.signatureTitle")}>
-			<div className="flex w-[460px] max-w-[92vw] flex-col gap-12 rounded-12 border border-border bg-window p-16 shadow-xl">
+			<div className="flex w-[460px] max-w-[92vw] flex-col gap-12 rounded-12 bg-window p-16 shadow-xl">
 				<div className="flex items-center justify-between">
 					<h3 className="m-0 text-body font-semibold text-ink">{t("documentEditor.pdf.signatureTitle")}</h3>
 					<button
@@ -514,7 +515,8 @@ export function PdfDocumentEditor({
 	const [pdfError, setPdfError] = useState<string | null>(null);
 	const [activePage, setActivePage] = useState(0); // 0-based
 	const [selectedPages, setSelectedPages] = useState<ReadonlySet<number>>(() => new Set());
-	const [railOpen, setRailOpen] = useState(true);
+	/** The page rail is part of the layout: always shown (it has no toggle). */
+	const railOpen = true;
 	const [manualScale, setManualScale] = useState<number | null>(null);
 	const [fitScale, setFitScale] = useState(1);
 	const [pageNaturalSize, setPageNaturalSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
@@ -522,6 +524,8 @@ export function PdfDocumentEditor({
 	const [statusMsg, setStatusMsg] = useState<string | null>(null);
 	const [extractedFile, setExtractedFile] = useState<{ readonly path: string; readonly name: string } | null>(null);
 	const [undoStack, setUndoStack] = useState<readonly string[]>([]);
+	/** Snapshots an undo replaced, newest last: redo restores them; a new edit clears them. */
+	const [redoStack, setRedoStack] = useState<readonly string[]>([]);
 
 	// Modals, composers, menus & active interactive overlays
 	const [sigModalOpen, setSigModalOpen] = useState(false);
@@ -541,6 +545,15 @@ export function PdfDocumentEditor({
 	const [stampMenuOpen, setStampMenuOpen] = useState(false);
 	const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 	const [watermarkOpen, setWatermarkOpen] = useState(false);
+	/** A watermark placed from the dialog and not yet written: previewed on the page while its sliders are adjusted. */
+	const [watermarkDraft, setWatermarkDraft] = useState<{
+		readonly text: string;
+		readonly color: string;
+		readonly pageIndices: readonly number[] | undefined;
+		readonly opacity: number;
+		readonly angle: number;
+		readonly scale: number;
+	} | null>(null);
 	const [pageNumbersOpen, setPageNumbersOpen] = useState(false);
 	const [splitOpen, setSplitOpen] = useState(false);
 	const [formsOpen, setFormsOpen] = useState(false);
@@ -732,6 +745,7 @@ export function PdfDocumentEditor({
 					return false;
 				}
 				setUndoStack((stack) => [...stack, result.snapshotId]);
+				setRedoStack([]);
 				onPayloadChange({
 					...payload,
 					size: result.size,
@@ -742,7 +756,7 @@ export function PdfDocumentEditor({
 				if (successNote) setStatusMsg(successNote);
 				return true;
 			} catch (error: unknown) {
-				setStatusMsg(error instanceof Error ? error.message : String(error));
+				setStatusMsg(editErrorMessage(error));
 				return false;
 			} finally {
 				setBusy(false);
@@ -751,30 +765,65 @@ export function PdfDocumentEditor({
 		[busy, editorApi, onPayloadChange, payload, t],
 	);
 
-	const undoLast = useCallback(async () => {
-		const snapshotId = undoStack.at(-1);
-		if (snapshotId === undefined || busy) return;
-		setBusy(true);
-		setStatusMsg(null);
-		try {
-			const res = await editorApi.pdfRestore(snapshotId);
-			if (res.ok && res.size !== undefined && res.modifiedAt !== undefined && res.mtimeMs !== undefined && res.pageCount !== undefined) {
-				setUndoStack((stack) => stack.slice(0, -1));
-				onPayloadChange({
-					...payload,
-					size: res.size,
-					modifiedAt: res.modifiedAt,
-					mtimeMs: res.mtimeMs,
-					pageCount: res.pageCount,
-				});
-				setStatusMsg(t("documentEditor.pdf.undone"));
+	/** Undo restores the newest snapshot and keeps what it replaced for redo; redo does the reverse. */
+	const restoreStep = useCallback(
+		async (direction: "undo" | "redo") => {
+			const from = direction === "undo" ? undoStack : redoStack;
+			const snapshotId = from.at(-1);
+			if (snapshotId === undefined || busy) return;
+			setBusy(true);
+			setStatusMsg(null);
+			try {
+				const res = await editorApi.pdfRestore(snapshotId);
+				if (res.ok && res.size !== undefined && res.modifiedAt !== undefined && res.mtimeMs !== undefined && res.pageCount !== undefined) {
+					const replaced = res.snapshotId;
+					if (direction === "undo") {
+						setUndoStack((stack) => stack.slice(0, -1));
+						setRedoStack((stack) => (replaced === undefined ? stack : [...stack, replaced]));
+					} else {
+						setRedoStack((stack) => stack.slice(0, -1));
+						setUndoStack((stack) => (replaced === undefined ? stack : [...stack, replaced]));
+					}
+					onPayloadChange({
+						...payload,
+						size: res.size,
+						modifiedAt: res.modifiedAt,
+						mtimeMs: res.mtimeMs,
+						pageCount: res.pageCount,
+					});
+					setStatusMsg(t(direction === "undo" ? "documentEditor.pdf.undone" : "documentEditor.pdf.redone"));
+				}
+			} catch (error: unknown) {
+				setStatusMsg(editErrorMessage(error));
+			} finally {
+				setBusy(false);
 			}
-		} catch (error: unknown) {
-			setStatusMsg(error instanceof Error ? error.message : String(error));
-		} finally {
-			setBusy(false);
-		}
-	}, [busy, editorApi, onPayloadChange, payload, t, undoStack]);
+		},
+		[busy, editorApi, onPayloadChange, payload, redoStack, t, undoStack],
+	);
+	const undoLast = useCallback(() => restoreStep("undo"), [restoreStep]);
+	const watermarkPreviewUrl = useMemo(
+		() => (watermarkDraft === null ? null : renderWatermarkPng(watermarkDraft.text, watermarkDraft.color, watermarkDraft.angle)),
+		[watermarkDraft?.text, watermarkDraft?.color, watermarkDraft?.angle],
+	);
+	const commitWatermark = useCallback(async () => {
+		if (watermarkDraft === null || watermarkPreviewUrl === null) return;
+		const ok = await applyOps(
+			[
+				{
+					kind: "addWatermark",
+					pngDataUrl: watermarkPreviewUrl,
+					opacity: watermarkDraft.opacity,
+					scale: watermarkDraft.scale,
+					...(watermarkDraft.pageIndices === undefined ? {} : { pageIndices: [...watermarkDraft.pageIndices] }),
+				},
+			],
+			t("documentEditor.pdf.watermarkApplied"),
+		);
+		if (ok) setWatermarkDraft(null);
+	}, [applyOps, t, watermarkDraft, watermarkPreviewUrl]);
+
+	const redoLast = useCallback(() => restoreStep("redo"), [restoreStep]);
 
 	const numPages = pdf?.numPages ?? payload.pageCount;
 
@@ -885,11 +934,11 @@ export function PdfDocumentEditor({
 			const mod = event.metaKey || event.ctrlKey;
 			const key = event.key.toLowerCase();
 
-			if (mod && !event.shiftKey && !event.altKey && (key === "z" || event.code === "KeyZ")) {
+			if (mod && !event.altKey && (key === "z" || event.code === "KeyZ")) {
 				if (typing) return;
 				event.preventDefault();
 				event.stopPropagation();
-				void undoLast();
+				void (event.shiftKey ? redoLast() : undoLast());
 				return;
 			}
 			if (mod && !event.shiftKey && !event.altKey && (key === "f" || event.code === "KeyF")) {
@@ -987,7 +1036,7 @@ export function PdfDocumentEditor({
 			setExtractedFile({ path: res.outputPath, name: res.name });
 			setStatusMsg(t("documentEditor.pdf.extracted", { name: res.name, count: res.pageCount }));
 		} catch (error: unknown) {
-			setStatusMsg(error instanceof Error ? error.message : String(error));
+			setStatusMsg(editErrorMessage(error));
 		} finally {
 			setBusy(false);
 		}
@@ -1063,7 +1112,7 @@ export function PdfDocumentEditor({
 					beginStampPlacement("image", loaded.dataUrl, loaded.aspect);
 				}
 			} catch (error: unknown) {
-				setStatusMsg(error instanceof Error ? error.message : String(error));
+				setStatusMsg(editErrorMessage(error));
 			}
 		},
 		[applyOps, beginStampPlacement, pickerMode, savedSigs, t],
@@ -1443,7 +1492,7 @@ export function PdfDocumentEditor({
 								: null;
 
 	return (
-		<div className="doc-editor__pdf flex min-h-0 flex-1 flex-col bg-ql-sunk text-ink" data-pdf-editor="true">
+		<div className="doc-editor__pdf flex min-h-0 flex-1 flex-col bg-window text-ink" data-pdf-editor="true">
 			{/* Single-row native macOS PDF toolbar (zero border-soup, zero 2-row wrapping) */}
 			<div
 				className="flex h-40 flex-none items-center gap-2 border-b border-divider bg-chrome px-12"
@@ -1753,19 +1802,9 @@ export function PdfDocumentEditor({
 					) : null}
 				</div>
 
-				<div className="flex-1" />
+				<span className="mx-4 h-16 w-px flex-none bg-divider" aria-hidden="true" />
 
-				{/* Right Utility Cluster: Find, Undo, Page Rail Toggle, External */}
-				<button
-					type="button"
-					aria-pressed={findOpen}
-					aria-label={t("documentEditor.pdf.findPlaceholder")}
-					title={`${t("documentEditor.pdf.findPlaceholder")} (⌘F)`}
-					className={iconToolBtn(findOpen)}
-					onClick={() => setFindOpen((open) => !open)}
-				>
-					<Search size={15} strokeWidth={1.65} />
-				</button>
+				{/* Edit history at the end of the tools, as in the Markdown toolbar */}
 				<button
 					type="button"
 					disabled={busy || undoStack.length === 0}
@@ -1775,103 +1814,108 @@ export function PdfDocumentEditor({
 					className={iconToolBtn(false)}
 					onClick={() => void undoLast()}
 				>
-					<RotateCcw size={15} strokeWidth={1.65} />
+					<Undo2 size={15} strokeWidth={1.65} />
 				</button>
-				{onOpenExternal !== undefined ? (
-					<button
-						type="button"
-						aria-label={t("documentEditor.package.openExternal")}
-						title={t("documentEditor.package.openExternal")}
-						className={iconToolBtn(false)}
-						onClick={() => onOpenExternal(payload.path)}
-					>
-						<ExternalLink size={15} strokeWidth={1.65} />
-					</button>
-				) : null}
 				<button
 					type="button"
-					aria-pressed={railOpen}
-					aria-label={t("documentEditor.pdf.togglePagesRail")}
-					title={t("documentEditor.pdf.togglePagesRail")}
-					className={iconToolBtn(railOpen)}
-					onClick={() => setRailOpen((open) => !open)}
+					disabled={busy || redoStack.length === 0}
+					aria-label={t("documentEditor.toolbar.redo")}
+					title={t("documentEditor.toolbar.redo")}
+					data-pdf-redo="true"
+					className={iconToolBtn(false)}
+					onClick={() => void redoLast()}
 				>
-					<PanelRight size={15} strokeWidth={1.65} />
+					<Redo2 size={15} strokeWidth={1.65} />
 				</button>
-			</div>
 
-			{/* Find bar */}
-			{findOpen ? (
-				<div className="flex h-36 flex-none items-center gap-8 border-b border-divider bg-window px-12">
-					<Search size={14} className="text-ink-muted" />
-					<input
-						ref={findInputRef}
-						type="text"
-						value={findQuery}
-						data-pdf-find-input="true"
-						placeholder={t("documentEditor.pdf.findPlaceholder")}
-						className="h-24 w-240 rounded-6 border border-border bg-input px-8 text-meta text-ink outline-none focus:border-accent"
-						onChange={(e) => setFindQuery(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" && findHits.length > 0) {
-								e.preventDefault();
-								const delta = e.shiftKey ? -1 : 1;
-								const next = (findCursor + delta + findHits.length) % findHits.length;
+				<div className="flex-1" />
+
+				{/* Find, at the right: the glyph opens into a search field in place (no bar below the toolbar). */}
+				{findOpen ? (
+					<div
+						className="flex h-28 flex-none items-center gap-2 rounded-8 border border-border bg-input pl-8 pr-2 transition-[border-color] duration-(--dur-color) ease-[ease] focus-within:border-accent"
+						data-pdf-find-field="true"
+					>
+						<Search size={14} className="flex-none text-ink-muted" />
+						<input
+							ref={findInputRef}
+							type="text"
+							value={findQuery}
+							data-pdf-find-input="true"
+							placeholder={t("documentEditor.pdf.findPlaceholder")}
+							className="h-24 w-120 min-w-0 border-0 bg-transparent px-2 text-meta text-ink outline-none"
+							onChange={(e) => setFindQuery(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter" && findHits.length > 0) {
+									e.preventDefault();
+									const delta = e.shiftKey ? -1 : 1;
+									const next = (findCursor + delta + findHits.length) % findHits.length;
+									setFindCursor(next);
+									setActivePage(findHits[next]!.pageIndex);
+								}
+							}}
+							autoFocus
+						/>
+						{findQuery.trim() !== "" ? (
+							<span className="text-badge tabular-nums text-ink-muted" data-pdf-find-count="true">
+								{findHits.length > 0
+									? t("documentEditor.pdf.findMatches", { current: findCursor + 1, total: findHits.length })
+									: t("documentEditor.pdf.findNoMatch")}
+							</span>
+						) : null}
+						<button
+							type="button"
+							disabled={findHits.length === 0}
+							aria-label={t("documentEditor.pdf.findPrev")}
+							className={railIconBtn}
+							onClick={() => {
+								if (findHits.length === 0) return;
+								const next = (findCursor - 1 + findHits.length) % findHits.length;
 								setFindCursor(next);
 								setActivePage(findHits[next]!.pageIndex);
-							}
-						}}
-						autoFocus
-					/>
-					{findQuery.trim() !== "" ? (
-						<span className="text-badge tabular-nums text-ink-muted" data-pdf-find-count="true">
-							{findHits.length > 0
-								? t("documentEditor.pdf.findMatches", { current: findCursor + 1, total: findHits.length })
-								: t("documentEditor.pdf.findNoMatch")}
-						</span>
-					) : null}
+							}}
+						>
+							<ChevronLeft size={13} />
+						</button>
+						<button
+							type="button"
+							disabled={findHits.length === 0}
+							aria-label={t("documentEditor.pdf.findNext")}
+							className={railIconBtn}
+							onClick={() => {
+								if (findHits.length === 0) return;
+								const next = (findCursor + 1) % findHits.length;
+								setFindCursor(next);
+								setActivePage(findHits[next]!.pageIndex);
+							}}
+						>
+							<ChevronRight size={13} />
+						</button>
+						<button
+							type="button"
+							aria-label={t("common.close")}
+							className={railIconBtn}
+							onClick={() => {
+								setFindOpen(false);
+								setFindQuery("");
+							}}
+						>
+							<X size={13} />
+						</button>
+					</div>
+				) : (
 					<button
 						type="button"
-						disabled={findHits.length === 0}
-						aria-label={t("documentEditor.pdf.findPrev")}
-						className={railIconBtn}
-						onClick={() => {
-							if (findHits.length === 0) return;
-							const next = (findCursor - 1 + findHits.length) % findHits.length;
-							setFindCursor(next);
-							setActivePage(findHits[next]!.pageIndex);
-						}}
+						aria-pressed={false}
+						aria-label={t("documentEditor.pdf.findPlaceholder")}
+						title={`${t("documentEditor.pdf.findPlaceholder")} (⌘F)`}
+						className={iconToolBtn(false)}
+						onClick={() => setFindOpen(true)}
 					>
-						<ChevronLeft size={13} />
+						<Search size={15} strokeWidth={1.65} />
 					</button>
-					<button
-						type="button"
-						disabled={findHits.length === 0}
-						aria-label={t("documentEditor.pdf.findNext")}
-						className={railIconBtn}
-						onClick={() => {
-							if (findHits.length === 0) return;
-							const next = (findCursor + 1) % findHits.length;
-							setFindCursor(next);
-							setActivePage(findHits[next]!.pageIndex);
-						}}
-					>
-						<ChevronRight size={13} />
-					</button>
-					<div className="flex-1" />
-					<button
-						type="button"
-						aria-label={t("common.close")}
-						className={railIconBtn}
-						onClick={() => {
-							setFindOpen(false);
-							setFindQuery("");
-						}}
-					>
-						<X size={13} />
-					</button>
-				</div>
-			) : null}
+				)}
+			</div>
 
 			{/* Contextual active-tool sub-bar (Apple Preview / Acrobat style) */}
 			{activeHint !== null ? (
@@ -2267,6 +2311,24 @@ export function PdfDocumentEditor({
 										})
 									: null}
 
+								{/* The watermark being placed: drawn as it will be written (centred, fitted in a scale × scale box). */}
+								{watermarkDraft !== null &&
+								watermarkPreviewUrl !== null &&
+								(watermarkDraft.pageIndices === undefined || watermarkDraft.pageIndices.includes(activePage)) ? (
+									<div data-pdf-watermark-preview="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+										<img
+											src={watermarkPreviewUrl}
+											alt=""
+											className="object-contain"
+											style={{
+												width: `${watermarkDraft.scale * 100}%`,
+												height: `${watermarkDraft.scale * 100}%`,
+												opacity: watermarkDraft.opacity,
+											}}
+										/>
+									</div>
+								) : null}
+
 								{/* Keynote / PowerPoint-style Text Box drag preview */}
 								{textBoxDraft !== null && textBoxDraft.pageIndex === activePage ? (
 									<div
@@ -2569,6 +2631,61 @@ export function PdfDocumentEditor({
 							</div>
 						</div>
 
+						{/* The watermark being placed: its sliders and 완료, above the zoom pill. */}
+						{watermarkDraft !== null ? (
+							<div
+								data-pdf-watermark-adjust="true"
+								className="pointer-events-auto absolute bottom-52 left-1/2 z-20 flex w-max -translate-x-1/2 items-center gap-16 whitespace-nowrap rounded-11 border border-border bg-window py-8 pr-8 pl-14 text-meta text-ink-body shadow-ql-float"
+							>
+								{(
+									[
+										["opacity", "documentEditor.pdf.watermarkOpacity", 0.08, 0.7, 0.02, (v: number) => `${Math.round(v * 100)}%`],
+										["angle", "documentEditor.pdf.watermarkAngle", -60, 60, 5, (v: number) => `${v}°`],
+										["scale", "documentEditor.pdf.watermarkScale", 0.25, 0.9, 0.05, (v: number) => `${Math.round(v * 100)}%`],
+									] as const
+								).map(([key, labelKey, min, max, step, format]) => (
+									<label key={key} className="flex flex-col gap-2">
+										<span className="flex items-center justify-between gap-8">
+											<span className="text-ink-muted">{t(labelKey)}</span>
+											<span className="tabular-nums text-ink">{format(watermarkDraft[key])}</span>
+										</span>
+										<input
+											type="range"
+											data-pdf-watermark-slider={key}
+											className="w-96"
+											min={min}
+											max={max}
+											step={step}
+											value={watermarkDraft[key]}
+											onChange={(e) => {
+												const value = Number(e.target.value);
+												setWatermarkDraft((draft) => (draft === null ? draft : { ...draft, [key]: value }));
+											}}
+										/>
+									</label>
+								))}
+								<span className="h-16 w-px bg-divider" aria-hidden="true" />
+								<div className="flex items-center gap-6">
+									<button
+										type="button"
+										className="h-26 rounded-6 border border-border bg-window px-10 text-meta text-ink hover:bg-hover"
+										onClick={() => setWatermarkDraft(null)}
+									>
+										{t("common.cancel")}
+									</button>
+									<button
+										type="button"
+										disabled={busy}
+										data-pdf-watermark-commit="true"
+										className="h-26 rounded-6 border-0 bg-accent px-12 text-meta font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-40"
+										onClick={() => void commitWatermark()}
+									>
+										{t("documentEditor.pdf.watermarkDone")}
+									</button>
+								</div>
+							</div>
+						) : null}
+
 						{/* Floating translucent Zoom & Page HUD pill (matches Quick Look PagedView) */}
 						<div className="pointer-events-auto absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-11 bg-ql-panel px-6 py-3 text-[12px] tabular-nums shadow-ql-float [backdrop-filter:var(--backdrop-ql-float)]">
 							<button
@@ -2622,11 +2739,11 @@ export function PdfDocumentEditor({
 						</div>
 					</div>
 
-					{/* Right-side Page Thumbnail Rail (unified with Quick Look PagedView, aspect-ratio fitted for portrait & landscape) */}
+					{/* Page Thumbnail Rail, at the left of the page (unified with Quick Look PagedView, aspect-ratio fitted for portrait & landscape) */}
 					{railOpen ? (
 						<aside
-							data-pdf-thumbnail-rail="right"
-							className="flex w-[144px] flex-none flex-col border-l border-divider bg-chrome/75"
+							data-pdf-thumbnail-rail="left"
+							className="order-first flex w-[144px] flex-none flex-col border-r border-divider bg-window"
 							aria-label={t("documentEditor.pdf.pages")}
 						>
 							{/* Contextual page action strip */}
@@ -2805,27 +2922,17 @@ export function PdfDocumentEditor({
 				<WatermarkModal
 					selectedCount={selectedPages.size}
 					onClose={() => setWatermarkOpen(false)}
-					onApply={async ({ text, color, opacity, angle, scale: wmScale, scope }) => {
-						const pngDataUrl = renderWatermarkPng(text, color, angle);
+					onApply={async ({ text, color, scope }) => {
 						const pageIndices =
 							scope === "current"
 								? [activePage]
 								: scope === "selected" && selectedPages.size > 0
 									? [...selectedPages].sort((a, b) => a - b)
 									: undefined;
-						const ok = await applyOps(
-							[
-								{
-									kind: "addWatermark",
-									pngDataUrl,
-									opacity,
-									scale: wmScale,
-									...(pageIndices === undefined ? {} : { pageIndices }),
-								},
-							],
-							t("documentEditor.pdf.watermarkApplied"),
-						);
-						if (ok) setWatermarkOpen(false);
+						// Placed, not written: the page shows it and the bar below the canvas adjusts it until 완료.
+						setWatermarkDraft({ text, color, pageIndices, opacity: 0.22, angle: -35, scale: 0.65 });
+						if (pageIndices !== undefined && !pageIndices.includes(activePage)) goToPage(pageIndices[0]!);
+						setWatermarkOpen(false);
 					}}
 				/>
 			) : null}
@@ -2872,7 +2979,7 @@ export function PdfDocumentEditor({
 							setStatusMsg(t("documentEditor.pdf.splitSuccess", { count: res.outputs.length }));
 							setSplitOpen(false);
 						} catch (error: unknown) {
-							setStatusMsg(error instanceof Error ? error.message : String(error));
+							setStatusMsg(editErrorMessage(error));
 						} finally {
 							setBusy(false);
 						}
@@ -2920,7 +3027,7 @@ export function PdfDocumentEditor({
 							setStatusMsg(flatten ? t("documentEditor.pdf.formsFlattened") : t("documentEditor.pdf.formsSaved"));
 							setFormsOpen(false);
 						} catch (error: unknown) {
-							setStatusMsg(error instanceof Error ? error.message : String(error));
+							setStatusMsg(editErrorMessage(error));
 						} finally {
 							setBusy(false);
 						}

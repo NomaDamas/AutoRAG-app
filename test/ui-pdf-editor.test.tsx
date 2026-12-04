@@ -67,6 +67,17 @@ function createMockBridge() {
 	const bridge: DocumentEditorBridge = {
 		open: vi.fn(),
 		save: vi.fn(),
+		imageSave: vi.fn(async (req) => ({
+			ok: true as const,
+			path: req.outputPath ?? req.path,
+			size: 128,
+			modifiedAt: new Date().toISOString(),
+			mtimeMs: Date.now(),
+		})),
+		imagePickSavePath: vi.fn(async () => null),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(async (req) => {
 			applied.push(req);
 			return {
@@ -271,11 +282,11 @@ describe("PdfDocumentEditor live AI co-editing sync", () => {
 });
 
 describe("PdfDocumentEditor UI (Acrobat tools)", () => {
-	it("places the thumbnail rail on the right, never renders native file inputs, and exposes all Acrobat tools + in-app Dazzi file picker", async () => {
+	it("places the thumbnail rail on the left, never renders native file inputs, and exposes all Acrobat tools + in-app Dazzi file picker", async () => {
 		const { applied, splits, savedForms } = await mountEditor();
 
-		// 0. Right-side thumbnail rail (unified with Quick Look) & zero OS native file inputs
-		expect(container!.querySelector('[data-pdf-thumbnail-rail="right"]')).not.toBeNull();
+		// 0. The thumbnail rail at the left (unified with Quick Look), with no toggle, & zero OS native file inputs
+		expect(container!.querySelector('[data-pdf-thumbnail-rail="left"]')).not.toBeNull();
 		expect(container!.querySelector('input[type="file"]')).toBeNull();
 
 		// 1. Toggle Highlight, Draw, Shapes, Redact (with Black/Whiteout contextual switcher)
@@ -347,7 +358,19 @@ describe("PdfDocumentEditor UI (Acrobat tools)", () => {
 		await openMore();
 		await act(async () => (container!.querySelector('button[data-pdf-action="watermark"]') as HTMLButtonElement).click());
 		await act(async () => (container!.querySelector('button[data-pdf-watermark-apply="true"]') as HTMLButtonElement).click());
-		expect(applied.at(-1)?.operations[0]?.kind).toBe("addWatermark");
+		// 적용 places it on the page; the bar's sliders adjust it and nothing is written until 완료.
+		const appliedBeforeDone = applied.length;
+		expect(container!.querySelector('[data-pdf-watermark-preview="true"]')).not.toBeNull();
+		const opacitySlider = container!.querySelector<HTMLInputElement>('input[data-pdf-watermark-slider="opacity"]')!;
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(opacitySlider, "0.5");
+			opacitySlider.dispatchEvent(new Event("input", { bubbles: true }));
+			opacitySlider.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		expect(applied).toHaveLength(appliedBeforeDone);
+		await act(async () => (container!.querySelector('button[data-pdf-watermark-commit="true"]') as HTMLButtonElement).click());
+		expect(applied.at(-1)?.operations[0]).toMatchObject({ kind: "addWatermark", opacity: 0.5 });
+		expect(container!.querySelector('[data-pdf-watermark-adjust="true"]')).toBeNull();
 
 		// 5. Page numbers modal
 		await openMore();
@@ -664,6 +687,7 @@ describe("PDF stamps, watermarks and page numbers follow the app language", () =
 		await act(async () => chips[2]!.click());
 		expect(input.value).toBe(presets[2]);
 		await act(async () => (container!.querySelector('button[data-pdf-watermark-apply="true"]') as HTMLButtonElement).click());
+		await act(async () => (container!.querySelector('button[data-pdf-watermark-commit="true"]') as HTMLButtonElement).click());
 		expect(applied.at(-1)?.operations[0]?.kind).toBe("addWatermark");
 	});
 

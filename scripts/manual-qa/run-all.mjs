@@ -41,6 +41,7 @@ const LANES = [
 	{ name: "discord-attachments", script: "run-qa-finder-discord-attachments.mjs", timeout: 300 },
 	{ name: "search-system-folders", script: "run-qa-finder-search-system-folders.mjs", timeout: 240 },
 	{ name: "path-bar", script: "run-qa-finder-path-bar.mjs", timeout: 300 },
+	{ name: "window-sizes", script: "run-qa-finder-window-sizes.mjs", timeout: 600 },
 	{ name: "kind", script: "run-qa-finder-kind.mjs", timeout: 240 },
 	{ name: "app-bundles", script: "run-qa-finder-app-bundles.mjs", timeout: 300 },
 	{ name: "info-metadata", script: "run-qa-finder-info-metadata.mjs", timeout: 240 },
@@ -107,6 +108,7 @@ const LANES = [
 	{ name: "onboarding", script: "run-qa-onboarding.mjs", timeout: 900 },
 	{ name: "onboarding-language", script: "run-qa-onboarding-language.mjs", timeout: 900 },
 	{ name: "onboarding-failure", script: "run-qa-onboarding-failure.mjs", timeout: 600 },
+	{ name: "onboarding-window-sizes", script: "run-qa-onboarding-window-sizes.mjs", timeout: 900 },
 	{ name: "local-embedding-spec", script: "run-qa-local-embedding-spec.mjs", timeout: 900 },
 	{ name: "analytics", script: "run-qa-analytics.mjs", timeout: 600 }
 ];
