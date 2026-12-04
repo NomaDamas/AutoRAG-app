@@ -2045,9 +2045,11 @@
         "duplicates": "重复文件 版本 整理 dupey",
         "ltr": "排序学习 ltr 排名 模型 训练 重排 xgboost 日志 搜索记录 训练数据 reranker",
         "apps": "连接 应用 数据源 即时通讯 邮件 云盘",
-        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制"
+        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制",
+        "externalAgent": "外部 代理 远程 mcp api 令牌 访问 pii external agent"
       },
-      "mcp": "MCP 服务器"
+      "mcp": "MCP 服务器",
+      "externalAgent": "外部代理访问"
     },
     "view": {
       "navAria": "设置导航",
@@ -2398,7 +2400,7 @@
       "deviceHoursAgo": "{{count}} 小时前",
       "relay": {
         "title": "Dazzi E2EE 中继",
-        "description": "通过端到端加密连接同一账户下的其他电脑，用远程 Finder 浏览，并允许 AI 代理搜索这台电脑。",
+        "description": "以端到端加密连接同一账号下的其他电脑。",
         "connect": "连接到中继",
         "connectHint": "中继只转发加密数据，无法读取其内容。",
         "url": "中继地址",
@@ -2426,7 +2428,7 @@
         "finderNoResults": "没有结果。",
         "finderError": "无法访问远程电脑：{{error}}",
         "agentTitle": "外部代理访问 (MCP / API)",
-        "agentHint": "持有令牌的代理通过中继搜索这台电脑的文件。响应会先在这台电脑上处理，再发送出去。",
+        "agentHint": "允许外部 AI 代理使用令牌搜索此电脑。",
         "mcpEndpoint": "MCP 端点",
         "searchEndpoint": "搜索 API",
         "mode": "访问模式",
@@ -2447,7 +2449,12 @@
         "qrCopyLink": "复制链接",
         "qrExpires": "过期时间：{{time}}（一次性）",
         "piiRiskConsent": "PII 脱敏属于尽力而为（best-effort）机制，无法保证 100% 清除。我理解敏感信息仍可能发送给外部 AI 代理并愿意承担相关风险。",
-        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。"
+        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。",
+        "aliasEdit": "编辑别名",
+        "aliasPlaceholder": "输入别名",
+        "aliasSave": "保存",
+        "aliasCancel": "取消",
+        "removePeer": "删除设备"
       },
       "deviceNever": "从未",
       "deviceRename": "重命名 {{name}}",
@@ -2462,7 +2469,7 @@
       "viaDevice": "当前作为已连接设备访问。",
       "accessHint": "开启后，同一网络中的其他设备可以通过访问地址进入。",
       "keepAwake": "保持此电脑不进入睡眠",
-      "keepAwakeHint": "远程设备无法连接处于睡眠状态的电脑。开启远程访问期间，Dazzi 会在空闲时阻止此电脑进入睡眠，屏幕仍可能熄灭。合上笔记本电脑盖子仍可能导致睡眠。",
+      "keepAwakeHint": "远程连接时防止电脑休眠。",
       "starting": "正在启动远程访问服务器…",
       "connectTitle": "连接设备",
       "connectHint": "在新设备的浏览器中打开地址，然后输入连接码。",

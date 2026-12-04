@@ -29,9 +29,9 @@ export function RemoteAccessPage({
 
 	return (
 		<>
-			<SettingsPageHead title={t("settingsCore.remote.relay.title")} description={t("settingsCore.remote.relay.description")} />
+			<SettingsPageHead title={t("settingsCore.nav.remote")} description={t("settingsCore.remote.relay.description")} />
 			<RemoteRelaySection onError={onSettingsError} />
-			<Section anchor="remote-keep-awake" title={t("settingsCore.remote.keepAwake")} description={t("settingsCore.remote.keepAwakeHint")}>
+			<Section anchor="remote-keep-awake">
 				<div className="settings-plain">
 					<PlainRow anchor="remote-keep-awake-toggle" name={t("settingsCore.remote.keepAwake")} hint={t("settingsCore.remote.keepAwakeHint")}>
 						<Switch

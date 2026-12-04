@@ -2045,9 +2045,11 @@
         "duplicates": "duplicate files versions cleanup dupey",
         "ltr": "learning to rank ltr ranking model train reorder xgboost log search history training data reranker",
         "apps": "connections apps data sources messenger mail cloud",
-        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy"
+        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy",
+        "externalAgent": "external agent remote mcp api token access pii"
       },
-      "mcp": "MCP Servers"
+      "mcp": "MCP Servers",
+      "externalAgent": "External Agent Access"
     },
     "view": {
       "navAria": "Settings navigation",
@@ -2398,7 +2400,7 @@
       "deviceHoursAgo": "{{count}} hr ago",
       "relay": {
         "title": "Dazzi E2EE Relay",
-        "description": "Connect your other computers on the same account with end-to-end encryption, browse them from a remote Finder, and let AI agents search this computer.",
+        "description": "Connect your computers with end-to-end encryption.",
         "connect": "Connect to relay",
         "connectHint": "The relay only forwards encrypted data and cannot read it.",
         "url": "Relay URL",
@@ -2426,7 +2428,7 @@
         "finderNoResults": "No results.",
         "finderError": "Could not reach the remote computer: {{error}}",
         "agentTitle": "Outbound agent access (MCP / API)",
-        "agentHint": "An agent holding a token searches this computer's files through the relay. Replies are processed on this computer before they leave it.",
+        "agentHint": "Allow external AI agents to search this computer using a scoped token.",
         "mcpEndpoint": "MCP endpoint",
         "searchEndpoint": "Search API",
         "mode": "Access mode",
@@ -2447,7 +2449,12 @@
         "qrCopyLink": "Copy link",
         "qrExpires": "Expires at {{time}} (one-time)",
         "piiRiskConsent": "PII redaction is best-effort and cannot guarantee 100% removal. I understand sensitive information may still reach the external AI agent and accept this risk.",
-        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk."
+        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk.",
+        "aliasEdit": "Edit nickname",
+        "aliasPlaceholder": "Nickname",
+        "aliasSave": "Save",
+        "aliasCancel": "Cancel",
+        "removePeer": "Remove machine"
       },
       "deviceNever": "never",
       "deviceRename": "Rename {{name}}",
@@ -2462,7 +2469,7 @@
       "viaDevice": "This session came in from a connected device.",
       "accessHint": "When on, other devices on the same network can come in at the access address.",
       "keepAwake": "Keep this computer awake",
-      "keepAwakeHint": "Remote devices cannot reach a computer that is asleep. While Remote Access is on, Dazzi stops this computer from sleeping when idle; the screen can still turn off. Closing a laptop lid can still put it to sleep.",
+      "keepAwakeHint": "Prevent sleep while remote access is active.",
       "starting": "Starting the remote access server…",
       "connectTitle": "Connect a Device",
       "connectHint": "Open the address in the new device's browser and enter the connection code.",

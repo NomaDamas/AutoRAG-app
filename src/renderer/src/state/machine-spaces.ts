@@ -43,7 +43,7 @@ export function buildMachineSpaces(status: RemoteRelayStatus | null, fallbackLoc
 	const remotes: MachineSpace[] = status.peers.map((peer, idx) => ({
 		id: peer.deviceId,
 		kind: "remote",
-		name: peer.deviceName,
+		name: peer.alias?.trim() || peer.deviceName,
 		platform: peer.platform,
 		fingerprint: peer.fingerprint,
 		...(peer.gatewayId ? { gatewayId: peer.gatewayId } : {}),

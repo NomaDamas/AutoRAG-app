@@ -42,6 +42,14 @@ describe("machine-spaces", () => {
 		expect(spaces[2]?.platform).toBe("win32");
 	});
 
+	it("prefers a peer's user-set alias over its raw deviceName", () => {
+		const spaces = buildMachineSpaces(
+			relayStatus([{ deviceId: "peer-1", deviceName: "DESKTOP-XYZ", alias: "Windows 작업실", platform: "win32", idPub: "p1", fingerprint: "1111", secure: true }]),
+			"This Mac",
+		);
+		expect(spaces[1]?.name).toBe("Windows 작업실");
+	});
+
 	it("keeps the selected remote machine, offline, while it reconnects, and only that one", () => {
 		const online = buildMachineSpaces(
 			relayStatus([{ deviceId: "peer-1", deviceName: "MacBook Pro", platform: "darwin", idPub: "p1", fingerprint: "1111", secure: true }]),

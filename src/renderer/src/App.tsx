@@ -1364,6 +1364,12 @@ export function App(): ReactElement {
 								sidebarHidden={!sidebarVisible}
 								onHideSidebar={() => setSidebarVisible(false)}
 								onShowSidebar={() => setSidebarVisible(true)}
+								machines={machines}
+								activeMachineId={activeMachine?.id ?? LOCAL_MACHINE_ID}
+								onSelectMachine={(id) => {
+									setRemoteStreamPreview(null);
+									setActiveMachineId(id);
+								}}
 								searchRef={settingsSearchRef}
 							/>
 						</Suspense>

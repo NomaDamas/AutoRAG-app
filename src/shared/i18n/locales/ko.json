@@ -2045,9 +2045,11 @@
         "duplicates": "중복 파일 버전 정리 dupey",
         "ltr": "순위 학습 ltr 랭킹 모델 학습 재정렬 xgboost 로그 검색 기록 학습 데이터 reranker",
         "apps": "연결 앱 데이터소스 메신저 메일 클라우드",
-        "mcp": "mcp 서버 도구 연결 확장 외부 도구 codemode 에이전트 claude codex gemini cursor 복사"
+        "mcp": "mcp 서버 도구 연결 확장 외부 도구 codemode 에이전트 claude codex gemini cursor 복사",
+        "externalAgent": "외부 에이전트 원격 mcp api 토큰 접근 권한 pii external agent token"
       },
-      "mcp": "MCP 서버"
+      "mcp": "MCP 서버",
+      "externalAgent": "외부 에이전트 접근"
     },
     "view": {
       "navAria": "설정 탐색",
@@ -2398,7 +2400,7 @@
       "deviceHoursAgo": "{{count}}시간 전",
       "relay": {
         "title": "Dazzi E2EE 릴레이",
-        "description": "같은 계정의 다른 컴퓨터를 종단 간 암호화로 연결해 원격 Finder로 둘러보고, AI 에이전트가 이 컴퓨터를 검색하도록 허용합니다.",
+        "description": "같은 계정의 다른 컴퓨터와 암호화로 연결합니다.",
         "connect": "릴레이에 연결",
         "connectHint": "릴레이는 암호화된 데이터를 전달만 하며 내용을 볼 수 없습니다.",
         "url": "릴레이 주소",
@@ -2426,7 +2428,7 @@
         "finderNoResults": "검색 결과가 없습니다.",
         "finderError": "원격 컴퓨터에 접근하지 못했습니다: {{error}}",
         "agentTitle": "외부 에이전트 접근 (MCP / API)",
-        "agentHint": "토큰을 가진 에이전트가 릴레이를 거쳐 이 컴퓨터의 파일을 검색합니다. 응답은 이 컴퓨터에서 먼저 처리된 뒤 나갑니다.",
+        "agentHint": "외부 AI 에이전트가 토큰으로 이 컴퓨터를 검색하도록 허용합니다.",
         "mcpEndpoint": "MCP 엔드포인트",
         "searchEndpoint": "검색 API",
         "mode": "접근 모드",
@@ -2447,7 +2449,12 @@
         "qrCopyLink": "접속 링크 복사",
         "qrExpires": "만료 시각: {{time}} (1회용)",
         "piiRiskConsent": "PII 마스킹은 최선 노력(best-effort) 방식이며 100% 차단을 보장하지 않습니다. 외부 AI 에이전트로 전송되는 검색 결과에 민감 정보가 포함될 수 있음을 이해하고 동의합니다.",
-        "fullRiskConsent": "마스킹 없이 원본 파일 내용과 개인정보가 외부 AI 에이전트로 그대로 전송됩니다. 신뢰하는 에이전트에만 사용하며 이에 따른 위험을 이해하고 동의합니다."
+        "fullRiskConsent": "마스킹 없이 원본 파일 내용과 개인정보가 외부 AI 에이전트로 그대로 전송됩니다. 신뢰하는 에이전트에만 사용하며 이에 따른 위험을 이해하고 동의합니다.",
+        "aliasEdit": "별명 편집",
+        "aliasPlaceholder": "별명 입력",
+        "aliasSave": "저장",
+        "aliasCancel": "취소",
+        "removePeer": "머신 삭제"
       },
       "deviceNever": "기록 없음",
       "deviceRename": "{{name}} 이름 바꾸기",
@@ -2462,7 +2469,7 @@
       "viaDevice": "연결된 기기로 접속한 세션입니다.",
       "accessHint": "켜면 같은 네트워크의 다른 기기에서 접속 주소로 들어올 수 있습니다.",
       "keepAwake": "이 컴퓨터를 절전 상태로 두지 않기",
-      "keepAwakeHint": "잠든 컴퓨터에는 원격 기기가 접속할 수 없습니다. 원격 접속이 켜져 있는 동안 Dazzi가 유휴 상태에서도 이 컴퓨터가 잠들지 않게 합니다. 화면은 꺼질 수 있습니다. 노트북 덮개를 닫으면 절전될 수 있습니다.",
+      "keepAwakeHint": "원격 연결 중 절전을 막습니다.",
       "starting": "원격 접속 서버를 시작하는 중…",
       "connectTitle": "기기 연결",
       "connectHint": "새 기기의 브라우저에서 주소를 열고 연결 코드를 입력하세요.",

@@ -141,6 +141,8 @@ interface StoredState {
 	readonly relayUrl: string;
 	readonly enabled: boolean;
 	readonly agentTokens: readonly StoredToken[];
+	readonly peerAliases?: Readonly<Record<string, string>>;
+	readonly removedPeers?: readonly string[];
 }
 
 interface PendingRpc {
@@ -175,6 +177,8 @@ export interface E2eeRelayService {
 	 * machine; a referenced file or folder is pulled from its machine, and a move puts the original in that machine's Trash.
 	 */
 	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;
+	renamePeer(peerDeviceId: string, alias: string): Promise<RemoteRelayStatus>;
+	removePeer(peerDeviceId: string): Promise<RemoteRelayStatus>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -288,7 +292,17 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			deviceName,
 			fingerprint: fingerprint(state.idPub),
 			gatewayId: state.gatewayId,
-			peers: [...peers.values()].map((peer) => ({ ...peer, fingerprint: fingerprint(peer.idPub), secure: sessions.has(peer.deviceId) })),
+			peers: [...peers.values()]
+				.filter((peer) => !(state?.removedPeers ?? []).includes(peer.deviceId))
+				.map((peer) => {
+					const alias = state?.peerAliases?.[peer.deviceId]?.trim();
+					return {
+						...peer,
+						...(alias ? { alias } : {}),
+						fingerprint: fingerprint(peer.idPub),
+						secure: sessions.has(peer.deviceId),
+					};
+				}),
 			agentTokens: state.agentTokens.map(({ hash: _hash, ...info }): RelayAgentTokenInfo => info),
 			pairing:
 				activePairing !== null && activePairing.expiresAtMs > Date.now()
@@ -1353,6 +1367,28 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			};
 		},
 		pullPeerFiles,
+		async renamePeer(peerDeviceId, alias) {
+			const current = await load();
+			const nextAliases: Record<string, string> = { ...(current.peerAliases ?? {}) };
+			const trimmed = alias.trim();
+			if (trimmed === "") delete nextAliases[peerDeviceId];
+			else nextAliases[peerDeviceId] = trimmed;
+			await persist({ ...current, peerAliases: nextAliases });
+			emit();
+			return snapshot();
+		},
+		async removePeer(peerDeviceId) {
+			const current = await load();
+			const removed = new Set(current.removedPeers ?? []);
+			removed.add(peerDeviceId);
+			const nextAliases: Record<string, string> = { ...(current.peerAliases ?? {}) };
+			delete nextAliases[peerDeviceId];
+			dropSession(peerDeviceId, "peer removed");
+			peers.delete(peerDeviceId);
+			await persist({ ...current, peerAliases: nextAliases, removedPeers: [...removed] });
+			emit();
+			return snapshot();
+		},
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();

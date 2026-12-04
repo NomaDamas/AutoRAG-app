@@ -2045,9 +2045,11 @@
         "duplicates": "重複ファイル バージョン 整理 dupey",
         "ltr": "順位学習 ltr ランキング モデル 学習 並べ替え xgboost ログ 検索履歴 学習データ reranker",
         "apps": "接続 アプリ データソース メッセンジャー メール クラウド",
-        "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー"
+        "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー",
+        "externalAgent": "外部 エージェント リモート mcp api トークン アクセス pii external agent"
       },
-      "mcp": "MCP サーバー"
+      "mcp": "MCP サーバー",
+      "externalAgent": "外部エージェントアクセス"
     },
     "view": {
       "navAria": "設定のナビゲーション",
@@ -2398,7 +2400,7 @@
       "deviceHoursAgo": "{{count}}時間前",
       "relay": {
         "title": "Dazzi E2EE リレー",
-        "description": "同じアカウントの他のコンピュータをエンドツーエンド暗号化で接続し、リモート Finder で閲覧できます。AI エージェントにこのコンピュータの検索を許可することもできます。",
+        "description": "同じアカウントの他のコンピュータと暗号化接続します。",
         "connect": "リレーに接続",
         "connectHint": "リレーは暗号化されたデータを中継するだけで、内容は読めません。",
         "url": "リレー URL",
@@ -2426,7 +2428,7 @@
         "finderNoResults": "結果がありません。",
         "finderError": "リモートコンピュータにアクセスできませんでした: {{error}}",
         "agentTitle": "外部エージェントのアクセス (MCP / API)",
-        "agentHint": "トークンを持つエージェントがリレー経由でこのコンピュータのファイルを検索します。応答はこのコンピュータで処理されてから送信されます。",
+        "agentHint": "外部AIエージェントがトークンでこのコンピュータを検索できるようにします。",
         "mcpEndpoint": "MCP エンドポイント",
         "searchEndpoint": "検索 API",
         "mode": "アクセスモード",
@@ -2447,7 +2449,12 @@
         "qrCopyLink": "リンクをコピー",
         "qrExpires": "有効期限: {{time}}（1回限り）",
         "piiRiskConsent": "PII マスキングはベストエフォートであり、100% の除去を保証するものではありません。外部 AI エージェントに機密情報が送信される可能性があることを理解し同意します。",
-        "fullRiskConsent": "マスキングなしで元のファイル内容と個人情報が外部 AI エージェントへ送信されます。信頼できるエージェントのみに使用し、リスクを理解して同意します。"
+        "fullRiskConsent": "マスキングなしで元のファイル内容と個人情報が外部 AI エージェントへ送信されます。信頼できるエージェントのみに使用し、リスクを理解して同意します。",
+        "aliasEdit": "ニックネームを編集",
+        "aliasPlaceholder": "ニックネーム",
+        "aliasSave": "保存",
+        "aliasCancel": "キャンセル",
+        "removePeer": "マシンを削除"
       },
       "deviceNever": "記録なし",
       "deviceRename": "{{name}} の名前を変更",
@@ -2462,7 +2469,7 @@
       "viaDevice": "接続済みの端末として接続中です。",
       "accessHint": "オンにすると、同じネットワークの他の端末からアクセスアドレスで入れます。",
       "keepAwake": "このコンピュータをスリープさせない",
-      "keepAwakeHint": "スリープ中のコンピュータにはリモート端末から接続できません。リモートアクセスがオンの間、Dazzi はアイドル時もこのコンピュータをスリープさせません。画面は消灯することがあります。ノートパソコンの蓋を閉じるとスリープする場合があります。",
+      "keepAwakeHint": "リモート接続中のスリープを防ぎます。",
       "starting": "リモートアクセスサーバーを起動しています…",
       "connectTitle": "端末を接続",
       "connectHint": "新しい端末のブラウザでアドレスを開き、接続コードを入力してください。",

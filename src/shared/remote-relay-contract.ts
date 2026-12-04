@@ -18,6 +18,8 @@ export const REMOTE_RELAY_CHANNELS = {
 	openPeerUi: "remoteRelay:openPeerUi",
 	preparePeerQuickLook: "remoteRelay:preparePeerQuickLook",
 	pullPeerFiles: "remoteRelay:pullPeerFiles",
+	renamePeer: "remoteRelay:renamePeer",
+	removePeer: "remoteRelay:removePeer",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
 	changed: "remoteRelay:changed",
@@ -29,6 +31,8 @@ export const DEFAULT_RELAY_URL = "https://relay.dazziapp.com";
 export interface RelayPeerInfo {
 	readonly deviceId: string;
 	readonly deviceName: string;
+	/** Optional user-defined nickname for this machine. */
+	readonly alias?: string;
 	readonly platform: string;
 	/** Base64url Ed25519 SPKI identity public key. */
 	readonly idPub: string;
@@ -131,6 +135,8 @@ export interface RemoteRelayBridge {
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	/** Pastes into `destDir` on this machine; `dazzi-peer://` items are pulled from their machine, a move trashes them there. */
 	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;
+	renamePeer(peerDeviceId: string, alias: string): Promise<RemoteRelayStatus>;
+	removePeer(peerDeviceId: string): Promise<RemoteRelayStatus>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	onChange(listener: (status: RemoteRelayStatus) => void): () => void;

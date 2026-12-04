@@ -6,6 +6,7 @@ import { setAppLanguage } from "../src/shared/i18n";
 import type { RelayAgentAccessMode, RelayAgentTokenCreated, RelayPairingTicket, RemoteRelayStatus } from "../src/shared/remote-relay-contract";
 import { DEFAULT_SETTINGS, type AppSettings } from "../src/shared/settings-contract";
 import { RemoteAccessPage } from "../src/renderer/src/components/settings/RemoteAccessPage";
+import { ExternalAgentPage } from "../src/renderer/src/components/settings/ExternalAgentPage";
 
 const mockRelay = vi.hoisted(() => {
 	const listeners = new Set<(status: RemoteRelayStatus) => void>();
@@ -14,8 +15,8 @@ const mockRelay = vi.hoisted(() => {
 		connect: vi.fn<() => Promise<RemoteRelayStatus>>(),
 		disconnect: vi.fn<() => Promise<RemoteRelayStatus>>(),
 		startPairing: vi.fn<() => Promise<RelayPairingTicket>>(),
-		browsePeer: vi.fn<() => Promise<unknown>>(),
-		searchPeer: vi.fn<() => Promise<unknown>>(),
+		renamePeer: vi.fn<(peerDeviceId: string, alias: string) => Promise<RemoteRelayStatus>>(),
+		removePeer: vi.fn<(peerDeviceId: string) => Promise<RemoteRelayStatus>>(),
 		createAgentToken: vi.fn<(mode: RelayAgentAccessMode, label?: string) => Promise<RelayAgentTokenCreated>>(),
 		revokeAgentToken: vi.fn<(id: string) => Promise<boolean>>(),
 		onChange: (fn: (status: RemoteRelayStatus) => void) => {
@@ -84,7 +85,7 @@ function onlineStatus(overrides: Partial<RemoteRelayStatus> = {}): RemoteRelaySt
 	};
 }
 
-describe("RemoteAccessPage (consolidated Dazzi E2EE Relay)", () => {
+describe("RemoteAccessPage (clean Remote Access without internal IDs or Browse)", () => {
 	it("shows login required notice when signed out", async () => {
 		mockRelay.remoteRelay.status.mockResolvedValue(onlineStatus({ enabled: false, state: "off", error: "login_required" }));
 		await act(async () => {
@@ -94,16 +95,67 @@ describe("RemoteAccessPage (consolidated Dazzi E2EE Relay)", () => {
 		expect(container.querySelector("[data-testid='remote-relay-qr']")).toBeNull();
 	});
 
-	it("renders QR pairing section and requires explicit PII risk consent before creating an agent token", async () => {
-		mockRelay.remoteRelay.status.mockResolvedValue(
+	it("hides fingerprint, gateway ID, relay URL, and Browse; shows inline status, peer alias edit, peer remove, and single keep-awake row", async () => {
+		const initial = onlineStatus({
+			peers: [{ deviceId: "peer-win", deviceName: "Office PC", platform: "win32", idPub: "pub", fingerprint: "1111 2222", secure: true }],
+			pairing: {
+				code: "ABCD-2345",
+				url: "https://relay.dazziapp.com/pair/gw-test-1#code=ABCD-2345",
+				expiresAt: new Date(Date.now() + 600_000).toISOString(),
+			},
+		});
+		mockRelay.remoteRelay.status.mockResolvedValue(initial);
+		mockRelay.remoteRelay.renamePeer.mockResolvedValue(
 			onlineStatus({
-				pairing: {
-					code: "ABCD-2345",
-					url: "https://relay.dazziapp.com/pair/gw-test-1#code=ABCD-2345",
-					expiresAt: new Date(Date.now() + 600_000).toISOString(),
-				},
+				peers: [{ deviceId: "peer-win", deviceName: "Office PC", alias: "Work Desktop", platform: "win32", idPub: "pub", fingerprint: "1111 2222", secure: true }],
 			}),
 		);
+		mockRelay.remoteRelay.removePeer.mockResolvedValue(onlineStatus({ peers: [] }));
+
+		await act(async () => {
+			root.render(<RemoteAccessPage appSettings={DEFAULT_SETTINGS} onAppSettingsChanged={vi.fn()} onSettingsError={vi.fn()} />);
+		});
+
+		const text = container.textContent ?? "";
+		expect(container.querySelector("[data-testid='remote-relay-status-indicator']")?.textContent).toContain("Online");
+		expect(text).not.toContain("aaaa bbbb");
+		expect(text).not.toContain("gw-test-1");
+		expect(text).not.toContain("https://relay.dazziapp.com");
+		expect(text).not.toContain("Browse");
+		expect(text).not.toContain("1111 2222");
+		expect(container.querySelector("[data-testid='remote-relay-qr']")?.textContent).toContain("ABCD-2345");
+		expect(container.querySelectorAll("[data-settings-row='remote-keep-awake-toggle']")).toHaveLength(1);
+		expect(text.split("Keep this computer awake").length - 1).toBe(1);
+
+		const editBtn = container.querySelector("button[aria-label='Edit nickname']") as HTMLButtonElement;
+		await act(async () => {
+			editBtn.click();
+		});
+		const input = container.querySelector("input[aria-label='Nickname']") as HTMLInputElement;
+		await act(async () => {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			setter?.call(input, "Work Desktop");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		const saveBtn = container.querySelector("button[aria-label='Save']") as HTMLButtonElement;
+		await act(async () => {
+			saveBtn.click();
+		});
+		expect(mockRelay.remoteRelay.renamePeer).toHaveBeenCalledWith("peer-win", "Work Desktop");
+		expect(container.textContent).toContain("Work Desktop");
+
+		const removeBtn = container.querySelector("button[aria-label='Remove machine']") as HTMLButtonElement;
+		await act(async () => {
+			removeBtn.click();
+		});
+		expect(mockRelay.remoteRelay.removePeer).toHaveBeenCalledWith("peer-win");
+		expect(container.querySelector("[data-testid='remote-peer-peer-win']")).toBeNull();
+	});
+});
+
+describe("ExternalAgentPage (separated External Agent Access tab)", () => {
+	it("requires explicit PII risk consent before creating an agent token", async () => {
+		mockRelay.remoteRelay.status.mockResolvedValue(onlineStatus());
 		mockRelay.remoteRelay.createAgentToken.mockResolvedValue({
 			id: "tok-1",
 			label: "pii-redacted",
@@ -114,10 +166,9 @@ describe("RemoteAccessPage (consolidated Dazzi E2EE Relay)", () => {
 		});
 
 		await act(async () => {
-			root.render(<RemoteAccessPage appSettings={DEFAULT_SETTINGS} onAppSettingsChanged={vi.fn()} onSettingsError={vi.fn()} />);
+			root.render(<ExternalAgentPage onError={vi.fn()} />);
 		});
 
-		expect(container.querySelector("[data-testid='remote-relay-qr']")?.textContent).toContain("ABCD-2345");
 		const createBtn = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Create token"));
 		expect(createBtn?.disabled).toBe(true);
 
