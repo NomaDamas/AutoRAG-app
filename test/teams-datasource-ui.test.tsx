@@ -24,6 +24,8 @@ describe("Microsoft Teams datasource (renderer UI & i18n)", () => {
 		const root = createRoot(host);
 		act(() => root.render(<SourceIcon type="teams" label="Microsoft Teams" />));
 		expect(host.innerHTML).toContain("<svg");
+		expect(host.innerHTML).toContain("#5059C9");
+		expect(host.innerHTML).toContain("#4B53BC");
 		act(() => root.unmount());
 		host.remove();
 
