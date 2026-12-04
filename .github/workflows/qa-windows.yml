@@ -16,6 +16,16 @@ on:
   push:
     branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      lanes:
+        description: "Lane names to run, space-separated (empty: every lane)"
+        required: false
+        default: ""
+      skip_checks:
+        description: "Skip unit tests and typecheck (lane work only)"
+        type: boolean
+        required: false
+        default: false
 
 # One sweep at a time per ref; the runner is a single machine, so sweeps queue
 # rather than cancel each other (a cancelled sweep loses its evidence).
@@ -68,9 +78,11 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Unit tests
+        if: ${{ !inputs.skip_checks }}
         run: bun run test
 
       - name: Typecheck
+        if: ${{ !inputs.skip_checks }}
         run: bun run typecheck
 
       - name: Build
@@ -79,7 +91,9 @@ jobs:
       - name: QA sweep
         env:
           AUTORAG_SKIP_NATIVE_CAPTURE: "1"
-        run: bun scripts/manual-qa/run-all.mjs
+          # Through the environment, never spliced into the script: the input is free text.
+          QA_LANES: ${{ inputs.lanes }}
+        run: bun scripts/manual-qa/run-all.mjs @($env:QA_LANES -split '\s+' | Where-Object { $_ })
 
       - name: Upload QA evidence
         if: always()
