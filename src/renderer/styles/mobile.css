@@ -153,6 +153,8 @@ html[data-appearance="dark"] .phone-app {
 }
 .phone-gbtn:active, .phone-gtext:active { background: var(--phone-fill); }
 .phone-gbtn:disabled, .phone-gtext:disabled { color: var(--phone-label-3); }
+/* The mark of a run sent to the background: the last thing in the bar, with or without a spacer before it. */
+.phone-nav-run { margin-left: auto; }
 .phone-gtext { flex: none; height: 44px; padding: 0 11px; border: 0; border-radius: 12px; background: none; font-size: 16px; font-weight: 500; color: var(--phone-accent); white-space: nowrap; }
 .phone-gtext.is-prominent { font-weight: 700; }
 .phone-ggroup { display: flex; align-items: center; }
@@ -324,11 +326,6 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-askbar > svg { color: var(--phone-accent); }
 .phone-askbar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A run sent to the background is the bar's own mark: the ring while it runs, a check or a failure mark until its result is opened. */
-.phone-askbar.has-mark { gap: 0; padding: 0 0 0 4px; }
-.phone-askbar.has-mark:active { background: var(--phone-page); }
-.phone-askbar-mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: none; }
-.phone-askbar-mark:active, .phone-askbar-main:active { background: var(--phone-cell-press); }
-.phone-askbar-main { flex: 1; min-width: 0; height: 40px; margin-right: 4px; padding: 0 10px 0 6px; overflow: hidden; border: 0; border-radius: 12px; background: none; text-align: left; font: inherit; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .phone-run-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--phone-accent); color: #fff; animation: phone-fade 0.2s ease; }
 .phone-run-mark.is-error { background: var(--phone-red); }
 .phone-run-mark b { font-size: 17px; line-height: 1; font-weight: 800; }

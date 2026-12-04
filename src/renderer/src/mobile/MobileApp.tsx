@@ -1172,32 +1172,30 @@ export function MobileApp(): ReactElement {
 		if (route.kind !== "folder") return null;
 		return { label: t("mobile.askBar.folder"), attachments: [{ kind: "folder", id: route.path, name: folderTitle(route.path) }] };
 	})();
-	// Where the ask bar shows, a run the person sent to the background is the bar's own mark instead of a row over
-	// it: a ring while it runs, then a check or a failure mark that stays until its result has been opened.
-	const barRun = askTarget === null ? undefined : phoneActivities.find(isUserRun);
-	const askBar = askTarget === null ? null : barRun === undefined ? (
+	// A run the person started and sent to the background is a mark at the top right of every screen, not a row over
+	// the ask bar: a ring while it runs, then a check or a failure mark that stays until its result has been opened.
+	const navRun = searchOpen || selecting ? undefined : phoneActivities.find(isUserRun);
+	const navRunMark = navRun === undefined ? null : (
+		<button type="button" className="phone-gbtn phone-nav-run" aria-label={navRun.ariaLabel} title={navRun.title} data-tone={navRun.tone} data-testid="phone-nav-run" onClick={() => {
+			setMagicSheet(true);
+			navRun.onSelect?.();
+		}}>
+			{navRun.tone === "ok" ? (
+				<span className="phone-run-mark"><Check size={18} strokeWidth={2.8} aria-hidden="true" /></span>
+			) : navRun.tone === "error" ? (
+				<span className="phone-run-mark is-error" aria-hidden="true"><b>!</b></span>
+			) : (
+				<ProgressRing percent={navRun.tone === "queued" ? 0 : navRun.percent}><Sparkles size={13} strokeWidth={1.6} /></ProgressRing>
+			)}
+		</button>
+	);
+	const askBar = askTarget === null ? null : (
 		<button type="button" className="phone-askbar" onClick={() => openAiSheet(askTarget.attachments)} data-testid="phone-askbar">
 			<Sparkles size={20} strokeWidth={1.6} aria-hidden="true" />
 			<span>{askTarget.label}</span>
 		</button>
-	) : (
-		<div className="phone-askbar has-mark">
-			<button type="button" className="phone-askbar-mark" aria-label={barRun.ariaLabel} title={barRun.title} data-tone={barRun.tone} data-testid="phone-askbar-mark" onClick={() => {
-				setMagicSheet(true);
-				barRun.onSelect?.();
-			}}>
-				{barRun.tone === "ok" ? (
-					<span className="phone-run-mark"><Check size={18} strokeWidth={2.8} aria-hidden="true" /></span>
-				) : barRun.tone === "error" ? (
-					<span className="phone-run-mark is-error" aria-hidden="true"><b>!</b></span>
-				) : (
-					<ProgressRing percent={barRun.tone === "queued" ? 0 : barRun.percent}><Sparkles size={13} strokeWidth={1.6} /></ProgressRing>
-				)}
-			</button>
-			<button type="button" className="phone-askbar-main" onClick={() => openAiSheet(askTarget.attachments)} data-testid="phone-askbar">{askTarget.label}</button>
-		</div>
 	);
-	const accessory = accessoryOf(askTarget === null ? phoneActivities : phoneActivities.filter((entry) => !isUserRun(entry)));
+	const accessory = accessoryOf(phoneActivities.filter((entry) => !isUserRun(entry)));
 	const selectionButton = (action: ReturnType<typeof selectionActions>[number]): ReactElement => {
 		const off = selection.length === 0;
 		const paths = selection.map((entry) => entry.path);
@@ -1330,7 +1328,7 @@ export function MobileApp(): ReactElement {
 			{searchOpen ? (
 				<SearchHead value={query} onChange={setQuery} onClose={closeSearch} inputRef={searchInput} />
 			) : (
-				<nav className="phone-navbar" aria-label={t("mobile.tabs.aria")}>{nav}</nav>
+				<nav className="phone-navbar" aria-label={t("mobile.tabs.aria")}>{nav}{navRunMark}</nav>
 			)}
 			{segmented ? agentSegment : null}
 			{bottom}
