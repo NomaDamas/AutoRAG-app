@@ -130,6 +130,15 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("ArrowUp"), finder)).toEqual({ type: "moveSelection", delta: -1 });
 	});
 
+	it("maps ⌘[ and ⌘] to Back and Forward from any zone, never while typing", () => {
+		expect(resolveKeyAction(key("[", { meta: true }), finder)).toEqual({ type: "goBack" });
+		expect(resolveKeyAction(key("]", { meta: true }), finder)).toEqual({ type: "goForward" });
+		expect(resolveKeyAction(key("[", { meta: true }), { zone: "evidence", typing: false })).toEqual({ type: "goBack" });
+		expect(resolveKeyAction(key("[", { meta: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("]", { meta: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("[", {}), finder)).toBeNull();
+	});
+
 	it("maps ⌘D to duplicate in the Finder zone only, leaving a text field its own ⌘D", () => {
 		expect(resolveKeyAction(key("d", { meta: true }), finder)).toEqual({ type: "duplicate" });
 		expect(resolveKeyAction(key("D", { ctrl: true }), finder)).toEqual({ type: "duplicate" });

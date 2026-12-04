@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "뒤로",
     "forward": "앞으로",
+    "backKey": "뒤로 ({{shortcut}})",
+    "forwardKey": "앞으로 ({{shortcut}})",
     "showSidebar": "사이드바 표시",
     "hideSidebar": "사이드바 가리기",
     "viewAs": "{{label}} 보기 ({{shortcut}})",
@@ -2241,6 +2243,8 @@
         "closeTab": "탭 닫기",
         "editPath": "경로 직접 입력",
         "parentFolder": "상위 폴더로 이동",
+        "goBack": "뒤로 가기",
+        "goForward": "앞으로 가기",
         "viewIcons": "아이콘 보기",
         "viewList": "목록 보기",
         "viewColumns": "계층 보기",

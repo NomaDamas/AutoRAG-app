@@ -484,6 +484,8 @@ export function App(): ReactElement {
 	/** While Settings is open the Finder's search box is hidden, so the focus-search shortcut goes to Settings' own. */
 	const settingsSearchRef = useRef<HTMLInputElement | null>(null);
 	const settingsOpenRef = useRef(false);
+	/** ⌘[ and the toolbar's Back share this: the Automations tab keeps its own history, so it steps back before the tab's does. */
+	const automationsStepBackRef = useRef<() => boolean>(() => false);
 
 	/** The window-level callbacks every pane shares: one stable object, so panes re-render only for their own state. */
 	const shell = useMemo<PaneShell>(
@@ -501,6 +503,7 @@ export function App(): ReactElement {
 			onFocusComposer: () => deliverToAi({}),
 			onToggleSidebar: () => panels.toggleSidebar(),
 			onToggleInspector: () => panels.toggleInspector(),
+			onStepBack: () => automationsStepBackRef.current(),
 			onToast: setToast,
 			onErrorToast: showErrorToast,
 			deliverToAi,
@@ -941,6 +944,11 @@ export function App(): ReactElement {
 			await autorag.settings.set({ automationNames: next });
 		},
 	});
+	automationsStepBackRef.current = () => {
+		if (!automationsTabActive || !automations.canGoBack) return false;
+		automations.goBack();
+		return true;
+	};
 	const editedDocPath = editorFilePathOf(path);
 	const toolbarTitle =
 		path === SETTINGS_PATH
@@ -1105,10 +1113,7 @@ export function App(): ReactElement {
 						canGoBack={automationsTabActive && automations.canGoBack ? true : (finder?.canGoBack ?? false)}
 						canGoForward={finder?.canGoForward ?? false}
 						onBack={() => {
-							if (automationsTabActive && automations.canGoBack) {
-								automations.goBack();
-								return;
-							}
+							if (automationsStepBackRef.current()) return;
 							finder?.back();
 						}}
 						onForward={() => finder?.forward()}

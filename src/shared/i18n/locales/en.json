@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "Back",
     "forward": "Forward",
+    "backKey": "Back ({{shortcut}})",
+    "forwardKey": "Forward ({{shortcut}})",
     "showSidebar": "Show sidebar",
     "hideSidebar": "Hide sidebar",
     "viewAs": "as {{label}} ({{shortcut}})",
@@ -2241,6 +2243,8 @@
         "closeTab": "Close Tab",
         "editPath": "Edit Path Bar",
         "parentFolder": "Enclosing Folder",
+        "goBack": "Go Back",
+        "goForward": "Go Forward",
         "viewIcons": "View as Icons",
         "viewList": "View as List",
         "viewColumns": "View as Columns",
