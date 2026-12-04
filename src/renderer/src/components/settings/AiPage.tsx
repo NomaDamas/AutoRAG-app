@@ -24,6 +24,9 @@ import { asRecord, errorText, getAt, stringOf, useConfigWriter } from "./configS
 import { ConnectMenu, useProviderConnect } from "./ProviderConnect";
 import { RolePicker } from "./ModelPicker";
 import {
+	imageGenConfigUpdates,
+	imageGenLabel,
+	imageGenOptionsFor,
 	isVisualParseEnabled,
 	jevLabel,
 	jevOptionsFor,
@@ -155,6 +158,7 @@ export function AiPage({
 	const rerankOptions = useMemo(() => rerankOptionsFor(connected), [connected]);
 	const visualParseOptions = useMemo(() => visualParseOptionsFor(connected), [connected]);
 	const visualParseOcrOptions = useMemo(() => visualParseOcrOptionsFor(connected), [connected]);
+	const imageGenOptions = useMemo(() => imageGenOptionsFor(connected), [connected]);
 	const visualParseActive = isVisualParseEnabled(snapshot.config);
 
 	async function runVisualParseStage(): Promise<void> {
@@ -264,6 +268,12 @@ export function AiPage({
 		if (role === "rerank") return RERANK_OFF_SPECIALS.map((special) => ({ value: special.value, label: t(special.labelKey) }));
 		if (role === "visualParse") return VISUAL_PARSE_VLM_SPECIALS.map((special) => ({ value: special.value, label: t(special.labelKey) }));
 		if (role === "visualParseOcr") return VISUAL_PARSE_OCR_SPECIALS.map((special) => ({ value: special.value, label: t(special.labelKey) }));
+		if (role === "imageGen") {
+			return [
+				{ value: "auto", label: t("settingsCore.ai.auto") },
+				{ value: "off", label: t("settingsCore.ai.off") },
+			];
+		}
 		return [];
 	}
 
@@ -344,6 +354,16 @@ export function AiPage({
 						provider={selectedProvider("visualParseOcr", snapshot.config, connected)}
 						onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "visualParseOcr" })}
 					/>
+					<RoleRow
+						role="imageGen"
+						label={t("settingsCore.ai.imageGenModel")}
+						hint={t("settingsCore.ai.imageGenHint")}
+						current={imageGenLabel(snapshot.config, t)}
+						currentTitle={roleTitle("imageGen", snapshot, t)}
+						broken={roleBroken("imageGen", snapshot.config, connected)}
+						provider={selectedProvider("imageGen", snapshot.config, connected)}
+						onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "imageGen" })}
+					/>
 					<EmbeddingPicker name={t("settingsCore.ai.embeddingModel")} hint={t("settingsCore.ai.embeddingHint")} />
 				</div>
 			</section>
@@ -374,7 +394,9 @@ export function AiPage({
 											? visualParseOptions
 											: menu.arg === "visualParseOcr"
 												? visualParseOcrOptions
-												: catalogModels
+												: menu.arg === "imageGen"
+													? imageGenOptions
+													: catalogModels
 							}
 							specials={specialsFor(menu.arg ?? "answer")}
 							selected={roleSelectionFor(menu.arg ?? "answer", snapshot.config, connected)}
@@ -385,6 +407,7 @@ export function AiPage({
 								else if (menu.arg === "rerank") void run(rerankConfigUpdates(entry));
 								else if (menu.arg === "visualParse") void run(visualParseVlmConfigUpdates(entry, snapshot.config));
 								else if (menu.arg === "visualParseOcr") void run(visualParseOcrRemoteConfigUpdates(entry, snapshot.config));
+								else if (menu.arg === "imageGen") void run(imageGenConfigUpdates(entry));
 								else writeModel(entry);
 							}}
 							onSpecial={(special) => {
@@ -397,6 +420,10 @@ export function AiPage({
 								else if (menu.arg === "visualParseOcr" && special === "off") void run(visualParseOcrOffConfigUpdates(snapshot.config));
 								else if (menu.arg === "visualParseOcr" && (special === "auto" || special === "kordoc" || special === "tesseract")) {
 									void run(visualParseOcrLocalConfigUpdates(special, snapshot.config));
+								} else if (menu.arg === "imageGen" && special === "auto") {
+									void run([{ path: ["imageGeneration"], remove: true }]);
+								} else if (menu.arg === "imageGen" && special === "off") {
+									void run([{ path: ["imageGeneration"], value: false }]);
 								}
 							}}
 						/>
@@ -458,7 +485,7 @@ function formatModelTooltip(name: string, id: string): string | undefined {
 }
 
 function roleTitle(
-	role: "answer" | "decomposition" | "jev" | "rerank" | "visualParse" | "visualParseOcr",
+	role: "answer" | "decomposition" | "jev" | "rerank" | "visualParse" | "visualParseOcr" | "imageGen",
 	snapshot: AutoRagConfigSnapshot,
 	t: TFunction,
 ): string | undefined {
@@ -491,6 +518,9 @@ function roleTitle(
 			return formatModelTooltip(stringOf(model.name), stringOf(model.id)) ?? visualParseOcrLabel(snapshot.config, t);
 		}
 		return visualParseOcrLabel(snapshot.config, t);
+	}
+	if (role === "imageGen") {
+		return imageGenLabel(snapshot.config, t);
 	}
 	return rerankLabel(snapshot.config, t);
 }

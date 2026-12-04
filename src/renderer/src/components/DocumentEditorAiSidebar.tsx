@@ -5,6 +5,7 @@ import { MAX_INSTRUCTION } from "../../../preview/shared/annotation";
 import type { LocaleKey } from "../../../shared/i18n/core";
 import { cn } from "../lib/cn";
 import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
+import { ImageGenerationCard } from "./ImageGenerationCard";
 import {
 	SidebarChatComposer,
 	SidebarChatEmpty,
@@ -267,6 +268,9 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 								data-edit-state={turn.status === "done" ? (turn.changed ? "changed" : "unchanged") : turn.status}
 								role="status"
 							>
+								{turn.imageGenerations?.map((gen) => (
+									<ImageGenerationCard key={gen.generationId} generation={gen} />
+								))}
 								{turn.status === "running" ? (
 									<>
 										{turn.draft !== "" ? <SidebarReplyBody text={turn.draft} /> : null}

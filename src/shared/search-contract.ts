@@ -114,8 +114,22 @@ export interface IndexNotice {
 	readonly documents: number | null;
 }
 
+export interface ImageGenerationUpdate {
+	readonly generationId: string;
+	readonly stage: "starting" | "partial" | "completed" | "error";
+	readonly prompt: string;
+	readonly model?: string;
+	readonly provider?: string;
+	readonly partialIndex?: number;
+	readonly totalPartials: number;
+	readonly previewDataUrl?: string;
+	readonly outputPath?: string;
+	readonly error?: string;
+}
+
 export type SearchStreamEvent =
 	| { readonly type: "progress"; readonly searchId: string; readonly text: string }
+	| { readonly type: "image-generation"; readonly searchId: string; readonly generation: ImageGenerationUpdate }
 	| { readonly type: "thinking"; readonly searchId: string; readonly phase: AnswerPhaseName }
 	| { readonly type: "quick-draft"; readonly searchId: string; readonly text: string }
 	| { readonly type: "deep-draft"; readonly searchId: string; readonly text: string }

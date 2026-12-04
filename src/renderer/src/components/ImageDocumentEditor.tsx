@@ -128,6 +128,27 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 				void editorApi.imageAssetReply(id, { ok: false, error: "Image is still loading." });
 				return;
 			}
+			if (request.kind === "replaceImage") {
+				const img = new Image();
+				img.onload = () => {
+					setImageEl(img);
+					const nextSnap = INITIAL_IMAGE_SNAPSHOT;
+					snapshotRef.current = nextSnap;
+					setHistory((h) => commitSnapshot(h, nextSnap));
+					setSelectedId(null);
+					setCropDraft(null);
+					setNotice(null);
+					void editorApi.imageAssetReply(id, {
+						ok: true,
+						result: { kind: "applied", width: img.naturalWidth, height: img.naturalHeight },
+					});
+				};
+				img.onerror = () => {
+					void editorApi.imageAssetReply(id, { ok: false, error: "Failed to load generated image." });
+				};
+				img.src = request.dataUrl;
+				return;
+			}
 			try {
 				const executed = executeImageAssetRequest(imageEl, payload.ext, snapshotRef.current, request);
 				if (executed.nextSnapshot !== undefined) {

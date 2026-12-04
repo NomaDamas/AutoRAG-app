@@ -710,6 +710,9 @@ export function createSearchService(deps: SearchServiceDeps): SearchService {
 						// A note the answer already shows is not repeated on the shimmer line.
 						emit({ type: "progress", searchId: run.searchId, text: live.isNote(event.text) ? "" : progressText(event.text) });
 						break;
+					case "image-generation":
+						emit({ type: "image-generation", searchId: run.searchId, generation: event.event });
+						break;
 					case "preliminary": {
 						run.sessionId = event.response.sessionId;
 						run.firstAnswer = event.response.answer;

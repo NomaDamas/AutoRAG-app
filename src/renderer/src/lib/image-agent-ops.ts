@@ -43,5 +43,10 @@ export function executeImageAssetRequest(
 				nextSnapshot,
 			};
 		}
+		case "replaceImage": {
+			return {
+				result: { kind: "applied", width: w, height: h },
+			};
+		}
 	}
 }

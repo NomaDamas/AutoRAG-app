@@ -1,5 +1,16 @@
+import {
+	generateImage,
+	IMAGE_GENERATION_BACKGROUNDS,
+	IMAGE_GENERATION_QUALITIES,
+	resolveImageGenerationBackend,
+	type GenerateImageOptions,
+	type ImageGenerationConfig,
+	type ImageGenerationProgressEvent,
+	type ImageGenerationResult,
+} from "@autorag/librarian";
 import { defineTool, type AgentToolResult, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { Type } from "typebox";
 import type {
 	ImageAssetRequest,
@@ -20,6 +31,12 @@ export interface ImageAgentToolsInput {
 	readonly supportsImage?: boolean;
 	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
 	readonly onImageApplied?: () => void;
+	readonly agentDir?: string;
+	readonly env?: Record<string, string | undefined>;
+	readonly scratchDir?: string;
+	readonly imageGenerationConfig?: ImageGenerationConfig;
+	readonly onImageGenerationProgress?: (event: ImageGenerationProgressEvent) => void;
+	readonly runImageGeneration?: (options: Omit<GenerateImageOptions, "backend">) => Promise<ImageGenerationResult>;
 }
 
 const unit = (description: string) => Type.Number({ minimum: 0, maximum: 1, description });
@@ -232,5 +249,99 @@ export function createImageAgentTools(input: ImageAgentToolsInput): readonly Too
 		},
 	});
 
-	return [inspectTool, renderPreviewTool, rotateTool, flipTool, cropTool, resizeTool, adjustColorTool, annotateTool] as unknown as ToolDefinition[];
+	const generateTool = defineTool({
+		name: "image_generate",
+		label: "AI Generate or Edit Image",
+		description:
+			"Uses the configured AI image generation model (e.g. GPT-Image-2.6) to edit the currently open image or generate a new image, optionally combining extra local reference_images. Streams progressive partial previews and replaces the live editor canvas non-destructively (original file preserved until Save).",
+		parameters: Type.Object({
+			prompt: Type.String({
+				minLength: 1,
+				description: "Detailed description of the desired edit to the current image or the new image to generate.",
+			}),
+			use_current_image: Type.Optional(
+				Type.Boolean({
+					description: "Include the currently open image canvas as the primary source image to edit (default true).",
+				}),
+			),
+			reference_images: Type.Optional(
+				Type.Array(Type.String({ description: "Optional local path to an additional PNG/JPEG/WebP reference image." })),
+			),
+			size: Type.Optional(
+				Type.String({ description: "Output size such as 'auto', '1024x1024', '1536x1024', or '1024x1536'." }),
+			),
+			quality: Type.Optional(
+				Type.Union(IMAGE_GENERATION_QUALITIES.map((q) => Type.Literal(q))),
+			),
+			background: Type.Optional(
+				Type.Union(IMAGE_GENERATION_BACKGROUNDS.map((b) => Type.Literal(b))),
+			),
+		}),
+		async execute(_toolCallId, params, signal) {
+			assertActive();
+			const render = requireAssetRenderer();
+			const useCurrent = params.use_current_image !== false;
+			const referenceDataUrls: string[] = [];
+			if (useCurrent) {
+				const preview = await render({ kind: "renderPreview", path: targetPath, maxDim: 2048 });
+				if (preview.kind !== "preview") throw new Error("Unexpected preview result.");
+				referenceDataUrls.push(preview.dataUrl);
+			}
+			const size = params.size ?? input.imageGenerationConfig?.size;
+			const quality = params.quality ?? input.imageGenerationConfig?.quality;
+			const genOptions: Omit<GenerateImageOptions, "backend"> = {
+				prompt: params.prompt,
+				...(params.reference_images === undefined ? {} : { referenceImages: params.reference_images }),
+				referenceDataUrls,
+				outputDir: input.scratchDir ?? tmpdir(),
+				...(size === undefined ? {} : { size }),
+				...(quality === undefined ? {} : { quality }),
+				...(params.background === undefined ? {} : { background: params.background }),
+				outputFormat: "png",
+				...(signal === undefined ? {} : { signal }),
+				...(input.onImageGenerationProgress === undefined ? {} : { onProgress: input.onImageGenerationProgress }),
+			};
+			const generated =
+				input.runImageGeneration !== undefined
+					? await input.runImageGeneration(genOptions)
+					: await generateImage({
+							...genOptions,
+							backend: resolveImageGenerationBackend({
+								...(input.imageGenerationConfig === undefined ? {} : { config: input.imageGenerationConfig }),
+								...(input.env === undefined ? {} : { env: input.env }),
+								...(input.agentDir === undefined ? {} : { agentDir: input.agentDir }),
+							}),
+						});
+			assertActive();
+			const dataUrl = `data:${generated.mimeType};base64,${generated.b64Json}`;
+			const applied = await render({ kind: "replaceImage", path: targetPath, dataUrl });
+			if (applied.kind !== "applied" && applied.kind !== "rendered") {
+				throw new Error("Unexpected image renderer response.");
+			}
+			onImageApplied?.();
+			return jsonResult({
+				ok: true,
+				appliedToEditor: true,
+				undoable: true,
+				originalFilePreserved: true,
+				width: applied.width,
+				height: applied.height,
+				model: generated.model,
+				provider: generated.provider,
+				referenceCount: generated.referenceCount,
+			});
+		},
+	});
+
+	return [
+		inspectTool,
+		renderPreviewTool,
+		rotateTool,
+		flipTool,
+		cropTool,
+		resizeTool,
+		adjustColorTool,
+		annotateTool,
+		generateTool,
+	] as unknown as ToolDefinition[];
 }

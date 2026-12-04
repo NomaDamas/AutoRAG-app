@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { AnnotationMark, DocumentEditEvent } from "../../../preview/shared/annotation";
 import type { DocumentEditorSurface } from "../../../shared/document-editor-contract";
+import type { ImageGenerationUpdate } from "../../../shared/search-contract";
 
 export interface EditorAiTurn {
 	readonly id: string;
@@ -13,6 +14,7 @@ export interface EditorAiTurn {
 	readonly draft: string;
 	readonly reply: string;
 	readonly error: string | null;
+	readonly imageGenerations?: readonly ImageGenerationUpdate[];
 }
 
 export interface DocumentEditorTabRegistration {
@@ -96,6 +98,12 @@ export function DocumentEditorSidebarProvider({
 						return turn;
 					case "progress":
 						return turn.status === "running" ? { ...turn, progress: event.text } : turn;
+					case "image-generation": {
+						const list = turn.imageGenerations ?? [];
+						const idx = list.findIndex((item) => item.generationId === event.generation.generationId);
+						const next = idx === -1 ? [...list, event.generation] : list.map((item, i) => (i === idx ? event.generation : item));
+						return { ...turn, imageGenerations: next };
+					}
 					case "draft":
 						return turn.status === "running" ? { ...turn, draft: event.text } : turn;
 					case "done":

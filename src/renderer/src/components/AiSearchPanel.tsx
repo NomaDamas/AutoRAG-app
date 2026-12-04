@@ -20,11 +20,13 @@ import type {
 	ChatSummary,
 	CitationEvidence,
 	ContextNotice,
+	ImageGenerationUpdate,
 	IndexNotice,
 	SearchErrorAction,
 	SearchRouteOverride,
 	SearchStreamEvent,
 } from "../../../shared/search-contract";
+import { ImageGenerationCard } from "./ImageGenerationCard";
 import type { InteractionRequest } from "../../../shared/interaction-contract";
 import type { ErrorFixSettingsPage } from "../../../shared/error-fix-contract";
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../../shared/shortcuts-contract";
@@ -230,6 +232,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const [contextNotices, setContextNotices] = useState<readonly ContextNotice[]>([]);
 	/** The corrections the verification made to the Quick answer, in the order they arrived. */
 	const [revisions, setRevisions] = useState<readonly AnswerRevision[]>([]);
+	const [imageGenerations, setImageGenerations] = useState<readonly ImageGenerationUpdate[]>([]);
 	/** They arrived while this panel watched, so they move; a chat read back from history shows them settled. */
 	const [revisionsMove, setRevisionsMove] = useState(false);
 	const { mode: approvalMode, setMode: changeMode } = useApprovalMode();
@@ -416,6 +419,15 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			switch (event.type) {
 				case "progress":
 					setProgress(event.text);
+					break;
+				case "image-generation":
+					setImageGenerations((current) => {
+						const idx = current.findIndex((item) => item.generationId === event.generation.generationId);
+						if (idx === -1) return [...current, event.generation];
+						const next = [...current];
+						next[idx] = event.generation;
+						return next;
+					});
 					break;
 				case "index-notice":
 					setIndexNotice(event.notice);
@@ -683,6 +695,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 		setCompacting(false);
 		setContextNotices([]);
 		setRevisions([]);
+		setImageGenerations([]);
 		setRevisionsMove(false);
 		setStopped(false);
 		setSubmittedQuery(text);
@@ -880,6 +893,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 		setCompacting(false);
 		setContextNotices([]);
 		setRevisions([]);
+		setImageGenerations([]);
 		setRevisionsMove(false);
 		setStopped(false);
 		setProgress("");
@@ -1394,6 +1408,13 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 
 					{submittedQuery === null ? null : (
 						<div className="message assistant-msg flex flex-col gap-14">
+							{imageGenerations.map((gen) => (
+								<ImageGenerationCard
+									key={gen.generationId}
+									generation={gen}
+									onOpenPath={(path) => void onOpenSource?.(path)}
+								/>
+							))}
 							{quickReady ? (
 								<div className="assistant-prose flex flex-col gap-8 text-body leading-[1.55] text-ink" data-cite-scope={`${pastTurns.length}:quick`}>
 									<ProseBlocks

@@ -12,6 +12,7 @@ import {
 	type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { AgentProfile } from "@autorag/librarian/profiles";
+import type { ImageGenerationConfig, ImageGenerationProgressEvent } from "@autorag/librarian";
 import { describeMarks, type DocumentEditMode, type DocumentEditRequest } from "../../../preview/shared/annotation";
 import { isSecretKey } from "../../autorag-config-service";
 import type { PdfEditorIo } from "../../pdf-editor-io";
@@ -58,6 +59,8 @@ export interface DocumentEditProfileInput {
 	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
 	/** Called whenever an AI image tool commits a non-destructive step into the live editor's Undo/Redo stack. */
 	readonly onImageApplied?: () => void;
+	readonly imageGenerationConfig?: ImageGenerationConfig;
+	readonly onImageGenerationProgress?: (event: ImageGenerationProgressEvent) => void;
 }
 
 /**
@@ -149,9 +152,16 @@ function documentEditTools(input: DocumentEditProfileInput): readonly ToolDefini
 						...createImageAgentTools({
 							targetPath: target,
 							cancelled,
+							agentDir: input.agentDir,
+							env: input.env,
+							scratchDir: input.scratchDir,
 							...(input.supportsImage === undefined ? {} : { supportsImage: input.supportsImage }),
 							...(input.renderImageAsset === undefined ? {} : { renderImageAsset: input.renderImageAsset }),
 							...(input.onImageApplied === undefined ? {} : { onImageApplied: input.onImageApplied }),
+							...(input.imageGenerationConfig === undefined ? {} : { imageGenerationConfig: input.imageGenerationConfig }),
+							...(input.onImageGenerationProgress === undefined
+								? {}
+								: { onImageGenerationProgress: input.onImageGenerationProgress }),
 						}),
 					] as unknown as ToolDefinition[])
 				: ([
