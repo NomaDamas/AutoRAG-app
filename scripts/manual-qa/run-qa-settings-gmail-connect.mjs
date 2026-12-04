@@ -18,17 +18,19 @@
  *   6. a refusal at Google ("access_denied") shows its message and leaves Connect;
  *   7. a build without a Google client says so and cannot start a login (also in Korean).
  *
- * macOS only (the login is kept in the keychain). Run in a VM:
+ * macOS and Windows. On macOS the login goes to a throwaway keychain, so run it in a VM:
  *   bun run qa script --vm scripts/manual-qa/run-qa-settings-gmail-connect.mjs
+ * On Windows it goes to a DPAPI-sealed file under a LOCALAPPDATA inside the lane's own folder (bun scripts/manual-qa/run-all.mjs gmail-connect).
  * Screenshots land in $QA_OUT (default .omo/evidence/settings-gmail-connect/). Prereq: bun run build.
  */
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir, userInfo } from "node:os";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
+import { GMAIL_SERVICE, prepareLoginStore } from "./gmail-stand-in.mjs";
 import { rmRetry, writeMinsyncStub } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/settings-gmail-connect");
@@ -45,17 +47,9 @@ const check = (label, ok, detail = "") => {
 	if (!ok) failures.push(label);
 };
 
-if (process.platform !== "darwin") {
-	log("SKIP: this lane needs the macOS keychain");
+if (process.platform !== "darwin" && process.platform !== "win32") {
+	log("SKIP: this lane covers the macOS keychain and Windows DPAPI");
 	process.exit(0);
-}
-
-// The guest VM has no unlocked login keychain, so `security add-generic-password` waits for a prompt nobody can answer.
-// This lane makes a throwaway keychain the default one. That changes the user's keychain settings, so it refuses to
-// run anywhere but the QA guest (user "admin"): on a real Mac use `bun run qa script --vm`.
-if (userInfo().username !== "admin") {
-	console.error("This lane replaces the default keychain and must run in the QA VM: bun run qa script --vm scripts/manual-qa/run-qa-settings-gmail-connect.mjs");
-	process.exit(2);
 }
 
 const WORK = mkdtempSync(join(tmpdir(), "dazzi-qa-gmail-connect-"));
@@ -69,16 +63,10 @@ mkdirSync(join(WORK, "workspace"), { recursive: true });
 mkdirSync(AGENT_DIR, { recursive: true });
 writeMinsyncStub(join(AUTORAG_HOME, "bin"));
 
-const KEYCHAIN = join(WORK, "qa.keychain-db");
-// `security` finds the default keychain through HOME, so the app must keep the guest's real HOME (a scratch HOME has no
+// `security` finds the default keychain through HOME, so the app keeps the guest's real HOME (a scratch HOME has no
 // default keychain and `security add-generic-password` then waits for ever). Everything else the app writes is isolated.
+const loginStore = prepareLoginStore(WORK, "scripts/manual-qa/run-qa-settings-gmail-connect.mjs");
 const securityEnv = () => process.env;
-const security = (...args) => execFileSync("security", args, { stdio: "ignore", env: securityEnv() });
-security("create-keychain", "-p", "qa", KEYCHAIN);
-security("set-keychain-settings", KEYCHAIN);
-security("unlock-keychain", "-p", "qa", KEYCHAIN);
-security("default-keychain", "-s", KEYCHAIN);
-security("list-keychains", "-d", "user", "-s", KEYCHAIN);
 
 // ── The stand-in for Google ────────────────────────────────────────────────
 const ACCOUNT = `qa-${randomBytes(3).toString("hex")}@example.com`;
@@ -158,9 +146,12 @@ writeFileSync(
 
 let app;
 let swept = false;
+/** The file the librarian's Windows store keeps one login in: sha256 of "service\naccount". */
+const dpapiFile = () => join(loginStore.directory, `${createHash("sha256").update(`${GMAIL_SERVICE}\n${ACCOUNT}`).digest("hex")}.bin`);
 const keychainHas = () => {
+	if (process.platform === "win32") return existsSync(dpapiFile());
 	try {
-		execFileSync("security", ["find-generic-password", "-a", ACCOUNT, "-s", "autorag-gmail-oauth"], { stdio: "ignore", env: securityEnv() });
+		execFileSync("security", ["find-generic-password", "-a", ACCOUNT, "-s", GMAIL_SERVICE], { stdio: "ignore", env: securityEnv() });
 		return true;
 	} catch {
 		return false;
@@ -171,16 +162,12 @@ const sweep = () => {
 	swept = true;
 	app?.close().catch(() => undefined);
 	google.close();
-	try {
-		execFileSync("security", ["delete-keychain", KEYCHAIN], { stdio: "ignore", env: securityEnv() });
-	} catch {
-		// Already gone.
-	}
-	try {
-		execFileSync("security", ["delete-generic-password", "-a", ACCOUNT, "-s", "autorag-gmail-oauth"], { stdio: "ignore", env: securityEnv() });
+	if (process.platform === "darwin") try {
+		execFileSync("security", ["delete-generic-password", "-a", ACCOUNT, "-s", GMAIL_SERVICE], { stdio: "ignore", env: securityEnv() });
 	} catch {
 		// Never stored, or already removed by Disconnect.
 	}
+	loginStore.dispose();
 	try {
 		rmRetry(WORK);
 	} catch {
@@ -194,6 +181,7 @@ const baseEnv = {
 	AUTORAG_CONFIG: CONFIG,
 	PI_CODING_AGENT_DIR: AGENT_DIR,
 	AUTORAG_SKIP_DUPEY_CHECK: "1",
+	...loginStore.env,
 	ELECTRON_RENDERER_URL: "",
 	PATH: `${join(AUTORAG_HOME, "bin")}${delimiter}${process.env.PATH ?? ""}`,
 };
@@ -300,7 +288,7 @@ try {
 	check("the other channel in the config is untouched", written.messaging?.channels?.ops?.kind === "slack");
 	const leaks = filesHolding(WORK, [CLIENT_SECRET, REFRESH, ACCESS]);
 	check("no file the app wrote holds the client secret, the refresh token or the access token", leaks.length === 0, leaks.join(", "));
-	check("the login is in the keychain", keychainHas());
+	check(process.platform === "win32" ? "the login is sealed with DPAPI in the app's LOCALAPPDATA" : "the login is in the keychain", keychainHas(), process.platform === "win32" ? dpapiFile() : "");
 
 	// 4. Leave the page and come back.
 	await page.locator('[data-settings-nav="general"]').click();
@@ -313,7 +301,7 @@ try {
 	await gmailRow(page).getByRole("button", { name: "Connect", exact: true }).waitFor();
 	check("Disconnect goes back to Connect and the address is gone", (await page.getByText(ACCOUNT, { exact: true }).count()) === 0);
 	check("Google was told to revoke the login", seen.revoke.length === 1 && seen.revoke[0].token === REFRESH);
-	check("the keychain item is gone", !keychainHas());
+	check("the stored login is gone", !keychainHas());
 	const after = JSON.parse(readFileSync(CONFIG, "utf8"));
 	check("the gmail channel is gone from the config and the other one is still there", after.messaging?.channels?.gmail === undefined && after.messaging?.channels?.ops?.kind === "slack", JSON.stringify(after.messaging));
 	await shot(page, "04-disconnected");

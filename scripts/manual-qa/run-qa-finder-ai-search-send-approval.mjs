@@ -1,32 +1,33 @@
 /**
  * Manual QA — the card the person sees before a message leaves the computer, in the real app.
  *
- * The real app runs end to end: the real librarian agent, its real `send_message` tool and `himalaya` channel, the
+ * The real app runs end to end: the real librarian agent, its real `send_message` tool and `gmail` channel, the
  * real preload bridge and renderer. Only two things are stand-ins: the model (a loopback OpenAI-compatible server hands
- * out the steps each scenario queues) and the `himalaya` program (a script on PATH that records what it was asked to do
- * and answers with a "sent" receipt), so nothing real is sent and what happened is checked on disk, not guessed.
+ * out the steps each scenario queues) and Gmail's send endpoint (a loopback server that records each message and
+ * answers that it is in Sent), so nothing real is sent and what happened is checked, not guessed.
  *
  *   1. the model asks to send an email: a card replaces the message box and shows the whole draft (whose mailbox,
  *      recipients, subject, every line of the text) and nothing else; nothing is sent yet;
  *   2. the card starts focused on "Don't send": a stray Enter sends nothing;
  *   3. "Don't send" and Esc send nothing and the model is told it was denied;
  *   4. the card has no icon, no title, no second box and exactly two buttons: "Don't send" and "Send";
- *   5. "Send" is the only thing that runs himalaya, once, with the right recipients, subject and the body file;
+ *   5. "Send" is the only thing that sends, once, with the stored login, the right recipients, subject and text;
  *   6. a long text is shown in full (the end of it is on screen);
  *   7. the same in Full permissions: Full is not consent to send;
  *   8. (gone: the card has no Stop; refusing is "Don't send");
  *   9. the card follows the Interface language.
  *
- * POSIX only (a shell stub for himalaya and MinSync). Run it in a VM:
+ * macOS (in a VM: the login goes to a throwaway keychain) and Windows (bun scripts/manual-qa/run-all.mjs send-approval):
  *   bun run qa script --vm scripts/manual-qa/run-qa-finder-ai-search-send-approval.mjs
  *
  * Screenshots land in $QA_OUT (default .omo/evidence/ai-finder-app/qa-ai-search-send-approval/). Prereq: bun run build.
  */
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, delimiter } from "node:path";
 import { AI_PANEL, finderWindow, launchFinder, openAiSearch, ROOT } from "./launch-finder.mjs";
+import { prepareLoginStore, seedGmailLogin, startGmailStandIn } from "./gmail-stand-in.mjs";
 import { rmRetry, writeMinsyncStub } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/ai-finder-app/qa-ai-search-send-approval");
@@ -58,22 +59,13 @@ mkdirSync(AGENT_DIR, { recursive: true });
 writeMinsyncStub(BIN);
 writeFileSync(join(DOCS, "note.txt"), "Q3 revenue was 120.\n");
 
-// A stand-in for `himalaya`: records its arguments and the body file's text, answers with a "sent" receipt.
-const HIMALAYA_LOG = join(WORK, "himalaya.log");
-const HIMALAYA = join(BIN, "himalaya");
-writeFileSync(
-	HIMALAYA,
-	`#!/bin/sh
-body=""
-for a in "$@"; do case "$a" in --body-file=*) body="$(cat "\${a#--body-file=}")";; esac; done
-printf 'ARGS:%s\\n' "$*" >> "${HIMALAYA_LOG}"
-printf 'BODY:%s\\n---END---\\n' "$body" >> "${HIMALAYA_LOG}"
-printf '{"id":null,"saved":false,"sent":true,"queued":false,"errors":[]}'
-`,
-);
-chmodSync(HIMALAYA, 0o755);
-const himalayaCalls = () => (existsSync(HIMALAYA_LOG) ? readFileSync(HIMALAYA_LOG, "utf8").split("ARGS:").length - 1 : 0);
-const himalayaLog = () => (existsSync(HIMALAYA_LOG) ? readFileSync(HIMALAYA_LOG, "utf8") : "");
+// Gmail: a login put where the librarian keeps it, and a loopback stand-in for Gmail's send endpoint.
+const ACCOUNT = "qa-sender@example.com";
+const ACCESS_TOKEN = "ya29.qa-access-token";
+const loginStore = prepareLoginStore(WORK, "scripts/manual-qa/run-qa-finder-ai-search-send-approval.mjs");
+const gmail = await startGmailStandIn();
+await seedGmailLogin(loginStore, { email: ACCOUNT, clientId: "qa-client-id.apps.googleusercontent.com", clientSecret: "qa-client-secret", refreshToken: "1//qa-refresh", accessToken: ACCESS_TOKEN });
+const sent = () => gmail.sends.length;
 
 // ── The scripted model: an OpenAI-compatible chat-completions endpoint on loopback. ──
 const queue = [];
@@ -153,7 +145,7 @@ writeFileSync(
 			webSearch: false,
 			queryDecomposition: false,
 			model: QA_MODEL,
-			messaging: { channels: { mail: { kind: "himalaya", account: "gmail", binaryPath: HIMALAYA } } },
+			messaging: { channels: { mail: { kind: "gmail", account: ACCOUNT } } },
 		},
 		null,
 		2,
@@ -167,6 +159,8 @@ const sweep = (patient) => {
 	swept = true;
 	app?.close().catch(() => undefined);
 	server.close();
+	gmail.close();
+	loginStore.dispose();
 	try {
 		if (patient === true) rmRetry(WORK);
 		else rmSync(WORK, { recursive: true, force: true });
@@ -181,6 +175,8 @@ const APP_ENV = {
 	AUTORAG_CONFIG: CONFIG,
 	PI_CODING_AGENT_DIR: AGENT_DIR,
 	AUTORAG_SKIP_DUPEY_CHECK: "1",
+	AUTORAG_QA_GOOGLE_STAND_IN: gmail.url,
+	...loginStore.env,
 	ELECTRON_RENDERER_URL: "",
 	QA_API_KEY: "qa-key",
 	PATH: `${BIN}${delimiter}${process.env.PATH ?? ""}`,
@@ -236,12 +232,12 @@ await card.first().waitFor({ state: "visible", timeout: 60_000 });
 const text1 = await cardText();
 check("a card replaces the message box", (await card.count()) === 1 && (await composer.count()) === 0);
 check("the card has no title or reassurance line", !/Send this message\?/i.test(text1) && !/can't be taken back/i.test(text1), text1.slice(0, 120));
-check("the card shows the channel and whose mailbox", /mail/.test(text1) && /Himalaya account "gmail"/.test(text1), text1.slice(0, 220));
+check("the card shows the channel and whose mailbox", /mail/.test(text1) && text1.includes(`your own Gmail (${ACCOUNT})`), text1.slice(0, 220));
 check("the card shows nothing written for the model (no usage notes)", !/needs "to"/.test(text1) && !/needs "subject"/.test(text1), text1.slice(0, 220));
 check("the card shows every recipient", text1.includes("minji@example.com") && text1.includes("kim@example.com"));
 check("the card shows the subject", text1.includes("Q3 numbers"));
 check("the card shows every line of the text", ["Hi Minji", "revenue 120, cost 80", "Please reply by Friday", "Jeffrey"].every((part) => text1.includes(part)));
-check("nothing is sent while the card is open", himalayaCalls() === 0);
+check("nothing is sent while the card is open", sent() === 0);
 check("the hub holds exactly one send request", (await pending()).filter((request) => request.kind === "send").length === 1);
 await shot("01-send-card");
 
@@ -250,7 +246,7 @@ const focused = await page.evaluate(() => document.activeElement?.textContent?.t
 check("the focus starts on Don't send", focused === "Don't send", focused);
 await page.keyboard.press("Enter");
 await finished();
-check("Enter on the starting focus sends nothing", himalayaCalls() === 0);
+check("Enter on the starting focus sends nothing", sent() === 0);
 check("the model is told it was denied", toolResults().some((result) => /Denied by the user/i.test(result) && /not sent/i.test(result)), JSON.stringify(toolResults()).slice(0, 200));
 
 // ── 3. Esc sends nothing. ──────────────────────────────────────────────────
@@ -259,7 +255,7 @@ await ask("email Minji the Q3 numbers again");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
 await page.keyboard.press("Escape");
 await finished();
-check("Esc sends nothing", himalayaCalls() === 0);
+check("Esc sends nothing", sent() === 0);
 check("Esc is a refusal the model hears", toolResults().some((result) => /Denied by the user/i.test(result)));
 
 // ── 4. Just the draft and two buttons. ────────────────────────────────────
@@ -272,28 +268,28 @@ check("the card has no icon and no nested box", (await card.locator("svg").count
 await shot("02-two-buttons");
 await card.getByRole("button", { name: "Don't send", exact: true }).click();
 await finished();
-check("Don't send sends nothing", himalayaCalls() === 0);
+check("Don't send sends nothing", sent() === 0);
 
-// ── 5. "Send" is the only thing that runs himalaya. ────────────────────────
+// ── 5. "Send" is the only thing that sends. ───────────────────────────────
 script(sendSteps());
 await ask("email Minji and Kim the Q3 numbers");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
-check("still nothing sent before the person decides", himalayaCalls() === 0);
+check("still nothing sent before the person decides", sent() === 0);
 await card.getByRole("button", { name: "Send", exact: true }).click();
 await finished();
-const logText = himalayaLog();
-check("himalaya ran exactly once", himalayaCalls() === 1, `calls=${himalayaCalls()}`);
-check("with --send", /ARGS:.*--send/.test(logText));
-check("to both recipients", logText.includes("--to=minji@example.com") && logText.includes("--to=kim@example.com"));
-check("with the subject", logText.includes("--subject=Q3 numbers"));
-check("the body is the whole text the person saw", logText.includes("revenue 120, cost 80") && logText.includes("Please reply by Friday") && logText.includes("Jeffrey"));
+const mail = gmail.sends[0] ?? { to: [], subject: "", text: "", authorization: "" };
+check("Gmail was asked to send exactly once", sent() === 1, `sends=${sent()}`);
+check("with the stored login", mail.authorization === `Bearer ${ACCESS_TOKEN}`);
+check("to both recipients", JSON.stringify(mail.to) === JSON.stringify(["minji@example.com", "kim@example.com"]), JSON.stringify(mail.to));
+check("with the subject", mail.subject === "Q3 numbers", mail.subject);
+check("the body is the whole text the person saw", mail.text === TEXT, mail.text.slice(0, 120));
 check("the model is told it was sent", toolResults().some((result) => /Sent through mail/i.test(result)), JSON.stringify(toolResults()).slice(0, 200));
 await shot("03-after-send");
 
 // ── 6. A long text is shown in full. ───────────────────────────────────────
 const LONG = `START ${"The quick brown fox jumps over the lazy dog. ".repeat(400)}THE-VERY-END`;
 script(sendSteps({ ...SEND, text: LONG }));
-const callsBefore = himalayaCalls();
+const callsBefore = sent();
 await ask("email Minji the long report");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
 const long = await cardText();
@@ -301,26 +297,26 @@ check("a long text is on the card in full: start and the very end", long.include
 await shot("04-long-text");
 await page.keyboard.press("Escape");
 await finished();
-check("the long message was not sent either", himalayaCalls() === callsBefore);
+check("the long message was not sent either", sent() === callsBefore);
 
 // ── 7. Full permissions are not consent to send. ───────────────────────────
 await chooseMode("Full");
 script(sendSteps());
-const fullBefore = himalayaCalls();
+const fullBefore = sent();
 await ask("email Minji the Q3 numbers in full mode");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
 check("in Full the card still opens", (await card.count()) === 1);
-check("in Full nothing is sent before the person decides", himalayaCalls() === fullBefore);
+check("in Full nothing is sent before the person decides", sent() === fullBefore);
 await shot("05-full-mode-card");
 await card.getByRole("button", { name: "Don't send" }).click();
 await finished();
-check("in Full, Don't send sends nothing", himalayaCalls() === fullBefore);
+check("in Full, Don't send sends nothing", sent() === fullBefore);
 script(sendSteps());
 await ask("email Minji the Q3 numbers in full mode, send it");
 await card.first().waitFor({ state: "visible", timeout: 60_000 });
 await card.getByRole("button", { name: "Send", exact: true }).click();
 await finished();
-check("in Full, Send sends once", himalayaCalls() === fullBefore + 1, `calls=${himalayaCalls()}`);
+check("in Full, Send sends once", sent() === fullBefore + 1, `calls=${sent()}`);
 await chooseMode("Read-only");
 
 // ── 9. The card follows the Interface language (a fresh profile that starts in Korean). ──
@@ -335,7 +331,7 @@ await koPage.evaluate(() => window.autorag.interaction.setMode("readonly"));
 const koCard = koPage.locator('[role="alertdialog"]');
 const koIdle = () => koPage.waitForFunction(() => document.querySelector("form.composer textarea") !== null && document.querySelector('button[aria-label="중지"]') === null, null, { timeout: 60_000 });
 script(sendSteps());
-const koBefore = himalayaCalls();
+const koBefore = sent();
 await koPage.locator("form.composer textarea").first().click();
 await koPage.keyboard.type("민지에게 3분기 숫자를 이메일로 보내줘");
 await koPage.keyboard.press("Enter");
@@ -348,7 +344,7 @@ check("the draft itself is shown as written, not translated", ko.includes("minji
 await koPage.screenshot({ path: join(EVIDENCE, "06-korean-card.png") });
 await koPage.keyboard.press("Escape");
 await koIdle();
-check("Korean card: Esc sends nothing", himalayaCalls() === koBefore);
+check("Korean card: Esc sends nothing", sent() === koBefore);
 
 log(failures.length === 0 ? "ALL CHECKS PASSED" : `FAILED: ${failures.length}\n${failures.map((f) => ` - ${f}`).join("\n")}`);
 sweep(true);

@@ -902,6 +902,9 @@ app.whenReady().then(async () => {
 	// Settings → Apps → Send mail with Gmail. The login page opens in the person's own browser. The stand-in for
 	// Google exists only for the QA harness: it needs an unpackaged app and an explicit variable, and changes nothing else.
 	const googleStandIn = !app.isPackaged ? process.env.AUTORAG_QA_GOOGLE_STAND_IN : undefined;
+	// The login and the agent's Gmail channel both call the global fetch, so the stand-in sits there. The original is
+	// passed in: standInFetch's default would be this very global, and call itself.
+	if (googleStandIn !== undefined) globalThis.fetch = standInFetch(googleStandIn, globalThis.fetch.bind(globalThis));
 	registerGmailIpcHandlers(
 		createGmailConnectService({
 			configPath: () => resolveConfigPath({ flags: {}, env: process.env, cwd: process.cwd() }).configPath,
@@ -914,7 +917,6 @@ app.whenReady().then(async () => {
 						}
 					: standInOpen(googleStandIn),
 			librarian: { connectGmail, gmailLoginStatus, resolveGoogleClient },
-			...(googleStandIn === undefined ? {} : { fetch: standInFetch(googleStandIn) }),
 		}),
 	);
 	let appliedApprovalMode: ApprovalMode | null = null;

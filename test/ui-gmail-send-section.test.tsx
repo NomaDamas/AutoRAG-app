@@ -79,7 +79,13 @@ describe("Settings: Send mail with Gmail", () => {
 	it("Cancel stops the wait and goes back to Connect without an error", async () => {
 		status.mockResolvedValue(off);
 		connect.mockImplementation(
-			() => new Promise((resolve) => cancel.mockImplementationOnce(async () => resolve({ ok: false, code: "cancelled", message: "The login was cancelled." }))),
+			() =>
+				new Promise((resolve) =>
+					cancel.mockImplementationOnce(async () => {
+						resolve({ ok: false, code: "cancelled", message: "The login was cancelled." });
+						return undefined;
+					}),
+				),
 		);
 		await show();
 		await act(async () => button(t("settingsSources.gmail.connect"))?.click());

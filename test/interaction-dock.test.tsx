@@ -312,7 +312,7 @@ const sendRequest = (patch: Partial<SendRequest> = {}): SendRequest => ({
 	id: "m1",
 	searchId: "s1",
 	channel: "mail",
-	destination: 'email from your own mailbox (Himalaya account "gmail")',
+	destination: "your own Gmail (me@gmail.com)",
 	to: ["minji@example.com", "kim@example.com"],
 	subject: "Q3 numbers",
 	text: "Attached.\n두 번째 줄",
@@ -326,7 +326,7 @@ describe("InteractionDock send card", () => {
 		expect(card).toContain("minji@example.com");
 		expect(card).toContain("kim@example.com");
 		expect(card).toContain("Q3 numbers");
-		expect(card).toContain("Himalaya account");
+		expect(card).toContain("your own Gmail (me@gmail.com)");
 		expect(card).toContain("Attached.");
 		expect(card).toContain("두 번째 줄");
 	});
@@ -339,7 +339,8 @@ describe("InteractionDock send card", () => {
 	});
 
 	it("leaves out what a chat has no use for: no recipients and no subject lines when there are none", () => {
-		render(sendRequest({ to: undefined, subject: undefined, channel: "tg", destination: "Telegram chat -100123" }));
+		const { to: _to, subject: _subject, ...chat } = sendRequest({ channel: "tg", destination: "Telegram chat -100123" });
+		render(chat);
 		expect(host.textContent).not.toContain(t("interaction.send.to"));
 		expect(host.textContent).not.toContain(t("interaction.send.subject"));
 		expect(host.textContent).toContain("Telegram chat -100123");
@@ -372,8 +373,8 @@ describe("InteractionDock send card", () => {
 	});
 
 	it("shows the channel's own line for the person, with nothing for the model in it", () => {
-		render(sendRequest({ destination: 'your own mailbox (Himalaya account "gmail")' }));
-		expect(host.textContent).toContain('your own mailbox (Himalaya account "gmail")');
+		render(sendRequest({ destination: 'your own mailbox (your own Gmail (me@gmail.com))' }));
+		expect(host.textContent).toContain('your own mailbox (your own Gmail (me@gmail.com))');
 		expect(host.textContent).not.toMatch(/needs "to"/);
 	});
 
@@ -384,7 +385,7 @@ describe("InteractionDock send card", () => {
 		const terms = [...(draft?.querySelectorAll("dl > dt") ?? [])].map((term) => term.textContent?.trim());
 		expect(terms).toEqual([t("interaction.send.channel"), t("interaction.send.to"), t("interaction.send.subject")]);
 		const values = [...(draft?.querySelectorAll("dl > dd") ?? [])].map((value) => value.textContent ?? "");
-		expect(values[0]).toBe('email from your own mailbox (Himalaya account "gmail")');
+		expect(values[0]).toBe('your own Gmail (me@gmail.com)');
 		expect(values[1]).toBe("minji@example.com, kim@example.com");
 		expect(values[2]).toBe("Q3 numbers");
 		const body = draft?.querySelector("[data-send-body]");
@@ -397,7 +398,6 @@ describe("InteractionDock send card", () => {
 		expect(host.querySelector("svg")).toBeNull();
 		expect(host.querySelector("strong")).toBeNull();
 		expect(host.textContent).not.toContain(t("interaction.send.headline"));
-		expect(host.textContent).not.toContain(t("interaction.send.irreversible"));
 		expect(host.querySelector("[data-send-draft]")?.className ?? "").not.toMatch(/\bbg-code\b/);
 		const labels = [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
 		expect(labels).toEqual([t("interaction.send.dontSend"), t("interaction.send.send")]);

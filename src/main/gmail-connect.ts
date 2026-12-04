@@ -17,7 +17,7 @@ export interface GmailConnectDeps {
 	/** Opens an address in the person's browser. */
 	readonly openExternal: (url: string) => Promise<void>;
 	readonly librarian: GmailLibrarian;
-	/** QA only: the librarian's `fetch`, pointed at a stand-in for Google. */
+	/** The librarian's `fetch`; absent means the global one (which the QA harness points at its stand-in for Google). */
 	readonly fetch?: typeof fetch;
 }
 

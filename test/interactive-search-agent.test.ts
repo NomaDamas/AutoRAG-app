@@ -447,28 +447,36 @@ describe("explicit Turn-1 routeOverride", () => {
 });
 
 describe("a message the agent wants to send is put to the person as a card", () => {
-	/** A stand-in for the `himalaya` binary: records what it was asked to do and answers with a sent receipt. */
-	function fakeHimalaya(): { readonly binary: string; readonly calls: () => { args: string[]; body: string }[] } {
-		const dir = mkdtempSync(join(tmpdir(), "dazzi-fake-himalaya-"));
-		disposers.push(() => rmSync(dir, { recursive: true, force: true }));
-		const log = join(dir, "calls.log");
-		const binary = join(dir, "himalaya");
-		writeFileSync(
-			binary,
-			`#!/bin/sh\nbody=""\nfor a in "$@"; do case "$a" in --body-file=*) body="$(cat "${"${a#--body-file=}"}")";; esac; done\nprintf '%s\\n' "ARGS:$*" >> "${log}"\nprintf '%s\\n' "BODY:$body" >> "${log}"\nprintf '{"id":null,"saved":false,"sent":true,"queued":false,"errors":[]}'\n`,
-			{ mode: 0o755 },
+	/**
+	 * The Gmail login a host keeps for the agent (in memory: never the real keychain), and Gmail's send endpoint caught on
+	 * the global fetch, which is where the agent's channel calls it. Each send is read back: recipients and text.
+	 */
+	function fakeGmail(): { readonly options: Record<string, unknown>; readonly sends: () => { to: string; text: string }[] } {
+		const values = new Map<string, string>();
+		const key = (service: string, account: string) => `${service}\u0000${account}`;
+		values.set(
+			key("autorag-gmail-oauth", "me@gmail.com"),
+			JSON.stringify({ version: 1, email: "me@gmail.com", clientId: "c", clientSecret: "s", refreshToken: "r", accessToken: "a", expiresAt: Date.now() + 3_600_000, scopes: [] }),
 		);
+		const store = {
+			get: async (service: string, account: string) => values.get(key(service, account)),
+			set: async (service: string, account: string, value: string) => void values.set(key(service, account), value),
+			delete: async (service: string, account: string) => void values.delete(key(service, account)),
+		};
+		const sends: { to: string; text: string }[] = [];
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+			const url = String(input);
+			if (url !== "https://gmail.googleapis.com/gmail/v1/users/me/messages/send") return realFetch(input, init);
+			const mail = Buffer.from((JSON.parse(String(init?.body)) as { raw: string }).raw, "base64url").toString("utf8");
+			const [head = "", body = ""] = mail.split("\r\n\r\n");
+			sends.push({ to: /^To: (.*)$/m.exec(head)?.[1] ?? "", text: Buffer.from(body.replace(/\r\n/g, ""), "base64").toString("utf8") });
+			return new Response(JSON.stringify({ id: "m1", labelIds: ["SENT"] }), { status: 200 });
+		});
+		disposers.push(() => vi.unstubAllGlobals());
 		return {
-			binary,
-			calls: () => {
-				if (!existsSync(log)) return [];
-				const lines = readFileSync(log, "utf8").split("\n");
-				const calls: { args: string[]; body: string }[] = [];
-				for (let i = 0; i < lines.length; i++) {
-					if (lines[i]?.startsWith("ARGS:")) calls.push({ args: (lines[i] as string).slice(5).split(" "), body: (lines[i + 1] ?? "").slice(5) });
-				}
-				return calls;
-			},
+			options: { messaging: { channels: { mail: { kind: "gmail", account: "me@gmail.com" } } }, messagingSecrets: store },
+			sends: () => sends,
 		};
 	}
 
@@ -478,12 +486,11 @@ describe("a message the agent wants to send is put to the person as a card", () 
 		fauxAssistantMessage([sendCall], { stopReason: "toolUse" }),
 		fauxAssistantMessage("done", { stopReason: "stop" }),
 	];
-	const channel = (binary: string) => ({ messaging: { channels: { mail: { kind: "himalaya", account: "gmail", binaryPath: binary } } } });
 
 	for (const mode of ["readonly", "full"] as const) {
 		it(`shows the whole draft as a card and sends only after the person says send (${mode})`, async () => {
-			const himalaya = fakeHimalaya();
-			const t = await build(mode, script(), () => ({ kind: "send", choice: "send" }), ["text", "image"], channel(himalaya.binary));
+			const gmail = fakeGmail();
+			const t = await build(mode, script(), () => ({ kind: "send", choice: "send" }), ["text", "image"], gmail.options);
 			await t.agent.searchDocuments("email Minji the numbers");
 
 			const cards = t.requests.filter((request) => request.kind === "send");
@@ -495,41 +502,37 @@ describe("a message the agent wants to send is put to the person as a card", () 
 				subject: "Q3 numbers",
 				text: "Attached the numbers.",
 			});
-			expect((cards[0] as { destination?: string }).destination).toMatch(/Himalaya account "gmail"/);
-			const calls = himalaya.calls();
-			expect(calls).toHaveLength(1);
-			expect(calls[0]?.args).toContain("--to=minji@example.com");
-			expect(calls[0]?.args).toContain("--send");
-			expect(calls[0]?.body).toBe("Attached the numbers.");
+			expect((cards[0] as { destination?: string }).destination).toBe("your own Gmail (me@gmail.com)");
+			expect(gmail.sends()).toEqual([{ to: "minji@example.com", text: "Attached the numbers." }]);
 		});
 
 		it(`sends nothing when the person presses don't send (${mode})`, async () => {
-			const himalaya = fakeHimalaya();
-			const t = await build(mode, script(), () => ({ kind: "send", choice: "deny" }), ["text", "image"], channel(himalaya.binary));
+			const gmail = fakeGmail();
+			const t = await build(mode, script(), () => ({ kind: "send", choice: "deny" }), ["text", "image"], gmail.options);
 			await t.agent.searchDocuments("email Minji the numbers");
 			expect(t.requests.filter((request) => request.kind === "send")).toHaveLength(1);
-			expect(himalaya.calls()).toHaveLength(0);
+			expect(gmail.sends()).toHaveLength(0);
 		});
 
 		it(`sends nothing when the card is dismissed (${mode})`, async () => {
-			const himalaya = fakeHimalaya();
-			const t = await build(mode, script(), () => ({ kind: "cancel" }), ["text", "image"], channel(himalaya.binary));
+			const gmail = fakeGmail();
+			const t = await build(mode, script(), () => ({ kind: "cancel" }), ["text", "image"], gmail.options);
 			await t.agent.searchDocuments("email Minji the numbers");
-			expect(himalaya.calls()).toHaveLength(0);
+			expect(gmail.sends()).toHaveLength(0);
 		});
 	}
 
 	it("tells the model what the person said to do instead, and still sends nothing", async () => {
-		const himalaya = fakeHimalaya();
+		const gmail = fakeGmail();
 		const t = await build(
 			"readonly",
 			script(),
 			() => ({ kind: "send", choice: "deny-with-note", note: "make it shorter first" }),
 			["text", "image"],
-			channel(himalaya.binary),
+			gmail.options,
 		);
 		await t.agent.searchDocuments("email Minji the numbers");
-		expect(himalaya.calls()).toHaveLength(0);
+		expect(gmail.sends()).toHaveLength(0);
 		expect(t.results.find((result) => result.toolName === "send_message")?.text).toContain("make it shorter first");
 	});
 });
