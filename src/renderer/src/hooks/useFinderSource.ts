@@ -33,6 +33,6 @@ export function useFinderSource(): FinderSource {
 		const autorag = globals.autorag;
 		return autorag?.fs === undefined || autorag.live === undefined
 			? createFixtureSource()
-			: createBridgeSource(autorag.fs, "", autorag.live, autorag.actions, autorag.services, autorag.conversion);
+			: createBridgeSource(autorag.fs, "", autorag.live, autorag.actions, autorag.services, autorag.conversion, autorag.remoteRelay);
 	}, []);
 }

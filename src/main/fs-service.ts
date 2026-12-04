@@ -27,6 +27,7 @@ import {
 	type FsSearchResult,
 } from "../shared/fs-contract";
 import { newFileFormat, type NewFileFormatId } from "../shared/new-file-contract";
+import { isPeerRef } from "../shared/peer-path";
 import { t } from "../shared/i18n/core";
 import type { FileNameSearchBackend } from "./file-name-search";
 import { newFileContents } from "./file-templates";
@@ -1351,10 +1352,13 @@ export function createFsService(deps: FsServiceDeps): FsService {
 		},
 		clipboardSet: async (clipboard) => {
 			inAppClipboard = { op: clipboard.op, paths: [...clipboard.paths] };
-			await rememberClipboardTargets(clipboard.paths);
+			// Files of another machine (dazzi-peer references) paste only inside Dazzi; other apps get this machine's files.
+			const local = clipboard.paths.filter((path) => !isPeerRef(path));
+			await rememberClipboardTargets(local);
+			if (local.length === 0) return;
 			// The in-app clipboard keeps cut/copy and symlink targets; the OS clipboard only lets other apps paste the files.
 			// A failed OS write must not break in-app copy/paste, so it is logged, not thrown.
-			await deps.clipboard.writeFiles(clipboard.paths).catch((error: unknown) => console.error("[clipboard] OS file clipboard:", error));
+			await deps.clipboard.writeFiles(local).catch((error: unknown) => console.error("[clipboard] OS file clipboard:", error));
 		},
 		clipboardGet: async () => inAppClipboard,
 		copyPathsToClipboard: async (paths) => {

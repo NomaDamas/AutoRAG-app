@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { WebSocket as WsClient, WebSocketServer } from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	clampRangeHeader,
@@ -13,6 +12,7 @@ import {
 } from "../src/shared/remote-quicklook-policy";
 import { createE2eeRelayService } from "../src/main/remote/e2ee-relay";
 import { createRemoteQuickLookCache } from "../src/main/remote/quicklook-cache";
+import { startRelayTestHub } from "./relay-test-hub";
 
 const MIB = 1024 * 1024;
 
@@ -169,48 +169,10 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 		process.env.DAZZI_REMOTE_QL_SMALL_MAX_BYTES = "64";
 		process.env.DAZZI_REMOTE_QL_LARGE_MAX_BYTES = "128";
 
-		const devices = new Map<string, { socket: WsClient; info: Record<string, string> }>();
 		// Like the hosted relay, the hub refuses one frame above its limit by closing the sender's socket.
-		const wss = new WebSocketServer({ port: 0, host: "127.0.0.1", maxPayload: 8 * 1024 * 1024 });
-		await new Promise<void>((resolve) => wss.once("listening", resolve));
-		const addr = wss.address();
-		const port = typeof addr === "object" && addr !== null ? addr.port : 0;
-		const hubUrl = `http://127.0.0.1:${port}`;
-		cleanups.push(async () => {
-			for (const d of devices.values()) d.socket.terminate();
-			await new Promise<void>((resolve) => wss.close(() => resolve()));
-		});
-
-		wss.on("connection", (socket, request) => {
-			const params = new URL(request.url ?? "/", "http://hub").searchParams;
-			const deviceId = params.get("deviceId") ?? "";
-			const info = {
-				deviceId,
-				deviceName: params.get("deviceName") ?? "",
-				platform: params.get("platform") ?? "",
-				idPub: params.get("idPub") ?? "",
-				gatewayId: params.get("gatewayId") ?? "",
-			};
-			const others = [...devices.values()].map((entry) => entry.info);
-			devices.set(deviceId, { socket, info });
-			socket.send(JSON.stringify({ type: "welcome", accountId: "acct", deviceId, gatewayId: info.gatewayId, peers: others }));
-			for (const entry of devices.values()) {
-				if (entry.info.deviceId !== deviceId) entry.socket.send(JSON.stringify({ type: "peer_joined", peer: info }));
-			}
-			socket.on("message", (raw) => {
-				const msg = JSON.parse(String(raw)) as Record<string, unknown>;
-				if (msg.type === "ping") {
-					socket.send(JSON.stringify({ type: "pong" }));
-					return;
-				}
-				const target = typeof msg.to === "string" ? devices.get(msg.to) : undefined;
-				if (target) target.socket.send(JSON.stringify({ ...msg, from: deviceId }));
-			});
-			socket.on("close", () => {
-				devices.delete(deviceId);
-				for (const entry of devices.values()) entry.socket.send(JSON.stringify({ type: "peer_left", deviceId }));
-			});
-		});
+		const hub = await startRelayTestHub({ maxPayload: 8 * 1024 * 1024 });
+		const hubUrl = hub.url;
+		cleanups.push(() => hub.close());
 
 		const files: Record<string, { mime: string; bytes: Buffer }> = {
 			"/remote/note.md": { mime: "text/markdown; charset=utf-8", bytes: Buffer.from("# Remote Note\nSmall file") },

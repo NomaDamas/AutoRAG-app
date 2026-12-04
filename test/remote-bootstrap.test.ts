@@ -165,6 +165,30 @@ describe("remote bootstrap", () => {
 		expect(closedCount).toBe(1);
 	});
 
+	it("inside a desktop machine frame, copies to and pastes from the clipboard of the machine the person sits at", async () => {
+		const posted: Record<string, unknown>[] = [];
+		const parent = { postMessage: (data: Record<string, unknown>) => posted.push(data) };
+		const script = buildRemoteBootstrapScript({ token: "T", platform: "darwin", appearance: "light", language: "ko", version: "0.1.0" });
+		const window = runBootstrap(script, parent);
+		const deliver = window.deliverMessage as (source: unknown, data: unknown) => void;
+		const fs = (window.autorag as { fs: { clipboardSet: (c: unknown) => Promise<void>; clipboardGet: () => Promise<unknown> } }).fs;
+		const relay = (window.autorag as { remoteRelay?: { pullPeerFiles?: unknown; status?: unknown } }).remoteRelay;
+
+		await fs.clipboardSet({ op: "cut", paths: ["/Users/m/a.txt"] });
+		expect(posted.at(-1)).toEqual({ type: "dazzi:clipboard-set", clipboard: { op: "cut", paths: ["/Users/m/a.txt"] } });
+
+		const pending = fs.clipboardGet();
+		const ask = posted.at(-1) as { type: string; id: string };
+		expect(ask.type).toBe("dazzi:clipboard-get");
+		deliver({}, { type: "dazzi:clipboard", id: ask.id, clipboard: { op: "copy", paths: ["forged"] } });
+		deliver(parent, { type: "dazzi:clipboard", id: ask.id, clipboard: { op: "copy", paths: ["dazzi-peer://viewer/Users/v/b.txt"] } });
+		expect(await pending).toEqual({ op: "copy", paths: ["dazzi-peer://viewer/Users/v/b.txt"] });
+
+		// The frame can pull another machine's files, but sees no relay controls of its host.
+		expect(typeof relay?.pullPeerFiles).toBe("function");
+		expect(relay?.status).toBeUndefined();
+	});
+
 	it("refuses Quick Look for archives, non-browser formats, and folders without opening a tab", async () => {
 		expect(remotePreviewMime("/tmp/photo.png")).toBe("image/png");
 		expect(remotePreviewMime("/tmp/manual.pdf")).toBe("application/pdf");

@@ -33,6 +33,8 @@ import { buildMachineSpaces, LOCAL_MACHINE_ID, type MachineSpace, withReconnecti
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
 import { hostPlatform } from "./lib/shortcuts";
 import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
+import type { FsClipboard } from "../../shared/fs-contract";
+import { clipboardForMachine, clipboardFromMachine } from "../../shared/peer-path";
 import { Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { SettingsAssistantContext, SettingsAssistantSlot, useSettingsAssistantHost } from "./components/settings/SettingsAssistantDock";
@@ -1081,7 +1083,25 @@ export function App(): ReactElement {
 		};
 		const onMessage = (event: MessageEvent): void => {
 			if (isEmbeddedRemoteFrame) return;
-			const data = event.data as { type?: string; chord?: string; path?: string; name?: string; anchor?: readonly string[] } | null;
+			const data = event.data as { type?: string; chord?: string; path?: string; name?: string; anchor?: readonly string[]; id?: string; clipboard?: FsClipboard } | null;
+			// The remote frame's Finder copies to and pastes from this machine's clipboard, its paths named per machine.
+			const frame = remoteFrameRef.current?.contentWindow ?? null;
+			const viewerId = relayStatus?.deviceId ?? "";
+			if (frame !== null && event.source === frame && activeMachine?.kind === "remote" && viewerId !== "") {
+				if (data?.type === "dazzi:clipboard-set" && Array.isArray(data.clipboard?.paths)) {
+					void window.autorag.fs.clipboardSet(clipboardFromMachine(data.clipboard, activeMachine.id, viewerId)).catch(() => undefined);
+					return;
+				}
+				if (data?.type === "dazzi:clipboard-get" && typeof data.id === "string") {
+					const id = data.id;
+					const machineId = activeMachine.id;
+					void window.autorag.fs
+						.clipboardGet()
+						.then((clipboard) => frame.postMessage({ type: "dazzi:clipboard", id, clipboard: clipboardForMachine(clipboard, viewerId, machineId) }, "*"))
+						.catch(() => undefined);
+					return;
+				}
+			}
 			if (data?.type === "dazzi:machine-chord" && typeof data.chord === "string") {
 				handleMachineChord(data.chord);
 				return;
@@ -1143,7 +1163,7 @@ export function App(): ReactElement {
 			window.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("message", onMessage);
 		};
-	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
+	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, relayStatus?.deviceId, shortcutSettings]);
 
 	// Keyed on the id, not the machine object: a status update or a reconnect must not reload the remote screen.
 	const remoteMachineId = isRemoteMachineActive ? activeMachine?.id : undefined;
