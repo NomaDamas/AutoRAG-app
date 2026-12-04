@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AutomationRule } from "../../../shared/automation-contract";
 import { t } from "../../../shared/i18n/core";
@@ -159,7 +160,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 			setMagicActions(normalizeContextMenuSettings(saved.contextMenu).magicActions);
 			return true;
 		} catch (cause) {
-			latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+			latest.current.onError(errorReason(cause));
 			return false;
 		}
 	}, []);
@@ -172,7 +173,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 		if (deps.autoStartService !== true || autoStarted.current || view.daemonBusy) return;
 		if (!view.state.ready || rules.length === 0 || daemon === null || daemon.running === true) return;
 		autoStarted.current = true;
-		store.setDaemon(true).catch((cause: unknown) => latest.current.onError(cause instanceof Error ? cause.message : String(cause)));
+		store.setDaemon(true).catch((cause: unknown) => latest.current.onError(errorReason(cause)));
 	}, [deps.autoStartService, view.state.ready, rules.length, daemon?.running, daemon === null, view.daemonBusy]);
 
 	const byId = useCallback((id: string | null): AutomationRule | null => (id === null ? null : (rules.find((rule) => rule.id === id) ?? null)), [rules]);
@@ -221,7 +222,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 		} catch (cause) {
 			// Not deleted after all: back to the page it was deleted from.
 			if (leftItsPage) setEditingId(rule.id);
-			latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+			latest.current.onError(errorReason(cause));
 			return;
 		} finally {
 			setDeleting(false);
@@ -258,7 +259,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 		try {
 			await store.undo();
 		} catch (cause) {
-			latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+			latest.current.onError(errorReason(cause));
 			return;
 		}
 		if (restored !== null) setSelectedId(restored);
@@ -382,7 +383,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 				return id !== null;
 			} catch (cause) {
 				clearProgress();
-				latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+				latest.current.onError(errorReason(cause));
 				return false;
 			}
 		},
@@ -398,7 +399,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 				return true;
 			} catch (cause) {
 				clearProgress();
-				latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+				latest.current.onError(errorReason(cause));
 				return false;
 			}
 		},
@@ -410,7 +411,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 			if (rule === null || store.setEnabled === undefined) return;
 			const nextEnabled = rule.enabled === false;
 			void store.setEnabled(id, nextEnabled).catch((cause: unknown) => {
-				latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+				latest.current.onError(errorReason(cause));
 			});
 		},
 		onToggleMagicAction: (id) => {
@@ -438,7 +439,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 				return ok;
 			} catch (cause) {
 				clearProgress();
-				latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+				latest.current.onError(errorReason(cause));
 				return false;
 			}
 		},
@@ -448,7 +449,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 			try {
 				await latest.current.renameRule?.(id, name);
 			} catch (cause) {
-				latest.current.onError(cause instanceof Error ? cause.message : String(cause));
+				latest.current.onError(errorReason(cause));
 			}
 		},
 		onDraftChange: (next) => {
@@ -468,7 +469,7 @@ export function useAutomationsShell(deps: AutomationsShellDeps): AutomationsShel
 			void store.reload();
 		},
 		onSetDaemon: (enabled) => {
-			store.setDaemon(enabled).catch((cause: unknown) => latest.current.onError(cause instanceof Error ? cause.message : String(cause)));
+			store.setDaemon(enabled).catch((cause: unknown) => latest.current.onError(errorReason(cause)));
 		},
 		onContextMenu: (id, cursor) => {
 			// Like Finder, a right click selects its row first, so the menu and the inspector speak about the same rule.

@@ -8,7 +8,7 @@ import { DEFAULT_SIDEBAR_MS, toolbarCompact } from "../state/window-layout";
 import type { SortDirection, SortKey, SortState } from "../state/sort";
 import { anchorOf } from "../lib/anchor";
 import { useLingering } from "../hooks/useLingering";
-import { useShortcutSettings } from "../hooks/useShortcutSettings";
+import { useShortcutSettings, useShortcutTitle } from "../hooks/useShortcutSettings";
 import { hostPlatform } from "../lib/shortcuts";
 import {
 	ChevronLeftIcon,
@@ -138,6 +138,8 @@ export function Toolbar({
 	readonly fileControls?: boolean;
 }): ReactElement {
 	const { t } = useTranslation();
+	const showSidebarTitle = useShortcutTitle("toggleSidebar", t("toolbar.showSidebar"));
+	const showInspectorTitle = useShortcutTitle("toggleInspector", t("toolbar.showInspector"));
 	const shortcutSettings = useShortcutSettings();
 	const effectiveShortcuts = resolveEffectiveShortcuts(shortcutSettings);
 	const platform = hostPlatform();
@@ -191,7 +193,7 @@ export function Toolbar({
 						type="button"
 						className={`${NAV_BUTTON} mr-6 [-webkit-app-region:no-drag]`}
 						data-action="show-sidebar"
-						title={t("toolbar.showSidebar")}
+						title={showSidebarTitle}
 						aria-label={t("toolbar.showSidebar")}
 						onClick={onShowSidebar}
 					>
@@ -202,7 +204,7 @@ export function Toolbar({
 			<button
 				type="button"
 				className={`${NAV_BUTTON} [-webkit-app-region:no-drag]`}
-				title={t("toolbar.back")}
+				title={t("toolbar.backKey", { shortcut: formatShortcutChord(effectiveShortcuts.goBack, platform) })}
 				aria-label={t("toolbar.back")}
 				disabled={!canGoBack}
 				onClick={onBack}
@@ -212,7 +214,7 @@ export function Toolbar({
 			<button
 				type="button"
 				className={`${NAV_BUTTON} [-webkit-app-region:no-drag]`}
-				title={t("toolbar.forward")}
+				title={t("toolbar.forwardKey", { shortcut: formatShortcutChord(effectiveShortcuts.goForward, platform) })}
 				aria-label={t("toolbar.forward")}
 				disabled={!canGoForward}
 				onClick={onForward}
@@ -325,7 +327,7 @@ export function Toolbar({
 						type="button"
 						className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group ml-6 [-webkit-app-region:no-drag]")}
 						data-action="show-inspector"
-						title={t("toolbar.showInspector")}
+						title={showInspectorTitle}
 						aria-label={t("toolbar.showInspector")}
 						onClick={onShowInspector}
 					>

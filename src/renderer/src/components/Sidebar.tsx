@@ -8,7 +8,7 @@ import { TagDotMark } from "./primitives/TagDot";
 import { cn } from "../lib/cn";
 import { formatShortcut, hostPlatform } from "../lib/shortcuts";
 import { useFavoritesDrop, type FavoritesDropTarget } from "../hooks/useFavoritesDrop";
-import { useFormattedShortcut } from "../hooks/useShortcutSettings";
+import { useFormattedShortcut, useShortcutTitle } from "../hooks/useShortcutSettings";
 import { GearIcon, EyeIcon, UsageIcon } from "./icons";
 import { NotificationCenter } from "./NotificationCenter";
 import type { SettingsCategory } from "./SettingsView";
@@ -152,6 +152,7 @@ export function Sidebar({
 }): ReactElement {
 	const settingsShortcut = useFormattedShortcut("openSettings");
 	const { t } = useTranslation();
+	const hideSidebarTitle = useShortcutTitle("toggleSidebar", t("toolbar.hideSidebar"));
 	const favoritesDrop = useFavoritesDrop(favorites);
 	const localizedGroupLabel = (label: string): string => placeGroupLabel(t, label);
 	const localizedItemLabel = (item: NavItem): string => placeItemLabel(t, item);
@@ -165,7 +166,7 @@ export function Sidebar({
 				<button
 					type="button"
 					className={HEAD_BUTTON_CLASS}
-					title={t("toolbar.hideSidebar")}
+					title={hideSidebarTitle}
 					aria-label={t("toolbar.hideSidebar")}
 					onClick={onHideSidebar}
 				>
@@ -186,11 +187,13 @@ export function Sidebar({
 					<div
 						key={group.label}
 						className="side-group flex flex-col gap-1"
-						{...(group.label === "Favorites" ? favoritesDrop.groupProps : {})}
+						{...(group.label === "Favorites" && group.headless !== true ? favoritesDrop.groupProps : {})}
 					>
-						<div className="side-label px-8 pt-4 pb-4 text-ink-muted text-badge font-semibold tracking-label">
-							{localizedGroupLabel(group.label)}
-						</div>
+						{group.headless === true ? null : (
+							<div className="side-label px-8 pt-4 pb-4 text-ink-muted text-badge font-semibold tracking-label">
+								{localizedGroupLabel(group.label)}
+							</div>
+						)}
 						{group.items.map((item) => {
 							const active = item.path === activePath && !settingsActive;
 							const status = item.kind === undefined ? undefined : sourceStatus?.[item.kind];

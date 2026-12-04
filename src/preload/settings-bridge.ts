@@ -57,6 +57,7 @@ export function createSettingsBridge(ipcRenderer: IpcRenderer): SettingsBridge {
 		providersUpsert: (input) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersUpsert, input),
 		providersRemove: (id) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersRemove, id),
 		providersTest: (id) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersTest, id),
+		providersDetectDecision: (id) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersDetectDecision, id),
 		embeddingGet: () => ipcRenderer.invoke(SETTINGS_CHANNELS.embeddingGet),
 		embeddingPlan: (request) => ipcRenderer.invoke(SETTINGS_CHANNELS.embeddingPlan, request),
 		embeddingApply: (request) => ipcRenderer.invoke(SETTINGS_CHANNELS.embeddingApply, request),

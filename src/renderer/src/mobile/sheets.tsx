@@ -5,9 +5,10 @@
  * panel does and only lays it out for a phone.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, Eye, FileText, FolderInput, FolderOpen, FolderPlus, Globe, Sparkles } from "lucide-react";
+import { Copy, Eye, FileText, FolderOpen, FolderPlus, Globe, Sparkles, X } from "lucide-react";
 import type { AutomationRule } from "../../../shared/automation-contract";
 import type { FsFileDetails } from "../../../shared/fs-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
@@ -24,14 +25,18 @@ import { basename, dirname } from "../state/paths";
 import type { SidebarActivityEntry } from "../state/sidebar-activity-queue";
 import { tagDotsOf, type TagColors } from "../state/tags";
 import type { VersionFamilyView } from "../state/version-family";
-import { ancestorPaths, previewKind } from "./model";
+import { ancestorPaths } from "./model";
 import { Crumbs, Sheet } from "./overlays";
-import { Cell, FolderGlyph, ProgressRing, Section, Switch, Thumb } from "./parts";
+import { Cell, FolderGlyph, GlassButton, ProgressRing, Section, Switch, Thumb } from "./parts";
 import { tagCss } from "./screens";
 
 /* ------------------------------------------------------------------ Info -- */
 
-export function InfoSheet({ entry, details, status, family, rules, tagColors, previewUrl, onClose, onQuickLook, onDownload, onAsk, onMove, onToggleIndex, onOpenMember, onOpenRule }: {
+/**
+ * 정보 is for reading: what the file is, whether the AI reads it, its versions and rules. It rises to the top of the
+ * screen and closes with ✕. What is done to the file (내려받기, 이동, …) lives in its long-press menu and the preview.
+ */
+export function InfoSheet({ entry, details, status, family, rules, tagColors, previewUrl, onClose, onToggleIndex, onOpenMember, onOpenRule }: {
 	readonly entry: FinderEntry;
 	readonly details: FsFileDetails | null;
 	readonly status: IndexStatus | undefined;
@@ -40,10 +45,6 @@ export function InfoSheet({ entry, details, status, family, rules, tagColors, pr
 	readonly tagColors: TagColors;
 	readonly previewUrl: string | null;
 	readonly onClose: () => void;
-	readonly onQuickLook: () => void;
-	readonly onDownload: () => void;
-	readonly onAsk: () => void;
-	readonly onMove: () => void;
 	readonly onToggleIndex: (included: boolean) => void;
 	readonly onOpenMember: (path: string) => void;
 	readonly onOpenRule: (rule: AutomationRule) => void;
@@ -56,7 +57,15 @@ export function InfoSheet({ entry, details, status, family, rules, tagColors, pr
 	const toggleable = status?.toggleable === true;
 	const subtitle = rows.find((row) => row.label === t("inspector.labels.kind"))?.value;
 	return (
-		<Sheet title={t("mobile.info.title")} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-info">
+		<Sheet
+			title={t("mobile.info.title")}
+			closeLabel={t("common.close")}
+			onClose={onClose}
+			full
+			left={<span style={{ width: 40 }} />}
+			right={<GlassButton label={t("common.close")} onClick={onClose}><X size={22} strokeWidth={1.6} /></GlassButton>}
+			testId="phone-info"
+		>
 			<div className="phone-info-head">
 				<Thumb entry={entry} previewUrl={previewUrl} large />
 				<div>
@@ -64,20 +73,10 @@ export function InfoSheet({ entry, details, status, family, rules, tagColors, pr
 					{subtitle === undefined ? null : <small>{subtitle}</small>}
 				</div>
 			</div>
-			<div className="phone-quick">
-				{folder ? null : previewKind(entry) === null ? (
-					<button type="button" onClick={onDownload}><Download size={22} strokeWidth={2} />{t("mobile.info.download")}</button>
-				) : (
-					<button type="button" onClick={onQuickLook}><Eye size={22} strokeWidth={2} />{t("mobile.info.quickLook")}</button>
-				)}
-				<button type="button" className="is-ai" onClick={onAsk}><Sparkles size={22} strokeWidth={2} />{folder ? t("mobile.info.askFolder") : t("mobile.info.ask")}</button>
-				<button type="button" onClick={onMove}><FolderInput size={22} strokeWidth={2} />{t("mobile.info.move")}</button>
-				{folder ? null : <button type="button" onClick={onDownload}><Download size={22} strokeWidth={2} />{t("mobile.info.download")}</button>}
-			</div>
 			{status === undefined || status.kind === "outside" ? null : (
 				<Section foot={toggleable ? undefined : t("mobile.info.indexLocked")}>
 					<Cell
-						icon={<Sparkles size={20} strokeWidth={2.1} />}
+						icon={<Sparkles size={20} strokeWidth={1.6} />}
 						title={t("mobile.info.indexed")}
 						subtitle={included ? t("mobile.info.indexedOn") : t("mobile.info.indexedOff")}
 						tail={<Switch checked={included} label={t("mobile.info.indexed")} disabled={!toggleable} onChange={onToggleIndex} />}
@@ -160,7 +159,7 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 			},
 			(cause: unknown) => {
 				if (live) setFolders([]);
-				onError(cause instanceof Error ? cause.message : String(cause));
+				onError(errorReason(cause));
 			},
 		);
 		return () => {
@@ -186,10 +185,10 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 					disabled={path === null}
 					onClick={() => {
 						if (path === null) return;
-						source.createFolder(path).then(() => setTick((value) => value + 1), (cause: unknown) => onError(cause instanceof Error ? cause.message : String(cause)));
+						source.createFolder(path).then(() => setTick((value) => value + 1), (cause: unknown) => onError(errorReason(cause)));
 					}}
 				>
-					<FolderPlus size={20} strokeWidth={2.1} />
+					<FolderPlus size={20} strokeWidth={1.6} />
 				</button>
 			}
 			foot={
@@ -220,26 +219,31 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 
 /* -------------------------------------------------------------- Evidence -- */
 
-export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowInFolder, imageActions, onClose }: {
+interface EvidenceBodyProps {
 	readonly evidence: readonly CitationEvidence[];
 	readonly selected: number;
 	readonly onSelect: (number: number) => void;
 	/** A local file opens in Quick Look at the cited excerpts; a web page in a new tab. */
 	readonly onReveal: (path: string, excerpts?: readonly string[]) => void;
-	/** Show the source's folder in 둘러보기. */
-	readonly onShowInFolder: (path: string) => void;
+	/** Show the source's folder in 둘러보기. Left out where leaving the screen would lose the chat (the chat sheet). */
+	readonly onShowInFolder?: (path: string) => void;
 	readonly imageActions: ImageActions;
-	readonly onClose: () => void;
-}): ReactElement {
+}
+
+export function EvidenceSheet({ onClose, ...body }: EvidenceBodyProps & { readonly onClose: () => void }): ReactElement {
+	const { t } = useTranslation();
+	return (
+		<Sheet title={t("inspector.evidence")} subtitle={body.evidence.length === 0 ? undefined : t("mobile.ai.sources", { count: body.evidence.length })} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-evidence">
+			<EvidenceBody {...body} />
+		</Sheet>
+	);
+}
+
+/** The sources of an answer: one tab each, the cited passage, and the way to the file. Drawn in the 근거 sheet and inside the chat sheet. */
+export function EvidenceBody({ evidence, selected, onSelect, onReveal, onShowInFolder, imageActions }: EvidenceBodyProps): ReactElement {
 	const { t } = useTranslation();
 	const item = evidence.find((entry) => entry.number === selected) ?? evidence[0];
-	if (item === undefined) {
-		return (
-			<Sheet title={t("inspector.evidence")} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-evidence">
-				<div className="phone-empty">{t("inspector.evidencePanel.emptyTitle")}</div>
-			</Sheet>
-		);
-	}
+	if (item === undefined) return <div className="phone-empty">{t("inspector.evidencePanel.emptyTitle")}</div>;
 	const source = item.source;
 	const local = isLocalEvidenceSource(source);
 	const url = source === null ? null : evidenceSourceUrl(source);
@@ -247,7 +251,7 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 	const images = { folder: local ? dirname(source) : null, actions: imageActions };
 	const excerpts = [...item.excerpts, ...(item.summary.length > 0 ? [item.summary] : [])];
 	return (
-		<Sheet title={t("inspector.evidence")} subtitle={t("mobile.ai.sources", { count: evidence.length })} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-evidence">
+		<>
 			<div className="phone-ev-tabs" role="tablist" aria-label={t("inspector.evidence")}>
 				{evidence.map((entry) => (
 					<button key={entry.number} type="button" role="tab" aria-selected={entry.number === item.number} onClick={() => onSelect(entry.number)}>{entry.number}</button>
@@ -255,7 +259,7 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 			</div>
 			<div className="phone-excerpt" data-testid="phone-excerpt">
 				<div className="phone-ev-where">
-					<span className="phone-ev-kind" aria-hidden="true">{url === null ? <FileText size={20} strokeWidth={2} /> : <Globe size={20} strokeWidth={2} />}</span>
+					<span className="phone-ev-kind" aria-hidden="true">{url === null ? <FileText size={20} strokeWidth={1.6} /> : <Globe size={20} strokeWidth={1.6} />}</span>
 					<div>
 						<b className="phone-selectable">{evidenceHeading(item.title, item.source)}</b>
 						<small>{url ?? (local ? dirname(source) : source) ?? ""}</small>
@@ -274,14 +278,14 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 			</div>
 			{source === null || (!local && url === null) ? null : (
 				<div className="phone-btn-row">
-					{local ? <button type="button" onClick={() => onShowInFolder(source)}><FolderOpen size={18} strokeWidth={2.2} />{t("mobile.evidence.showInFolder")}</button> : null}
+					{local && onShowInFolder !== undefined ? <button type="button" onClick={() => onShowInFolder(source)}><FolderOpen size={18} strokeWidth={1.6} />{t("mobile.evidence.showInFolder")}</button> : null}
 					<button type="button" className="is-primary" onClick={() => onReveal(source, local ? excerpts : undefined)}>
-						{url === null ? <Eye size={18} strokeWidth={2.2} /> : <Globe size={18} strokeWidth={2.2} />}
+						{url === null ? <Eye size={18} strokeWidth={1.6} /> : <Globe size={18} strokeWidth={1.6} />}
 						{url === null ? t("mobile.evidence.preview") : t("inspector.evidencePanel.openInBrowser")}
 					</button>
 				</div>
 			)}
-		</Sheet>
+		</>
 	);
 }
 
@@ -298,7 +302,7 @@ export function ActivitySheet({ entries, onClose }: { readonly entries: readonly
 					{entries.map((entry) => (
 						<Cell
 							key={entry.id}
-							icon={<ProgressRing percent={entry.tone === "queued" ? 0 : entry.percent} tone={entry.tone === "error" ? "error" : undefined}>{entry.sparkle === true ? <Sparkles size={13} strokeWidth={2.4} /> : <Copy size={12} strokeWidth={2.4} />}</ProgressRing>}
+							icon={<ProgressRing percent={entry.tone === "queued" ? 0 : entry.percent} tone={entry.tone === "error" ? "error" : undefined}>{entry.sparkle === true ? <Sparkles size={13} strokeWidth={1.6} /> : <Copy size={12} strokeWidth={1.6} />}</ProgressRing>}
 							title={entry.headline}
 							subtitle={entry.title}
 							onClick={entry.onSelect === undefined ? undefined : () => { onClose(); entry.onSelect?.(); }}

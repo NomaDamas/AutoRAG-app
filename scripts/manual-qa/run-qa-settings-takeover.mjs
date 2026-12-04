@@ -283,6 +283,8 @@ try {
 	await shot("06-settings-finder-sidebar-hidden");
 	await page.locator('.settings-main-head button[aria-label="Show sidebar"]').click();
 	await page.waitForSelector("aside.settings-sidebar", { state: "visible" });
+	// The sidebar slides in (--dur-sidebar, 250ms): measure it once it is all there.
+	await page.waitForTimeout(400);
 	const navShown = await box("aside.settings-sidebar");
 	check("Settings' show-sidebar button brings its sidebar back at the sidebar width", navShown !== null && navShown.x === 0 && navShown.width === sidebarBefore.width, JSON.stringify(navShown));
 	// The shared switch is on again: Back lands in a Finder whose sidebar is shown (Settings' sidebar, with Back in its footer, is the
@@ -296,7 +298,7 @@ try {
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-view");
 	await page.locator(".settings-nav-item", { hasText: "General" }).click();
-	await pickSelect(page.locator(selectField("App Language")), "ko");
+	await pickSelect(page.locator(selectField("Display Language")), "ko");
 	await page.waitForFunction(() => document.querySelector(".settings-sidebar-back")?.textContent?.trim() === "앱으로 돌아가기", null, { timeout: 10_000 });
 	check("the back row follows the interface language", (await page.locator(".settings-sidebar-back").innerText()).trim() === "앱으로 돌아가기");
 	await shot("07-settings-ko");

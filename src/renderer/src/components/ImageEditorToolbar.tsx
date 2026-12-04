@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	ArrowUpRight,
@@ -39,14 +39,14 @@ import {
 	type ImageTool,
 } from "../lib/image-editor-state";
 import { cn } from "../lib/cn";
-import { AdjustColorPopover, ColorStrokePopover, ResizePopover, SaveAsPopover } from "./ImageEditorPopovers";
+import { AdjustColorPopover, BrushSizePopover, ColorPopover, isBrushTool, ResizePopover, SaveAsPopover } from "./ImageEditorPopovers";
 
 export type CropPreset = "free" | "1:1" | "4:3" | "16:9" | "3:2";
 export const CROP_PRESETS: readonly CropPreset[] = ["free", "1:1", "4:3", "16:9", "3:2"];
 
 const TEXT_SIZE_PRESETS = [14, 18, 24, 32, 48, 64, 96] as const;
 
-type OpenPopover = "color" | "adjust" | "resize" | "saveAs" | null;
+type OpenPopover = "color" | "adjust" | "resize" | "saveAs" | "brush" | null;
 
 export interface ImageEditorToolbarProps {
 	readonly tool: ImageTool;
@@ -118,6 +118,21 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 	const togglePopover = (target: Exclude<OpenPopover, null>): void => {
 		setOpenPopover((current) => (current === target ? null : target));
 	};
+	/** Where the brush-size slider opens: under the drawing tool's button, measured when it is clicked. */
+	const [brushLeft, setBrushLeft] = useState(12);
+	const brushRef = useRef<HTMLDivElement | null>(null);
+	// The slider closes on a press anywhere else (the canvas included), so it never covers what is being drawn.
+	useEffect(() => {
+		if (openPopover !== "brush") return;
+		const close = (event: PointerEvent): void => {
+			const target = event.target as Node | null;
+			if (target !== null && brushRef.current?.contains(target)) return;
+			if (target instanceof Element && target.closest("[data-image-tool]") !== null) return;
+			setOpenPopover(null);
+		};
+		document.addEventListener("pointerdown", close, true);
+		return () => document.removeEventListener("pointerdown", close, true);
+	}, [openPopover]);
 
 	const btnClass =
 		"flex size-26 flex-none shrink-0 items-center justify-center rounded-6 border-0 bg-transparent text-ink/80 transition-colors hover:bg-hover hover:text-ink disabled:opacity-35";
@@ -139,8 +154,16 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 							aria-pressed={props.tool === id}
 							aria-label={t(`documentEditor.image.tools.${id}`)}
 							title={t(`documentEditor.image.tools.${id}`)}
-							onClick={() => {
-								setOpenPopover(null);
+							onClick={(event) => {
+								// A drawing tool opens its thickness slider; clicking it again while open closes the slider.
+								if (isBrushTool(id)) {
+									const button = event.currentTarget;
+									const row = button.closest<HTMLElement>("[data-image-toolbar]");
+									setBrushLeft(Math.max(8, button.offsetLeft - (row?.scrollLeft ?? 0) - 8));
+									setOpenPopover(props.tool === id && openPopover === "brush" ? null : "brush");
+								} else {
+									setOpenPopover(null);
+								}
 								props.onToolChange(id);
 							}}
 							className={cn(btnClass, props.tool === id && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent")}
@@ -364,14 +387,12 @@ export function ImageEditorToolbar(props: ImageEditorToolbarProps): ReactElement
 
 			{openPopover === "color" ? (
 				<div className="absolute top-38 left-12 z-30">
-					<ColorStrokePopover
-						color={props.color}
-						strokeWidth={props.strokeWidth}
-						fill={props.fill}
-						onColorChange={props.onColorChange}
-						onStrokeWidthChange={props.onStrokeWidthChange}
-						onFillChange={props.onFillChange}
-					/>
+					<ColorPopover color={props.color} fill={props.fill} onColorChange={props.onColorChange} onFillChange={props.onFillChange} />
+				</div>
+			) : null}
+			{openPopover === "brush" && isBrushTool(props.tool) ? (
+				<div ref={brushRef} className="absolute top-38 z-30 mt-6" style={{ left: brushLeft }}>
+					<BrushSizePopover tool={props.tool} width={props.strokeWidth} color={props.color} onWidthChange={props.onStrokeWidthChange} />
 				</div>
 			) : null}
 			{openPopover === "resize" ? (

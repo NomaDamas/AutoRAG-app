@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useEffect, useRef, useState } from "react";
 import type { FinderSource } from "../data/source";
 import { startWholeSearch, withContent, withDatasources, withSourceAnswer, type WholeSearchState } from "../state/whole-search";
@@ -58,7 +59,7 @@ export function useWholeSearch(source: FinderSource, query: string): WholeSearch
 					source.sourceSearch(datasource.id, text).then(
 						(answer) => apply((current) => withSourceAnswer(current, datasource.id, answer)),
 						(error: unknown) =>
-							apply((current) => withSourceAnswer(current, datasource.id, { state: "error", hits: [], error: error instanceof Error ? error.message : String(error) })),
+							apply((current) => withSourceAnswer(current, datasource.id, { state: "error", hits: [], error: errorReason(error) })),
 					);
 				}
 			},

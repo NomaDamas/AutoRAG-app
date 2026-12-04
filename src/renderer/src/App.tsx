@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { QuickLookTarget } from "../../preview/shared/contract";
@@ -74,6 +75,7 @@ import { allTabs, canCloseWorkspaceTab, closeSettingsInWorkspace, createWorkspac
 import { CONTENT_MIN_WIDTH, sameWindowColumns, windowColumns, windowColumnsSlide, type WindowColumnsInput } from "./state/window-layout";
 import { useWindowPanels } from "./hooks/useWindowPanels";
 import { FirstRun, type FirstRunHost } from "./first-run/FirstRun";
+import { FirstIndexDone } from "./first-run/FirstIndexDone";
 import { showAiSearchAlone } from "./first-run/tour";
 import { Tutorials } from "./first-run/Tutorials";
 import type { TutorialEffect, TutorialFacts } from "./first-run/tutorial-steps";
@@ -289,7 +291,7 @@ export function App(): ReactElement {
 			.catch(() => setTutorialsAllowed(false));
 	}, []);
 	const [tagColorsFdaOpen, setTagColorsFdaOpen] = useState(false);
-	const reportTagError = useCallback((error: unknown) => showErrorToast(error instanceof Error ? error.message : String(error)), [showErrorToast]);
+	const reportTagError = useCallback((error: unknown) => showErrorToast(errorReason(error)), [showErrorToast]);
 	const grantTagColors = useCallback(() => setTagColorsFdaOpen(true), []);
 	const tagCatalog = useTagCatalogLoader(source, reportTagError);
 
@@ -484,6 +486,8 @@ export function App(): ReactElement {
 	/** While Settings is open the Finder's search box is hidden, so the focus-search shortcut goes to Settings' own. */
 	const settingsSearchRef = useRef<HTMLInputElement | null>(null);
 	const settingsOpenRef = useRef(false);
+	/** ⌘[ and the toolbar's Back share this: the Automations tab keeps its own history, so it steps back before the tab's does. */
+	const automationsStepBackRef = useRef<() => boolean>(() => false);
 
 	/** The window-level callbacks every pane shares: one stable object, so panes re-render only for their own state. */
 	const shell = useMemo<PaneShell>(
@@ -501,6 +505,7 @@ export function App(): ReactElement {
 			onFocusComposer: () => deliverToAi({}),
 			onToggleSidebar: () => panels.toggleSidebar(),
 			onToggleInspector: () => panels.toggleInspector(),
+			onStepBack: () => automationsStepBackRef.current(),
 			onToast: setToast,
 			onErrorToast: showErrorToast,
 			deliverToAi,
@@ -663,7 +668,7 @@ export function App(): ReactElement {
 			const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 			if (code === REMOTE_PREVIEW_FOLDER_CODE) showErrorToast(translate("finderComponents.remotePreviewFolderUnsupported"));
 			else if (code === REMOTE_PREVIEW_UNSUPPORTED_CODE) showErrorToast(translate("finderComponents.remotePreviewUnsupported"));
-			else showErrorToast(error instanceof Error ? error.message : String(error));
+			else showErrorToast(errorReason(error));
 		});
 	}, [preview]);
 
@@ -907,11 +912,11 @@ export function App(): ReactElement {
 						return {};
 				}
 			} catch (error) {
-				setToast(error instanceof Error ? error.message : String(error));
+				showErrorToast(errorReason(error));
 				return null;
 			}
 		},
-		[finder, openAiDraft],
+		[finder, openAiDraft, showErrorToast],
 	);
 	const automations = useAutomationsShell({
 		store: automationsStore,
@@ -941,6 +946,11 @@ export function App(): ReactElement {
 			await autorag.settings.set({ automationNames: next });
 		},
 	});
+	automationsStepBackRef.current = () => {
+		if (!automationsTabActive || !automations.canGoBack) return false;
+		automations.goBack();
+		return true;
+	};
 	const editedDocPath = editorFilePathOf(path);
 	const toolbarTitle =
 		path === SETTINGS_PATH
@@ -1105,10 +1115,7 @@ export function App(): ReactElement {
 						canGoBack={automationsTabActive && automations.canGoBack ? true : (finder?.canGoBack ?? false)}
 						canGoForward={finder?.canGoForward ?? false}
 						onBack={() => {
-							if (automationsTabActive && automations.canGoBack) {
-								automations.goBack();
-								return;
-							}
+							if (automationsStepBackRef.current()) return;
 							finder?.back();
 						}}
 						onForward={() => finder?.forward()}
@@ -1286,6 +1293,7 @@ export function App(): ReactElement {
 								onToggleIndex={(entry) => finder?.toggleIndex(entry)}
 								onTrash={(entry) => finder?.trashEntry(entry)}
 								onCopyPath={(entry) => finder?.copyEntryPath(entry)}
+								onEditDocument={(entry) => finder?.openDocumentEditor(entry.path)}
 								onAskAi={(entry) => {
 									if (chatTabId === null) askAi(entry);
 									else {
@@ -1397,6 +1405,15 @@ export function App(): ReactElement {
 						}}
 					/>
 				)}
+				<FirstIndexDone
+					covered={firstRunCovered}
+					hold={firstRun}
+					onAsk={() => {
+						// Another screen opens the AI 에이전트 tab; on that tab the composer takes the focus.
+						finder?.focusAiSearch();
+						deliverToAi({});
+					}}
+				/>
 				{sidebarDocked ? (
 					<PaneGrip
 						grip="sidebar"

@@ -30,7 +30,9 @@ import {
 	UPSTAGE_PROVIDER_ID,
 } from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
-import { BIVIA_API_KEY_ENV, BIVIA_PROVIDER_ID, registerBiviaProvider } from "./bivia-provider";
+import { decisionModelsField, decisionProbeTargets, detectSystemOneModels, forgetDetectedDecisionModels, listOpenRouterDecisionModels, readDetectedDecisionModels, saveDetectedDecisionModels } from "./decision-detect";
+import { registerDecisionProviders, SYSTEM_ONE_DECISION_PROVIDERS, systemOneDecisionProvider } from "./decision-providers";
+import type { DecisionDetectionResult } from "../shared/settings-contract";
 import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { t } from "../shared/i18n/core";
 
@@ -62,6 +64,8 @@ export interface ProviderAuthService {
 	remove(id: string): Promise<readonly ProviderSummary[]>;
 	/** Re-probes a saved provider's server for a connection check. */
 	test(id: string): Promise<ProviderConnectionResult>;
+	/** Asks a saved server's decision-looking models a typed question on `/systemone` and remembers which answer. */
+	detectDecision(id: string): Promise<DecisionDetectionResult>;
 	/** Bridge auth.json-stored OpenRouter/Vercel keys into the process env Jev/rerank read. */
 	warmEnv(): Promise<void>;
 	/** Fetch the signed-in account's model catalog into the runtime (no-op when signed out or offline). */
@@ -153,6 +157,9 @@ export function rankConnectionProbeModels<T extends { readonly cost: { readonly 
 	return [...paid, ...models.filter((model) => price(model) === 0)];
 }
 
+/** How long a provider list waits for OpenRouter's catalog download before drawing from the last catalog. */
+export const OPENROUTER_REFRESH_BUDGET_MS = 250;
+
 /** Hosts that mean "this device" for local-server validation. */
 const LOOPBACK_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "::1": true, "[::1]": true };
 
@@ -164,7 +171,7 @@ const ENV_BRIDGES: ReadonlyArray<{ readonly providerId: string; readonly envName
 	{ providerId: "nvidia", envName: "NVIDIA_API_KEY" },
 	{ providerId: UPSTAGE_PROVIDER_ID, envName: UPSTAGE_API_KEY_ENV },
 	{ providerId: "zai", envName: "ZAI_API_KEY" },
-	{ providerId: BIVIA_PROVIDER_ID, envName: BIVIA_API_KEY_ENV },
+	...SYSTEM_ONE_DECISION_PROVIDERS.map((provider) => ({ providerId: provider.id, envName: provider.apiKeyEnvVars[0] as string })),
 ];
 
 const CREDENTIAL_ONLY_PROVIDERS: ReadonlyArray<{
@@ -279,7 +286,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		await registerDazziProvider(created, deps.env);
 		await registerOpenRouterDynamicCatalog(created);
 		await registerUpstageProvider(created, deps.env);
-		registerBiviaProvider(created);
+		registerDecisionProviders(created);
 		return created;
 	});
 	/** Process env values this service injected, keyed by env name. */
@@ -383,6 +390,8 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		}
 	}
 
+	let openRouterDownload: Promise<void> | undefined;
+
 	async function list(): Promise<readonly ProviderSummary[]> {
 		const runtime = await runtimePromise;
 		// The plan's list is the server's: read it again (bounded and throttled) before the picker draws it,
@@ -392,11 +401,20 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			runtime.getProviderAuthStatus(OPENROUTER_PROVIDER_ID).source === "stored" ||
 			Boolean(deps.env.OPENROUTER_API_KEY)
 		) {
-			await refreshOpenRouterCatalog(runtime);
+			// Waited for only briefly, and only by the list that starts it: a slow download is left to finish on its own, the
+			// list is drawn from the last catalog, and the next list has the new one.
+			if (openRouterDownload === undefined) {
+				const download = refreshOpenRouterCatalog(runtime).finally(() => {
+					openRouterDownload = undefined;
+				});
+				openRouterDownload = download;
+				await Promise.race([download, new Promise<void>((resolve) => setTimeout(resolve, OPENROUTER_REFRESH_BUDGET_MS))]);
+			}
 		}
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);
 		const available = new Set(runtime.getAvailableSnapshot().map((model) => `${model.provider}/${model.id}`));
+		const detected = await readDetectedDecisionModels(agentDir);
 		const runtimeProviders = runtime.getProviders().map((provider): ProviderSummary => {
 			const status = runtime.getProviderAuthStatus(provider.id);
 			const rawCustom = customProviders[provider.id];
@@ -426,6 +444,8 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 				authConfigured: status.configured,
 				authSource: mapAuthSource(status.source),
 				apiKeyEnv,
+				...decisionModelsField(detected, provider.id, baseUrl, runtime.getModelsOfType("classifier", provider.id).map((model) => model.id)),
+				...(kind !== "runtime" || provider.id === OPENROUTER_PROVIDER_ID ? { decisionDetectable: true } : {}),
 				models: runtime.getModels(provider.id).map((model) => ({
 					provider: model.provider,
 					id: model.id,
@@ -531,8 +551,9 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		if (providerId === UPSTAGE_PROVIDER_ID) {
 			await deps.credentials.remove(UPSTAGE_API_KEY_ENV).catch(() => undefined);
 		}
-		if (providerId === BIVIA_PROVIDER_ID) {
-			await deps.credentials.remove(BIVIA_API_KEY_ENV).catch(() => undefined);
+		const decisionProvider = systemOneDecisionProvider(providerId);
+		if (decisionProvider !== undefined) {
+			await deps.credentials.remove(decisionProvider.apiKeyEnvVars[0] as string).catch(() => undefined);
 		}
 	}
 
@@ -691,6 +712,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		} catch (error) {
 			console.warn(`[providers] could not clear stored key ${removal}: ${error instanceof Error ? error.message : String(error)}`);
 		}
+		await forgetDetectedDecisionModels(agentDir, id);
 		await (await runtimePromise).refresh({ allowNetwork: false });
 		return list();
 	}
@@ -749,6 +771,31 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		}
 	}
 
+	async function detectDecision(id: string): Promise<DecisionDetectionResult> {
+		const summary = (await list()).find((provider) => provider.id === id);
+		if (summary === undefined || summary.decisionDetectable !== true || summary.baseUrl === null) return { ok: false, models: [], checked: 0 };
+		const stored = summary.apiKeyEnv === null ? undefined : deps.env[summary.apiKeyEnv];
+		if (summary.kind === "runtime") {
+			const listed = await listOpenRouterDecisionModels({
+				baseUrl: summary.baseUrl,
+				...(stored === undefined || stored.length === 0 ? {} : { apiKey: stored }),
+				...(deps.fetch === undefined ? {} : { fetchImpl: deps.fetch }),
+			});
+			if (listed.length === 0) return { ok: false, models: [], checked: 0 };
+			await saveDetectedDecisionModels(agentDir, id, summary.baseUrl, listed);
+			return { ok: true, models: listed, checked: listed.length };
+		}
+		const modelIds = summary.models.map((model) => model.id);
+		const models = await detectSystemOneModels({
+			baseUrl: summary.baseUrl,
+			...(stored === undefined || stored.length === 0 ? {} : { apiKey: stored }),
+			modelIds,
+			...(deps.fetch === undefined ? {} : { fetchImpl: deps.fetch }),
+		});
+		await saveDetectedDecisionModels(agentDir, id, summary.baseUrl, models);
+		return { ok: true, models, checked: decisionProbeTargets(modelIds).length };
+	}
+
 	return {
 		list,
 		start,
@@ -756,6 +803,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		cancel,
 		logout,
 		discover,
+		detectDecision,
 		upsert,
 		importCustom,
 		remove,

@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "Back",
     "forward": "Forward",
+    "backKey": "Back ({{shortcut}})",
+    "forwardKey": "Forward ({{shortcut}})",
     "showSidebar": "Show sidebar",
     "hideSidebar": "Hide sidebar",
     "viewAs": "as {{label}} ({{shortcut}})",
@@ -62,6 +64,7 @@
     "group": "Group",
     "showInspector": "Show inspector",
     "hideInspector": "Hide inspector",
+    "withShortcut": "{{label}} ({{shortcut}})",
     "share": "Share",
     "putBack": "Put Back",
     "emptyTrash": "Empty Trash"
@@ -281,6 +284,7 @@
     },
     "actions": {
       "open": "Open",
+      "edit": "Edit",
       "openWith": "Open With",
       "compress": "Compress",
       "compressZip": "Compress as ZIP",
@@ -852,7 +856,8 @@
       "yesterday": "Yesterday"
     },
     "assistant": {
-      "caption": "Ask the AI to create or change an automation"
+      "title": "How can I help?",
+      "desc": "Create or change automations in your own words, or ask anything about them."
     },
     "recs": {
       "section": "More to try",
@@ -1452,7 +1457,7 @@
       "preflightMissingKey": "The embedder {{id}} needs an API key, but {{env}} is not set. Set it before indexing.",
       "preflightKeyEnvIgnored": "The embedder {{id}} sets apiKeyEnv to {{configured}}, but the indexer reads its key only from {{env}}, and {{env}} is not set. Put the key in {{env}}.",
       "preflightBaseUrlV1": "The embedder answered 404 at {{url}}. The indexer adds /v1/embeddings itself, so a base URL ending in /v1 doubles it. Use {{suggested}} instead.",
-      "preflightStatus": "The embedder at {{url}} refused the test request: HTTP {{status}} {{detail}}",
+      "preflightStatus": "The embedder at {{url}} refused the test request: {{detail}}",
       "preflightUnreachable": "Cannot reach the embedder at {{url}}: {{reason}}",
       "preflightTimeout": "The embedder at {{url}} did not answer the test request within {{seconds}} s.",
       "preflightNoVector": "The embedder at {{url}} answered the test request without a usable vector.",
@@ -2074,8 +2079,7 @@
       "presetCustomEmpty": "Your own setup is saved here once you change something",
       "favoritesTitle": "Favorites Items",
       "favoritesDesc": "Toggle and reorder your favorite places. AI Agent and Automations can't be hidden.",
-      "lockedBadge": "Always shown",
-      "lockedHint": "AI Agent and Automations can't be hidden.",
+      "lockedHint": "AI Agent can't be hidden. It stays at the top of the sidebar even with Favorites turned off.",
       "customBadge": "Custom folder",
       "removeCustom": "Remove {{name}}",
       "addCustomFolder": "Add folder",
@@ -2084,7 +2088,6 @@
       "addCustomPathLabel": "Folder Path",
       "addCustomPathPlaceholder": "~/Projects or /Users/me/Work",
       "addCustomConfirm": "Add",
-      "sectionAlwaysShown": "Favorites section is always shown",
       "sectionCount": "{{visible}}/{{total}} shown",
       "emptyCloud": "No cloud drives connected.",
       "emptyConnections": "No connected app attachment folders.",
@@ -2247,8 +2250,12 @@
         "newTab": "New Tab",
         "reopenTab": "Reopen Closed Tab",
         "closeTab": "Close Tab",
+        "prevTab": "Show Previous Tab",
+        "nextTab": "Show Next Tab",
         "editPath": "Edit Path Bar",
         "parentFolder": "Enclosing Folder",
+        "goBack": "Go Back",
+        "goForward": "Go Forward",
         "viewIcons": "View as Icons",
         "viewList": "View as List",
         "viewColumns": "View as Columns",
@@ -2293,8 +2300,7 @@
       "appearanceHint": "Choose the light or the dark theme.",
       "appearanceLight": "Light",
       "appearanceDark": "Dark",
-      "appLanguage": "App Language",
-      "appLanguageHint": "Choose the language for menus and settings.",
+      "appLanguage": "Display Language",
       "finderTitle": "Files",
       "showHiddenFiles": "Show Hidden Files",
       "showHiddenFilesHint": "Show files and folders whose names start with a period (.) in the file list.",
@@ -2648,6 +2654,10 @@
         "discover": "Refresh Models"
       },
       "searchModels": "Search models",
+      "detectDecision": "Detect decision models",
+      "detectingDecision": "Detecting…",
+      "detectFound": "Found {{count}} decision model(s)",
+      "detectNone": "No decision models found on your servers",
       "emptySearchModels": "No matching models.",
       "emptyRoleModels": "No supported models are available for this role. Connect the service first.",
       "emptyModels": "No models are available from connected services.",
@@ -3426,7 +3436,6 @@
     "connectedTo": "Connected to {{name}}",
     "back": "Back",
     "more": "More",
-    "moreFor": "Menu for {{name}}",
     "add": "Add",
     "settings": "Settings",
     "collapse": "Collapse {{name}}",
@@ -3442,7 +3451,24 @@
       "name": "Name",
       "date": "Date modified",
       "size": "Size",
-      "kind": "Kind"
+      "kind": "Kind",
+      "ascending": "Ascending ↑",
+      "descending": "Descending ↓"
+    },
+    "askSheet": {
+      "folderSummary": "Summarize this folder",
+      "folderLatest": "What's the latest document?",
+      "fileSummary": "Summarize this file",
+      "fileKeyPoints": "Give me the key points in three lines",
+      "selectionCommon": "What do these have in common?",
+      "selectionDiff": "How do these differ?"
+    },
+    "askBar": {
+      "folder": "Ask about this folder",
+      "file": "Ask about this file",
+      "selection": "Ask about the {{count}} selected",
+      "expand": "Open in full screen",
+      "collapse": "Show smaller"
     },
     "view": {
       "options": "View options",
@@ -3450,8 +3476,6 @@
       "list": "List",
       "select": "Select"
     },
-    "folderInfo": "Folder info",
-    "askFolder": "Ask about this folder",
     "pathMenu": "Go to an enclosing folder",
     "select": {
       "all": "Select all",
@@ -3461,9 +3485,12 @@
       "count": "{{count}} selected",
       "move": "Move",
       "copy": "Copy",
-      "ask": "Ask AI",
       "trash": "Trash",
       "restore": "Restore"
+    },
+    "index": {
+      "ready": "AI searchable",
+      "reading": "Reading"
     },
     "swipe": {
       "trash": "Trash",
@@ -3473,17 +3500,10 @@
       "copy": "Copy",
       "move": "Move",
       "download": "Download",
-      "quickLook": "Quick Look",
       "info": "Get Info",
       "reveal": "Show in Enclosing Folder",
-      "askOne": "AI summary",
-      "askFolder": "Ask about this folder",
-      "askMany": "Ask AI about {{count}} items",
-      "magic": "Automations",
       "tools": "Quick actions",
-      "toolsHint": "Compress · Indexing · Duplicate",
-      "agent": "AI agent",
-      "script": "Script"
+      "toolsHint": "Indexing · Duplicate · Copy Path"
     },
     "picker": {
       "move": "Move {{count}} items",
@@ -3519,16 +3539,10 @@
       "uploaded": "Uploaded ‘{{name}}’",
       "uploadFailed": "Couldn't upload ‘{{name}}’.",
       "uploadedMany": "Uploaded {{count}} files",
-      "magicStarted": "Running ‘{{name}}’",
       "failed": "Failed: {{message}}"
     },
     "info": {
       "title": "Info",
-      "quickLook": "Quick Look",
-      "download": "Download",
-      "ask": "AI summary",
-      "askFolder": "Ask",
-      "move": "Move",
       "indexed": "Include in AI Agent",
       "indexedOn": "Its contents can be found",
       "indexedOff": "Only its name can be found",
@@ -3576,9 +3590,9 @@
       "open": "Running and queued tasks"
     },
     "rules": {
-      "add": "Create a rule with AI Agent",
-      "section": "Rules",
-      "foot": "Tell Dazzi what to do when files appear or change. You can set up rules through AI Agent.",
+      "section": "Automations ({{count}})",
+      "foot": "To create or change an automation, open Dazzi on your {{machine}}.",
+      "daemonHint": "Runs while the computer is on",
       "daemonToggle": "Run in background"
     },
     "ai": {
@@ -3590,15 +3604,44 @@
       "suggest2": "Tidy up my Downloads folder",
       "suggest3": "Summarize my latest meeting notes"
     },
+    "set": {
+      "loading": "Loading settings…",
+      "email": "Email",
+      "machine": "Connected {{machine}}",
+      "currentPlan": "Current plan",
+      "usage": "Usage this week",
+      "renewsOn": "Next payment",
+      "endsOn": "Ends on",
+      "language": "Language",
+      "hiddenFiles": "Show hidden files",
+      "answerModel": "Answer model",
+      "webSearch": "Web search",
+      "webSearchHint": "Also searches the web when answering",
+      "acOnly": "Only when plugged in",
+      "indexTime": "Indexing hours",
+      "timeAlways": "Always",
+      "timeNight": "Midnight to 6 AM",
+      "timeOffHours": "Outside work hours",
+      "exclude": "Excluded paths",
+      "excludeNone": "None",
+      "excludeHint": "Enter the paths to leave out of indexing, separated by commas.",
+      "signOutTitle": "Sign out?",
+      "signOutBody": "This also signs out Dazzi on your {{machine}}."
+    },
     "settingsHub": {
       "title": "Settings",
-      "connection": "Remote access · {{address}} · Dazzi {{version}}",
+      "plan": "Plan",
+      "ai": "AI",
       "signedOut": "Not signed in"
+    },
+    "browseSettings": {
+      "hint": "Choose what the Browse tab shows. Hiding an item here leaves the sidebar on your {{machine}} as it is.",
+      "sections": "Sections",
+      "showAll": "Show {{count}} hidden again",
+      "note": "A folder you add to the sidebar on your {{machine}} appears here too. The order follows the {{machine}} sidebar."
     },
     "create": {
       "newFolder": "New folder",
-      "newText": "New text document",
-      "newMarkdown": "New Markdown document",
       "upload": "Upload from this device",
       "uploadHint": "Photos · Files"
     },
@@ -3641,9 +3684,39 @@
     "defaultFileManagerOpenSettings": "Open Settings"
   },
   "firstRun": {
+    "back": "Back",
+    "ai": {
+      "title": "Where should AI run?",
+      "lead": "Choose where answers are made. You can change this later in Settings.",
+      "recommended": "Recommended",
+      "continue": "Continue",
+      "cloud": {
+        "title": "{{app}} Cloud",
+        "body": "Only the parts an answer needs are processed on {{app}}'s servers. Files it reads are never collected."
+      },
+      "local": {
+        "title": "This computer",
+        "body": "Connect a local AI such as Ollama or LM Studio. Everything is processed on this computer."
+      }
+    },
+    "server": {
+      "title": "Connect your server",
+      "lead": "Only a server running on this computer, such as Ollama or LM Studio, can be connected.",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "later": "Connect later"
+    },
+    "model": {
+      "title": "Choose a model",
+      "connected": "✓ Connected to {{name}}.",
+      "search": "Search models",
+      "none": "No models found.",
+      "hint": "You can change this later in Settings.",
+      "done": "Done"
+    },
     "folders": {
       "title": "{{app}} will read these folders",
-      "lead": "Their files will be searchable right away. Click a folder to leave it out.",
+      "lead": "Once they're read, you can find files by what's in them. Click a folder you don't need to leave it out.",
       "groupLabel": "Folders to read",
       "kind": {
         "desktop": "Desktop",
@@ -3697,6 +3770,12 @@
       "counts": "Reading your files in the background · {{processed}} of {{total}}",
       "reading": "Reading your files in the background"
     },
+    "indexDone": {
+      "title": "All your files are read",
+      "body": "Read {{files}} files. Now you can ask anything about them.",
+      "bodyNoCount": "Now you can ask anything about your files.",
+      "ask": "Ask"
+    },
     "cinema": {
       "title": "Welcome to {{name}}",
       "subtitleMac": "the AI Finder",
@@ -3733,8 +3812,6 @@
     },
     "signin": {
       "title": "Get started with {{app}}",
-      "lead": "Your plan and usage are tied to your account. Your files and search index are stored on this Mac.",
-      "leadPc": "Your plan and usage are tied to your account. Your files and search index are stored on this PC.",
       "busy": "Signing in in your browser…",
       "busyNote": "You'll return here automatically once authentication finishes.",
       "cancel": "Cancel",
@@ -3749,17 +3826,17 @@
       "verifyingCode": "Checking…",
       "resendCode": "Send a new code",
       "resendIn": "Resend in {{seconds}}s",
-      "useDifferentEmail": "Use a different email",
+      "useDifferentEmail": "Sign in with a different email",
       "signedIn": "You're signed in",
       "otherAccount": "Sign in with another account",
-      "offline": "Can't reach the server, so this is the last information we confirmed.",
-      "agreeLead": "By continuing, you agree to Dazzi's:",
+      "offline": "Can't reach the server.\nShowing the last information we confirmed.",
+      "agreeLead": "By continuing, you agree to Dazzi's",
       "agreeTerms": "Terms of Service",
       "agreePrivacy": "Privacy Policy",
       "agreeUse": "Acceptable Use",
       "google": "Continue with Google",
       "github": "Continue with GitHub",
-      "later": "Maybe later",
+      "later": "Continue as guest",
       "continue": "Get started",
       "marketingOptIn": "Email me Dazzi product news and offers (optional)",
       "marketingOptInHint": "You can unsubscribe at any time. Sign-in codes and billing emails are sent either way."
@@ -3812,6 +3889,11 @@
     "rowName": "Full Disk Access"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "clearCount": "Clear {{count}} marks"
+    },
     "errors": {
       "fileLocked": "Another program is using this file, so the change couldn't be saved. Close the program that has it open, then try again.",
       "noPermission": "You don't have permission to change this file, so it couldn't be saved. Check that it isn't read-only.",
@@ -3886,7 +3968,8 @@
       "undo": "Undo AI edit",
       "undone": "AI edit undone.",
       "cancelled": "AI edit cancelled.",
-      "failed": "AI edit failed: {{message}}"
+      "failed": "AI couldn’t edit the document. Please try again.",
+      "undoBlocked": "The document changed after this edit, so it can’t be undone."
     },
     "package": {
       "hint": "Draw with pen, box, or underline on the document and tell AI what to change.",
@@ -4093,6 +4176,10 @@
       "pages": "{{count}} pages"
     },
     "image": {
+      "brush": {
+        "size": "Thickness",
+        "value": "{{size}} px"
+      },
       "tools": {
         "select": "Select",
         "crop": "Crop",
@@ -4112,7 +4199,7 @@
         "flipV": "Flip Vertical",
         "resize": "Adjust Size",
         "adjust": "Adjust Color",
-        "color": "Color & Stroke",
+        "color": "Color",
         "fill": "Fill Shape",
         "deleteSelected": "Delete Selected",
         "revert": "Revert to Original",
@@ -4207,6 +4294,28 @@
       "single": "When {{kind}} {{event}} {{count}}",
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "You don’t have permission.",
+      "busy": "Another program is using it.",
+      "notFound": "The file or folder can’t be found.",
+      "noSpace": "There isn’t enough disk space.",
+      "exists": "Something with the same name already exists.",
+      "notEmpty": "The folder isn’t empty.",
+      "readOnly": "The location is read-only.",
+      "nameTooLong": "The name is too long.",
+      "auth": "Check your sign-in or API key.",
+      "rateLimit": "Too many requests. Try again in a moment.",
+      "timeout": "It took too long to respond. Try again in a moment.",
+      "network": "Couldn’t reach the internet or the server.",
+      "server": "The server had a problem. Try again in a moment.",
+      "missingTool": "A program it needs isn’t installed.",
+      "notAvailable": "The address or model can’t be found.",
+      "billing": "Check your billing or remaining credits.",
+      "badFile": "The file is damaged or in a format that isn’t supported.",
+      "unknown": "Something unexpected went wrong. Try again in a moment."
     }
   },
   "settingsPrivacy": {

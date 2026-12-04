@@ -21,7 +21,16 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["src/main","src/preload","src/shared","src/preview/shared","src/preview/node","src/preview/ui/utif.d.ts","test","electron.vite.config.ts"],
+	"include": [
+		"src/main",
+		"src/preload",
+		"src/shared",
+		"src/preview/shared",
+		"src/preview/node",
+		"src/preview/ui/utif.d.ts",
+		"test",
+		"electron.vite.config.ts"
+	],
 	"exclude": [
 		"test/ui-document-editor.test.tsx",
 		"test/ui-pdf-editor.test.tsx",
@@ -30,6 +39,8 @@
 		"test/first-run-reveal.test.ts",
 		"test/first-run-reveal-component.test.tsx",
 		"test/first-run-setup-failure.test.tsx",
+		"test/first-index-done.test.tsx",
+		"test/first-run-ai-choice.test.tsx",
 		"test/first-run-marketing-consent.test.tsx",
 		"test/ui-notification-center.test.tsx",
 		"test/ui-reading-duplicates-pages.test.tsx",
@@ -115,6 +126,7 @@
 		"test/release-bundle-librarian.test.ts",
 		"test/interaction-dock.test.tsx",
 		"test/approval-mode-menu.test.tsx",
+		"test/ui-mobile-sheets.test.tsx",
 		"test/run-error-notice.test.tsx",
 		"test/index-notice.test.tsx",
 		"test/ui-answer-links.test.tsx",
@@ -172,6 +184,7 @@
 		"test/bivia-settings-ui.test.tsx",
 		"test/list-empty.test.tsx",
 		"test/tutorial-blocker.test.ts",
-		"test/ui-gmail-send-section.test.tsx"
+		"test/ui-gmail-send-section.test.tsx",
+		"test/ui-toolbar-history-keys.test.tsx"
 	]
 }

@@ -21,8 +21,11 @@ export interface FinderTab {
 	readonly flash: boolean;
 	/** Column view: folders opened pane by pane, each the parent of the next (state/columns.ts). */
 	readonly chain: readonly string[];
-	/** The tab's own sort (null: the folder's natural order). Moving, splitting, and navigating never reset it. */
-	readonly sort: SortState | null;
+	/**
+	 * The tab's own sort (null: the folder's natural order); undefined until the user picks one, which the Finder
+	 * reads as the session's launch sort. Moving, splitting, and navigating never reset it.
+	 */
+	readonly sort: SortState | null | undefined;
 	/** The tab's own Group choice; null until the user picks one, which the Finder reads as the session's launch default. */
 	readonly grouping: GroupKey | null;
 	/** Root path of the temporary Evidence Folder this tab owns; cleaned up when the tab closes or leaves it. */
@@ -36,7 +39,7 @@ export interface TabsState {
 }
 
 function blankTab(id: number, path: string): FinderTab {
-	return { id, path, back: [], fwd: [], selection: EMPTY_SELECTION, flash: false, chain: [], sort: null, grouping: null };
+	return { id, path, back: [], fwd: [], selection: EMPTY_SELECTION, flash: false, chain: [], sort: undefined, grouping: null };
 }
 
 /**
@@ -82,7 +85,7 @@ export function patchActiveTab(state: TabsState, patch: (tab: FinderTab) => Find
 /** The active tab's sort: the Sort menu and the column headers. Returns `state` itself when nothing changes. */
 export function setActiveTabSort(state: TabsState, sort: SortState | null): TabsState {
 	const current = activeTab(state).sort;
-	const unchanged = current === sort || (current !== null && sort !== null && current.key === sort.key && current.dir === sort.dir && current.flipped === sort.flipped);
+	const unchanged = current === sort || (current !== undefined && current !== null && sort !== null && current.key === sort.key && current.dir === sort.dir && current.flipped === sort.flipped);
 	return unchanged ? state : patchActiveTab(state, (tab) => ({ ...tab, sort }));
 }
 
@@ -179,6 +182,15 @@ export function closeTab(state: TabsState, id: number): TabsState {
 
 export function selectTab(state: TabsState, id: number): TabsState {
 	return state.tabs.some((tab) => tab.id === id) ? { ...state, activeId: id } : state;
+}
+
+/** ⇧⌘[ / ⇧⌘]: the neighbouring tab becomes active, wrapping at the ends (Finder's Show Previous / Next Tab). */
+export function selectAdjacentTab(state: TabsState, delta: 1 | -1): TabsState {
+	const count = state.tabs.length;
+	if (count < 2) return state;
+	const index = state.tabs.findIndex((tab) => tab.id === state.activeId);
+	const target = state.tabs[(Math.max(index, 0) + delta + count) % count];
+	return target === undefined ? state : selectTab(state, target.id);
 }
 
 export function navigateTab(state: TabsState, path: string): TabsState {

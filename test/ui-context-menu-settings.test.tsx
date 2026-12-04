@@ -150,13 +150,11 @@ describe("Settings → 우클릭 메뉴 (Context Menu customization & Magic Acti
 		const navButtons = [...host.querySelectorAll<HTMLButtonElement>(".settings-nav-item")];
 		expect(navButtons.some((btn) => btn.textContent?.includes("우클릭 메뉴") && btn.classList.contains("is-active"))).toBe(true);
 
-		// Tags item switch & section switch are checked and disabled (locked)
-		const tagsItemSwitch = host.querySelector<HTMLButtonElement>('[data-sidebar-switch="builtin:tags"]');
-		const tagsSectionSwitch = host.querySelector<HTMLButtonElement>('[data-sidebar-switch="cmenu-section:tags"]');
-		expect(tagsItemSwitch?.disabled).toBe(true);
-		expect(tagsItemSwitch?.getAttribute("aria-checked")).toBe("true");
-		expect(tagsSectionSwitch?.disabled).toBe(true);
-		expect(tagsSectionSwitch?.getAttribute("aria-checked")).toBe("true");
+		// Tags cannot be hidden, so neither its row nor its section has a switch; the row keeps its lock
+		expect(host.querySelector('[data-sidebar-switch="builtin:tags"]')).toBeNull();
+		expect(host.querySelector('[data-sidebar-switch="cmenu-section:tags"]')).toBeNull();
+		expect(host.querySelector('[data-cmenu-row="builtin:tags"] .cmenu-row-lock')).not.toBeNull();
+		expect(host.querySelector('[data-context-menu-section="tags"] .sidebar-section-count')).toBeNull();
 
 		// Toggling 7z로 압축 hides `builtin:compress7z`
 		const c7zSwitch = host.querySelector<HTMLButtonElement>('[data-sidebar-switch="builtin:compress7z"]');

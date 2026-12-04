@@ -35,6 +35,7 @@ import type { ActionAnchor, ActionCapabilities, OpenWithApplication } from "../.
 import type { AutomationRule, AutomationRun } from "../../../shared/automation-contract";
 import type { MagicAction } from "../../../shared/context-menu-contract";
 import type { FsFileDetails } from "../../../shared/fs-contract";
+import { documentEditorSurface } from "../../../shared/document-editor-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
 import type { CitationEvidence } from "../../../shared/search-contract";
 import { type FinderEntry, hasFileVersion } from "../data/entries";
@@ -55,6 +56,7 @@ import {
 	type FileActionIcon,
 	type FileActionItem,
 	type FileActionTarget,
+	fileExtension,
 } from "../state/file-actions";
 import { dirname } from "../state/paths";
 import { imageTarget } from "../state/answer-markdown";
@@ -75,6 +77,7 @@ import {
 	ZipIcon,
 	CopyIcon,
 	DatabaseIcon,
+	PencilIcon,
 	ExpandIcon,
 	ExtractIcon,
 	EyeIcon,
@@ -109,6 +112,8 @@ export interface InspectorProps {
 	readonly onToggleIndex: (entry: FinderEntry) => void;
 	readonly onTrash: (entry: FinderEntry) => void;
 	readonly onCopyPath: (entry: FinderEntry) => void;
+	/** Opens a file Dazzi can edit in its document editor; absent leaves the 편집하기 button out. */
+	readonly onEditDocument?: (entry: FinderEntry) => void;
 	readonly onAskAi: (entry: FinderEntry) => void;
 	/** What this machine can actually run (probed in main, cached by the controller). */
 	readonly actionCapabilities: ActionCapabilities;
@@ -244,6 +249,7 @@ export function Inspector({
 	onToggleIndex,
 	onTrash,
 	onCopyPath,
+	onEditDocument,
 	onAskAi,
 	actionCapabilities,
 	onAction,
@@ -318,6 +324,7 @@ export function Inspector({
 					loadVersionHistory={loadVersionHistory}
 					summarizeVersionDiff={summarizeVersionDiff}
 					onToggleIndex={onToggleIndex}
+					onEditDocument={onEditDocument}
 					onTrash={onTrash}
 					onCopyPath={onCopyPath}
 					actionCapabilities={actionCapabilities}
@@ -341,6 +348,7 @@ function InfoHalf({
 	loadVersionHistory,
 	summarizeVersionDiff,
 	onToggleIndex,
+	onEditDocument,
 	onTrash,
 	onCopyPath,
 	actionCapabilities,
@@ -358,6 +366,7 @@ function InfoHalf({
 	readonly loadVersionHistory?: VersionHistoryLoader | undefined;
 	readonly summarizeVersionDiff?: VersionDiffSummarizer | undefined;
 	readonly onToggleIndex: (entry: FinderEntry) => void;
+	readonly onEditDocument?: ((entry: FinderEntry) => void) | undefined;
 	readonly onTrash: (entry: FinderEntry) => void;
 	readonly onCopyPath: (entry: FinderEntry) => void;
 	readonly actionCapabilities: ActionCapabilities;
@@ -394,7 +403,6 @@ function InfoHalf({
 		};
 	}, [focusedPath, focusedMtime, focusedSize]);
 	const { t } = useTranslation();
-	const included = indexStatus === null || !indexStatus.excluded;
 	const infoRows = entry === null ? [] : buildInfoRows(details, entry);
 	const sectionOf = (section: InfoSection): readonly InfoRowData[] => infoRows.filter((row) => row.section === section);
 	const toggle = (section: InfoSection): void => setBrief((current) => ({ ...current, [section]: !current[section] }));
@@ -438,10 +446,8 @@ function InfoHalf({
 
 						<FileActionGroup
 							entry={entry}
-							included={included}
-							indexToggleable={indexStatus === null ? entry.kind === "file" : indexStatus.toggleable}
 							folderInView={folderInView}
-							onToggleIndex={onToggleIndex}
+							onEdit={onEditDocument}
 							onTrash={onTrash}
 							onCopyPath={onCopyPath}
 							actions={suggestedActions(entry, actionCapabilities).filter((action) => action.id !== "open" && action.id !== "askAi")}
@@ -891,17 +897,16 @@ interface GroupButton {
 }
 
 /**
- * A single file's actions as one row of icon buttons: index, Trash, copy path, then what the file's type suggests
+ * A single file's actions as one row of icon buttons: 편집하기 (a file the document editor opens), Trash, copy path,
+ * then what the file's type suggests
  * (open with, compress, extract, share, image edit, video conversion, reduce size). Each name shows as a tooltip on
  * hover and keyboard focus, and is the button's accessible name. Opening the file is a double click in the list,
  * and "AI 요약" sits with the chat composer, so neither is here.
  */
 function FileActionGroup({
 	entry,
-	included,
-	indexToggleable,
 	folderInView,
-	onToggleIndex,
+	onEdit,
 	onTrash,
 	onCopyPath,
 	actions,
@@ -909,11 +914,8 @@ function FileActionGroup({
 	loadOpenWithApplications,
 }: {
 	readonly entry: FinderEntry;
-	readonly included: boolean;
-	/** The index can take or drop this entry (a file, or a folder the index status says it can toggle). */
-	readonly indexToggleable: boolean;
 	readonly folderInView: boolean;
-	readonly onToggleIndex: (entry: FinderEntry) => void;
+	readonly onEdit: ((entry: FinderEntry) => void) | undefined;
 	readonly onTrash: (entry: FinderEntry) => void;
 	readonly onCopyPath: (entry: FinderEntry) => void;
 	readonly actions: readonly FileAction[];
@@ -923,14 +925,8 @@ function FileActionGroup({
 	const { t } = useTranslation();
 	const runner = useActionRunner({ onAction, loadOpenWithApplications });
 	const buttons: GroupButton[] = [];
-	if (indexToggleable) {
-		buttons.push({
-			id: "index",
-			label: included ? t("contextMenu.includeInIndex") : t("contextMenu.excludeFromIndex"),
-			icon: <DatabaseIcon size={16} />,
-			pressed: included,
-			onClick: () => onToggleIndex(entry),
-		});
+	if (onEdit !== undefined && entry.kind === "file" && !folderInView && documentEditorSurface(fileExtension(entry.path)) !== null) {
+		buttons.push({ id: "edit", label: t("inspector.actions.edit"), icon: <PencilIcon size={16} />, onClick: () => onEdit(entry) });
 	}
 	if (!folderInView) buttons.push({ id: "trash", label: t("contextMenu.trashShort"), icon: <TrashIcon size={16} />, onClick: () => onTrash(entry) });
 	buttons.push({ id: "copyPath", label: t("contextMenu.copyPath"), icon: <CopyIcon size={16} />, onClick: () => onCopyPath(entry) });

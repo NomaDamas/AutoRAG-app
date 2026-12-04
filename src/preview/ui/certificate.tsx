@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EXTENDED_KEY_USAGE_NAMES } from "../shared/certificate";
@@ -184,7 +185,7 @@ export function CertificateView({ file }: { readonly file: PreviewDocument }): R
 				if (!cancelled) setLoaded({ path: file.path, preview });
 			},
 			(caught: unknown) => {
-				if (!cancelled) setLoaded({ path: file.path, error: caught instanceof Error ? caught.message : t("quickLook.certificate.readFailed") });
+				if (!cancelled) setLoaded({ path: file.path, error: errorReason(caught, t("quickLook.certificate.readFailed")) });
 			},
 		);
 		return () => {

@@ -4,7 +4,7 @@ import type { ColumnDirection } from "../state/columns";
 import { discloseStep, type TreeRow } from "../state/folder-tree";
 import type { GroupSection } from "../state/grouping";
 import { type FocusZone, type KeyAction, mouseNavDirection, resolveKeyAction } from "../state/keymap";
-import { moveSelection, type SelectionState } from "../state/selection";
+import { extendSelection, extendSelectionTo, moveSelection, type SelectionState } from "../state/selection";
 import { isVirtualTabPath } from "../state/tabs";
 import type { StackRow } from "../state/version-family";
 import type { ViewMode } from "../state/view-mode";
@@ -21,9 +21,13 @@ const WINDOW_KEY_ACTIONS: Partial<Record<KeyAction["type"], true>> = {
 	newTab: true,
 	reopenTab: true,
 	closeTab: true,
+	prevTab: true,
+	nextTab: true,
 	openSettings: true,
 	toggleSidebar: true,
 	toggleInspector: true,
+	goBack: true,
+	goForward: true,
 	setViewMode: true,
 };
 
@@ -168,6 +172,9 @@ export interface FinderKeyboardInput {
 		newFile(format: NewFileFormatId): void;
 		reopenClosedTab(): void;
 		closeTab(): void;
+		/** ⇧⌘[ / ⇧⌘]: the previous or next tab of this pane becomes active, wrapping at the ends. */
+		selectPreviousTab(): void;
+		selectNextTab(): void;
 		openSettings(): void;
 		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
 		toggleSidebar(): void;
@@ -189,6 +196,9 @@ export interface FinderKeyboardInput {
 		renameFocused(): void;
 		/** Go up to the enclosing folder and select the folder just left (⌥↑). */
 		goToParentFolder(): void;
+		/** ⌘[ / ⌘]: step back or forward through the tab's history, like the toolbar's arrows (owned by the App shell). */
+		goBack(): void;
+		goForward(): void;
 		copySelection(): void;
 		cutSelection(): void;
 		pasteClipboard(move: boolean): void;
@@ -287,6 +297,14 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 					event.preventDefault();
 					actions.closeTab();
 					return;
+				case "prevTab":
+					event.preventDefault();
+					actions.selectPreviousTab();
+					return;
+				case "nextTab":
+					event.preventDefault();
+					actions.selectNextTab();
+					return;
 				case "openSettings":
 					event.preventDefault();
 					actions.openSettings();
@@ -325,6 +343,21 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 						return;
 					}
 					actions.moveTo(moveSelection(orderedKeys, selection, action.delta));
+					return;
+				}
+				case "extendSelection":
+				case "extendSelectionSideways": {
+					// Column view keeps one selection per column; its ⇧-arrows are not handled yet.
+					if (layout === "columns") return;
+					event.preventDefault();
+					if (layout === "icons") {
+						const step: { readonly dx: -1 | 0 | 1; readonly dy: -1 | 0 | 1 } =
+							action.type === "extendSelection" ? { dx: 0, dy: action.delta } : { dx: action.delta, dy: 0 };
+						const target = groupedGridTarget(stackSections, gridColumns(listRef.current), selection.focus, step);
+						if (target !== null) actions.moveTo(extendSelectionTo(orderedKeys, selection, target));
+						return;
+					}
+					if (action.type === "extendSelection") actions.moveTo(extendSelection(orderedKeys, selection, action.delta));
 					return;
 				}
 				case "moveSelectionSideways": {
@@ -380,6 +413,14 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 				case "parentFolder":
 					event.preventDefault();
 					actions.goToParentFolder();
+					return;
+				case "goBack":
+					event.preventDefault();
+					actions.goBack();
+					return;
+				case "goForward":
+					event.preventDefault();
+					actions.goForward();
 					return;
 				case "copy":
 					event.preventDefault();

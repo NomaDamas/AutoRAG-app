@@ -74,7 +74,7 @@ describe("toasts", () => {
 		expect(trashToast(["a.pdf", "b.pdf", "c.pdf"])).toBe("3개 항목을 휴지통으로 이동했습니다");
 	});
 
-	it("never reports a partial batch as done: both counts and the first verbatim reason", () => {
+	it("never reports a partial batch as done: both counts and the first reason", () => {
 		const refusal = "you don't have permission to access it.";
 		expect(batchToast("trash", { ok: ["/d/a", "/d/b"], failed: [] })).toBe("2개 항목을 휴지통으로 이동했습니다");
 		expect(
@@ -85,9 +85,9 @@ describe("toasts", () => {
 					{ path: "/d/e.txt", message: refusal },
 				],
 			}),
-		).toBe(`2개 항목을 휴지통으로 이동했습니다 · 2개 항목을 휴지통으로 이동하지 못했습니다 (c.txt: ${refusal})`);
+		).toBe(`2개 항목을 휴지통으로 이동했습니다 · 2개 항목을 휴지통으로 이동하지 못했습니다 (c.txt: 권한이 없습니다.)`);
 		expect(batchToast("move", { ok: [], failed: [{ path: "/d/c.txt", message: "EACCES" }] })).toBe(
-			"c.txt — 옮기지 못했습니다: EACCES",
+			"c.txt — 옮기지 못했습니다: 권한이 없습니다.",
 		);
 		expect(batchToast("copy", { ok: ["/d/a"], failed: [] })).toBe("1개 항목을 복사했습니다");
 	});
@@ -98,7 +98,7 @@ describe("toasts", () => {
 		expect(batchToast("putBack", { ok: ["/t/a", "/t/b"], failed: [] })).toBe("2개 항목을 원래 위치로 복원했습니다");
 	});
 
-	it("reports a partial restore with the first verbatim reason", () => {
+	it("reports a partial restore with the first reason", () => {
 		expect(
 			batchToast("putBack", {
 				ok: ["/t/a"],
@@ -110,7 +110,7 @@ describe("toasts", () => {
 	it("names an emptied Trash and its failures", () => {
 		expect(emptyTrashToast({ ok: ["/.Trash/a"], failed: [] })).toBe("휴지통을 비웠습니다");
 		expect(emptyTrashToast({ ok: ["/.Trash/a"], failed: [{ path: "/.Trash/b", message: "EACCES" }] })).toBe(
-			"1개 항목을 삭제했습니다 · b — 삭제하지 못했습니다: EACCES",
+			"1개 항목을 삭제했습니다 · b — 삭제하지 못했습니다: 권한이 없습니다.",
 		);
 	});
 
@@ -126,7 +126,7 @@ describe("toasts", () => {
 		expect(historyToast("undo", { ok: true, empty: false, failed: [], operation: "extract" })).toBe("압축 해제 취소");
 	});
 
-	it("shows the first verbatim reason of a failed undo, naming the operation and the item", () => {
+	it("shows the first reason of a failed undo, naming the operation and the item", () => {
 		expect(
 			historyToast("undo", {
 				ok: false,
@@ -134,7 +134,7 @@ describe("toasts", () => {
 				failed: [{ path: "/d/b.txt", message: 'A file or folder named "a.txt" already exists' }],
 				operation: "rename",
 			}),
-		).toBe('이름 바꾸기 취소 실패: b.txt — A file or folder named "a.txt" already exists');
+		).toBe("이름 바꾸기 취소 실패: b.txt — 같은 이름이 이미 있습니다.");
 		expect(
 			historyToast("redo", {
 				ok: false,
@@ -145,7 +145,7 @@ describe("toasts", () => {
 				],
 				operation: "move",
 			}),
-		).toBe("이동 다시 실행 실패: x — EACCES (외 1개 항목)");
+		).toBe("이동 다시 실행 실패: x — 권한이 없습니다. (외 1개 항목)");
 	});
 
 	it("says nothing when the history is empty", () => {

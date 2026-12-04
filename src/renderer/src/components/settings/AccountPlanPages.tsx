@@ -8,6 +8,7 @@
  * never sees a password or a card number.
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
@@ -48,8 +49,7 @@ function useAccount(): { readonly status: AccountStatus | null; readonly busy: b
 		setError(null);
 		action()
 			.then(undefined, (cause: unknown) => {
-				const text = cause instanceof Error ? cause.message : String(cause);
-				setError(text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/u, ""));
+				setError(errorReason(cause));
 			})
 			.finally(() => setBusy(false));
 	}, []);

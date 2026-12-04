@@ -9,6 +9,7 @@
  * It only draws and reports: the rules come from the shared store, and delete asks before it removes anything.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { Fragment, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -980,7 +981,7 @@ function RunLine({
 				</span>
 			</div>
 			{tone === "fail" && run.error !== undefined && name === undefined ? (
-				<p className="m-0 w-full rounded-8 bg-subtle-alt px-10 py-7 text-meta leading-[18px] text-ink-body [overflow-wrap:anywhere]">{run.error}</p>
+				<p className="m-0 w-full rounded-8 bg-subtle-alt px-10 py-7 text-meta leading-[18px] text-ink-body [overflow-wrap:anywhere]">{errorReason(run.error)}</p>
 			) : null}
 		</>
 	);

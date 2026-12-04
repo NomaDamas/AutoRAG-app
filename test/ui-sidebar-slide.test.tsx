@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InspectorColumn } from "../src/renderer/src/components/InspectorColumn";
 import { Toolbar } from "../src/renderer/src/components/Toolbar";
 import { useLingering } from "../src/renderer/src/hooks/useLingering";
+import { ShortcutSettingsContext } from "../src/renderer/src/hooks/useShortcutSettings";
 import { DEFAULT_SIDEBAR_MS } from "../src/renderer/src/state/window-layout";
 import { setAppLanguage } from "../src/shared/i18n";
 
@@ -180,5 +181,29 @@ describe("InspectorColumn while it slides shut", () => {
 	it("mounts no body in a column that starts hidden", () => {
 		render(column(false));
 		expect(host.querySelector("[data-body]")).toBeNull();
+	});
+});
+
+describe("the show and hide buttons name their keys", () => {
+	const titleOf = (label: string): string | null => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.getAttribute("title") ?? null;
+
+	it("puts the sidebar's and the inspector's keys in the toolbar's show buttons, and keeps the accessible names plain", () => {
+		render(toolbar(true, true));
+		expect(titleOf("Show sidebar")).toBe("Show sidebar (⌘⌥S)");
+		expect(titleOf("Show inspector")).toBe("Show inspector (⌘⇧P)");
+	});
+
+	it("puts the inspector's key in its hide button", () => {
+		render(column(true));
+		expect(titleOf("Hide inspector")).toBe("Hide inspector (⌘⇧P)");
+	});
+
+	it("follows a key rebound in Settings", () => {
+		render(
+			<ShortcutSettingsContext.Provider value={{ overrides: { toggleSidebar: "Mod+B" } }}>
+				{toolbar(true, false)}
+			</ShortcutSettingsContext.Provider>,
+		);
+		expect(titleOf("Show sidebar")).toBe("Show sidebar (⌘B)");
 	});
 });

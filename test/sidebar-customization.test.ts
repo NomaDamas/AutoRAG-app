@@ -63,7 +63,7 @@ describe("sidebar-contract normalization & locked items", () => {
 		});
 
 		expect(normalized.hiddenItems).toEqual(["place:music", "place:movies"]);
-		expect(normalized.hiddenSections).toEqual(["cloud"]);
+		expect(normalized.hiddenSections).toEqual(["favorites", "cloud"]);
 		expect(normalized.favoritesOrder).toEqual(["place:downloads", "place:documents"]);
 		expect(normalized.sectionOrder).toEqual(["locations", "cloud", "favorites", "connections", "tags"]);
 		expect(normalized.customFavorites).toEqual([{ path: "/Users/me/Projects", label: "Projects" }]);
@@ -141,6 +141,19 @@ describe("navGroups with SidebarSettings", () => {
 			"Recents",
 		]);
 		expect(groups[0]?.items[1]?.path).toBe("/Users/me/Projects");
+	});
+
+	it("keeps AI Agent alone in a headless group when the Favorites section is turned off", () => {
+		const settings = normalizeSidebarSettings({
+			customFavorites: [{ path: "/Users/me/Projects", label: "Projects" }],
+			hiddenSections: ["favorites", "cloud"],
+		});
+
+		const groups = navGroups(SAMPLE_LOCATIONS, SAMPLE_TAGS, settings);
+		expect(groups.map((g) => g.label)).toEqual(["Favorites", "Locations", "Tags"]);
+		expect(groups[0]?.headless).toBe(true);
+		expect(groups[0]?.items.map((item) => item.label)).toEqual(["AI Agent"]);
+		expect(groups[1]?.headless).toBeUndefined();
 	});
 });
 

@@ -4,8 +4,9 @@ import { filesClipboardPayload } from "../src/main/os-clipboard";
 
 describe("filesClipboardPayload", () => {
 	it("is an RFC 2483 file:// list, one URI per CRLF-separated line, in order", () => {
-		const payload = filesClipboardPayload(["/d/one.png", "/d/two.png"]);
-		expect(payload["text/uri-list"]).toBe("file:///d/one.png\r\nfile:///d/two.png");
+		const windows = process.platform === "win32";
+		const payload = filesClipboardPayload(windows ? ["C:\\d\\one.png", "C:\\d\\two.png"] : ["/d/one.png", "/d/two.png"]);
+		expect(payload["text/uri-list"]).toBe(windows ? "file:///C:/d/one.png\r\nfile:///C:/d/two.png" : "file:///d/one.png\r\nfile:///d/two.png");
 	});
 
 	it("percent-encodes names the URI grammar treats specially", () => {

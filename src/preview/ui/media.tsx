@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import * as UTIF from "utif";
@@ -51,7 +52,7 @@ export function FontView({ file }: { readonly file: PreviewDocument }): ReactEle
 			})
 			.catch((caught: unknown) => {
 				if (cancelled) return;
-				setError(caught instanceof Error ? caught.message : t("quickLook.media.fontOpenFailed"));
+				setError(errorReason(caught, t("quickLook.media.fontOpenFailed")));
 			});
 		return () => {
 			cancelled = true;
@@ -110,7 +111,7 @@ export function TiffView({ file }: { readonly file: PreviewDocument }): ReactEle
 				setUrl(current);
 			});
 		} catch (caught) {
-			setError(caught instanceof Error ? caught.message : t("quickLook.media.tiffOpenFailed"));
+			setError(errorReason(caught, t("quickLook.media.tiffOpenFailed")));
 		}
 		return () => {
 			cancelled = true;
@@ -151,7 +152,7 @@ export function HeicView({ file }: { readonly file: PreviewDocument }): ReactEle
 				.then(show)
 				.catch((caught: unknown) => {
 					if (cancelled) return;
-					setError(caught instanceof Error ? caught.message : t("quickLook.media.heicOpenFailed"));
+					setError(errorReason(caught, t("quickLook.media.heicOpenFailed")));
 				});
 		}
 		return () => {
