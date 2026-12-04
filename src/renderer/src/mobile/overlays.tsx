@@ -3,27 +3,41 @@
  * data it shows and callbacks; the shell owns the state.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Check as CheckGlyph, ChevronLeft, ChevronRight, Download, Ellipsis, ExternalLink, House, Info, Music, Sparkles, Trash2, X } from "lucide-react";
+import { Check as CheckGlyph, ChevronLeft, ChevronRight, Download, ExternalLink, House, Info, Music, Sparkles, Trash2, X } from "lucide-react";
 import { locateLines } from "../../../preview/shared/text-marks";
 import type { FinderEntry } from "../data/entries";
 import { cn } from "../lib/cn";
-import { previewKind } from "./model";
-import { EntryName, GlassButton, GlassText, NavTitle, Thumb } from "./parts";
+import { placePopover, previewKind } from "./model";
+import { GlassButton, GlassText, NavTitle, Thumb } from "./parts";
 
 /* ------------------------------------------------------------------ Menu -- */
 
-export interface MenuHead {
-	readonly entry: FinderEntry;
-	readonly count: number;
-	readonly previewUrl: string | null;
-	readonly meta: ReactNode;
+/** Where a small menu opens from: the screen box of the row or button that was pressed. */
+export interface MenuAnchor {
+	readonly top: number;
+	readonly bottom: number;
+	readonly right: number;
 }
 
-/** A menu as a bottom sheet, headed by the row it acts on when it acts on files. */
-export function MenuLayer({ head, label, onDismiss, children }: { readonly head?: MenuHead | undefined; readonly label: string; readonly onDismiss: () => void; readonly children: ReactNode }): ReactElement {
+/**
+ * A menu. With an `anchor` it is a small menu beside what was pressed (a file's long-press menu, ＋), which
+ * keeps the list in view; without one it is a bottom sheet.
+ */
+export function MenuLayer({ label, anchor, onDismiss, children }: { readonly label: string; readonly anchor?: MenuAnchor | undefined; readonly onDismiss: () => void; readonly children: ReactNode }): ReactElement {
 	const menuRef = useRef<HTMLDivElement>(null);
+	const popRef = useRef<HTMLDivElement>(null);
+	// The menu's height changes when a folding row opens, so it is placed again after every render.
+	useLayoutEffect(() => {
+		const pop = popRef.current;
+		const frame = pop?.offsetParent;
+		if (anchor === undefined || pop === null || !(frame instanceof HTMLElement)) return;
+		const box = placePopover(anchor, { width: pop.offsetWidth, height: pop.offsetHeight }, { width: frame.clientWidth, height: frame.clientHeight });
+		pop.style.top = `${box.top}px`;
+		pop.style.left = `${box.left}px`;
+		pop.style.transformOrigin = `85% ${box.originY === "top" ? "0%" : "100%"}`;
+	});
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent): void => {
 			if (event.key === "Escape") onDismiss();
@@ -32,18 +46,23 @@ export function MenuLayer({ head, label, onDismiss, children }: { readonly head?
 		menuRef.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
 		return () => window.removeEventListener("keydown", onKey);
 	}, [onDismiss]);
+	if (anchor !== undefined) {
+		return (
+			<>
+				<button type="button" className="phone-scrim is-light" aria-label={label} onClick={onDismiss} />
+				<div ref={popRef} className="phone-pop" data-testid="phone-pop">
+					<div ref={menuRef} className="phone-menu-body" role="menu" aria-label={label}>
+						{children}
+					</div>
+				</div>
+			</>
+		);
+	}
 	return (
 		<>
 			<button type="button" className="phone-scrim" aria-label={label} onClick={onDismiss} />
 			<div className="phone-menu">
 				<span className="phone-grabber" aria-hidden="true" />
-				{head === undefined ? null : (
-					<div className="phone-menu-head" aria-hidden="true">
-						<Thumb entry={head.entry} previewUrl={head.previewUrl} />
-						<div className="phone-row-main"><EntryName entry={head.entry} />{head.meta}</div>
-						{head.count > 1 ? <span className="phone-lift-count">{head.count}</span> : null}
-					</div>
-				)}
 				<div ref={menuRef} className="phone-menu-body" role="menu" aria-label={label}>
 					{children}
 				</div>
@@ -52,13 +71,18 @@ export function MenuLayer({ head, label, onDismiss, children }: { readonly head?
 	);
 }
 
-export function MenuItem({ icon, label, hint, onClick, tone, checked = false, submenu, open = false, sub = false, testId }: {
+export function MenuItem({ icon, label, hint, trailing, onClick, tone, checked = false, selected = false, submenu, open = false, sub = false, testId }: {
 	readonly icon?: ReactNode;
 	readonly label: string;
 	readonly hint?: string | undefined;
+	/** A short word at the row's right edge (the sort direction). */
+	readonly trailing?: string | undefined;
 	readonly onClick: () => void;
 	readonly tone?: "danger" | "accent" | undefined;
+	/** Draw a check in place of the icon. */
 	readonly checked?: boolean;
+	/** The chosen one of a set: it keeps its icon and gets a filled background. */
+	readonly selected?: boolean;
 	readonly submenu?: boolean;
 	readonly open?: boolean;
 	readonly sub?: boolean;
@@ -67,10 +91,10 @@ export function MenuItem({ icon, label, hint, onClick, tone, checked = false, su
 	return (
 		<button
 			type="button"
-			role={checked ? "menuitemradio" : "menuitem"}
-			aria-checked={checked ? true : undefined}
+			role={checked || selected ? "menuitemradio" : "menuitem"}
+			aria-checked={checked || selected ? true : undefined}
 			aria-expanded={submenu === true ? open : undefined}
-			className={cn("phone-mi", tone === "danger" && "is-danger", tone === "accent" && "is-accent", checked && "is-check", sub && "is-sub", open && "is-open")}
+			className={cn("phone-mi", tone === "danger" && "is-danger", tone === "accent" && "is-accent", checked && "is-check", selected && "is-on", sub && "is-sub", open && "is-open")}
 			onClick={onClick}
 			data-testid={testId}
 		>
@@ -79,6 +103,7 @@ export function MenuItem({ icon, label, hint, onClick, tone, checked = false, su
 				{label}
 				{hint === undefined ? null : <small>{hint}</small>}
 			</span>
+			{trailing === undefined ? null : <span className="phone-mi-trail">{trailing}</span>}
 			{submenu === true ? <ChevronRight className="phone-mi-tail" size={16} strokeWidth={1.6} aria-hidden="true" /> : null}
 		</button>
 	);
@@ -221,7 +246,7 @@ export function Alert({ title, text, input, okLabel, cancelLabel, danger = false
 
 /* ------------------------------------------------------------ Quick Look -- */
 
-export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo, onDownload, onAsk, onMore, onTrash, anchor = null }: {
+export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo, onDownload, onAsk, onTrash, anchor = null }: {
 	readonly entries: readonly FinderEntry[];
 	readonly index: number;
 	readonly previewUrl: (entry: FinderEntry) => string | null;
@@ -229,8 +254,8 @@ export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo
 	readonly onClose: () => void;
 	readonly onInfo: (entry: FinderEntry) => void;
 	readonly onDownload: (entry: FinderEntry) => void;
+	/** The bar over the buttons: ask the AI about the file on screen, without leaving it. */
 	readonly onAsk: (entry: FinderEntry) => void;
-	readonly onMore: (entry: FinderEntry, anchor: HTMLElement) => void;
 	readonly onTrash: (entry: FinderEntry) => void;
 	/** Evidence excerpts (an AI Search citation): a text file marks and scrolls to the first one it finds. */
 	readonly anchor?: readonly string[] | null | undefined;
@@ -264,8 +289,6 @@ export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo
 			<div className="phone-ql-top">
 				<GlassButton label={t("mobile.ql.done")} onClick={onClose}><ChevronLeft size={22} strokeWidth={1.6} /></GlassButton>
 				<NavTitle title={entry.name} subtitle={t("mobile.ql.position", { index: index + 1, total: entries.length })} />
-				<span className="phone-spacer" />
-				<GlassButton label={t("mobile.info.title")} onClick={() => onInfo(entry)}><Info size={22} strokeWidth={1.6} /></GlassButton>
 			</div>
 			<div
 				className="phone-ql-stage"
@@ -304,13 +327,16 @@ export function QuickLook({ entries, index, previewUrl, onIndex, onClose, onInfo
 				</div>
 			</div>
 			<div className="phone-ql-bottom">
+				<button type="button" className="phone-askbar" onClick={() => onAsk(entry)} data-testid="phone-ql-ask">
+					<Sparkles size={20} strokeWidth={1.6} aria-hidden="true" />
+					<span>{t("mobile.askBar.file")}</span>
+				</button>
 				<div className="phone-ggroup">
 					<button type="button" className="phone-gbtn" aria-label={t("mobile.menu.download")} onClick={() => onDownload(entry)}><Download size={22} strokeWidth={1.6} /><span>{t("mobile.menu.download")}</span></button>
 					{previewUrl(entry) === null ? null : (
 						<button type="button" className="phone-gbtn" aria-label={t("mobile.ql.openTab")} title={t("mobile.ql.openTab")} data-testid="phone-ql-open-tab" onClick={() => openInTab(previewUrl(entry))}><ExternalLink size={22} strokeWidth={1.6} /><span>{t("mobile.ql.openTab")}</span></button>
 					)}
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.menu.askOne")} onClick={() => onAsk(entry)}><Sparkles size={22} strokeWidth={1.6} /><span>{t("mobile.menu.askOne")}</span></button>
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.more")} onClick={(event) => onMore(entry, event.currentTarget)}><Ellipsis size={22} strokeWidth={1.6} /><span>{t("mobile.more")}</span></button>
+					<button type="button" className="phone-gbtn" aria-label={t("mobile.info.title")} data-testid="phone-ql-info" onClick={() => onInfo(entry)}><Info size={22} strokeWidth={1.6} /><span>{t("mobile.info.title")}</span></button>
 					<button type="button" className="phone-gbtn" aria-label={t("mobile.select.trash")} onClick={() => onTrash(entry)}><Trash2 size={22} strokeWidth={1.6} /><span>{t("mobile.select.trash")}</span></button>
 				</div>
 			</div>

@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, Eye, FileText, FolderInput, FolderOpen, FolderPlus, Globe, Sparkles } from "lucide-react";
+import { Copy, Eye, FileText, FolderOpen, FolderPlus, Globe, Sparkles, X } from "lucide-react";
 import type { AutomationRule } from "../../../shared/automation-contract";
 import type { FsFileDetails } from "../../../shared/fs-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
@@ -24,14 +24,18 @@ import { basename, dirname } from "../state/paths";
 import type { SidebarActivityEntry } from "../state/sidebar-activity-queue";
 import { tagDotsOf, type TagColors } from "../state/tags";
 import type { VersionFamilyView } from "../state/version-family";
-import { ancestorPaths, previewKind } from "./model";
+import { ancestorPaths } from "./model";
 import { Crumbs, Sheet } from "./overlays";
-import { Cell, FolderGlyph, ProgressRing, Section, Switch, Thumb } from "./parts";
+import { Cell, FolderGlyph, GlassButton, ProgressRing, Section, Switch, Thumb } from "./parts";
 import { tagCss } from "./screens";
 
 /* ------------------------------------------------------------------ Info -- */
 
-export function InfoSheet({ entry, details, status, family, rules, tagColors, previewUrl, onClose, onQuickLook, onDownload, onAsk, onMove, onToggleIndex, onOpenMember, onOpenRule }: {
+/**
+ * 정보 is for reading: what the file is, whether the AI reads it, its versions and rules. It rises to the top of the
+ * screen and closes with ✕. What is done to the file (내려받기, 이동, …) lives in its long-press menu and the preview.
+ */
+export function InfoSheet({ entry, details, status, family, rules, tagColors, previewUrl, onClose, onToggleIndex, onOpenMember, onOpenRule }: {
 	readonly entry: FinderEntry;
 	readonly details: FsFileDetails | null;
 	readonly status: IndexStatus | undefined;
@@ -40,10 +44,6 @@ export function InfoSheet({ entry, details, status, family, rules, tagColors, pr
 	readonly tagColors: TagColors;
 	readonly previewUrl: string | null;
 	readonly onClose: () => void;
-	readonly onQuickLook: () => void;
-	readonly onDownload: () => void;
-	readonly onAsk: () => void;
-	readonly onMove: () => void;
 	readonly onToggleIndex: (included: boolean) => void;
 	readonly onOpenMember: (path: string) => void;
 	readonly onOpenRule: (rule: AutomationRule) => void;
@@ -56,23 +56,21 @@ export function InfoSheet({ entry, details, status, family, rules, tagColors, pr
 	const toggleable = status?.toggleable === true;
 	const subtitle = rows.find((row) => row.label === t("inspector.labels.kind"))?.value;
 	return (
-		<Sheet title={t("mobile.info.title")} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-info">
+		<Sheet
+			title={t("mobile.info.title")}
+			closeLabel={t("common.close")}
+			onClose={onClose}
+			full
+			left={<span style={{ width: 40 }} />}
+			right={<GlassButton label={t("common.close")} onClick={onClose}><X size={22} strokeWidth={1.6} /></GlassButton>}
+			testId="phone-info"
+		>
 			<div className="phone-info-head">
 				<Thumb entry={entry} previewUrl={previewUrl} large />
 				<div>
 					<b className="phone-selectable">{entry.name}</b>
 					{subtitle === undefined ? null : <small>{subtitle}</small>}
 				</div>
-			</div>
-			<div className="phone-quick">
-				{folder ? null : previewKind(entry) === null ? (
-					<button type="button" onClick={onDownload}><Download size={22} strokeWidth={1.6} />{t("mobile.info.download")}</button>
-				) : (
-					<button type="button" onClick={onQuickLook}><Eye size={22} strokeWidth={1.6} />{t("mobile.info.quickLook")}</button>
-				)}
-				<button type="button" className="is-ai" onClick={onAsk}><Sparkles size={22} strokeWidth={1.6} />{folder ? t("mobile.info.askFolder") : t("mobile.info.ask")}</button>
-				<button type="button" onClick={onMove}><FolderInput size={22} strokeWidth={1.6} />{t("mobile.info.move")}</button>
-				{folder ? null : <button type="button" onClick={onDownload}><Download size={22} strokeWidth={1.6} />{t("mobile.info.download")}</button>}
 			</div>
 			{status === undefined || status.kind === "outside" ? null : (
 				<Section foot={toggleable ? undefined : t("mobile.info.indexLocked")}>

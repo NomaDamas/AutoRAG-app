@@ -72,7 +72,7 @@ export function RowMeta({ entry, ctx }: { readonly entry: FinderEntry; readonly 
 	);
 }
 
-/** One list row: tap opens, long-press lifts it into the menu, a left swipe reveals 휴지통 · 더보기. */
+/** One list row: tap opens, long-press (or a right-click) opens its menu beside it, a left swipe reveals 휴지통 · 더보기. */
 export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry; readonly ctx: RowContext; readonly actions: RowActions }): ReactElement {
 	const { t } = useTranslation();
 	const rowRef = useRef<HTMLDivElement>(null);
@@ -174,27 +174,6 @@ export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry;
 					<EntryName entry={entry} />
 					<RowMeta entry={entry} ctx={ctx} />
 				</span>
-				{ctx.selecting ? null : (
-					<span
-						role="button"
-						tabIndex={0}
-						className="phone-row-more"
-						aria-label={t("mobile.moreFor", { name: entry.name })}
-						onClick={(event) => {
-							event.stopPropagation();
-							actions.onMore(entry, event.currentTarget);
-						}}
-						onKeyDown={(event) => {
-							if (event.key === "Enter" || event.key === " ") {
-								event.preventDefault();
-								event.stopPropagation();
-								actions.onMore(entry, event.currentTarget);
-							}
-						}}
-					>
-						<Ellipsis size={20} strokeWidth={1.6} />
-					</span>
-				)}
 			</button>
 		</div>
 	);

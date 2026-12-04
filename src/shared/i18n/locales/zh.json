@@ -3450,7 +3450,6 @@
     "connectedTo": "已连接到 {{name}}",
     "back": "返回",
     "more": "更多",
-    "moreFor": "{{name}} 的菜单",
     "add": "添加",
     "settings": "设置",
     "collapse": "折叠 {{name}}",
@@ -3466,7 +3465,15 @@
       "name": "名称",
       "date": "修改日期",
       "size": "大小",
-      "kind": "种类"
+      "kind": "种类",
+      "ascending": "升序 ↑",
+      "descending": "降序 ↓"
+    },
+    "askBar": {
+      "folder": "询问此文件夹",
+      "file": "询问此文件",
+      "selection": "询问所选的 {{count}} 项",
+      "expand": "全屏显示"
     },
     "view": {
       "options": "显示选项",
@@ -3475,7 +3482,6 @@
       "select": "选择"
     },
     "folderInfo": "文件夹信息",
-    "askFolder": "询问此文件夹",
     "pathMenu": "转到上级文件夹",
     "select": {
       "all": "全选",
@@ -3485,7 +3491,6 @@
       "count": "已选择 {{count}} 项",
       "move": "移动",
       "copy": "拷贝",
-      "ask": "问 AI",
       "trash": "废纸篓",
       "restore": "还原"
     },
@@ -3501,15 +3506,11 @@
       "copy": "拷贝",
       "move": "移动",
       "download": "下载",
-      "quickLook": "快速查看",
       "info": "显示简介",
       "reveal": "在所在文件夹中显示",
-      "askOne": "AI 摘要",
-      "askFolder": "询问此文件夹",
-      "askMany": "询问 AI 关于 {{count}} 项",
       "magic": "自动化",
       "tools": "快速操作",
-      "toolsHint": "压缩 · 索引 · 复制",
+      "toolsHint": "索引 · 复制 · 拷贝路径",
       "agent": "AI 智能体",
       "script": "脚本"
     },
@@ -3552,11 +3553,6 @@
     },
     "info": {
       "title": "简介",
-      "quickLook": "快速查看",
-      "download": "下载",
-      "ask": "AI 摘要",
-      "askFolder": "询问",
-      "move": "移动",
       "indexed": "纳入 AI 智能体",
       "indexedOn": "可以按内容查找",
       "indexedOff": "只能按名称查找",
@@ -3631,8 +3627,6 @@
     },
     "create": {
       "newFolder": "新建文件夹",
-      "newText": "新建文本文稿",
-      "newMarkdown": "新建 Markdown 文稿",
       "upload": "从此设备上传",
       "uploadHint": "照片 · 文件"
     },

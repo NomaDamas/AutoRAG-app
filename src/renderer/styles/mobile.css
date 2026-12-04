@@ -3,8 +3,10 @@
  *
  * Dazzi's own look on a phone, the same on iOS and Android: flat white
  * surfaces separated by hairlines (no glass, no shadows under bars), a top bar
- * with the screen's name on the left, a three-button bottom tab bar, menus and
- * details as bottom sheets, and the app's accents (blue for what can be
+ * with the screen's name in the middle, a three-button bottom tab bar, details
+ * and lists to choose from as bottom sheets, a file's own menu as a small menu
+ * beside it (the one surface that casts a shadow, since it floats over the
+ * list), and the app's accents (blue for what can be
  * pressed, sunflower yellow for what the AI is doing). Every rule sits under
  * `.phone-app` so nothing here reaches the desktop Finder, and every class is
  * `phone-` prefixed: Tailwind reads `m-*` as margin utilities (`m-row`,
@@ -119,6 +121,8 @@ html[data-appearance="dark"] .phone-app {
 }
 .phone-page::-webkit-scrollbar { display: none; }
 .phone-app.is-search .phone-page { padding-bottom: calc(var(--phone-sa-bottom) + 24px); }
+/* The ask bar stands over the tab bar: the last row scrolls clear of it. */
+.phone-app.has-askbar .phone-page { padding-bottom: calc(var(--phone-sa-bottom) + 196px); }
 .phone-page.is-push { animation: phone-push 0.3s var(--phone-ease); }
 .phone-page.is-pop { animation: phone-pop 0.26s var(--phone-ease); }
 @keyframes phone-push { from { transform: translateX(28%); opacity: 0.4; } }
@@ -221,11 +225,11 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-chip.is-on { background: var(--phone-label); color: var(--phone-plain); }
 .phone-chip:disabled { opacity: 0.4; }
 .phone-list-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 2px; font-size: 12px; line-height: 16px; color: var(--phone-label-2); }
-.phone-list-head button { margin: -8px -8px -8px 0; padding: 8px; border: 0; background: none; font-size: 12px; color: var(--phone-label-2); }
+.phone-list-head button { display: inline-flex; align-items: center; gap: 4px; margin: -8px -8px -8px 0; padding: 8px; border: 0; background: none; font-size: 12px; color: var(--phone-label-2); }
 
 .phone-row { position: relative; overflow: hidden; touch-action: pan-y; }
 .phone-row-inner {
-	position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 6px 0 16px;
+	position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 16px;
 	background: var(--phone-plain); transition: transform 0.32s var(--phone-ease), background 0.12s;
 	width: 100%; border: 0; text-align: left; color: inherit;
 }
@@ -244,8 +248,6 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 /* The index chip: grey with the seed loader while the file is being read, blue once the AI can search it. */
 .phone-meta .phone-ix { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 22px; padding: 0 8px; border-radius: 8px; background: var(--phone-fill); color: var(--phone-body); font-size: 12px; font-weight: 500; }
 .phone-meta .phone-ix.is-ready { background: var(--phone-accent-soft); color: var(--phone-accent); }
-.phone-row-more { display: grid; place-items: center; flex: none; width: 40px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--phone-label-2); }
-.phone-row-more:active { background: var(--phone-fill); }
 .phone-swipe { position: absolute; inset: 0 0 0 auto; z-index: 0; display: flex; }
 .phone-row:not(.is-open):not(.is-dragging) .phone-swipe { visibility: hidden; }
 .phone-swipe button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 80px; border: 0; color: #fff; font-size: 11px; font-weight: 500; }
@@ -314,6 +316,11 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-acc-main { flex: 1; min-width: 0; }
 .phone-acc-main b { display: block; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-acc-main small { display: block; font-size: 12px; line-height: 16px; color: var(--phone-label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Ask the AI about what is on screen (the folder, the picked rows, the file in the preview): it opens the chat as a sheet. */
+.phone-askbar { display: flex; align-items: center; gap: 10px; height: 48px; margin: 0 16px 8px; padding: 0 14px; border: 1px solid var(--phone-sep); border-radius: 16px; background: var(--phone-page); text-align: left; font-size: 15px; font-weight: 500; color: var(--phone-label-3); }
+.phone-askbar:active { background: var(--phone-cell-press); }
+.phone-askbar > svg { color: var(--phone-accent); }
+.phone-askbar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-acc-count { display: grid; place-items: center; min-width: 28px; height: 22px; padding: 0 8px; border-radius: 8px; background: var(--phone-fill); font-size: 12px; font-weight: 500; color: var(--phone-body); }
 .phone-acc-btn { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--phone-accent); color: #fff; font-size: 14px; font-weight: 500; }
 /* Background work is the AI's: its ring is sunflower yellow. */
@@ -341,20 +348,16 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-scrim { position: absolute; z-index: 70; inset: 0; background: var(--phone-scrim); animation: phone-fade 0.25s ease; border: 0; padding: 0; }
 @keyframes phone-fade { from { opacity: 0; } }
 .phone-grabber { display: block; width: 36px; height: 4px; margin: 10px auto 6px; flex: none; border-radius: 2px; background: var(--phone-grab); }
-.phone-lift-count { display: grid; place-items: center; min-width: 26px; height: 22px; padding: 0 8px; border-radius: 8px; background: var(--phone-accent); color: #fff; font-size: 12px; font-weight: 700; }
+.phone-scrim.is-light { background: rgba(0, 0, 0, 0.16); }
 
-/* A menu is a sheet from the bottom edge, headed by the file it acts on. */
+/* A list to choose from (보기, a folder's parents) is a sheet from the bottom edge. */
 .phone-menu {
 	position: absolute; z-index: 73; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
 	max-height: calc(100% - var(--phone-sa-top) - 48px); padding-bottom: calc(var(--phone-sa-bottom) + 8px);
 	border-radius: 24px 24px 0 0; background: var(--phone-sheet); animation: phone-sheet 0.34s var(--phone-ease);
 }
-.phone-menu-head { display: flex; align-items: center; gap: 12px; flex: none; min-height: 60px; padding: 4px 16px; }
 .phone-menu-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .phone-menu-body::-webkit-scrollbar { display: none; }
-.phone-menu-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 16px 8px; }
-.phone-menu-quick button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 8px; border: 0; border-radius: 12px; background: var(--phone-fill); color: var(--phone-body); font-size: 11px; line-height: 14px; font-weight: 500; }
-.phone-menu-quick button:active { background: var(--phone-fill-2); }
 .phone-menu-sep { height: 1px; margin: 4px 0; background: var(--phone-sep); }
 .phone-mi { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; background: none; text-align: left; font-size: 16px; font-weight: 500; color: var(--phone-label); }
 .phone-mi:active { background: var(--phone-fill); }
@@ -367,10 +370,31 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-mi.is-accent > svg:first-child, .phone-mi.is-check > svg:first-child { color: var(--phone-accent); }
 .phone-mi.is-sub { padding-left: 54px; background: var(--phone-fill); }
 .phone-mi:disabled { color: var(--phone-label-3); }
+/* The chosen one of a set (아이콘 / 목록, the sort key) sits on a filled, rounded row. */
+.phone-menu .phone-mi.is-on { width: calc(100% - 16px); margin: 0 8px; padding: 0 8px; border-radius: 12px; background: var(--phone-fill); }
+.phone-mi-trail { flex: none; font-size: 13px; font-weight: 400; color: var(--phone-label-2); white-space: nowrap; }
 .phone-menu-label { padding: 10px 16px 2px; font-size: 12px; line-height: 16px; color: var(--phone-label-2); }
 .phone-menu-tags { display: flex; justify-content: space-between; padding: 12px 16px; }
 .phone-menu-tags button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; color: #fff; }
 .phone-menu-tags button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--phone-sheet), 0 0 0 3.5px var(--phone-tag); }
+
+/* A file's own menu (long-press, right-click) and ＋: a small menu beside what was pressed, the label first and its icon at the right edge. */
+.phone-pop {
+	position: absolute; z-index: 73; display: flex; flex-direction: column; width: 250px; padding: 4px 0; overflow: hidden;
+	max-height: calc(100% - var(--phone-sa-top) - var(--phone-sa-bottom) - 24px);
+	border-radius: 16px; background: var(--phone-sheet); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--phone-sep);
+	animation: phone-pop-in 0.2s var(--phone-ease);
+}
+@keyframes phone-pop-in { from { opacity: 0; transform: scale(0.7); } }
+.phone-pop .phone-mi { flex-direction: row-reverse; gap: 12px; min-height: 44px; padding: 0 14px; font-size: 15px; font-weight: 400; }
+.phone-pop .phone-mi + .phone-mi, .phone-pop div + .phone-mi, .phone-pop .phone-mi + div > .phone-mi:first-child, .phone-pop .phone-menu-tags { box-shadow: inset 0 1px 0 var(--phone-sep); }
+.phone-pop .phone-mi > svg:first-child { width: 20px; }
+.phone-pop .phone-mi-main { padding: 10px 0; }
+.phone-pop .phone-mi-tail { display: none; }
+.phone-pop .phone-mi.is-sub { padding-left: 14px; }
+.phone-pop .phone-menu-sep { height: 6px; margin: 0; background: var(--phone-fill); }
+.phone-pop .phone-menu-sep + .phone-mi { box-shadow: none; }
+.phone-pop .phone-menu-tags { padding: 10px 14px; }
 
 .phone-sheet {
 	position: absolute; z-index: 80; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
@@ -393,12 +417,11 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-sheet-foot button:disabled { background: var(--phone-fill-2); color: var(--phone-label-3); }
 
 .phone-info-head { display: flex; align-items: center; gap: 12px; padding: 4px 16px 12px; }
+/* The large glyph is wider than a row's 36px thumb box: the box takes its size, so the name starts after it. */
+.phone-info-head .phone-thumb { width: auto; height: auto; }
+.phone-info-head > div { min-width: 0; }
 .phone-info-head b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; font-weight: 500; line-height: 24px; word-break: break-all; }
 .phone-info-head small { display: block; font-size: 12px; line-height: 16px; color: var(--phone-label-2); }
-.phone-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px 8px; }
-.phone-quick button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 60px; border: 0; border-radius: 12px; background: var(--phone-fill); color: var(--phone-body); font-size: 11px; line-height: 14px; font-weight: 500; }
-.phone-quick button.is-ai { background: var(--phone-accent); color: #fff; }
-.phone-quick button:active { opacity: 0.8; }
 .phone-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 16px; padding: 8px 0; box-shadow: inset 0 -1px 0 var(--phone-sep); font-size: 14px; line-height: 20px; }
 .phone-kv span { flex: none; color: var(--phone-label-2); }
 .phone-kv b { font-weight: 400; text-align: right; word-break: break-all; }
@@ -432,7 +455,7 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-ql .phone-gbtn, .phone-ql .phone-nav-title { color: inherit; }
 .phone-ql .phone-gbtn:active { background: var(--ql-edge); }
 .phone-ql .phone-nav-title small { color: inherit; opacity: 0.6; }
-.phone-ql-stage { position: absolute; inset: 0; padding: calc(var(--phone-sa-top) + 60px) 0 calc(var(--phone-sa-bottom) + 76px); overflow: hidden; touch-action: pan-y; }
+.phone-ql-stage { position: absolute; inset: 0; padding: calc(var(--phone-sa-top) + 60px) 0 calc(var(--phone-sa-bottom) + 132px); overflow: hidden; touch-action: pan-y; }
 .phone-ql-track { display: flex; width: 100%; height: 100%; transition: transform 0.35s var(--phone-ease); }
 .phone-ql-track.is-dragging { transition: none; }
 .phone-ql-slide { flex: 0 0 100%; min-width: 0; height: 100%; display: grid; place-items: center; padding: 0 12px; overflow: hidden; }
@@ -449,8 +472,11 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-ql-none { display: grid; place-items: center; gap: 8px; padding: 0 40px; text-align: center; font-size: 14px; line-height: 20px; color: var(--phone-label-2); }
 .phone-ql-none b { font-size: 17px; line-height: 24px; color: var(--phone-label); word-break: break-all; }
 .phone-ql-none .phone-big-btn { margin-top: 8px; }
-.phone-ql-bottom { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 0 6px var(--phone-sa-bottom); box-shadow: inset 0 1px 0 var(--ql-edge); transition: opacity 0.2s; }
-.phone-ql-bottom .phone-ggroup { align-items: stretch; }
+.phone-ql-bottom { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 0 0 var(--phone-sa-bottom); transition: opacity 0.2s; }
+/* The ask bar stands over the buttons, in the preview's own colours (black behind a photo, the page behind a document). */
+.phone-ql-bottom .phone-askbar { width: calc(100% - 32px); border-color: var(--ql-edge); background: transparent; color: inherit; }
+.phone-ql-bottom .phone-askbar > span { opacity: 0.6; }
+.phone-ql-bottom .phone-ggroup { align-items: stretch; padding: 0 6px; box-shadow: inset 0 1px 0 var(--ql-edge); }
 .phone-ql-bottom .phone-gbtn { color: inherit; }
 .phone-ql-bottom .phone-gbtn:last-child { color: var(--phone-red); }
 .phone-ql.is-immersive .phone-ql-top, .phone-ql.is-immersive .phone-ql-bottom { opacity: 0; pointer-events: none; }
@@ -472,6 +498,15 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-hosted > * { min-height: 0; }
 .phone-hosted.is-ai { padding-bottom: calc(var(--phone-sa-bottom) + 64px); }
 .phone-hosted.is-settings { padding-bottom: 0; }
+/* The chat lifted over another screen as a sheet (the ask bar): it stands over the tab bar and the preview, under an alert. */
+.phone-scrim.is-ai { z-index: 87; }
+.phone-hosted.is-ai.is-sheet {
+	inset: auto 0 0 0; z-index: 88; height: min(76%, 640px); padding-top: 0; padding-bottom: var(--phone-sa-bottom); overflow: hidden;
+	border-radius: 24px 24px 0 0; background: var(--phone-sheet); animation: phone-sheet 0.4s var(--phone-ease);
+}
+.phone-ai-sheet-head { position: relative; flex: none; height: 40px; touch-action: none; }
+.phone-ai-sheet-head .phone-grabber { margin: 0 auto; transform: translateY(10px); }
+.phone-ai-sheet-head .phone-gbtn { position: absolute; top: 0; right: 5px; height: 40px; color: var(--phone-label-2); }
 
 .phone-hub-conn { display: flex; align-items: center; gap: 12px; margin: 8px 16px 14px; padding: 12px; border: 1px solid var(--phone-sep); border-radius: 16px; background: var(--phone-cell); }
 .phone-hub-conn b { display: block; font-size: 17px; line-height: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -3450,7 +3450,6 @@
     "connectedTo": "Connected to {{name}}",
     "back": "Back",
     "more": "More",
-    "moreFor": "Menu for {{name}}",
     "add": "Add",
     "settings": "Settings",
     "collapse": "Collapse {{name}}",
@@ -3466,7 +3465,15 @@
       "name": "Name",
       "date": "Date modified",
       "size": "Size",
-      "kind": "Kind"
+      "kind": "Kind",
+      "ascending": "Ascending ↑",
+      "descending": "Descending ↓"
+    },
+    "askBar": {
+      "folder": "Ask about this folder",
+      "file": "Ask about this file",
+      "selection": "Ask about the {{count}} selected",
+      "expand": "Open in full screen"
     },
     "view": {
       "options": "View options",
@@ -3475,7 +3482,6 @@
       "select": "Select"
     },
     "folderInfo": "Folder info",
-    "askFolder": "Ask about this folder",
     "pathMenu": "Go to an enclosing folder",
     "select": {
       "all": "Select all",
@@ -3485,7 +3491,6 @@
       "count": "{{count}} selected",
       "move": "Move",
       "copy": "Copy",
-      "ask": "Ask AI",
       "trash": "Trash",
       "restore": "Restore"
     },
@@ -3501,15 +3506,11 @@
       "copy": "Copy",
       "move": "Move",
       "download": "Download",
-      "quickLook": "Quick Look",
       "info": "Get Info",
       "reveal": "Show in Enclosing Folder",
-      "askOne": "AI summary",
-      "askFolder": "Ask about this folder",
-      "askMany": "Ask AI about {{count}} items",
       "magic": "Automations",
       "tools": "Quick actions",
-      "toolsHint": "Compress · Indexing · Duplicate",
+      "toolsHint": "Indexing · Duplicate · Copy Path",
       "agent": "AI agent",
       "script": "Script"
     },
@@ -3552,11 +3553,6 @@
     },
     "info": {
       "title": "Info",
-      "quickLook": "Quick Look",
-      "download": "Download",
-      "ask": "AI summary",
-      "askFolder": "Ask",
-      "move": "Move",
       "indexed": "Include in AI Agent",
       "indexedOn": "Its contents can be found",
       "indexedOff": "Only its name can be found",
@@ -3631,8 +3627,6 @@
     },
     "create": {
       "newFolder": "New folder",
-      "newText": "New text document",
-      "newMarkdown": "New Markdown document",
       "upload": "Upload from this device",
       "uploadHint": "Photos · Files"
     },

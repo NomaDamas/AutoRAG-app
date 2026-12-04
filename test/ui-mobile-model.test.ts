@@ -9,6 +9,8 @@ import {
 	ancestorPaths,
 	groupRecents,
 	itemMenu,
+	placePopover,
+	selectionActions,
 	mobileListing,
 	nextSort,
 	popRoute,
@@ -123,14 +125,27 @@ describe("itemMenu", () => {
 	const pdfAction: MagicAction = { id: "pdf", label: "PDF 요약", enabled: true, selection: "single", targetKind: "file", extensions: ["pdf"], execution: { kind: "agent", mode: "read", prompt: "x" } };
 
 	it("offers only restore in the Trash", () => {
-		expect(itemMenu({ ...base, entries: [file("a.pdf")], inTrash: true })).toEqual({ quick: false, items: ["restore"], magic: [], indexIncludes: false });
+		expect(itemMenu({ ...base, entries: [file("a.pdf")], inTrash: true })).toEqual({ items: ["restore"], magic: [], indexIncludes: false });
 	});
 
-	it("drops single-target rows for a multi-selection and previews only files", () => {
-		expect(itemMenu({ ...base, entries: [folder("Docs")] }).items).not.toContain("quickLook");
+	it("lists the verbs in the order they are reached for, 휴지통 last", () => {
+		expect(itemMenu({ ...base, entries: [file("a.pdf")] }).items).toEqual(["download", "rename", "copy", "move", "compress", "tools", "tags", "info", "trash"]);
+	});
+
+	it("leaves opening and asking out: a tap opens the file and the bar under the list asks", () => {
+		const items: readonly string[] = itemMenu({ ...base, entries: [file("a.pdf")] }).items;
+		expect(items).not.toContain("quickLook");
+		expect(items).not.toContain("ask");
+	});
+
+	it("drops single-target rows for a multi-selection", () => {
 		const many = itemMenu({ ...base, entries: [file("a.txt"), file("b.txt")] }).items;
 		expect(many).not.toContain("info");
 		expect(many).not.toContain("rename");
+	});
+
+	it("offers 압축 only where the host can run it", () => {
+		expect(itemMenu({ ...base, entries: [file("a.txt")], archive: false }).items).not.toContain("compress");
 	});
 
 	it("offers 상위 폴더에서 보기 only outside a folder listing", () => {
@@ -155,10 +170,39 @@ describe("itemMenu", () => {
 });
 
 describe("toolItems", () => {
-	it("offers extract only for one zip, and archive work only where the host can run it", () => {
-		expect(toolItems([file("a.zip")], true)).toEqual(["compress", "extract", "index", "duplicate"]);
-		expect(toolItems([file("a.zip"), file("b.zip")], true)).toEqual(["compress", "index", "duplicate"]);
-		expect(toolItems([file("a.zip")], false)).toEqual(["index", "duplicate"]);
+	it("offers extract only for one zip, and only where the host can run it", () => {
+		expect(toolItems([file("a.zip")], true)).toEqual(["extract", "index", "duplicate", "copyPath"]);
+		expect(toolItems([file("a.zip"), file("b.zip")], true)).toEqual(["index", "duplicate", "copyPath"]);
+		expect(toolItems([file("a.zip")], false)).toEqual(["index", "duplicate", "copyPath"]);
+	});
+});
+
+describe("selectionActions", () => {
+	it("is 내려받기 · 복사 · 이동 · 압축 · 휴지통, without 압축 where the host cannot run it", () => {
+		expect(selectionActions(false, true)).toEqual(["download", "copy", "move", "compress", "trash"]);
+		expect(selectionActions(false, false)).toEqual(["download", "copy", "move", "trash"]);
+	});
+
+	it("is only 복원 in the Trash", () => {
+		expect(selectionActions(true, true)).toEqual(["restore"]);
+	});
+});
+
+describe("placePopover", () => {
+	const screen = { width: 375, height: 812 };
+	const size = { width: 250, height: 300 };
+
+	it("stands under the opener with its right edge on the opener's", () => {
+		expect(placePopover({ top: 100, bottom: 164, right: 375 }, size, screen)).toEqual({ top: 170, left: 113, originY: "top" });
+	});
+
+	it("goes above when there is no room below", () => {
+		expect(placePopover({ top: 640, bottom: 704, right: 375 }, size, screen)).toEqual({ top: 334, left: 113, originY: "bottom" });
+	});
+
+	it("stays on screen when it fits neither way, and never leaves the left edge", () => {
+		const tall = { width: 250, height: 700 };
+		expect(placePopover({ top: 300, bottom: 364, right: 100 }, tall, screen)).toEqual({ top: 100, left: 12, originY: "top" });
 	});
 });
 

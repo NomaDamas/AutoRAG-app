@@ -126,8 +126,10 @@ export interface AiDockHandle {
 	sendQuery(text: string, atts?: readonly ChatAttachment[]): void;
 	/** Leave `text` in the composer unsent (`focus: false` types without stealing focus mid-animation); by default the composer is focused so the person finishes the sentence. */
 	prefill(text: string, options?: { readonly focus?: boolean }): void;
-	/** Append draft attachments and focus the composer. */
-	attach(atts: readonly ChatAttachment[]): void;
+	/** Append draft attachments and focus the composer (`focus: false` leaves the keyboard down). */
+	attach(atts: readonly ChatAttachment[], options?: { readonly focus?: boolean }): void;
+	/** Take draft attachments back out by id; ones already sent with a question are not drafts and stay in the chat. */
+	detach(ids: readonly string[]): void;
 	/**
 	 * "AI 요약": fold the target into the dock's drafts and send the summary run
 	 * as one step. Sending is a single call because `attach` only reaches
@@ -1008,9 +1010,12 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			void runSearch(trimmed, mergeAttachments(attachmentsRef.current, atts));
 		},
 		prefill,
-		attach(atts: readonly ChatAttachment[]): void {
+		attach(atts: readonly ChatAttachment[], options?: { readonly focus?: boolean }): void {
 			setAttachments((current) => mergeAttachments(current, atts));
-			ensureFocus();
+			if (options?.focus !== false) ensureFocus();
+		},
+		detach(ids: readonly string[]): void {
+			if (ids.length > 0) setAttachments((current) => current.filter((attachment) => !ids.includes(attachment.id)));
 		},
 		summarize(atts: readonly ChatAttachment[]): void {
 			if (searchIdRef.current !== null) return;

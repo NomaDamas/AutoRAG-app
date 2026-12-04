@@ -161,19 +161,20 @@ export function previewKind(entry: Pick<FinderEntry, "kind" | "path">): PreviewK
 /* --------------------------------------------------------- Item menu -- */
 
 export type MenuItemId =
-	| "quickLook"
-	| "info"
+	| "download"
+	| "rename"
+	| "copy"
+	| "move"
+	| "compress"
 	| "reveal"
-	| "ask"
 	| "magic"
 	| "tools"
-	| "compress"
 	| "extract"
 	| "index"
 	| "duplicate"
-	| "rename"
 	| "copyPath"
 	| "tags"
+	| "info"
 	| "trash"
 	| "restore";
 
@@ -193,8 +194,6 @@ export interface ItemMenuInput {
 }
 
 export interface ItemMenu {
-	/** Copy · Move · Download strip on top. */
-	readonly quick: boolean;
 	readonly items: readonly MenuItemId[];
 	readonly magic: readonly MagicAction[];
 	/** Label hint for the 인덱싱 row: include or exclude. */
@@ -202,23 +201,23 @@ export interface ItemMenu {
 }
 
 /**
- * The long-press menu, folded for a phone. Desktop's sections keep their order
- * (state/context-menu.ts) but the verbs used most move to the quick strip, and
- * compress / extract / indexing / duplicate collapse into one "빠른 작업"
- * submenu, so the whole menu fits under the lifted row without scrolling.
+ * The long-press menu: a small menu beside the row, like Files on iPhone. It
+ * holds what is done to a file without opening it, in the order it is reached
+ * for: 내려받기, 이름 바꾸기, 복사, 이동, 압축, then the rarer work behind two
+ * folding rows (자동화, 빠른 작업), 정보 보기, and 휴지통 last. Opening the file
+ * is a tap and asking about it is the bar under the list, so neither is here.
  * Native-only commands (다른 앱으로 열기, 서비스, 공유) are not offered: the
  * remote bridge refuses them.
  */
 export function itemMenu(input: ItemMenuInput): ItemMenu {
 	const { entries } = input;
-	if (input.inTrash) return { quick: false, items: ["restore"], magic: [], indexIncludes: false };
+	if (input.inTrash) return { items: ["restore"], magic: [], indexIncludes: false };
 	const single = entries.length === 1;
-	const folderOnly = single && entries[0]?.kind === "folder";
-	const items: MenuItemId[] = [];
-	if (single && !folderOnly) items.push("quickLook");
-	if (single) items.push("info");
+	const items: MenuItemId[] = ["download"];
+	if (single) items.push("rename");
+	items.push("copy", "move");
+	if (input.archive) items.push("compress");
 	if (single && input.outsideFolder) items.push("reveal");
-	items.push("ask");
 	const magic = input.magicActions.filter((action) =>
 		matchesMagicAction(
 			action,
@@ -227,20 +226,43 @@ export function itemMenu(input: ItemMenuInput): ItemMenu {
 	);
 	if (magic.length > 0) items.push("magic");
 	items.push("tools");
-	if (single) items.push("rename");
-	items.push("copyPath");
 	if (input.tags) items.push("tags");
+	if (single) items.push("info");
 	items.push("trash");
-	return { quick: true, items, magic, indexIncludes: !input.allIndexed };
+	return { items, magic, indexIncludes: !input.allIndexed };
 }
 
-/** The 빠른 작업 submenu rows for these targets; compress and extract only where the host can run them. */
+/** The 빠른 작업 rows for these targets: 압축 풀기 for one zip where the host can run it, then 인덱싱, 복제, 경로 복사. */
 export function toolItems(entries: readonly FinderEntry[], archive: boolean): readonly MenuItemId[] {
 	const items: MenuItemId[] = [];
-	if (archive) items.push("compress");
 	if (archive && entries.length === 1 && entries[0]?.ext === "zip") items.push("extract");
-	items.push("index", "duplicate");
+	items.push("index", "duplicate", "copyPath");
 	return items;
+}
+
+/** The selection bar's verbs, left to right; 압축 only where the host can run it, and only 복원 in the Trash. */
+export type SelectionAction = "download" | "copy" | "move" | "compress" | "trash" | "restore";
+export function selectionActions(inTrash: boolean, archive: boolean): readonly SelectionAction[] {
+	if (inTrash) return ["restore"];
+	return archive ? ["download", "copy", "move", "compress", "trash"] : ["download", "copy", "move", "trash"];
+}
+
+/**
+ * Where a small menu stands beside what opened it: under it when it fits, else
+ * above it, its right edge on the opener's right edge, and always `margin`
+ * inside the screen. `originY` is the edge it grows from.
+ */
+export interface PopoverBox {
+	readonly top: number;
+	readonly left: number;
+	readonly originY: "top" | "bottom";
+}
+export function placePopover(anchor: { readonly top: number; readonly bottom: number; readonly right: number }, size: { readonly width: number; readonly height: number }, screen: { readonly width: number; readonly height: number }, margin = 12, gap = 6): PopoverBox {
+	const below = anchor.bottom + gap + size.height <= screen.height - margin;
+	const above = anchor.top - gap - size.height >= margin;
+	const top = below ? anchor.bottom + gap : above ? anchor.top - gap - size.height : Math.max(margin, screen.height - margin - size.height);
+	const left = Math.min(screen.width - margin - size.width, Math.max(margin, anchor.right - size.width));
+	return { top, left, originY: below || !above ? "top" : "bottom" };
 }
 
 /* ------------------------------------------------------- Navigation -- */

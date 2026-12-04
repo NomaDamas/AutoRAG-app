@@ -7,7 +7,9 @@
  * the sunflower and its yellow/blue accents):
  *
  * - 둘러보기: filename search on top, then the sidebar as a list (최근 항목
- *   included); folders push full-screen lists.
+ *   included); folders push full-screen lists. A bar over the tab bar asks the
+ *   AI about the folder, the selection or the file on screen: the chat rises as
+ *   a sheet over that screen, and the same conversation is the AI 에이전트 tab's.
  * - AI 에이전트: 채팅 (the desktop's AI Search panel; evidence is a sheet) and
  *   자동화 (the desktop's rules list) behind one switch.
  * - 설정: the desktop settings pages as a stack.
@@ -28,9 +30,7 @@ import {
 	Copy,
 	Download,
 	Ellipsis,
-	Eye,
 	FileArchive,
-	FilePlus,
 	Files,
 	FolderInput,
 	FolderOpen,
@@ -40,13 +40,13 @@ import {
 	LayoutGrid,
 	Link2,
 	List,
+	Maximize2,
 	PackageOpen,
 	Pencil,
 	Plus,
 	RotateCcw,
 	Settings as SettingsIcon,
 	Sparkles,
-	SquareCheckBig,
 	SquarePen,
 	Tag,
 	Trash2,
@@ -107,15 +107,16 @@ import {
 	previewKind,
 	pushRoute,
 	revealStack,
+	selectionActions,
 	toolItems,
 	type MobileRoute,
 	type MobileSort,
 	type MobileStacks,
 	type MobileTab,
 } from "./model";
-import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type MenuHead } from "./overlays";
+import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type MenuAnchor } from "./overlays";
 import { Cell, GlassButton, GlassText, NavTitle, ProgressRing, Section, Segment } from "./parts";
-import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, RowMeta, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
+import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
 import { ActivitySheet, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
 import { RuleBody, RulesBody } from "./rules";
 import { useMobileFiles } from "./useMobileFiles";
@@ -152,10 +153,10 @@ function messageOf(cause: unknown): string {
 
 /* ------------------------------------------------------------- Overlays -- */
 
-type MenuKind = "item" | "view" | "add" | "path" | "selMore";
+type MenuKind = "item" | "view" | "add" | "path";
 
 type Overlay =
-	| { readonly type: "menu"; readonly kind: MenuKind; readonly head?: MenuHead | undefined; readonly entries: readonly FinderEntry[]; readonly open?: "magic" | "tools" | "tags" | undefined }
+	| { readonly type: "menu"; readonly kind: MenuKind; readonly anchor?: MenuAnchor | undefined; readonly entries: readonly FinderEntry[]; readonly open?: "magic" | "tools" | "tags" | undefined }
 	| { readonly type: "info"; readonly entry: FinderEntry }
 	| { readonly type: "picker"; readonly verb: "move" | "copy"; readonly entries: readonly FinderEntry[] }
 	| { readonly type: "ql"; readonly list: readonly FinderEntry[]; readonly index: number; readonly anchor?: readonly string[]; readonly info?: boolean }
@@ -166,12 +167,6 @@ type Overlay =
 interface ToastState {
 	readonly message: string;
 	readonly action?: { readonly label: string; readonly run: () => void } | undefined;
-}
-
-/** The row heading a menu sheet that acts on files: the first entry and how many it stands for. */
-function menuHead(entries: readonly FinderEntry[], meta: ReactNode): MenuHead | undefined {
-	const entry = entries[0];
-	return entry === undefined ? undefined : { entry, count: entries.length, previewUrl: previewUrlFor(entry), meta };
 }
 
 /* ------------------------------------------------------------- The app -- */
@@ -290,6 +285,7 @@ export function MobileApp(): ReactElement {
 	}, [leaveSelection, tab]);
 	const revealIn = useCallback((path: string, flash?: string) => {
 		setStacks((current) => ({ ...current, browse: revealStack(path, ancestorPaths(path)) }));
+		setAiSheet(null);
 		setTab("browse");
 		setMotion("push");
 		setSearchOpen(false);
@@ -319,6 +315,7 @@ export function MobileApp(): ReactElement {
 	const [selectedEvidence, setSelectedEvidence] = useState<number | null>(null);
 	const deliverToAi = useCallback((request: AiDeliveryRequest) => {
 		aiPending.current = mergeDelivery(aiPending.current, request);
+		setAiSheet(null);
 		setTab("ai");
 		setOverlay(null);
 		setSearchOpen(false);
@@ -333,17 +330,48 @@ export function MobileApp(): ReactElement {
 		deliverToDock(dock, pending);
 	}, [aiTick, tab]);
 	const attachmentsOf = (entries: readonly FinderEntry[]): ChatAttachment[] => entries.map((entry) => ({ kind: entry.kind, id: entry.path, name: entry.name }));
-	const askAi = useCallback((entries: readonly FinderEntry[]) => {
-		if (entries.length === 1) deliverToAi({ summarize: attachmentsOf(entries) });
-		else deliverToAi({ attach: attachmentsOf(entries) });
-	}, [deliverToAi]);
+
+	// The chat as a sheet over the screen it was asked from. It is the AI 에이전트 tab's own panel, lifted over the
+	// page, so the conversation is one; what the sheet attached is taken back out if it closes without a question.
+	const [aiSheet, setAiSheet] = useState<readonly string[] | null>(null);
+	const aiSheetIds = useRef<readonly string[] | null>(null);
+	aiSheetIds.current = aiSheet;
+	const openAiSheet = useCallback((attachments: readonly ChatAttachment[]) => {
+		const dock = aiRef.current;
+		if (dock === null) return;
+		dock.attach(attachments, { focus: false });
+		setAiSheet(attachments.map((attachment) => attachment.id));
+	}, []);
+	const closeAiSheet = useCallback(() => {
+		if (aiSheetIds.current !== null) aiRef.current?.detach(aiSheetIds.current);
+		setAiSheet(null);
+	}, []);
+	/** The sheet becomes the full AI 에이전트 tab: same chat, same draft. */
+	const expandAiSheet = useCallback(() => {
+		setAiSheet(null);
+		setTab("ai");
+		setMotion(null);
+		setOverlay(null);
+		setSearchOpen(false);
+		leaveSelection();
+	}, [leaveSelection]);
+	useEffect(() => {
+		if (aiSheet === null) return;
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key === "Escape") closeAiSheet();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [aiSheet, closeAiSheet]);
 	const imageActions = useMemo(() => ({
 		onOpenImage: (target: { readonly path: string; readonly name: string }) => {
+			// A preview or a sheet opened from the chat stands under the chat sheet, so the chat goes full first.
+			if (aiSheetIds.current !== null) expandAiSheet();
 			const entry = { name: target.name, path: target.path, kind: "file" as const, ext: target.name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
 			setOverlay({ type: "ql", list: [entry], index: 0 });
 		},
 		onOpenUrl: (target: string) => void window.open(target, "_blank", "noopener"),
-	}), []);
+	}), [expandAiSheet]);
 	const evidenceNumber = evidence.find((item) => item.number === selectedEvidence)?.number ?? evidence[0]?.number ?? 1;
 
 	// Questions and file-change approvals the agent is waiting on: the AI 검색 tab carries a red badge while another tab is shown.
@@ -390,6 +418,7 @@ export function MobileApp(): ReactElement {
 	const openSettingsPage = useCallback((category: SettingsCategory) => {
 		requestSettingsCategory(category);
 		setStacks((current) => ({ ...current, settings: [{ kind: "settings" }, { kind: "settingsPage", category }] }));
+		setAiSheet(null);
 		setTab("settings");
 		setOverlay(null);
 	}, []);
@@ -555,6 +584,12 @@ export function MobileApp(): ReactElement {
 		where: route.kind === "recents" || searchOpen ? (entry) => basename(dirname(entry.path)) || dirname(entry.path) : undefined,
 	};
 	const listFor = (): readonly FinderEntry[] => (searchOpen ? (hits ?? []) : route.kind === "recents" ? (recents ?? []) : (listing ?? []));
+	/** An element's box inside the phone frame, for the small menu that opens beside it. */
+	const anchorOf = (element: HTMLElement): MenuAnchor => {
+		const box = element.getBoundingClientRect();
+		const frame = frameRef.current?.getBoundingClientRect();
+		return { top: box.top - (frame?.top ?? 0), bottom: box.bottom - (frame?.top ?? 0), right: box.right - (frame?.left ?? 0) };
+	};
 	const rowActions: RowActions = {
 		onOpen: (entry) => open(entry, listFor()),
 		onToggleSelect: (entry) => setSelected((current) => {
@@ -563,15 +598,16 @@ export function MobileApp(): ReactElement {
 			else next.add(entry.path);
 			return next;
 		}),
-		onLongPress: (entry) => {
+		onLongPress: (entry, row) => {
 			navigator.vibrate?.(8);
-			setOverlay({ type: "menu", kind: "item", entries: [entry], head: menuHead([entry], <RowMeta entry={entry} ctx={ctx} />) });
+			setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorOf(row) });
 		},
-		onMore: (entry) => setOverlay({ type: "menu", kind: "item", entries: [entry], head: menuHead([entry], <RowMeta entry={entry} ctx={ctx} />) }),
+		onMore: (entry, button) => setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorOf(button.closest<HTMLElement>(".phone-row") ?? button) }),
 		onTrash: (entry) => trash([entry]),
 	};
 	const selectedEntries = (): readonly FinderEntry[] => listFor().filter((entry) => selected.has(entry.path));
-	const openMenu = (kind: MenuKind, _from: HTMLElement, entries: readonly FinderEntry[] = []): void => setOverlay({ type: "menu", kind, entries });
+	/** ＋ opens a small menu under the button; 보기 and the path are lists to choose from, so they stay sheets. */
+	const openMenu = (kind: MenuKind, from: HTMLElement): void => setOverlay({ type: "menu", kind, entries: [], ...(kind === "add" ? { anchor: anchorOf(from) } : {}) });
 
 	/* ---------------------------------------------------------- Screens -- */
 
@@ -603,6 +639,7 @@ export function MobileApp(): ReactElement {
 	const viewButton = (
 		<GlassButton label={t("mobile.view.options")} onClick={(event) => openMenu("view", event.currentTarget)}><Ellipsis size={22} strokeWidth={1.6} /></GlassButton>
 	);
+	const selectButton = <GlassText onClick={() => setSelecting(true)}>{t("mobile.view.select")}</GlassText>;
 	const openSearch = (): void => {
 		leaveSelection();
 		setSearchOpen(true);
@@ -696,7 +733,7 @@ export function MobileApp(): ReactElement {
 				<NavTitle title={title} onClick={parents ? (event) => openMenu("path", event.currentTarget) : undefined} label={parents ? t("mobile.pathMenu") : undefined} />
 				<span className="phone-spacer" />
 				{inTrash ? null : <GlassButton label={t("mobile.add")} onClick={(event) => openMenu("add", event.currentTarget)}><Plus size={22} strokeWidth={1.6} /></GlassButton>}
-				{viewButton}
+				{selectButton}
 			</>
 		);
 		body = (
@@ -715,7 +752,7 @@ export function MobileApp(): ReactElement {
 					<>
 						<div className="phone-list-head">
 							<span>{totalSize > 0 ? t("mobile.itemCountSize", { count: entries.length, size: formatSize(totalSize) }) : t("mobile.itemCount", { count: entries.length })}</span>
-							<button type="button" onClick={(event) => openMenu("view", event.currentTarget)}>{t(`mobile.sort.${sort.key}`)} {sort.ascending ? "↑" : "↓"}</button>
+							<button type="button" aria-label={t("mobile.view.options")} onClick={(event) => openMenu("view", event.currentTarget)} data-testid="phone-view-menu">{t(`mobile.sort.${sort.key}`)}<ArrowDownUp size={14} strokeWidth={1.6} aria-hidden="true" /></button>
 						</div>
 						<EntryList entries={entries} ctx={ctx} actions={rowActions} grid={grid} />
 					</>
@@ -730,6 +767,7 @@ export function MobileApp(): ReactElement {
 				<NavTitle title={t("mobile.tabs.recents")} />
 				<span className="phone-spacer" />
 				{viewButton}
+				{selectButton}
 			</>
 		);
 		body = recents === null ? <div className="phone-empty">{t("mobile.loading")}</div> : <RecentsBody groups={groupsByDay} ctx={ctx} actions={rowActions} grid={grid} bucketLabel={(group) => t(`mobile.recents.buckets.${group.bucket}`)} />;
@@ -846,18 +884,23 @@ export function MobileApp(): ReactElement {
 				});
 				const many = entries.length > 1;
 				const shared = sharedTags(entries.map((entry) => entry.finder));
-				const items = model.items.map((id): ReactNode => {
+				const paths = entries.map((entry) => entry.path);
+				return model.items.map((id): ReactNode => {
 					switch (id) {
 						case "restore":
 							return <MenuItem key={id} icon={<RotateCcw size={20} strokeWidth={1.6} />} label={many ? t("contextMenu.putBackCount", { count: entries.length }) : t("contextMenu.putBack")} onClick={() => trash(entries)} />;
-						case "quickLook":
-							return <MenuItem key={id} icon={<Eye size={20} strokeWidth={1.6} />} label={t("mobile.menu.quickLook")} onClick={() => open(first, listFor())} />;
-						case "info":
-							return <MenuItem key={id} icon={<Info size={20} strokeWidth={1.6} />} label={t("mobile.menu.info")} onClick={() => openInfo(first)} />;
+						case "download":
+							return <MenuItem key={id} icon={<Download size={20} strokeWidth={1.6} />} label={t("mobile.menu.download")} onClick={() => { close(); download(paths); showToast(many ? t("mobile.toast.downloadingMany", { count: entries.length }) : t("mobile.toast.downloading", { name: first.name })); }} />;
+						case "rename":
+							return <MenuItem key={id} icon={<Pencil size={20} strokeWidth={1.6} />} label={t("contextMenu.rename")} onClick={() => setOverlay({ type: "alert", kind: "rename", entry: first })} />;
+						case "copy":
+							return <MenuItem key={id} icon={<Copy size={20} strokeWidth={1.6} />} label={t("mobile.menu.copy")} onClick={() => setOverlay({ type: "picker", verb: "copy", entries })} />;
+						case "move":
+							return <MenuItem key={id} icon={<FolderInput size={20} strokeWidth={1.6} />} label={t("mobile.menu.move")} onClick={() => setOverlay({ type: "picker", verb: "move", entries })} />;
+						case "compress":
+							return <MenuItem key={id} icon={<FileArchive size={20} strokeWidth={1.6} />} label={many ? t("contextMenu.compressCount", { count: entries.length }) : t("contextMenu.compress")} onClick={() => archive("compress", entries)} />;
 						case "reveal":
 							return <MenuItem key={id} icon={<FolderOpen size={20} strokeWidth={1.6} />} label={t("mobile.menu.reveal")} onClick={() => revealIn(dirname(first.path), first.path)} />;
-						case "ask":
-							return <MenuItem key={id} icon={<Sparkles size={20} strokeWidth={1.6} />} tone="accent" label={many ? t("mobile.menu.askMany", { count: entries.length }) : first.kind === "folder" ? t("mobile.menu.askFolder") : t("mobile.menu.askOne")} onClick={() => askAi(entries)} />;
 						case "magic":
 							return (
 								<div key={id} style={{ display: "contents" }}>
@@ -865,7 +908,7 @@ export function MobileApp(): ReactElement {
 									{menu.open === "magic" ? model.magic.map((action) => (
 										<MenuItem key={action.id} sub icon={action.execution.kind === "agent" ? <Bot size={18} strokeWidth={1.6} /> : <Zap size={18} strokeWidth={1.6} />} label={action.label} hint={action.execution.kind === "agent" ? t("mobile.menu.agent") : t("mobile.menu.script")} onClick={() => {
 											close();
-											startMagicActionRun(action, entries.map((entry) => entry.path));
+											startMagicActionRun(action, paths);
 											showToast(t("mobile.toast.magicStarted", { name: action.label }));
 										}} />
 									)) : null}
@@ -877,18 +920,14 @@ export function MobileApp(): ReactElement {
 								<div key={id} style={{ display: "contents" }}>
 									<MenuItem icon={<Zap size={20} strokeWidth={1.6} />} label={t("mobile.menu.tools")} hint={t("mobile.menu.toolsHint")} submenu open={menu.open === "tools"} onClick={() => toggleOpen("tools")} />
 									{menu.open === "tools" ? tools.map((tool) => {
-										if (tool === "compress") return <MenuItem key={tool} sub icon={<FileArchive size={18} strokeWidth={1.6} />} label={many ? t("contextMenu.compressCount", { count: entries.length }) : t("contextMenu.compress")} onClick={() => archive("compress", entries)} />;
 										if (tool === "extract") return <MenuItem key={tool} sub icon={<PackageOpen size={18} strokeWidth={1.6} />} label={t("contextMenu.extract")} onClick={() => archive("extract", entries)} />;
 										if (tool === "index") return <MenuItem key={tool} sub icon={<Sparkles size={18} strokeWidth={1.6} />} label={model.indexIncludes ? t("contextMenu.includeInIndex") : t("contextMenu.excludeFromIndex")} onClick={() => setIndexed(entries, model.indexIncludes)} />;
-										return <MenuItem key={tool} sub icon={<Files size={18} strokeWidth={1.6} />} label={t("contextMenu.duplicate")} onClick={() => { close(); run(source.duplicate(entries.map((entry) => entry.path)), (result) => afterBatch("duplicate", result, true)); }} />;
+										if (tool === "copyPath") return <MenuItem key={tool} sub icon={<Link2 size={18} strokeWidth={1.6} />} label={t("contextMenu.copyPath")} onClick={() => { close(); run(source.copyPaths(paths), () => showToast(t("toasts.copiedPath"))); }} />;
+										return <MenuItem key={tool} sub icon={<Files size={18} strokeWidth={1.6} />} label={t("contextMenu.duplicate")} onClick={() => { close(); run(source.duplicate(paths), (result) => afterBatch("duplicate", result, true)); }} />;
 									}) : null}
 								</div>
 							);
 						}
-						case "rename":
-							return <MenuItem key={id} icon={<Pencil size={20} strokeWidth={1.6} />} label={t("contextMenu.rename")} onClick={() => setOverlay({ type: "alert", kind: "rename", entry: first })} />;
-						case "copyPath":
-							return <MenuItem key={id} icon={<Link2 size={20} strokeWidth={1.6} />} label={t("contextMenu.copyPath")} onClick={() => { close(); run(source.copyPaths(entries.map((entry) => entry.path)), () => showToast(t("toasts.copiedPath"))); }} />;
 						case "tags":
 							return (
 								<div key={id} className="phone-menu-tags" role="group" aria-label={t("contextMenu.tags")}>
@@ -902,45 +941,34 @@ export function MobileApp(): ReactElement {
 									})}
 								</div>
 							);
+						case "info":
+							return <MenuItem key={id} icon={<Info size={20} strokeWidth={1.6} />} label={t("mobile.menu.info")} onClick={() => openInfo(first)} />;
 						case "trash":
-							return <MenuItem key={id} icon={<Trash2 size={20} strokeWidth={1.6} />} tone="danger" label={many ? t("contextMenu.moveToTrashCount", { count: entries.length }) : t("contextMenu.moveToTrash")} onClick={() => trash(entries)} />;
+							return (
+								<div key={id} style={{ display: "contents" }}>
+									<MenuSeparator />
+									<MenuItem icon={<Trash2 size={20} strokeWidth={1.6} />} tone="danger" label={t("mobile.select.trash")} onClick={() => trash(entries)} />
+								</div>
+							);
 						default:
 							return null;
 					}
 				});
-				return (
-					<>
-						{model.quick ? (
-							<>
-								<div className="phone-menu-quick">
-									<button type="button" onClick={() => setOverlay({ type: "picker", verb: "copy", entries })}><Copy size={22} strokeWidth={1.6} />{t("mobile.menu.copy")}</button>
-									<button type="button" onClick={() => setOverlay({ type: "picker", verb: "move", entries })}><FolderInput size={22} strokeWidth={1.6} />{t("mobile.menu.move")}</button>
-									<button type="button" onClick={() => { close(); download(entries.map((entry) => entry.path)); showToast(many ? t("mobile.toast.downloadingMany", { count: entries.length }) : t("mobile.toast.downloading", { name: first.name })); }}><Download size={22} strokeWidth={1.6} />{t("mobile.menu.download")}</button>
-								</div>
-								<MenuSeparator />
-							</>
-						) : null}
-						{items}
-					</>
-				);
 			}
 			case "view": {
 				return (
 					<>
-						<MenuItem icon={<SquareCheckBig size={20} strokeWidth={1.6} />} label={t("mobile.view.select")} onClick={() => { close(); setSelecting(true); }} />
-						<MenuSeparator />
-						<MenuItem icon={<LayoutGrid size={20} strokeWidth={1.6} />} label={t("mobile.view.grid")} checked={grid} onClick={() => { close(); setGrid(true); }} />
-						<MenuItem icon={<List size={20} strokeWidth={1.6} />} label={t("mobile.view.list")} checked={!grid} onClick={() => { close(); setGrid(false); }} />
+						<MenuItem icon={<LayoutGrid size={20} strokeWidth={1.6} />} label={t("mobile.view.grid")} selected={grid} onClick={() => { close(); setGrid(true); }} />
+						<MenuItem icon={<List size={20} strokeWidth={1.6} />} label={t("mobile.view.list")} selected={!grid} onClick={() => { close(); setGrid(false); }} />
 						{route.kind === "folder" ? (
 							<>
 								<MenuSeparator />
 								<MenuLabel>{t("mobile.sort.title")}</MenuLabel>
 								{MOBILE_SORT_KEYS.map((key) => (
-									<MenuItem key={key} icon={<ArrowDownUp size={18} strokeWidth={1.6} />} checked={sort.key === key} label={t(`mobile.sort.${key}`)} hint={sort.key === key ? (sort.ascending ? "↑" : "↓") : undefined} onClick={() => setSort((current) => nextSort(current, key))} />
+									<MenuItem key={key} checked={sort.key === key} selected={sort.key === key} label={t(`mobile.sort.${key}`)} trailing={sort.key === key ? t(sort.ascending ? "mobile.sort.ascending" : "mobile.sort.descending") : undefined} onClick={() => setSort((current) => nextSort(current, key))} />
 								))}
 								<MenuSeparator />
 								<MenuItem icon={<Info size={20} strokeWidth={1.6} />} label={t("mobile.folderInfo")} onClick={() => run(source.stat(route.path), openInfo)} />
-								<MenuItem icon={<Sparkles size={20} strokeWidth={1.6} />} tone="accent" label={t("mobile.askFolder")} onClick={() => deliverToAi({ attach: [{ kind: "folder", id: route.path, name: folderTitle(route.path) }] })} />
 							</>
 						) : null}
 					</>
@@ -949,20 +977,9 @@ export function MobileApp(): ReactElement {
 			case "add": {
 				if (route.kind !== "folder") return null;
 				const dir = route.path;
-				const create = (kind: "text" | "markdown"): void => {
-					close();
-					run(source.createFile(dir, kind), (made) => {
-						files.refresh();
-						setFlashPath(made.path);
-						showToast(t("mobile.toast.created", { name: made.name }));
-					});
-				};
 				return (
 					<>
 						<MenuItem icon={<FolderPlus size={20} strokeWidth={1.6} />} label={t("mobile.create.newFolder")} onClick={() => setOverlay({ type: "alert", kind: "newFolder" })} />
-						<MenuItem icon={<FilePlus size={20} strokeWidth={1.6} />} label={t("mobile.create.newText")} onClick={() => create("text")} />
-						<MenuItem icon={<FilePlus size={20} strokeWidth={1.6} />} label={t("mobile.create.newMarkdown")} onClick={() => create("markdown")} />
-						<MenuSeparator />
 						<MenuItem icon={<Upload size={20} strokeWidth={1.6} />} label={t("mobile.create.upload")} hint={t("mobile.create.uploadHint")} onClick={() => { close(); upload(dir); }} />
 					</>
 				);
@@ -977,16 +994,6 @@ export function MobileApp(): ReactElement {
 					</>
 				);
 			}
-			case "selMore":
-				return (
-					<>
-						<MenuItem icon={<Download size={20} strokeWidth={1.6} />} label={t("mobile.menu.download")} onClick={() => { close(); download(entries.map((entry) => entry.path)); leaveSelection(); }} />
-						<MenuItem icon={<Files size={20} strokeWidth={1.6} />} label={t("contextMenu.duplicate")} onClick={() => { close(); leaveSelection(); run(source.duplicate(entries.map((entry) => entry.path)), (result) => afterBatch("duplicate", result, true)); }} />
-						{capabilities.archive ? <MenuItem icon={<FileArchive size={20} strokeWidth={1.6} />} label={t("contextMenu.compressCount", { count: entries.length })} onClick={() => archive("compress", entries)} /> : null}
-						<MenuItem icon={<Sparkles size={20} strokeWidth={1.6} />} label={t("contextMenu.includeInIndex")} onClick={() => { leaveSelection(); setIndexed(entries, true); }} />
-						<MenuItem icon={<Link2 size={20} strokeWidth={1.6} />} label={t("contextMenu.copyPath")} onClick={() => { close(); run(source.copyPaths(entries.map((entry) => entry.path)), () => showToast(t("toasts.copiedPath"))); }} />
-					</>
-				);
 		}
 	};
 
@@ -995,7 +1002,7 @@ export function MobileApp(): ReactElement {
 	const overlayNode = ((): ReactNode => {
 		if (overlay === null) return null;
 		const close = (): void => setOverlay(null);
-		const infoSheet = (entry: FinderEntry, onClose: () => void, onQuickLook: () => void): ReactElement => (
+		const infoSheet = (entry: FinderEntry, onClose: () => void): ReactElement => (
 			<InfoSheet
 				entry={entry}
 				details={details}
@@ -1005,10 +1012,6 @@ export function MobileApp(): ReactElement {
 				tagColors={tagColors}
 				previewUrl={previewUrlFor(entry)}
 				onClose={onClose}
-				onQuickLook={onQuickLook}
-				onDownload={() => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
-				onAsk={() => askAi([entry])}
-				onMove={() => setOverlay({ type: "picker", verb: "move", entries: [entry] })}
 				onToggleIndex={(included) => run(files.setIndexed([entry], included), () => showToast(indexToast(entry.name, included)))}
 				onOpenMember={(path) => revealIn(dirname(path), path)}
 				onOpenRule={() => switchTab("automations")}
@@ -1016,9 +1019,9 @@ export function MobileApp(): ReactElement {
 		);
 		switch (overlay.type) {
 			case "menu":
-				return <MenuLayer head={overlay.head} label={t("mobile.more")} onDismiss={close}>{menuBody(overlay)}</MenuLayer>;
+				return <MenuLayer anchor={overlay.anchor} label={t("mobile.more")} onDismiss={close}>{menuBody(overlay)}</MenuLayer>;
 			case "info":
-				return infoSheet(overlay.entry, close, () => open(overlay.entry, listFor()));
+				return infoSheet(overlay.entry, close);
 			case "picker": {
 				const start = route.kind === "folder" ? route.path : (overlay.entries[0] === undefined ? null : dirname(overlay.entries[0].path));
 				return <FolderPicker source={source} roots={pickerRoots} start={start} verb={overlay.verb} count={overlay.entries.length} onClose={close} onPick={(folder) => moveOrCopy(overlay.verb, overlay.entries, folder)} onError={showError} />;
@@ -1041,12 +1044,11 @@ export function MobileApp(): ReactElement {
 							window.autorag.fs.details(entry.path).then(setDetails, () => undefined);
 						}}
 						onDownload={(entry) => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
-						onAsk={(entry) => askAi([entry])}
-						onMore={(entry) => setOverlay({ type: "menu", kind: "item", entries: [entry], head: menuHead([entry], <RowMeta entry={entry} ctx={ctx} />) })}
+						onAsk={(entry) => openAiSheet(attachmentsOf([entry]))}
 						onTrash={(entry) => trash([entry])}
 						anchor={overlay.anchor}
 					/>
-					{overlay.info === true && shown !== undefined ? <div className="phone-over-ql">{infoSheet(shown, closeInfo, closeInfo)}</div> : null}
+					{overlay.info === true && shown !== undefined ? <div className="phone-over-ql">{infoSheet(shown, closeInfo)}</div> : null}
 					</>
 				);
 			}
@@ -1154,6 +1156,37 @@ export function MobileApp(): ReactElement {
 		return <Sparkles size={24} strokeWidth={1.8} />;
 	};
 	const selection = selectedEntries();
+	// What the bar over the tab bar asks about: the picked rows while selecting, else the folder on screen.
+	const askTarget = ((): { readonly label: string; readonly attachments: readonly ChatAttachment[] } | null => {
+		if (searchOpen || tab !== "browse" || inTrash) return null;
+		if (selecting) return selection.length === 0 ? null : { label: t("mobile.askBar.selection", { count: selection.length }), attachments: attachmentsOf(selection) };
+		if (route.kind !== "folder") return null;
+		return { label: t("mobile.askBar.folder"), attachments: [{ kind: "folder", id: route.path, name: folderTitle(route.path) }] };
+	})();
+	const askBar = askTarget === null ? null : (
+		<button type="button" className="phone-askbar" onClick={() => openAiSheet(askTarget.attachments)} data-testid="phone-askbar">
+			<Sparkles size={20} strokeWidth={1.6} aria-hidden="true" />
+			<span>{askTarget.label}</span>
+		</button>
+	);
+	const selectionButton = (action: ReturnType<typeof selectionActions>[number]): ReactElement => {
+		const off = selection.length === 0;
+		const paths = selection.map((entry) => entry.path);
+		switch (action) {
+			case "restore":
+				return <button key={action} type="button" disabled={off} onClick={() => trash(selection)}><RotateCcw size={22} strokeWidth={1.6} />{t("mobile.select.restore")}</button>;
+			case "download":
+				return <button key={action} type="button" disabled={off} onClick={() => { download(paths); showToast(selection.length === 1 ? t("mobile.toast.downloading", { name: selection[0]?.name ?? "" }) : t("mobile.toast.downloadingMany", { count: selection.length })); leaveSelection(); }}><Download size={22} strokeWidth={1.6} />{t("mobile.menu.download")}</button>;
+			case "copy":
+				return <button key={action} type="button" disabled={off} onClick={() => setOverlay({ type: "picker", verb: "copy", entries: selection })}><Copy size={22} strokeWidth={1.6} />{t("mobile.select.copy")}</button>;
+			case "move":
+				return <button key={action} type="button" disabled={off} onClick={() => setOverlay({ type: "picker", verb: "move", entries: selection })}><FolderInput size={22} strokeWidth={1.6} />{t("mobile.select.move")}</button>;
+			case "compress":
+				return <button key={action} type="button" disabled={off} onClick={() => archive("compress", selection)}><FileArchive size={22} strokeWidth={1.6} />{t("contextMenu.compress")}</button>;
+			case "trash":
+				return <button key={action} type="button" className="is-danger" disabled={off} onClick={() => trash(selection)}><Trash2 size={22} strokeWidth={1.6} />{t("mobile.select.trash")}</button>;
+		}
+	};
 	const bottom = (
 		<div className="phone-bottom">
 			{toast === null ? null : (
@@ -1163,22 +1196,16 @@ export function MobileApp(): ReactElement {
 				</div>
 			)}
 			{selecting ? (
-				<div className="phone-selbar" role="toolbar" aria-label={t("mobile.select.title")}>
-					{inTrash ? (
-						<button type="button" disabled={selection.length === 0} onClick={() => trash(selection)}><RotateCcw size={22} strokeWidth={1.6} />{t("mobile.select.restore")}</button>
-					) : (
-						<>
-							<button type="button" disabled={selection.length === 0} onClick={() => setOverlay({ type: "picker", verb: "move", entries: selection })}><FolderInput size={22} strokeWidth={1.6} />{t("mobile.select.move")}</button>
-							<button type="button" disabled={selection.length === 0} onClick={() => setOverlay({ type: "picker", verb: "copy", entries: selection })}><Copy size={22} strokeWidth={1.6} />{t("mobile.select.copy")}</button>
-							<button type="button" disabled={selection.length === 0} onClick={() => askAi(selection)}><Sparkles size={22} strokeWidth={1.6} />{t("mobile.select.ask")}</button>
-							<button type="button" disabled={selection.length === 0} onClick={(event) => openMenu("selMore", event.currentTarget, selection)}><Ellipsis size={22} strokeWidth={1.6} />{t("mobile.more")}</button>
-							<button type="button" className="is-danger" disabled={selection.length === 0} onClick={() => trash(selection)}><Trash2 size={22} strokeWidth={1.6} />{t("mobile.select.trash")}</button>
-						</>
-					)}
-				</div>
+				<>
+					{askBar}
+					<div className="phone-selbar" role="toolbar" aria-label={t("mobile.select.title")}>
+						{selectionActions(inTrash, capabilities.archive).map(selectionButton)}
+					</div>
+				</>
 			) : (
 				<>
 					{accessory}
+					{askBar}
 					{searchOpen ? null : (
 						<div className="phone-tabbar" role="tablist" aria-label={t("mobile.tabs.aria")}>
 							{MOBILE_BAR_TABS.map((id) => (
@@ -1196,7 +1223,7 @@ export function MobileApp(): ReactElement {
 	);
 
 	return (
-		<div ref={frameRef} className={cn("phone-app", scrolled && "is-scrolled", segmented && "has-segment", selecting && "is-selecting", searchOpen && "is-search")} data-testid="mobile-app">
+		<div ref={frameRef} className={cn("phone-app", scrolled && "is-scrolled", segmented && "has-segment", selecting && "is-selecting", searchOpen && "is-search", askTarget !== null && "has-askbar")} data-testid="mobile-app">
 			{hosted === null || searchOpen ? (
 				<div
 					ref={pageRef}
@@ -1207,14 +1234,24 @@ export function MobileApp(): ReactElement {
 					{body}
 				</div>
 			) : null}
-			<div className={cn("phone-hosted is-ai", (hosted !== "ai" || searchOpen) && "hidden")} aria-hidden={hosted !== "ai" ? true : undefined}>
+			{aiSheet === null ? null : <button type="button" className="phone-scrim is-ai" aria-label={t("common.close")} onClick={closeAiSheet} data-testid="phone-ai-scrim" />}
+			<div
+				className={cn("phone-hosted is-ai", aiSheet !== null && "is-sheet", aiSheet === null && (hosted !== "ai" || searchOpen) && "hidden")}
+				role={aiSheet === null ? undefined : "dialog"}
+				aria-modal={aiSheet === null ? undefined : true}
+				aria-label={aiSheet === null ? undefined : t("mobile.tabs.ai")}
+				aria-hidden={aiSheet === null && hosted !== "ai" ? true : undefined}
+				data-testid={aiSheet === null ? undefined : "phone-ai-sheet"}
+			>
+				{aiSheet === null ? null : <AiSheetHead expandLabel={t("mobile.askBar.expand")} onExpand={expandAiSheet} onClose={closeAiSheet} />}
 				<AiSearchPanel
 					ref={aiRef}
-					active={tab === "ai"}
-					visible={tab === "ai"}
+					active={tab === "ai" || aiSheet !== null}
+					visible={tab === "ai" || aiSheet !== null}
 					selectedEvidence={evidence.length === 0 ? null : evidenceNumber}
 					onSelectEvidence={setSelectedEvidence}
 					onCitation={(number) => {
+						if (aiSheetIds.current !== null) expandAiSheet();
 						setSelectedEvidence(number);
 						setOverlay({ type: "evidence" });
 					}}
@@ -1241,6 +1278,35 @@ export function MobileApp(): ReactElement {
 			{ruleConfirm}
 			<ErrorFixDialog onOpenSettings={(page) => openSettingsPage(page)} onOpenSource={(alias) => openSettingsPage(`source:${alias}`)} />
 			<MagicActionDialog />
+		</div>
+	);
+}
+
+/**
+ * The chat sheet's handle and its way to the full tab. A tap or an upward pull on the handle opens the AI 에이전트
+ * tab with the same chat; a downward pull closes the sheet. There is no ✕: the dimmed screen behind closes it.
+ */
+function AiSheetHead({ expandLabel, onExpand, onClose }: { readonly expandLabel: string; readonly onExpand: () => void; readonly onClose: () => void }): ReactElement {
+	const start = useRef<number | null>(null);
+	return (
+		<div
+			className="phone-ai-sheet-head"
+			onPointerDown={(event) => {
+				if ((event.target as HTMLElement).closest("button") !== null) return;
+				start.current = event.clientY;
+				event.currentTarget.setPointerCapture(event.pointerId);
+			}}
+			onPointerUp={(event) => {
+				if (start.current === null) return;
+				const dy = event.clientY - start.current;
+				start.current = null;
+				if (dy > 60) onClose();
+				else if (dy < 12) onExpand();
+			}}
+			onPointerCancel={() => { start.current = null; }}
+		>
+			<span className="phone-grabber" aria-hidden="true" />
+			<button type="button" className="phone-gbtn" aria-label={expandLabel} title={expandLabel} onClick={onExpand} data-testid="phone-ai-expand"><Maximize2 size={20} strokeWidth={1.6} /></button>
 		</div>
 	);
 }

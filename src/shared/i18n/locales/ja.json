@@ -3450,7 +3450,6 @@
     "connectedTo": "{{name}} に接続中",
     "back": "戻る",
     "more": "その他",
-    "moreFor": "{{name}} のメニュー",
     "add": "追加",
     "settings": "設定",
     "collapse": "{{name}} を折りたたむ",
@@ -3466,7 +3465,15 @@
       "name": "名前",
       "date": "変更日",
       "size": "サイズ",
-      "kind": "種類"
+      "kind": "種類",
+      "ascending": "昇順 ↑",
+      "descending": "降順 ↓"
+    },
+    "askBar": {
+      "folder": "このフォルダについて聞く",
+      "file": "このファイルについて聞く",
+      "selection": "選択した {{count}} 件について聞く",
+      "expand": "全画面で表示"
     },
     "view": {
       "options": "表示オプション",
@@ -3475,7 +3482,6 @@
       "select": "選択"
     },
     "folderInfo": "フォルダ情報",
-    "askFolder": "このフォルダについて聞く",
     "pathMenu": "上のフォルダへ移動",
     "select": {
       "all": "すべて選択",
@@ -3485,7 +3491,6 @@
       "count": "{{count}} 件選択",
       "move": "移動",
       "copy": "コピー",
-      "ask": "AI に聞く",
       "trash": "ゴミ箱",
       "restore": "戻す"
     },
@@ -3501,15 +3506,11 @@
       "copy": "コピー",
       "move": "移動",
       "download": "ダウンロード",
-      "quickLook": "クイックルック",
       "info": "情報を見る",
       "reveal": "内包フォルダで表示",
-      "askOne": "AI 要約",
-      "askFolder": "このフォルダについて聞く",
-      "askMany": "{{count}} 項目について AI に聞く",
       "magic": "自動化",
       "tools": "クイックアクション",
-      "toolsHint": "圧縮 · インデックス · 複製",
+      "toolsHint": "インデックス · 複製 · パスをコピー",
       "agent": "AI エージェント",
       "script": "スクリプト"
     },
@@ -3552,11 +3553,6 @@
     },
     "info": {
       "title": "情報",
-      "quickLook": "クイックルック",
-      "download": "ダウンロード",
-      "ask": "AI 要約",
-      "askFolder": "聞く",
-      "move": "移動",
       "indexed": "AI エージェントに含める",
       "indexedOn": "内容まで検索できます",
       "indexedOff": "名前だけで検索できます",
@@ -3631,8 +3627,6 @@
     },
     "create": {
       "newFolder": "新規フォルダ",
-      "newText": "新規テキスト書類",
-      "newMarkdown": "新規 Markdown 書類",
       "upload": "このデバイスからアップロード",
       "uploadHint": "写真 · ファイル"
     },
