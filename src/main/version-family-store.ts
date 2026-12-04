@@ -23,6 +23,7 @@ export interface StoredVersionFamilies {
 	readonly locations: readonly string[];
 	readonly families: readonly FsVersionFamily[];
 	readonly stamps?: Readonly<Record<string, FileStamp>>;
+	readonly derivedPaths?: readonly string[];
 }
 
 export interface VersionFamilyStore {

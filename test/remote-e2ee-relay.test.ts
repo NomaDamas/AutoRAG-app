@@ -110,7 +110,10 @@ describe("multilingual PII redaction", () => {
 interface Hub {
 	readonly url: string;
 	/** Sends one agent HTTP request to the gateway and resolves with the machine's tunnel reply. */
-	tunnel(gatewayId: string, request: { readonly path: string; readonly method?: string; readonly token?: string; readonly body?: string }): Promise<{ status: number; body: unknown }>;
+	tunnel(
+		gatewayId: string,
+		request: { readonly path: string; readonly method?: string; readonly token?: string; readonly body?: string; readonly principal?: Record<string, string> },
+	): Promise<{ status: number; body: unknown }>;
 	close(): Promise<void>;
 }
 
@@ -171,6 +174,7 @@ async function startHub(): Promise<Hub> {
 						path: request.path,
 						headers: request.token === undefined ? {} : { Authorization: `Bearer ${request.token}` },
 						bodyBase64: Buffer.from(request.body ?? "", "utf8").toString("base64"),
+						...(request.principal === undefined ? {} : { principal: request.principal }),
 					}),
 				);
 			});
@@ -311,5 +315,36 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect(await two.service.revokeAgentToken(redacted.id)).toBe(true);
 		expect((await hub.tunnel(gatewayId, { path: "/api/status", token: redacted.token })).status).toBe(401);
 		expect((await two.service.status()).agentTokens.every((token) => !JSON.stringify(token).includes(full.token))).toBe(true);
+	});
+
+	// relay.dazziapp.com/mcp: the person signed in with Dazzi on the relay and picked this computer for an AI app.
+	// The relay vouches for that with an `oauth-grant` principal on the tunnel frame instead of a token of ours.
+	it("serves an AI app the relay connected through Dazzi sign-in: /mcp only, masked, read-only tools", async () => {
+		const { hub, two } = await setup();
+		const { gatewayId } = await two.service.status();
+		const principal = { kind: "oauth-grant", grantId: "g_1", clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata", clientName: "Claude" };
+		const call = (body: unknown) => hub.tunnel(gatewayId, { path: "/mcp", method: "POST", principal, body: JSON.stringify(body) });
+
+		const init = (await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })) as { status: number; body: { result: { serverInfo: { name: string } } } };
+		expect(init.status).toBe(200);
+		expect(init.body.result.serverInfo.name).toBe("dazzi");
+
+		const list = (await call({ jsonrpc: "2.0", id: 2, method: "tools/list" })) as { body: { result: { tools: Array<Record<string, unknown>> } } };
+		expect(list.body.result.tools.length).toBeGreaterThan(0);
+		for (const tool of list.body.result.tools) {
+			expect(typeof tool.title).toBe("string");
+			expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+		}
+
+		const search = await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "dazzi_search_files", arguments: { query: "report" } } });
+		expect(search.status).toBe(200);
+		expect(JSON.stringify(search.body)).toContain("[EMAIL]");
+		expect(JSON.stringify(search.body)).not.toContain("kim@corp.kr");
+
+		// The grant opens /mcp only; the REST routes still need a token minted on this machine.
+		expect((await hub.tunnel(gatewayId, { path: "/api/search?q=report", principal })).status).toBe(401);
+		expect((await hub.tunnel(gatewayId, { path: "/api/status", principal })).status).toBe(401);
+		// A principal of another kind is not a grant.
+		expect((await hub.tunnel(gatewayId, { path: "/mcp", method: "POST", principal: { ...principal, kind: "other" }, body: "{}" })).status).toBe(401);
 	});
 });

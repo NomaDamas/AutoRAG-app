@@ -148,6 +148,7 @@ import { createMagicActionService } from "./magic-action-service";
 import { createDocumentEditService } from "./document-edit-service";
 import { createPdfEditorIo } from "./pdf-editor-io";
 import { createPdfAssetBridge } from "./pdf-asset-bridge";
+import { createImageAssetBridge } from "./image-asset-bridge";
 import { createPdfEditorSubagent } from "./pdf-editor-subagent";
 import { createOriginalCopier } from "./pdf-original-copy";
 import type { SubagentDefinition } from "@autorag/librarian";
@@ -539,6 +540,7 @@ app.on("open-file", (event, filePath) => {
 	void routeDefaultOpenPath(filePath);
 });
 
+app.setMaxListeners(24);
 app.whenReady().then(async () => {
 	// Windows virtual shell targets (`::{CLSID}`, Control Panel, Network, GodMode .{GUID}, etc.) must hand back to explorer.exe.
 	if (process.platform === "win32" && externalLaunch?.kind === "fallback-explorer") {
@@ -1588,6 +1590,24 @@ app.whenReady().then(async () => {
 			return result.canceled ? [] : result.filePaths;
 		},
 		pdfAssets,
+		async ({ defaultPath, format }) => {
+			const filters =
+				format === "jpeg"
+					? [{ name: "JPEG", extensions: ["jpg", "jpeg"] }]
+					: format === "webp"
+						? [{ name: "WebP", extensions: ["webp"] }]
+						: [{ name: "PNG", extensions: ["png"] }];
+			const parent = mainWindow;
+			const result =
+				parent === null || parent.isDestroyed()
+					? await dialog.showSaveDialog({ defaultPath, filters })
+					: await dialog.showSaveDialog(parent, { defaultPath, filters });
+			return result.canceled ? null : (result.filePath ?? null);
+		},
+		createImageAssetBridge(),
+		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.imageChanged, event),
+		(sourcePath, savedPath) =>
+			workerHost.client.call("linkDerivedVersion", [sourcePath, savedPath]).then(() => undefined),
 	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;

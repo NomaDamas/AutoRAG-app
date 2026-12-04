@@ -1,10 +1,10 @@
-import { useState, type MouseEvent, type ReactElement } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactElement, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { ActionAnchor } from "../../../shared/actions-contract";
 import { formatShortcutChord, resolveEffectiveShortcuts, type ShortcutId } from "../../../shared/shortcuts-contract";
 import type { GroupKey } from "../state/grouping";
 import type { ViewMode } from "../state/view-mode";
-import { DEFAULT_SIDEBAR_MS } from "../state/window-layout";
+import { DEFAULT_SIDEBAR_MS, toolbarCompact } from "../state/window-layout";
 import type { SortDirection, SortKey, SortState } from "../state/sort";
 import { anchorOf } from "../lib/anchor";
 import { useLingering } from "../hooks/useLingering";
@@ -41,6 +41,26 @@ const NAV_BUTTON =
 const EDGE_MOTION = "duration-(--dur-sidebar) ease-(--ease-sidebar) motion-reduce:transition-none";
 
 /** The right cluster's actions (Share, Put Back, 휴지통 비우기): the view and Sort/Group controls' muted ink, so no action outranks them. */
+/** The room the lead takes while the left sidebar is not docked: the traffic lights' gap (macOS) and the show button. */
+const LEAD_WITH_LIGHTS = 70 + 32 + 12;
+const LEAD_WITHOUT_LIGHTS = 32 + 6;
+
+/** The toolbar's content-box width, as a ResizeObserver reports it; null until measured (or where none exists). */
+function useContentWidth(ref: RefObject<HTMLElement | null>): number | null {
+	const [width, setWidth] = useState<number | null>(null);
+	useLayoutEffect(() => {
+		const element = ref.current;
+		if (element === null || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver((entries) => {
+			const entry = entries.at(-1);
+			if (entry !== undefined) setWidth(Math.round(entry.contentRect.width));
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [ref]);
+	return width;
+}
+
 const ACTION_BUTTON =
 	"flex flex-none items-center justify-center size-toolbar-icon p-0 border-0 rounded-6 bg-transparent text-ink-muted transition-[background,color] duration-(--dur-color) ease-[ease] enabled:hover:bg-hover-icon enabled:hover:text-ink disabled:text-ink-faint disabled:cursor-default";
 
@@ -53,6 +73,10 @@ const ACTION_BUTTON =
  * and while one is hidden the bar's outer end carries the button that shows it
  * again. Instant search lives in the sidebar (`SidebarSearch`), so this bar
  * holds no search field.
+ *
+ * When the content column gets narrower than the full bar (`toolbarCompact`), the bar turns compact instead of
+ * pushing its controls out of the window: the three view buttons become one pop-up, Sort and Group drop their
+ * chevrons, and the folder title gives up its room first.
  */
 export function Toolbar({
 	title,
@@ -127,13 +151,13 @@ export function Toolbar({
 		}
 	};
 	const [menu, setMenu] = useState<{
-		readonly kind: "sort" | "group";
+		readonly kind: "sort" | "group" | "view";
 		readonly x: number;
 		readonly y: number;
 		readonly trigger: HTMLButtonElement;
 	} | null>(null);
 
-	const openMenu = (kind: "sort" | "group", event: MouseEvent<HTMLButtonElement>): void => {
+	const openMenu = (kind: "sort" | "group" | "view", event: MouseEvent<HTMLButtonElement>): void => {
 		// Read the button now: React runs this updater after the handler returns (for every
 		// open but the first), when the event's `currentTarget` has already been cleared.
 		const trigger = event.currentTarget;
@@ -145,8 +169,12 @@ export function Toolbar({
 	// A show button stays drawn (inert) while its sidebar slides back over it, and is gone once the slide is over.
 	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
+	const barRef = useRef<HTMLDivElement>(null);
+	const contentWidth = useContentWidth(barRef);
+	const compact = contentWidth !== null && toolbarCompact(contentWidth, sidebarHidden ? (trafficLights ? LEAD_WITH_LIGHTS : LEAD_WITHOUT_LIGHTS) : 0);
+	const CurrentViewIcon = (VIEW_OPTIONS.find((option) => option.mode === viewMode) ?? VIEW_OPTIONS[1]!).Icon;
 	return (
-		<div className={`toolbar flex flex-none items-center gap-6 h-toolbar ${sidebarHidden && !trafficLights ? "pl-10" : "pl-12"} ${inspectorHidden ? "pr-[calc(12px+var(--window-controls-gutter))]" : "pr-12"} ${EDGE_MOTION} transition-[padding] bg-linear-to-b from-window to-subtle-alt [-webkit-app-region:drag]`}>
+		<div ref={barRef} data-compact={compact ? "" : undefined} className={`toolbar flex flex-none items-center gap-6 h-toolbar ${sidebarHidden && !trafficLights ? "pl-10" : "pl-12"} ${inspectorHidden ? "pr-[calc(12px+var(--window-controls-gutter))]" : "pr-12"} ${EDGE_MOTION} transition-[padding] bg-linear-to-b from-window to-subtle-alt [-webkit-app-region:drag]`}>
 			{/* The room a hidden left sidebar leaves the toolbar: the traffic lights' (macOS) and the show button's. It opens
 			 * and closes over the time the window grid slides the sidebar's column, so the controls after it move straight
 			 * from one resting place to the other. The negative margin takes back the toolbar's gap, so an empty lead adds
@@ -164,6 +192,7 @@ export function Toolbar({
 					<button
 						type="button"
 						className={`${NAV_BUTTON} mr-6 [-webkit-app-region:no-drag]`}
+						data-action="show-sidebar"
 						title={showSidebarTitle}
 						aria-label={t("toolbar.showSidebar")}
 						onClick={onShowSidebar}
@@ -192,13 +221,24 @@ export function Toolbar({
 			>
 				<ChevronRightIcon size={18} />
 			</button>
-			<strong className="toolbar-title ml-7 min-w-150 overflow-hidden whitespace-nowrap text-ellipsis text-[14px] font-medium leading-[19px] text-ink">
+			<strong className="toolbar-title ml-7 min-w-0 overflow-hidden whitespace-nowrap text-ellipsis text-[14px] font-medium leading-[19px] text-ink">
 				{title}
 			</strong>
 			<span className="toolbar-spacer flex-1" />
 			{fileControls ? (
 				<>
-					<div className="seg flex flex-none items-center p-2 rounded-9 bg-subtle-alt [-webkit-app-region:no-drag]" role="group" aria-label={t("toolbar.view")}>
+					{compact ? (
+						<ToolbarControl
+							label={t("toolbar.view")}
+							action="view-menu"
+							active={false}
+							open={menu?.kind === "view"}
+							icon={<CurrentViewIcon size={16} />}
+							compact
+							chevron
+							onClick={(event) => openMenu("view", event)}
+						/>
+					) : <div className="seg flex flex-none items-center p-2 rounded-9 bg-subtle-alt [-webkit-app-region:no-drag]" role="group" aria-label={t("toolbar.view")}>
 						{VIEW_OPTIONS.map(({ mode, shortcutId, Icon }) => (
 							<button
 								key={mode}
@@ -216,12 +256,13 @@ export function Toolbar({
 								<Icon size={18} />
 							</button>
 						))}
-					</div>
+					</div>}
 					<ToolbarControl
 						label={t("toolbar.sort")}
 						active={sort !== null}
 						open={menu?.kind === "sort"}
 						icon={<SortIcon size={14} />}
+						compact={compact}
 						onClick={(event) => openMenu("sort", event)}
 					/>
 					<ToolbarControl
@@ -229,6 +270,7 @@ export function Toolbar({
 						active={grouping !== "none"}
 						open={menu?.kind === "group"}
 						icon={<GroupIcon size={14} />}
+						compact={compact}
 						onClick={(event) => openMenu("group", event)}
 					/>
 				</>
@@ -284,6 +326,7 @@ export function Toolbar({
 					<button
 						type="button"
 						className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group ml-6 [-webkit-app-region:no-drag]")}
+						data-action="show-inspector"
 						title={showInspectorTitle}
 						aria-label={t("toolbar.showInspector")}
 						onClick={onShowInspector}
@@ -299,8 +342,11 @@ export function Toolbar({
 					anchor={{ x: menu.x, y: menu.y }}
 					sort={sort}
 					grouping={grouping}
+					viewMode={viewMode}
+					viewOptions={VIEW_OPTIONS.map(({ mode, Icon }) => ({ mode, label: viewLabel(mode), Icon }))}
 					onSort={onApplySort}
 					onGroup={onSetGrouping}
+					onView={onViewModeChange}
 					onClose={() => setMenu(null)}
 				/>
 			)}
@@ -311,26 +357,35 @@ export function Toolbar({
 /**
  * A toolbar pop-up button (issue #47): the control glyph plus a small chevron
  * that opens the Sort/Group menu. The active state mirrors macOS Finder — the
- * control stays highlighted while a sort or grouping is applied.
+ * control stays highlighted while a sort or grouping is applied. A compact
+ * toolbar draws it without the leading gap and (except the view pop-up) the chevron.
  */
 function ToolbarControl({
 	label,
+	action,
 	active,
 	open,
 	icon,
+	compact = false,
+	chevron = !compact,
 	onClick,
 }: {
 	readonly label: string;
+	readonly action?: string;
 	readonly active: boolean;
 	readonly open: boolean;
 	readonly icon: ReactElement;
+	readonly compact?: boolean;
+	readonly chevron?: boolean;
 	readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }): ReactElement {
 	return (
 		<button
 			type="button"
+			data-action={action}
 			className={[
-				"toolbar__control ml-14 flex flex-none items-center gap-4 h-[25px] px-6 border-0 rounded-7 transition-[background,color] duration-(--dur-color) ease-[ease] [-webkit-app-region:no-drag]",
+				compact ? "toolbar__control ml-2" : "toolbar__control ml-14",
+				"flex flex-none items-center gap-4 h-[25px] px-6 border-0 rounded-7 transition-[background,color] duration-(--dur-color) ease-[ease] [-webkit-app-region:no-drag]",
 				active || open ? "bg-sel-mute text-ink" : "bg-transparent text-ink-muted hover:bg-hover-icon hover:text-ink",
 			].join(" ")}
 			title={label}
@@ -340,7 +395,7 @@ function ToolbarControl({
 			onClick={onClick}
 		>
 			{icon}
-			<ChevronRightIcon size={10} className="rotate-90" />
+			{chevron ? <ChevronRightIcon size={10} className="rotate-90" /> : null}
 		</button>
 	);
 }

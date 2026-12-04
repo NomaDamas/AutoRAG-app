@@ -22,6 +22,11 @@ import { viewerForExtension } from "../preview/shared/registry";
 export const DOCUMENT_EDITOR_CHANNELS = {
 	open: "documentEditor:open",
 	save: "documentEditor:save",
+	imageSave: "documentEditor:imageSave",
+	imagePickSavePath: "documentEditor:imagePickSavePath",
+	imageAssetRequest: "documentEditor:imageAssetRequest",
+	imageAssetReply: "documentEditor:imageAssetReply",
+	imageChanged: "documentEditor:imageChanged",
 	pdfApply: "documentEditor:pdfApply",
 	pdfExtract: "documentEditor:pdfExtract",
 	pdfSplit: "documentEditor:pdfSplit",
@@ -47,7 +52,27 @@ export const DOCUMENT_EDITOR_CHANNELS = {
  * - `package`: Visual preview + mark-up canvas + AI in-place editing (Office Open XML, HWP/HWPX, OpenDocument).
  * - `pdf`: Visual PDF editor (signature & text stamps, crop, rotate, reorder, delete, extract pages).
  */
-export type DocumentEditorSurface = "wysiwyg" | "code" | "package" | "pdf";
+export type DocumentEditorSurface = "wysiwyg" | "code" | "package" | "pdf" | "image";
+
+const IMAGE_EDITOR_MIMES: Readonly<Record<string, string>> = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	jfif: "image/jpeg",
+	webp: "image/webp",
+	gif: "image/gif",
+	bmp: "image/bmp",
+	avif: "image/avif",
+	tif: "image/tiff",
+	tiff: "image/tiff",
+	heic: "image/heic",
+	heif: "image/heif",
+};
+
+export function imageMimeForExtension(ext: string): string | null {
+	const key = ext.toLowerCase().replace(/^\./, "");
+	return IMAGE_EDITOR_MIMES[key] ?? null;
+}
 
 const WYSIWYG_EXTENSIONS: Readonly<Record<string, "markdown" | "html" | "plain">> = {
 	md: "markdown",
@@ -70,6 +95,7 @@ export function wysiwygFormatForExtension(ext: string): WysiwygFormat | null {
 export function documentEditorSurface(ext: string): DocumentEditorSurface | null {
 	const lower = ext.toLowerCase().replace(/^\./, "");
 	if (lower === "pdf") return "pdf";
+	if (imageMimeForExtension(lower) !== null) return "image";
 	const mode = documentEditMode(lower);
 	if (mode === null) return null;
 	if (mode === "package") return "package";
@@ -120,7 +146,130 @@ export interface DocumentEditorPdfPayload {
 	readonly encrypted: boolean;
 }
 
-export type DocumentEditorLoad = DocumentEditorTextPayload | DocumentEditorPackagePayload | DocumentEditorPdfPayload;
+export interface DocumentEditorImagePayload {
+	readonly kind: "image";
+	readonly surface: "image";
+	readonly path: string;
+	readonly name: string;
+	readonly ext: string;
+	readonly mime: string;
+	readonly size: number;
+	readonly modifiedAt: string;
+	readonly mtimeMs: number;
+}
+
+export type ImageSaveFormat = "png" | "jpeg" | "webp";
+
+export interface ImageEditorSaveRequest {
+	readonly path: string;
+	readonly outputPath?: string;
+	readonly saveAsCopy?: boolean;
+	readonly format?: ImageSaveFormat;
+	readonly dataUrl: string;
+	readonly expectedMtimeMs?: number;
+	readonly force?: boolean;
+}
+
+export type ImageEditorSaveResult =
+	| {
+			readonly ok: true;
+			readonly path: string;
+			readonly size: number;
+			readonly modifiedAt: string;
+			readonly mtimeMs: number;
+	  }
+	| { readonly ok: false; readonly reason: "conflict"; readonly diskMtimeMs: number };
+
+export interface ImagePickSavePathRequest {
+	readonly defaultPath: string;
+	readonly format: ImageSaveFormat;
+}
+
+export type ImageEditOperation =
+	| { readonly kind: "rotate"; readonly deltaDegrees: 90 | -90 | 180 }
+	| { readonly kind: "flip"; readonly axis: "h" | "v" }
+	| {
+			readonly kind: "crop";
+			readonly left: number;
+			readonly top: number;
+			readonly width: number;
+			readonly height: number;
+	  }
+	| { readonly kind: "resize"; readonly width: number; readonly height: number }
+	| {
+			readonly kind: "adjust";
+			readonly brightness?: number;
+			readonly contrast?: number;
+			readonly saturation?: number;
+			readonly blur?: number;
+			readonly grayscale?: boolean;
+			readonly sepia?: boolean;
+	  }
+	| {
+			readonly kind: "drawShape";
+			readonly shape: "rect" | "ellipse" | "line" | "arrow";
+			readonly x1: number;
+			readonly y1: number;
+			readonly x2: number;
+			readonly y2: number;
+			readonly color: string;
+			readonly strokeWidth?: number;
+			readonly fill?: boolean;
+	  }
+	| {
+			readonly kind: "addText";
+			readonly text: string;
+			readonly x: number;
+			readonly y: number;
+			readonly fontSize?: number;
+			readonly fontFamily?: "sans" | "serif" | "mono" | "rounded";
+			readonly color?: string;
+			readonly bold?: boolean;
+			readonly italic?: boolean;
+	  }
+	| {
+			readonly kind: "mosaic";
+			readonly x: number;
+			readonly y: number;
+			readonly width: number;
+			readonly height: number;
+			readonly blockSize?: number;
+	  };
+
+export type ImageAssetRequest =
+	| { readonly kind: "inspect"; readonly path: string }
+	| { readonly kind: "renderPreview"; readonly path: string; readonly maxDim?: number }
+	| {
+			readonly kind: "applyOps";
+			readonly path: string;
+			readonly operations: readonly ImageEditOperation[];
+			readonly format?: ImageSaveFormat;
+			readonly quality?: number;
+	  };
+
+export type ImageAssetResult =
+	| { readonly kind: "inspect"; readonly width: number; readonly height: number; readonly ext: string }
+	| { readonly kind: "preview"; readonly dataUrl: string; readonly width: number; readonly height: number }
+	| { readonly kind: "rendered"; readonly dataUrl: string; readonly width: number; readonly height: number }
+	| { readonly kind: "applied"; readonly width: number; readonly height: number };
+
+export type ImageAssetReply =
+	| { readonly ok: true; readonly result: ImageAssetResult }
+	| { readonly ok: false; readonly error: string };
+
+export interface ImageChangedEvent {
+	readonly path: string;
+	readonly size: number;
+	readonly modifiedAt: string;
+	readonly mtimeMs: number;
+	readonly source: "human" | "ai" | "undo";
+}
+
+export type DocumentEditorLoad =
+	| DocumentEditorTextPayload
+	| DocumentEditorPackagePayload
+	| DocumentEditorPdfPayload
+	| DocumentEditorImagePayload;
 
 export interface PdfMetadata {
 	readonly title: string;
@@ -237,6 +386,11 @@ export type PdfEditOperation =
 			readonly height: number;
 			/** Solid fill color (`#000000` for redaction, `#FFFFFF` for whiteout). */
 			readonly color: string;
+			/**
+			 * Kind of information removed (`name`, `phone`, ...). A non-white box prints `<label>-<n>` on it, numbered per
+			 * label in the document; `redacted` when omitted. Whiteout prints nothing.
+			 */
+			readonly label?: string;
 	  }
 	| {
 			readonly kind: "drawShape";
@@ -534,6 +688,11 @@ export function isPdfAssetReply(value: unknown): value is PdfAssetReply {
 export interface DocumentEditorBridge {
 	open(path: string): Promise<DocumentEditorLoad>;
 	save(request: DocumentEditorSaveRequest): Promise<DocumentEditorSaveResult>;
+	imageSave(request: ImageEditorSaveRequest): Promise<ImageEditorSaveResult>;
+	imagePickSavePath(request: ImagePickSavePathRequest): Promise<string | null>;
+	onImageAssetRequest(listener: (id: string, request: ImageAssetRequest) => void): () => void;
+	imageAssetReply(id: string, reply: ImageAssetReply): Promise<void>;
+	onImageChanged(listener: (event: ImageChangedEvent) => void): () => void;
 	pdfApply(request: PdfApplyRequest): Promise<PdfApplyResult>;
 	pdfExtract(request: PdfExtractRequest): Promise<PdfExtractResult>;
 	pdfSplit(request: PdfSplitRequest): Promise<PdfSplitResult>;
@@ -703,7 +862,8 @@ export function isPdfEditOperation(value: unknown): value is PdfEditOperation {
 				Number.isFinite(op.height) &&
 				op.height > 0.002 &&
 				op.height <= 1 &&
-				isHexColor(op.color)
+				isHexColor(op.color) &&
+				(op.label === undefined || (typeof op.label === "string" && /^[A-Za-z0-9_-]{1,24}$/u.test(op.label)))
 			);
 		case "drawShape":
 			return (
@@ -881,6 +1041,64 @@ export function isPdfChangedEvent(value: unknown): value is PdfChangedEvent {
 		ev.pageCount >= 0 &&
 		(ev.source === "human" || ev.source === "ai" || ev.source === "undo") &&
 		(ev.snapshotId === undefined || typeof ev.snapshotId === "string")
+	);
+}
+
+const IMAGE_DATA_URL_PREFIX_RE = /^data:image\/(?:png|jpeg|webp);base64,/i;
+const MAX_IMAGE_DATA_URL_CHARS = 96 * 1024 * 1024;
+
+export function isImageEditorSaveRequest(value: unknown): value is ImageEditorSaveRequest {
+	if (!isRecord(value)) return false;
+	if (typeof value.path !== "string" || value.path.length === 0) return false;
+	if (value.outputPath !== undefined && (typeof value.outputPath !== "string" || value.outputPath.length === 0)) return false;
+	if (value.saveAsCopy !== undefined && typeof value.saveAsCopy !== "boolean") return false;
+	if (value.format !== undefined && value.format !== "png" && value.format !== "jpeg" && value.format !== "webp") return false;
+	if (typeof value.dataUrl !== "string" || value.dataUrl.length > MAX_IMAGE_DATA_URL_CHARS || !IMAGE_DATA_URL_PREFIX_RE.test(value.dataUrl)) {
+		return false;
+	}
+	if (value.expectedMtimeMs !== undefined && (typeof value.expectedMtimeMs !== "number" || !Number.isFinite(value.expectedMtimeMs))) return false;
+	if (value.force !== undefined && typeof value.force !== "boolean") return false;
+	return true;
+}
+
+export function isImagePickSavePathRequest(value: unknown): value is ImagePickSavePathRequest {
+	if (!isRecord(value)) return false;
+	if (typeof value.defaultPath !== "string" || value.defaultPath.length === 0) return false;
+	return value.format === "png" || value.format === "jpeg" || value.format === "webp";
+}
+
+export function isImageAssetRequest(value: unknown): value is ImageAssetRequest {
+	if (!isRecord(value) || typeof value.path !== "string" || value.path.length === 0) return false;
+	if (value.kind === "inspect") return true;
+	if (value.kind === "renderPreview") return true;
+	if (value.kind === "applyOps") return Array.isArray(value.operations) && value.operations.length > 0;
+	return false;
+}
+
+export function isImageAssetReply(value: unknown): value is ImageAssetReply {
+	if (!isRecord(value)) return false;
+	if (value.ok === false) return typeof value.error === "string";
+	if (value.ok !== true || !isRecord(value.result)) return false;
+	const r = value.result;
+	if (r.kind === "inspect") return isFinitePositive(r.width) && isFinitePositive(r.height) && typeof r.ext === "string";
+	if (r.kind === "applied") return isFinitePositive(r.width) && isFinitePositive(r.height);
+	if (r.kind === "preview" || r.kind === "rendered") {
+		return typeof r.dataUrl === "string" && IMAGE_DATA_URL_PREFIX_RE.test(r.dataUrl) && isFinitePositive(r.width) && isFinitePositive(r.height);
+	}
+	return false;
+}
+
+export function isImageChangedEvent(value: unknown): value is ImageChangedEvent {
+	if (!isRecord(value)) return false;
+	return (
+		typeof value.path === "string" &&
+		value.path.length > 0 &&
+		typeof value.size === "number" &&
+		Number.isFinite(value.size) &&
+		typeof value.modifiedAt === "string" &&
+		typeof value.mtimeMs === "number" &&
+		Number.isFinite(value.mtimeMs) &&
+		(value.source === "human" || value.source === "ai" || value.source === "undo")
 	);
 }
 

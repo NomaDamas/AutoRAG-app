@@ -20,6 +20,7 @@
 /* ------------------------------------------------------------------- Shell -- */
 
 .settings-view {
+	position: relative;
 	display: flex;
 	flex: 1;
 	min-height: 0;
@@ -62,6 +63,18 @@
 	height: var(--size-toolbar);
 	padding: 0 var(--space-12);
 	-webkit-app-region: drag;
+}
+
+/* A window too narrow for the sidebar folds it; its show button opens it over the pages (useWindowPanels). The window's
+ * white goes under the translucent sidebar surface, so the page under it does not show through. */
+.settings-sidebar--overlay {
+	position: absolute;
+	inset-block: 0;
+	left: 0;
+	z-index: 40;
+	background: linear-gradient(var(--bg-sidebar), var(--bg-sidebar)), var(--bg-window);
+	box-shadow: 0 12px 40px rgba(20, 20, 40, 0.22);
+	animation: dropIn var(--dur-menu) var(--ease-out);
 }
 
 .settings-sidebar-toggle {
@@ -231,6 +244,22 @@
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
+	container-type: inline-size;
+}
+
+/* A narrow window: the reference's 56px side margins would leave the rows too little room. */
+@container (max-width: 640px) {
+	.settings-content {
+		padding: 44px 24px 56px;
+	}
+}
+
+/* The sidebar's show button floats in the top-left corner (after the traffic lights on macOS). Where the page column
+ * is narrow enough to start under it, the page starts below the toolbar's row instead. */
+@container (max-width: 820px) {
+	.settings-main[data-sidebar-button] .settings-content {
+		padding-top: calc(var(--size-toolbar) + var(--space-8));
+	}
 }
 
 /* No toolbar above the pages: the content begins at the window's top edge. This strip floats over the content's own
@@ -2619,20 +2648,12 @@
 
 /* ------------------------------------------------------------- Responsive -- */
 
-@media (max-width: 720px) {
-	.settings-view {
-		flex-direction: column;
-	}
-
-	.settings-view .settings-sidebar {
-		width: auto;
-		max-height: 220px;
-		border-right: 0;
-		border-bottom: 1px solid var(--border);
-	}
-
+/* Pages too narrow for a label beside its control (a narrow window with the sidebar docked): the control goes under the
+ * label. Measured on the pages themselves (`.settings-main` is the container), since the window's sidebars fold on
+ * their own (useWindowPanels) and the window's width no longer says how wide the pages are. */
+@container (max-width: 520px) {
 	.settings-view .settings-content {
-		padding: 24px 20px 48px;
+		padding: 44px 20px 48px;
 	}
 
 	.settings-view .linear-row {

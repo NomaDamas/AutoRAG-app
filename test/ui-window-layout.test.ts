@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameWindowColumns, windowColumns, windowColumnsSlide } from "../src/renderer/src/state/window-layout";
+import { CONTENT_MIN_WIDTH, fitWindowPanels, sameWindowColumns, TOOLBAR_FULL_WIDTH, toolbarCompact, windowColumns, windowColumnsSlide } from "../src/renderer/src/state/window-layout";
 
 const BASE = { sidebarVisible: true, sidebarWidth: 240, inspectorVisible: true, inspectorWidth: 320, settingsOpen: false };
 
@@ -59,5 +59,64 @@ describe("sameWindowColumns", () => {
 		expect(sameWindowColumns(BASE, { ...BASE, inspectorVisible: false })).toBe(false);
 		expect(sameWindowColumns(BASE, { ...BASE, sidebarWidth: 241 })).toBe(false);
 		expect(sameWindowColumns(BASE, { ...BASE, inspectorWidth: 321 })).toBe(false);
+	});
+});
+
+describe("fitWindowPanels", () => {
+	const FIT = { windowWidth: 1440, sidebarVisible: true, sidebarWidth: 180, inspectorVisible: true, inspectorWidth: 300, peek: null } as const;
+
+	it("docks both sidebars while the content keeps its minimum width beside them", () => {
+		expect(fitWindowPanels(FIT)).toEqual({ sidebar: "docked", inspector: "docked" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 180 + 300 + CONTENT_MIN_WIDTH })).toEqual({ sidebar: "docked", inspector: "docked" });
+	});
+
+	it("folds the right sidebar first as the window narrows", () => {
+		expect(fitWindowPanels({ ...FIT, windowWidth: 180 + 300 + CONTENT_MIN_WIDTH - 1 })).toEqual({ sidebar: "docked", inspector: "folded" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 720 })).toEqual({ sidebar: "docked", inspector: "folded" });
+	});
+
+	it("folds the left sidebar too once it alone leaves the content too narrow", () => {
+		expect(fitWindowPanels({ ...FIT, windowWidth: 180 + CONTENT_MIN_WIDTH })).toEqual({ sidebar: "docked", inspector: "folded" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 180 + CONTENT_MIN_WIDTH - 1 })).toEqual({ sidebar: "folded", inspector: "folded" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 640, sidebarWidth: 260 })).toEqual({ sidebar: "folded", inspector: "folded" });
+	});
+
+	it("gives the room of a folded left sidebar to the right one", () => {
+		// 745 - 320 = 425: the wide left sidebar does not fit beside the content, while 745 - 300 = 445 leaves room for the right one.
+		expect(fitWindowPanels({ ...FIT, windowWidth: 745, sidebarWidth: 320, inspectorWidth: 300 })).toEqual({ sidebar: "folded", inspector: "docked" });
+	});
+
+	it("leaves a sidebar the person hid hidden, at any width", () => {
+		expect(fitWindowPanels({ ...FIT, sidebarVisible: false, inspectorVisible: false })).toEqual({ sidebar: "hidden", inspector: "hidden" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 640, inspectorVisible: false })).toEqual({ sidebar: "docked", inspector: "hidden" });
+		// With the left sidebar hidden, the right one has its room.
+		expect(fitWindowPanels({ ...FIT, windowWidth: 760, sidebarVisible: false })).toEqual({ sidebar: "hidden", inspector: "docked" });
+	});
+
+	it("draws the folded sidebar that was asked for over the content", () => {
+		expect(fitWindowPanels({ ...FIT, windowWidth: 720, peek: "inspector" })).toEqual({ sidebar: "docked", inspector: "overlay" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 600, peek: "sidebar" })).toEqual({ sidebar: "overlay", inspector: "folded" });
+	});
+
+	it("ignores a request to overlay a sidebar that is docked or hidden", () => {
+		expect(fitWindowPanels({ ...FIT, peek: "inspector" })).toEqual({ sidebar: "docked", inspector: "docked" });
+		expect(fitWindowPanels({ ...FIT, windowWidth: 720, inspectorVisible: false, peek: "inspector" })).toEqual({ sidebar: "docked", inspector: "hidden" });
+	});
+});
+
+describe("toolbarCompact", () => {
+	it("keeps the full toolbar while it fits", () => {
+		expect(toolbarCompact(TOOLBAR_FULL_WIDTH, 0)).toBe(false);
+		expect(toolbarCompact(900, 0)).toBe(false);
+	});
+
+	it("turns compact below the full toolbar's width", () => {
+		expect(toolbarCompact(TOOLBAR_FULL_WIDTH - 1, 0)).toBe(true);
+		expect(toolbarCompact(400, 0)).toBe(true);
+	});
+
+	it("counts the room the show-sidebar button takes at the start", () => {
+		expect(toolbarCompact(TOOLBAR_FULL_WIDTH + 50, 108)).toBe(true);
+		expect(toolbarCompact(TOOLBAR_FULL_WIDTH + 108, 108)).toBe(false);
 	});
 });

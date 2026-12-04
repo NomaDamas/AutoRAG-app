@@ -358,6 +358,7 @@ export function SettingsView({
 	inspectorHidden,
 	onShowInspector,
 	sidebarHidden = false,
+	sidebarOverlay = false,
 	onHideSidebar,
 	onShowSidebar,
 	searchRef,
@@ -373,6 +374,8 @@ export function SettingsView({
 	readonly onShowInspector: () => void;
 	/** The window's left sidebar is hidden: Settings hides its own too, and the content's top-left offers it back. */
 	readonly sidebarHidden?: boolean;
+	/** The window is too narrow for the sidebar, which was opened over the pages from its show button. */
+	readonly sidebarOverlay?: boolean;
 	readonly onHideSidebar?: () => void;
 	readonly onShowSidebar?: () => void;
 	/** The window's focus-search shortcut lands here while Settings is open (the Finder's search box is hidden). */
@@ -528,12 +531,14 @@ export function SettingsView({
 	// Settings' sidebar slides like the Finder's (DESIGN.md "Showing and hiding a sidebar"). The window's left column keeps
 	// its width while Settings is open, so the slide is this slot's: its width runs to or from zero while the sidebar keeps
 	// its own width inside, clipped, and stays drawn (inert) until it has slid out. Only a toggle slides: opening Settings
-	// with the sidebar hidden, or dragging its width, changes the slot at once.
-	const navInputRef = useRef({ hidden: sidebarHidden, width: navWidth });
+	// with the sidebar hidden, or dragging its width, changes the slot at once. A folded sidebar opened over the pages
+	// (`sidebarOverlay`) takes no room in the row, so the slot stays at zero and the sidebar drops in instead of sliding.
+	const navInputRef = useRef({ hidden: sidebarHidden, overlay: sidebarOverlay, width: navWidth });
 	const navSlideRef = useRef(false);
-	if (navInputRef.current.hidden !== sidebarHidden || navInputRef.current.width !== navWidth) {
-		navSlideRef.current = navInputRef.current.hidden !== sidebarHidden && navInputRef.current.width === navWidth;
-		navInputRef.current = { hidden: sidebarHidden, width: navWidth };
+	const navInput = navInputRef.current;
+	if (navInput.hidden !== sidebarHidden || navInput.overlay !== sidebarOverlay || navInput.width !== navWidth) {
+		navSlideRef.current = navInput.hidden !== sidebarHidden && navInput.overlay === sidebarOverlay && !sidebarOverlay && navInput.width === navWidth;
+		navInputRef.current = { hidden: sidebarHidden, overlay: sidebarOverlay, width: navWidth };
 	}
 	const navDrawn = useLingering(!sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	// The show buttons stay while the sidebar that replaces them slides in over their place, as in the Finder's toolbar.
@@ -544,10 +549,10 @@ export function SettingsView({
 		<div className="settings-view settings-panel" role="region" aria-label={t("settings.title")}>
 			<div
 				className={cn("settings-sidebar-slot", navSlideRef.current && "transition-[width] duration-(--dur-sidebar) ease-(--ease-sidebar) motion-reduce:transition-none")}
-				style={{ width: sidebarHidden ? 0 : navWidth }}
+				style={{ width: sidebarHidden || sidebarOverlay ? 0 : navWidth }}
 				data-sliding={navSlideRef.current ? "" : undefined}
 			>
-			{navDrawn ? <aside className="settings-sidebar" style={{ width: navWidth }} aria-label={t("settingsCore.view.navAria")} inert={sidebarHidden} aria-hidden={sidebarHidden}>
+			{navDrawn ? <aside className={cn("settings-sidebar", sidebarOverlay && "settings-sidebar--overlay")} style={{ width: navWidth }} aria-label={t("settingsCore.view.navAria")} data-window-panel="sidebar" data-panel-state={sidebarOverlay ? "overlay" : "docked"} inert={sidebarHidden} aria-hidden={sidebarHidden}>
 				{/* Level with the Finder sidebar's head: room for the traffic lights, the sidebar toggle at the right, and the window drags from it. */}
 				<div className="settings-sidebar-head">
 					{onHideSidebar === undefined ? null : (
@@ -624,15 +629,15 @@ export function SettingsView({
 				</div>
 			</aside> : null}
 			</div>
-			<div className="settings-main">
+			<div className="settings-main" data-sidebar-button={sidebarHidden && onShowSidebar !== undefined ? "" : undefined}>
 				<div className="settings-main-head">
 					{showSidebarDrawn && onShowSidebar !== undefined ? (
-						<button type="button" inert={!sidebarHidden} aria-hidden={!sidebarHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={showSidebarTitle} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
+						<button type="button" inert={!sidebarHidden} aria-hidden={!sidebarHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} data-action="show-sidebar" title={showSidebarTitle} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					) : null}
 					{showInspectorDrawn ? (
-						<button type="button" inert={!inspectorHidden} aria-hidden={!inspectorHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} title={showInspectorTitle} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
+						<button type="button" inert={!inspectorHidden} aria-hidden={!inspectorHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} data-action="show-inspector" title={showInspectorTitle} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
 							<InspectorToggleIcon open={false} />
 						</button>
 					) : null}
