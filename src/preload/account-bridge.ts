@@ -10,6 +10,8 @@ export function createAccountBridge(ipcRenderer: IpcRenderer): AccountBridge {
 		sendEmailOtp: (email) => ipcRenderer.invoke(ACCOUNT_CHANNELS.sendEmailOtp, email),
 		verifyEmailOtp: (email, code) => ipcRenderer.invoke(ACCOUNT_CHANNELS.verifyEmailOtp, email, code),
 		cancelSignIn: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.cancelSignIn),
+		marketingConsent: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.marketingConsent),
+		setMarketingConsent: (subscribed, source) => ipcRenderer.invoke(ACCOUNT_CHANNELS.setMarketingConsent, subscribed, source),
 		signOut: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signOut),
 		checkout: (plan, promoCode) => ipcRenderer.invoke(ACCOUNT_CHANNELS.checkout, plan, promoCode),
 		useManagedModel: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.useManagedModel),

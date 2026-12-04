@@ -2529,7 +2529,11 @@
       "resetInMinutes": "{{minutes}}分",
       "planManage": "プランの管理",
       "resetIn": "{{time}}後にリセット",
-      "usedPercent": "{{percent}}% 使用済み"
+      "usedPercent": "{{percent}}% 使用済み",
+      "marketingName": "お知らせ・特典メールの受信",
+      "marketingHint": "任意です。ログインコードと請求メールは引き続き送信されます。",
+      "marketingRecordedOn": "{{date}}にNomaDamasが受信への同意を記録しました。Dazziのお知らせや特典をメールでお送りします。",
+      "marketingRecordedOff": "{{date}}にNomaDamasが配信停止を記録しました。今後、広告メールはお送りしません。"
     },
     "ai": {
       "kind": {
@@ -3788,7 +3792,9 @@
       "google": "Googleで続ける",
       "github": "GitHubで続ける",
       "later": "あとで",
-      "continue": "はじめる"
+      "continue": "はじめる",
+      "marketingOptIn": "Dazziのお知らせや特典をメールで受け取る(任意)",
+      "marketingOptInHint": "配信はいつでも停止できます。ログインコードと請求に関するメールは同意の有無にかかわらず送信されます。"
     }
   },
   "tutorials": {

@@ -2529,7 +2529,11 @@
       "resetInMinutes": "{{minutes}}m",
       "planManage": "Manage plan",
       "resetIn": "Resets in {{time}}",
-      "usedPercent": "{{percent}}% used"
+      "usedPercent": "{{percent}}% used",
+      "marketingName": "Product news and offers by email",
+      "marketingHint": "Optional. Sign-in codes and billing emails are sent either way.",
+      "marketingRecordedOn": "NomaDamas recorded your consent on {{date}}: you will receive Dazzi product news and offers by email.",
+      "marketingRecordedOff": "NomaDamas recorded your choice on {{date}}: you will no longer receive Dazzi marketing email."
     },
     "ai": {
       "kind": {
@@ -3788,7 +3792,9 @@
       "google": "Continue with Google",
       "github": "Continue with GitHub",
       "later": "Maybe later",
-      "continue": "Get started"
+      "continue": "Get started",
+      "marketingOptIn": "Email me Dazzi product news and offers (optional)",
+      "marketingOptInHint": "You can unsubscribe at any time. Sign-in codes and billing emails are sent either way."
     }
   },
   "tutorials": {

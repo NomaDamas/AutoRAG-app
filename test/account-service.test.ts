@@ -19,6 +19,9 @@ interface FakeServer {
 	readonly close: () => Promise<void>;
 	/** Mutable account the `/v1/account` endpoint reports. */
 	account: Record<string, unknown>;
+	/** Marketing email consent `/v1/account/marketing` holds, and every body POSTed to it. */
+	marketing: { subscribed: boolean; updated_at: string | null };
+	readonly marketingPosts: Record<string, unknown>[];
 	/** Status codes to answer with instead of the normal body (consumed per path). */
 	failNext: Map<string, { status: number; body: unknown }>;
 	readonly issued: Map<string, { challenge: string; redirectUri: string }>;
@@ -66,6 +69,8 @@ async function startFakeServer(): Promise<FakeServer> {
 		url: "",
 		close: async () => undefined,
 		account: { ...FREE_ACCOUNT },
+		marketing: { subscribed: false, updated_at: null },
+		marketingPosts: [],
 		failNext: new Map(),
 		issued,
 		requests,
@@ -127,6 +132,16 @@ async function startFakeServer(): Promise<FakeServer> {
 				}
 				const ids = operation === "jev" ? ["jev-1.13"] : operation === "rerank" ? ["vendor/rerank-a", "vendor/rerank-b"] : [];
 				return reply(response, 200, { object: "list", data: ids.map((id) => ({ id, object: "model" })) });
+			}
+			if (path === "/v1/account/marketing" && request.method === "GET") return reply(response, 200, fake.marketing);
+			if (path === "/v1/account/marketing" && request.method === "POST") {
+				const body = await readBody(request);
+				fake.marketingPosts.push(body);
+				if (typeof body.subscribed !== "boolean" || (body.source !== "app-signup" && body.source !== "app-settings")) {
+					return reply(response, 400, { error: { message: "Send subscribed and source.", type: "invalid_request_error", code: "invalid_consent" } });
+				}
+				fake.marketing = { subscribed: body.subscribed, updated_at: "2026-12-04T06:00:00.000Z" };
+				return reply(response, 200, fake.marketing);
 			}
 			if (path === "/v1/account/checkout" && request.method === "POST") {
 				const body = await readBody(request);
@@ -499,6 +514,33 @@ describe("status and refresh", () => {
 
 		expect(status).toMatchObject({ state: "signedIn", error: "boom" });
 		expect(status.account?.email).toBe("user@example.com");
+	});
+});
+
+describe("marketing email consent", () => {
+	it("records the choice on the account with the signed-in key and reads it back", async () => {
+		await service.verifyEmailOtp("person@example.com", "054810");
+
+		expect(await service.marketingConsent()).toEqual({ subscribed: false, updatedAt: null });
+		const saved = await service.setMarketingConsent(true, "app-signup");
+
+		expect(saved).toEqual({ subscribed: true, updatedAt: "2026-12-04T06:00:00.000Z" });
+		expect(fake.marketingPosts).toEqual([{ subscribed: true, source: "app-signup" }]);
+		const post = fake.requests.find((request) => request.path === "/v1/account/marketing" && request.method === "POST");
+		expect(post?.auth).toBe("Bearer dz_fakekey");
+		expect(await service.marketingConsent()).toEqual({ subscribed: true, updatedAt: "2026-12-04T06:00:00.000Z" });
+	});
+
+	it("refuses while signed out instead of sending anything", async () => {
+		await expect(service.setMarketingConsent(true, "app-settings")).rejects.toThrow();
+		expect(fake.marketingPosts).toEqual([]);
+	});
+
+	it("surfaces the server's message when it refuses the choice", async () => {
+		await service.verifyEmailOtp("person@example.com", "054810");
+		fake.failNext.set("/v1/account/marketing", { status: 400, body: { error: { message: "Send subscribed and source.", type: "invalid_request_error", code: "invalid_consent" } } });
+
+		await expect(service.setMarketingConsent(false, "app-settings")).rejects.toThrow("Send subscribed and source.");
 	});
 });
 
