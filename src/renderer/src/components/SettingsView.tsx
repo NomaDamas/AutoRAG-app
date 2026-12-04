@@ -356,6 +356,7 @@ export function SettingsView({
 	inspectorHidden,
 	onShowInspector,
 	sidebarHidden = false,
+	sidebarOverlay = false,
 	onHideSidebar,
 	onShowSidebar,
 	searchRef,
@@ -371,6 +372,8 @@ export function SettingsView({
 	readonly onShowInspector: () => void;
 	/** The window's left sidebar is hidden: Settings hides its own too, and the content's top-left offers it back. */
 	readonly sidebarHidden?: boolean;
+	/** The window is too narrow for the sidebar, which was opened over the pages from its show button. */
+	readonly sidebarOverlay?: boolean;
 	readonly onHideSidebar?: () => void;
 	readonly onShowSidebar?: () => void;
 	/** The window's focus-search shortcut lands here while Settings is open (the Finder's search box is hidden). */
@@ -522,7 +525,7 @@ export function SettingsView({
 
 	return (
 		<div className="settings-view settings-panel" role="region" aria-label={t("settings.title")}>
-			{sidebarHidden ? null : <aside className="settings-sidebar" style={{ width: navWidth }} aria-label={t("settingsCore.view.navAria")}>
+			{sidebarHidden ? null : <aside className={cn("settings-sidebar", sidebarOverlay && "settings-sidebar--overlay")} style={{ width: navWidth }} aria-label={t("settingsCore.view.navAria")} data-window-panel="sidebar" data-panel-state={sidebarOverlay ? "overlay" : "docked"}>
 				{/* Level with the Finder sidebar's head: room for the traffic lights, the sidebar toggle at the right, and the window drags from it. */}
 				<div className="settings-sidebar-head">
 					{onHideSidebar === undefined ? null : (
@@ -598,15 +601,15 @@ export function SettingsView({
 					</button>
 				</div>
 			</aside>}
-			<div className="settings-main">
+			<div className="settings-main" data-sidebar-button={sidebarHidden && onShowSidebar !== undefined ? "" : undefined}>
 				<div className="settings-main-head">
 					{sidebarHidden && onShowSidebar !== undefined ? (
-						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
+						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} data-action="show-sidebar" title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					) : null}
 					{inspectorHidden ? (
-						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} title={t("toolbar.showInspector")} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
+						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-muted" }), "group settings-main-inspector")} data-action="show-inspector" title={t("toolbar.showInspector")} aria-label={t("toolbar.showInspector")} onClick={onShowInspector}>
 							<InspectorToggleIcon open={false} />
 						</button>
 					) : null}
