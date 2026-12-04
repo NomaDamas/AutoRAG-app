@@ -78,7 +78,12 @@ const stepArrives = (page, id, timeout = 12_000) =>
  * click target (the send button, a citation chip) gets the blue ring, so the ring is what says "click here now".
  */
 const waitCursor = (page, id, timeout = 30_000) =>
-	page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout });
+	page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout }).catch(async (error) => {
+		const state = await page.evaluate(() => ({ coach: [...document.querySelectorAll(".fr-coach")].map((c) => ({ step: c.getAttribute("data-step"), text: c.textContent?.slice(0, 300), next: c.querySelector('[data-action="tour-next"]') !== null })), cursors: [...document.querySelectorAll(".fr-cursor")].map((c) => c.getAttribute("data-target-step")), cites: document.querySelectorAll(".cite").length, answer: [...document.querySelectorAll(".msg, .answer, [data-role=assistant], .assistant")].map((m) => m.textContent?.slice(0, 300)).slice(-2) }));
+		console.log(`DIAG cursor ${id}: ${JSON.stringify(state)}`);
+		await page.screenshot({ path: join(EVIDENCE, `diag-cursor-${id}.png`) }).catch(() => undefined);
+		throw error;
+	});
 /** What the cursor stands on, as a person would see it: the viewport point and the control under it. */
 const cursorAim = (page, id) =>
 	page.evaluate((step) => {
