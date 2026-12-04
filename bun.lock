@@ -10,6 +10,7 @@
         "@earendil-works/pi-coding-agent": "1.7.0",
         "@parcel/watcher": "^2.6.0",
         "@sentry/electron": "^8.3.0",
+        "@silvia-odwyer/photon-node": "0.3.4",
         "ag-psd": "^34.1.0",
         "cfb": "1.2.2",
         "electron-updater": "^6.8.11",

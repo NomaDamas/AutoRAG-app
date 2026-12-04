@@ -2044,9 +2044,11 @@
         "duplicates": "duplicate files versions cleanup dupey",
         "ltr": "learning to rank ltr ranking model train reorder xgboost log search history training data reranker",
         "apps": "connections apps data sources messenger mail cloud",
-        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy"
+        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy",
+        "privacy": "privacy secrets mask redact api key password token one-time code otp mcp remote agent"
       },
-      "mcp": "MCP Servers"
+      "mcp": "MCP Servers",
+      "privacy": "Privacy"
     },
     "view": {
       "navAria": "Settings navigation",
@@ -4003,8 +4005,8 @@
       "textBoxPlaceholder": "Type text…",
       "textBoxMove": "Drag to move",
       "textBoxResize": "Resize text box width",
-      "redactHint": "Drag to cover sensitive content in solid black.",
-      "whiteoutHint": "Drag to cover an area in solid white.",
+      "redactHint": "Drag to permanently delete the text and images under the box from the file and replace them with a black box and a placeholder (redacted-1).",
+      "whiteoutHint": "Drag to permanently delete the text and images under the box from the file and fill it with white.",
       "drawHint": "Draw freely on the page. Release to save.",
       "shapeHint": "Drag on the page to draw the selected shape.",
       "textColor": "Color",
@@ -4232,5 +4234,18 @@
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
     }
+  },
+  "settingsPrivacy": {
+    "title": "Privacy",
+    "desc": "Hide API keys, passwords and one-time codes so they do not end up in the index or in what an AI model reads.",
+    "redact": {
+      "name": "Mask secrets",
+      "hint": "Replaces API keys, passwords and one-time codes with [REDACTED] in what is indexed and in what goes to an AI model. Off by default because scanning slows indexing and search a little. Turning it on or off reads your documents again once."
+    },
+    "mcp": {
+      "name": "Mask secrets for remote agents (MCP)",
+      "hint": "Hides the same secrets in the answers the MCP server gives a remote AI agent. On by default. Turn it off to send the original text."
+    },
+    "imageNote": "Only text is masked. Text inside images is not, and a page image sent to a vision model for visual parsing leaves as is. Use a local vision model if the images themselves must stay on this Mac."
   }
 }
