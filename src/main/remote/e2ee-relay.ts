@@ -500,9 +500,13 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		{
 			name: "dazzi_list_files",
 			title: "List a folder",
-			description: "List a folder on this computer; omit path for the top-level locations.",
+			description:
+				"List a folder on this computer. path must be an absolute path (for example /Users/name/Documents or C:\\Users\\name\\Documents); \"~\" and relative paths are not expanded. Omit path to get the top-level locations with their absolute paths, then list from there.",
 			annotations: READ_ONLY,
-			inputSchema: { type: "object", properties: { path: { type: "string" } } },
+			inputSchema: {
+				type: "object",
+				properties: { path: { type: "string", description: "Absolute path of the folder to list, as returned by this tool or dazzi_search_files. Omit for the top-level locations." } },
+			},
 		},
 	];
 
