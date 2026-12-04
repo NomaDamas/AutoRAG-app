@@ -79,7 +79,7 @@ const stepArrives = (page, id, timeout = 12_000) =>
  */
 const waitCursor = (page, id, timeout = 30_000) =>
 	page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout }).catch(async (error) => {
-		const state = await page.evaluate(() => ({ coach: [...document.querySelectorAll(".fr-coach")].map((c) => ({ step: c.getAttribute("data-step"), text: c.textContent?.slice(0, 300), next: c.querySelector('[data-action="tour-next"]') !== null })), cursors: [...document.querySelectorAll(".fr-cursor")].map((c) => c.getAttribute("data-target-step")), cites: document.querySelectorAll(".cite").length, answer: [...document.querySelectorAll(".msg, .answer, [data-role=assistant], .assistant")].map((m) => m.textContent?.slice(0, 300)).slice(-2) }));
+		const state = await page.evaluate(() => ({ coach: [...document.querySelectorAll(".fr-coach")].map((c) => ({ step: c.getAttribute("data-step"), text: c.textContent?.slice(0, 300), next: c.querySelector('[data-action="tour-next"]') !== null })), cursors: [...document.querySelectorAll(".fr-cursor")].map((c) => c.getAttribute("data-target-step")), cites: document.querySelectorAll(".cite").length, aiTab: document.querySelector("[data-ai-tab]:not(.hidden)")?.innerText?.slice(-3000), answer: [...document.querySelectorAll(".msg, .answer, [data-role=assistant], .assistant")].map((m) => m.textContent?.slice(0, 300)).slice(-2) }));
 		console.log(`DIAG cursor ${id}: ${JSON.stringify(state)}`);
 		await page.screenshot({ path: join(EVIDENCE, `diag-cursor-${id}.png`) }).catch(() => undefined);
 		throw error;
@@ -130,6 +130,7 @@ const DEMO_STEPS = ["ask", "cite", "evidence", "anything"];
 let app;
 try {
 	app = await launchFinder({ userDataDir, env, onboarding: true, language: "ko" });
+	for (const stream of [app.process().stdout, app.process().stderr]) stream?.on("data", (chunk) => { for (const line of String(chunk).split(/\r?\n/)) if (/tool|agent|error|warn|bash|sandbox|read|minsync|jikji|timeout|librarian/i.test(line)) console.log(`APP ${line.slice(0, 400)}`); });
 	const page = await finderWindow(app, 30_000);
 	page.on("pageerror", (error) => errors.push(error.message));
 	page.on("console", (message) => {
