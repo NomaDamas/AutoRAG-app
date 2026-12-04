@@ -4,6 +4,7 @@
  * the Finder list itself, so it keeps every view mode, selection and drag the Finder already has.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { SearchDatasource, SourceHit } from "../../../shared/source-search-contract";
@@ -255,7 +256,7 @@ export function SourceResults({
 	const name = sourceTitle(datasource);
 	const formatted = useMemo(() => hits.map((hit) => (hit.timestamp === null ? null : formatWhen(hit.timestamp))), [hits]);
 	if (answer === undefined || answer.status === "pending") return <GroupNote pending>{t("wholeSearch.sourcePending", { source: name })}</GroupNote>;
-	if (answer.status === "error") return <GroupNote>{t("wholeSearch.sourceError", { source: name, error: answer.error ?? "" })}</GroupNote>;
+	if (answer.status === "error") return <GroupNote>{t("wholeSearch.sourceError", { source: name, error: errorReason(answer.error ?? "") })}</GroupNote>;
 	if (hits.length === 0) return <GroupNote>{t("wholeSearch.noSourceHits", { source: name, query })}</GroupNote>;
 	const open = (index: number): void => {
 		const url = hits[index]?.url;

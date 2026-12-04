@@ -5,6 +5,7 @@
  * same-account peer machines with an embedded Remote Machine Finder (browse folders, search), and outbound agent
  * access (an MCP / REST endpoint guarded by a scoped token that is PII-redacted or full-access).
  */
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, File, Folder, X } from "lucide-react";
@@ -58,7 +59,7 @@ function RemoteMachineFinder({ peer, onClose, onError }: { readonly peer: RelayP
 				}
 				setPath(next);
 			} catch (cause) {
-				onError(t("settingsCore.remote.relay.finderError", { error: cause instanceof Error ? cause.message : String(cause) }));
+				onError(t("settingsCore.remote.relay.finderError", { error: errorReason(cause) }));
 			} finally {
 				setLoading(false);
 			}
@@ -82,7 +83,7 @@ function RemoteMachineFinder({ peer, onClose, onError }: { readonly peer: RelayP
 			setRows(hits.map((hit) => entryRow(hit.entry, hit.location)));
 			setSearching(true);
 		} catch (cause) {
-			onError(t("settingsCore.remote.relay.finderError", { error: cause instanceof Error ? cause.message : String(cause) }));
+			onError(t("settingsCore.remote.relay.finderError", { error: errorReason(cause) }));
 		} finally {
 			setLoading(false);
 		}
@@ -168,7 +169,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 				setStatus(next);
 				setRelayUrl(next.relayUrl);
 			},
-			(cause: unknown) => onError(cause instanceof Error ? cause.message : String(cause)),
+			(cause: unknown) => onError(errorReason(cause)),
 		);
 		const unsubscribe = bridge.onChange((next) => setStatus(next));
 		return () => {
@@ -184,7 +185,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 		try {
 			await action();
 		} catch (cause) {
-			onError(cause instanceof Error ? cause.message : String(cause));
+			onError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}

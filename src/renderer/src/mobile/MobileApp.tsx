@@ -19,6 +19,7 @@
  * things out and maps touch to those calls (docs/remote-access.md).
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -153,7 +154,7 @@ function download(paths: readonly string[]): void {
 type UploadFs = { readonly uploadFiles?: (folder: string, files: File[]) => Promise<{ name: string; ok: boolean }[]> };
 
 function messageOf(cause: unknown): string {
-	return cause instanceof Error ? cause.message : String(cause);
+	return errorReason(cause);
 }
 
 /* ------------------------------------------------------------- Overlays -- */
@@ -206,7 +207,7 @@ export function MobileApp(): ReactElement {
 	const searchInput = useRef<HTMLInputElement>(null);
 
 	const showToast = useCallback((message: string, action?: ToastState["action"]) => setToast({ message, action }), []);
-	const showError = useCallback((message: string) => setToast({ message: t("mobile.toast.failed", { message }) }), [t]);
+	const showError = useCallback((message: string) => setToast({ message: t("mobile.toast.failed", { message: errorReason(message) }) }), [t]);
 	useEffect(() => {
 		if (toast === null) return;
 		const timer = window.setTimeout(() => setToast(null), toast.action === undefined ? 2600 : 5000);
@@ -775,7 +776,7 @@ export function MobileApp(): ReactElement {
 				{folder === null || folder.loading ? (
 					<div className="phone-empty">{t("mobile.loading")}</div>
 				) : folder.error !== null ? (
-					<div className="phone-empty">{t("mobile.loadFailed", { message: folder.error })}</div>
+					<div className="phone-empty">{t("mobile.loadFailed", { message: errorReason(folder.error) })}</div>
 				) : entries.length === 0 ? (
 					<div className="phone-empty"><b>{inTrash ? t("mobile.emptyTrash") : t("mobile.emptyFolder")}</b>{inTrash ? null : <span>{t("mobile.emptyFolderHint")}</span>}</div>
 				) : (

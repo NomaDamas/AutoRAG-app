@@ -8,6 +8,7 @@
  * page the writers it needs, so a write from one page reconciles the others.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -145,7 +146,7 @@ function datasourceEntries(snapshot: AutoRagConfigSnapshot | null): readonly Sou
 }
 
 function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
+	return errorReason(error);
 }
 
 /**

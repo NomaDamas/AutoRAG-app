@@ -281,6 +281,7 @@
     },
     "actions": {
       "open": "Open",
+      "edit": "Edit",
       "openWith": "Open With",
       "compress": "Compress",
       "compressZip": "Compress as ZIP",
@@ -852,7 +853,8 @@
       "yesterday": "Yesterday"
     },
     "assistant": {
-      "caption": "Ask the AI to create or change an automation"
+      "title": "How can I help?",
+      "desc": "Create or change automations in your own words, or ask anything about them."
     },
     "recs": {
       "section": "More to try",
@@ -1452,7 +1454,7 @@
       "preflightMissingKey": "The embedder {{id}} needs an API key, but {{env}} is not set. Set it before indexing.",
       "preflightKeyEnvIgnored": "The embedder {{id}} sets apiKeyEnv to {{configured}}, but the indexer reads its key only from {{env}}, and {{env}} is not set. Put the key in {{env}}.",
       "preflightBaseUrlV1": "The embedder answered 404 at {{url}}. The indexer adds /v1/embeddings itself, so a base URL ending in /v1 doubles it. Use {{suggested}} instead.",
-      "preflightStatus": "The embedder at {{url}} refused the test request: HTTP {{status}} {{detail}}",
+      "preflightStatus": "The embedder at {{url}} refused the test request: {{detail}}",
       "preflightUnreachable": "Cannot reach the embedder at {{url}}: {{reason}}",
       "preflightTimeout": "The embedder at {{url}} did not answer the test request within {{seconds}} s.",
       "preflightNoVector": "The embedder at {{url}} answered the test request without a usable vector.",
@@ -3877,6 +3879,11 @@
     "rowName": "Full Disk Access"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "clearCount": "Clear {{count}} marks"
+    },
     "errors": {
       "fileLocked": "Another program is using this file, so the change couldn't be saved. Close the program that has it open, then try again.",
       "noPermission": "You don't have permission to change this file, so it couldn't be saved. Check that it isn't read-only.",
@@ -3951,7 +3958,8 @@
       "undo": "Undo AI edit",
       "undone": "AI edit undone.",
       "cancelled": "AI edit cancelled.",
-      "failed": "AI edit failed: {{message}}"
+      "failed": "AI couldn’t edit the document. Please try again.",
+      "undoBlocked": "The document changed after this edit, so it can’t be undone."
     },
     "package": {
       "hint": "Draw with pen, box, or underline on the document and tell AI what to change.",
@@ -4158,6 +4166,10 @@
       "pages": "{{count}} pages"
     },
     "image": {
+      "brush": {
+        "size": "Thickness",
+        "value": "{{size}} px"
+      },
       "tools": {
         "select": "Select",
         "crop": "Crop",
@@ -4177,7 +4189,7 @@
         "flipV": "Flip Vertical",
         "resize": "Adjust Size",
         "adjust": "Adjust Color",
-        "color": "Color & Stroke",
+        "color": "Color",
         "fill": "Fill Shape",
         "deleteSelected": "Delete Selected",
         "revert": "Revert to Original",
@@ -4272,6 +4284,28 @@
       "single": "When {{kind}} {{event}} {{count}}",
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "You don’t have permission.",
+      "busy": "Another program is using it.",
+      "notFound": "The file or folder can’t be found.",
+      "noSpace": "There isn’t enough disk space.",
+      "exists": "Something with the same name already exists.",
+      "notEmpty": "The folder isn’t empty.",
+      "readOnly": "The location is read-only.",
+      "nameTooLong": "The name is too long.",
+      "auth": "Check your sign-in or API key.",
+      "rateLimit": "Too many requests. Try again in a moment.",
+      "timeout": "It took too long to respond. Try again in a moment.",
+      "network": "Couldn’t reach the internet or the server.",
+      "server": "The server had a problem. Try again in a moment.",
+      "missingTool": "A program it needs isn’t installed.",
+      "notAvailable": "The address or model can’t be found.",
+      "billing": "Check your billing or remaining credits.",
+      "badFile": "The file is damaged or in a format that isn’t supported.",
+      "unknown": "Something unexpected went wrong. Try again in a moment."
     }
   },
   "settingsPrivacy": {

@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { DataCell, DataPreview, DataRows, DataTable, PreviewDocument } from "../shared/contract";
@@ -94,7 +95,7 @@ export function DataView({ file }: { readonly file: PreviewDocument }): ReactEle
 				if (!cancelled) setLoaded({ path: file.path, table, preview });
 			},
 			(caught: unknown) => {
-				if (!cancelled) setLoaded({ path: file.path, table, error: caught instanceof Error ? caught.message : t("quickLook.data.readFailed") });
+				if (!cancelled) setLoaded({ path: file.path, table, error: errorReason(caught, t("quickLook.data.readFailed")) });
 			},
 		);
 		return () => {

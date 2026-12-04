@@ -25,10 +25,14 @@ import {
 import { BoxMarkIcon, PenStrokeIcon, UnderlineMarkIcon } from "../../../preview/ui/icons";
 import { textUnder } from "../../../preview/ui/markup";
 import { cn } from "../lib/cn";
+import { RedoIcon, UndoIcon } from "./icons";
 
 const MAX_MARK_TEXT = 2000;
 const MIN_STEP = 2;
 const MAX_POINTS = 2000;
+
+const HISTORY_BUTTON =
+	"flex size-26 items-center justify-center rounded-6 border-0 bg-transparent text-ink-body transition-colors hover:bg-hover-icon hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
 
 interface PlacedMark {
 	readonly tool: AnnotationTool;
@@ -159,6 +163,8 @@ export function EditorMarkupOverlay({
 	const { t } = useTranslation();
 	const [tool, setTool] = useState<AnnotationTool>("box");
 	const [marks, setMarks] = useState<readonly PlacedMark[]>([]);
+	/** Marks taken back with 되돌리기, newest last, so 다시 실행 can put them back. A new mark or 모두 지우기 empties it. */
+	const [undone, setUndone] = useState<readonly PlacedMark[]>([]);
 	const [drawing, setDrawing] = useState<{ readonly tool: AnnotationTool; readonly points: readonly Point[] } | null>(null);
 	const [frame, setFrame] = useState<Box | null>(null);
 	const [, setTick] = useState(0);
@@ -167,6 +173,7 @@ export function EditorMarkupOverlay({
 
 	useEffect(() => {
 		setMarks([]);
+		setUndone([]);
 		setDrawing(null);
 	}, [revision]);
 
@@ -264,6 +271,7 @@ export function EditorMarkupOverlay({
 		const box = boxOf(anchor.anchor, anchor.scrolled);
 		const anchored = points.map((point) => toAnchor(point, box));
 		const text = textUnder(anchor.anchor, textProbeRect(drawing.tool, bounds)).slice(0, MAX_MARK_TEXT);
+		setUndone([]);
 		setMarks((current) => [
 			...current,
 			{
@@ -332,18 +340,44 @@ export function EditorMarkupOverlay({
 				<button
 					type="button"
 					disabled={marks.length === 0 || disabled}
-					className="h-24 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover-icon disabled:opacity-40"
-					onClick={() => setMarks((current) => current.slice(0, -1))}
+					aria-label={t("documentEditor.markup.undo")}
+					title={t("documentEditor.markup.undo")}
+					className={HISTORY_BUTTON}
+					onClick={() => {
+						const last = marks.at(-1);
+						if (last === undefined) return;
+						setMarks(marks.slice(0, -1));
+						setUndone((current) => [...current, last]);
+					}}
 				>
-					{t("quickLook.markup.removeLast")}
+					<UndoIcon />
 				</button>
 				<button
 					type="button"
-					disabled={marks.length === 0 || disabled}
-					className="h-24 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover-icon disabled:opacity-40"
-					onClick={() => setMarks([])}
+					disabled={undone.length === 0 || disabled}
+					aria-label={t("documentEditor.markup.redo")}
+					title={t("documentEditor.markup.redo")}
+					className={HISTORY_BUTTON}
+					onClick={() => {
+						const next = undone.at(-1);
+						if (next === undefined) return;
+						setUndone(undone.slice(0, -1));
+						setMarks((current) => [...current, next]);
+					}}
 				>
-					{t("quickLook.markup.clear")}
+					<RedoIcon />
+				</button>
+				<span className="mx-2 h-14 w-px bg-divider" aria-hidden="true" />
+				<button
+					type="button"
+					disabled={marks.length === 0 || disabled}
+					className="h-24 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body whitespace-nowrap hover:bg-hover-icon disabled:opacity-40"
+					onClick={() => {
+						setMarks([]);
+						setUndone([]);
+					}}
+				>
+					{marks.length === 0 ? t("quickLook.markup.clear") : t("documentEditor.markup.clearCount", { count: marks.length })}
 				</button>
 			</div>
 		</>

@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { QuickLookTarget } from "../../preview/shared/contract";
@@ -290,7 +291,7 @@ export function App(): ReactElement {
 			.catch(() => setTutorialsAllowed(false));
 	}, []);
 	const [tagColorsFdaOpen, setTagColorsFdaOpen] = useState(false);
-	const reportTagError = useCallback((error: unknown) => showErrorToast(error instanceof Error ? error.message : String(error)), [showErrorToast]);
+	const reportTagError = useCallback((error: unknown) => showErrorToast(errorReason(error)), [showErrorToast]);
 	const grantTagColors = useCallback(() => setTagColorsFdaOpen(true), []);
 	const tagCatalog = useTagCatalogLoader(source, reportTagError);
 
@@ -664,7 +665,7 @@ export function App(): ReactElement {
 			const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 			if (code === REMOTE_PREVIEW_FOLDER_CODE) showErrorToast(translate("finderComponents.remotePreviewFolderUnsupported"));
 			else if (code === REMOTE_PREVIEW_UNSUPPORTED_CODE) showErrorToast(translate("finderComponents.remotePreviewUnsupported"));
-			else showErrorToast(error instanceof Error ? error.message : String(error));
+			else showErrorToast(errorReason(error));
 		});
 	}, [preview]);
 
@@ -908,11 +909,11 @@ export function App(): ReactElement {
 						return {};
 				}
 			} catch (error) {
-				setToast(error instanceof Error ? error.message : String(error));
+				showErrorToast(errorReason(error));
 				return null;
 			}
 		},
-		[finder, openAiDraft],
+		[finder, openAiDraft, showErrorToast],
 	);
 	const automations = useAutomationsShell({
 		store: automationsStore,
@@ -1287,6 +1288,7 @@ export function App(): ReactElement {
 								onToggleIndex={(entry) => finder?.toggleIndex(entry)}
 								onTrash={(entry) => finder?.trashEntry(entry)}
 								onCopyPath={(entry) => finder?.copyEntryPath(entry)}
+								onEditDocument={(entry) => finder?.openDocumentEditor(entry.path)}
 								onAskAi={(entry) => {
 									if (chatTabId === null) askAi(entry);
 									else {

@@ -6,6 +6,7 @@
  * - `EmbeddingDaemonSection` sits on 인덱싱: the shared local embedding server's health and its safe restart.
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { ToolComponentVersion, ToolVersionsSnapshot } from "../../../../shared/tool-versions-contract";
@@ -125,9 +126,9 @@ export function EmbeddingDaemonSection(): ReactElement | null {
 		try {
 			const response = await bridge.restartDaemon();
 			setSnapshot(response.snapshot);
-			if (!response.ok) setRestartError(t("settingsCore.about.restartFailed", { message: response.message ?? response.reason ?? "unknown" }));
+			if (!response.ok) setRestartError(t("settingsCore.about.restartFailed", { message: errorReason(response.message ?? response.reason ?? "") }));
 		} catch (error) {
-			setRestartError(t("settingsCore.about.restartFailed", { message: error instanceof Error ? error.message : String(error) }));
+			setRestartError(t("settingsCore.about.restartFailed", { message: errorReason(error) }));
 		} finally {
 			setRestarting(false);
 		}

@@ -73,6 +73,7 @@ import {
 	Send,
 	SquarePen,
 	Settings,
+	Redo2,
 	Share,
 	Scissors,
 	Shrink,
@@ -142,6 +143,9 @@ export const ShareIcon = glyph(Share, 14, 2);
 
 /** Toolbar (Trash view): Finder's put-back arrow and the empty-trash can, 18px like the bar's other glyphs. */
 export const PutBackIcon = glyph(Undo2, 18, 2);
+/** The markup toolbar's undo / redo of the last mark. */
+export const UndoIcon = glyph(Undo2, 15, 1.8);
+export const RedoIcon = glyph(Redo2, 15, 1.8);
 
 export const EmptyTrashIcon = glyph(Trash2, 18, 2);
 

@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
@@ -149,7 +150,7 @@ export function createConversionService(deps: ConversionServiceDeps): Conversion
 			return await step();
 		} catch (error) {
 			if (signal.aborted) throw new Error(t("main.convert.cancelled", { name }));
-			throw new Error(t("main.convert.failed", { name, reason: error instanceof Error ? error.message : String(error) }));
+			throw new Error(t("main.convert.failed", { name, reason: errorReason(error) }));
 		}
 	}
 
@@ -165,7 +166,7 @@ export function createConversionService(deps: ConversionServiceDeps): Conversion
 		if (signal.aborted) throw new Error(t("main.convert.cancelled", { name }));
 		const file = result.files[0];
 		if (file === undefined || file.state !== "done") {
-			throw new Error(t("main.convert.failed", { name, reason: file?.error ?? t("main.convert.unknownReason") }));
+			throw new Error(t("main.convert.failed", { name, reason: file?.error === undefined ? t("main.convert.unknownReason") : errorReason(file.error) }));
 		}
 		return file.outputs;
 	}

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Lock, RotateCcw, Unlock } from "lucide-react";
 import type { ImageSaveFormat } from "../../../shared/document-editor-contract";
-import { DEFAULT_ADJUSTMENTS, type ImageAdjustments } from "../lib/image-editor-state";
+import { DEFAULT_ADJUSTMENTS, type ImageAdjustments, type ImageTool } from "../lib/image-editor-state";
 import { cn } from "../lib/cn";
 import { RgbColorPicker } from "./RgbColorPicker";
 
@@ -17,25 +17,32 @@ export const SWATCH_COLORS = [
 	"#ffffff",
 ] as const;
 
-export const STROKE_WIDTHS = [2, 4, 8, 14] as const;
+/** The tools that draw a line; each keeps its own thickness, set on the slider that opens under its button. */
+export const BRUSH_TOOLS = ["pen", "highlighter", "line", "arrow", "rect", "ellipse"] as const;
+export type BrushTool = (typeof BRUSH_TOOLS)[number];
+export const BRUSH_WIDTH_MIN = 1;
+export const BRUSH_WIDTH_MAX = 48;
+export const DEFAULT_BRUSH_WIDTHS: Readonly<Record<BrushTool, number>> = {
+	pen: 4,
+	highlighter: 16,
+	line: 4,
+	arrow: 4,
+	rect: 4,
+	ellipse: 4,
+};
+
+export function isBrushTool(tool: ImageTool): tool is BrushTool {
+	return (BRUSH_TOOLS as readonly string[]).includes(tool);
+}
 
 export interface ColorPopoverProps {
 	readonly color: string;
-	readonly strokeWidth: number;
 	readonly fill: boolean;
 	readonly onColorChange: (color: string) => void;
-	readonly onStrokeWidthChange: (width: number) => void;
 	readonly onFillChange: (fill: boolean) => void;
 }
 
-export function ColorStrokePopover({
-	color,
-	strokeWidth,
-	fill,
-	onColorChange,
-	onStrokeWidthChange,
-	onFillChange,
-}: ColorPopoverProps): ReactElement {
+export function ColorPopover({ color, fill, onColorChange, onFillChange }: ColorPopoverProps): ReactElement {
 	const { t } = useTranslation();
 	return (
 		<div
@@ -64,24 +71,6 @@ export function ColorStrokePopover({
 					);
 				})}
 			</div>
-			<div className="mb-10 flex items-center gap-6">
-				{STROKE_WIDTHS.map((w) => (
-					<button
-						key={w}
-						type="button"
-						aria-pressed={strokeWidth === w}
-						className={cn(
-							"flex h-26 flex-1 items-center justify-center rounded-6 border text-badge font-medium",
-							strokeWidth === w
-								? "border-accent bg-accent-soft text-accent"
-								: "border-border bg-transparent text-ink-body hover:bg-hover",
-						)}
-						onClick={() => onStrokeWidthChange(w)}
-					>
-						{w}px
-					</button>
-				))}
-			</div>
 			<label className="flex cursor-pointer items-center gap-8 text-meta text-ink">
 				<input
 					type="checkbox"
@@ -91,6 +80,45 @@ export function ColorStrokePopover({
 				/>
 				<span>{t("documentEditor.image.actions.fill")}</span>
 			</label>
+		</div>
+	);
+}
+
+export interface BrushSizePopoverProps {
+	readonly tool: BrushTool;
+	readonly width: number;
+	readonly color: string;
+	readonly onWidthChange: (width: number) => void;
+}
+
+/** The thickness of one drawing tool: a slider, the value, and a dot drawn at that size in the current color. */
+export function BrushSizePopover({ tool, width, color, onWidthChange }: BrushSizePopoverProps): ReactElement {
+	const { t } = useTranslation();
+	const dot = Math.min(width, 28);
+	return (
+		<div className="w-232 rounded-10 border border-border bg-window p-12 shadow-lg" data-image-popover="brush-size">
+			<div className="mb-8 flex items-center justify-between text-meta">
+				<span className="font-medium text-ink">{t(`documentEditor.image.tools.${tool}`)}</span>
+				<span className="tabular-nums text-ink-muted">{t("documentEditor.image.brush.value", { size: width })}</span>
+			</div>
+			<div className="flex items-center gap-10">
+				<input
+					type="range"
+					min={BRUSH_WIDTH_MIN}
+					max={BRUSH_WIDTH_MAX}
+					step={1}
+					value={width}
+					aria-label={t("documentEditor.image.brush.size")}
+					className="min-w-0 flex-1 accent-accent"
+					onChange={(event) => onWidthChange(Number(event.target.value))}
+				/>
+				<span className="flex size-32 flex-none items-center justify-center rounded-6 border border-divider bg-window" aria-hidden="true">
+					<span
+						className="rounded-full"
+						style={{ width: dot, height: dot, backgroundColor: color, opacity: tool === "highlighter" ? 0.38 : 1 }}
+					/>
+				</span>
+			</div>
 		</div>
 	);
 }

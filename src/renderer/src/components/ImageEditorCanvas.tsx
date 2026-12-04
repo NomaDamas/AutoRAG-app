@@ -275,7 +275,7 @@ export function ImageEditorCanvas({
 					kind: "highlighter",
 					points: [pt.x, pt.y, pt.x, pt.y],
 					color,
-					strokeWidth: Math.max(14, strokeWidth * 3),
+					strokeWidth,
 					opacity: 0.38,
 				});
 				break;

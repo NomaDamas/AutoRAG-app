@@ -6,6 +6,7 @@
  * `useAutomationsShell`.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutomationsSnapshot } from "../../../shared/automation-contract";
@@ -35,7 +36,7 @@ export function RulesBody({ state, daemonBusy, machine, onSetDaemon, onToggleRul
 					<Switch checked={running} label={t("mobile.rules.daemonToggle")} disabled={daemonBusy || state.daemon === null} onChange={onSetDaemon} />
 				</div>
 			)}
-			{state.error === null ? null : <div className="phone-notice is-warn" role="alert">{state.error}</div>}
+			{state.error === null ? null : <div className="phone-notice is-warn" role="alert">{errorReason(state.error)}</div>}
 			{state.configError !== null ? (
 				<div className="phone-empty">
 					<b>{t("automations.errors.config")}</b>

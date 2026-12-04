@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -158,7 +159,7 @@ export function SidebarPage({
 				const updated = await writer.set({ sidebar: normalized });
 				onAppSettingsChanged(updated);
 			} catch (cause) {
-				onSettingsError(cause instanceof Error ? cause.message : String(cause));
+				onSettingsError(errorReason(cause));
 			}
 		},
 		[onAppSettingsChanged, onSettingsError],

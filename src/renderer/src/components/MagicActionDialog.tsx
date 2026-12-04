@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { Check, Copy, Minus, Sparkles, Terminal, X } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -263,7 +264,7 @@ export function MagicActionDialog(): ReactElement | null {
 				aria-label={t("magicAction.failedTitle")}
 				data-testid="magic-action-error"
 			>
-				{run.message}
+				{errorReason(run.message)}
 			</p>
 		);
 		footerActions = (

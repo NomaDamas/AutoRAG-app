@@ -281,6 +281,7 @@
     },
     "actions": {
       "open": "打开",
+      "edit": "编辑",
       "openWith": "打开方式",
       "compress": "压缩",
       "compressZip": "压缩为 ZIP",
@@ -852,7 +853,8 @@
       "yesterday": "昨天"
     },
     "assistant": {
-      "caption": "创建或修改自动化时，可以询问 AI"
+      "title": "需要什么帮助？",
+      "desc": "可以用自然语言创建或修改自动化，或询问任何相关问题。"
     },
     "recs": {
       "section": "还可以试试",
@@ -1452,7 +1454,7 @@
       "preflightMissingKey": "嵌入器 {{id}} 需要 API 密钥,但未设置 {{env}}。请在建立索引前设置。",
       "preflightKeyEnvIgnored": "嵌入器 {{id}} 的 apiKeyEnv 指定为 {{configured}},但索引器只从 {{env}} 读取密钥,而 {{env}} 未设置。请把密钥放进 {{env}}。",
       "preflightBaseUrlV1": "{{url}} 处的嵌入器返回了 404。索引器会自行追加 /v1/embeddings,因此以 /v1 结尾的基础 URL 会使路径重复。请改用 {{suggested}}。",
-      "preflightStatus": "{{url}} 处的嵌入器拒绝了测试请求:HTTP {{status}} {{detail}}",
+      "preflightStatus": "{{url}} 处的嵌入器拒绝了测试请求: {{detail}}",
       "preflightUnreachable": "无法连接到 {{url}} 处的嵌入器:{{reason}}",
       "preflightTimeout": "{{url}} 处的嵌入器在 {{seconds}} 秒内没有响应测试请求。",
       "preflightNoVector": "{{url}} 处的嵌入器响应了测试请求,但没有可用的向量。",
@@ -3877,6 +3879,11 @@
     "rowName": "完全磁盘访问权限"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "撤销",
+      "redo": "重做",
+      "clearCount": "清除全部 {{count}} 个标记"
+    },
     "errors": {
       "fileLocked": "其他程序正在使用此文件，无法保存更改。请关闭打开该文件的程序后重试。",
       "noPermission": "没有修改此文件的权限，无法保存。请确认文件不是只读的。",
@@ -3951,7 +3958,8 @@
       "undo": "撤销 AI 编辑",
       "undone": "已撤销 AI 编辑。",
       "cancelled": "已取消 AI 编辑。",
-      "failed": "AI 编辑失败：{{message}}"
+      "failed": "AI 未能编辑文档，请重试。",
+      "undoBlocked": "编辑后文档已更改，无法撤销。"
     },
     "package": {
       "hint": "用画笔、方框或下划线在文档上标记，并让 AI 进行修改。",
@@ -4158,6 +4166,10 @@
       "pages": "{{count}} 页"
     },
     "image": {
+      "brush": {
+        "size": "粗细",
+        "value": "{{size}}px"
+      },
       "tools": {
         "select": "选择",
         "crop": "裁剪",
@@ -4177,7 +4189,7 @@
         "flipV": "垂直翻转",
         "resize": "调整大小",
         "adjust": "调整颜色",
-        "color": "颜色与线宽",
+        "color": "颜色",
         "fill": "填充形状",
         "deleteSelected": "删除所选",
         "revert": "恢复原图",
@@ -4272,6 +4284,28 @@
       "single": "当{{event}}{{count}}{{kind}}时",
       "multiple": "当{{event}}{{count}}{{kind}}时",
       "any": "当{{event}}{{count}}{{kind}}时"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "没有权限。",
+      "busy": "其他程序正在使用。",
+      "notFound": "找不到该文件或文件夹。",
+      "noSpace": "磁盘空间不足。",
+      "exists": "已存在同名项目。",
+      "notEmpty": "文件夹不为空。",
+      "readOnly": "该位置是只读的。",
+      "nameTooLong": "名称太长。",
+      "auth": "请检查登录状态或 API 密钥。",
+      "rateLimit": "请求过多，请稍后重试。",
+      "timeout": "响应时间过长，请稍后重试。",
+      "network": "无法连接到网络或服务器。",
+      "server": "服务器出现问题，请稍后重试。",
+      "missingTool": "未安装所需的程序。",
+      "notAvailable": "找不到请求的地址或模型。",
+      "billing": "请检查付款信息或剩余额度。",
+      "badFile": "文件已损坏或格式不受支持。",
+      "unknown": "发生了意外问题，请稍后重试。"
     }
   },
   "settingsPrivacy": {

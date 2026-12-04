@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import {
 	Fragment,
 	forwardRef,
@@ -721,7 +722,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			}
 		} catch (startError) {
 			if (searchIdRef.current !== nextSearchId) return;
-			setError(startError instanceof Error ? startError.message : String(startError));
+			setError(errorReason(startError));
 			setProgress("");
 			setSearchId(null);
 		}

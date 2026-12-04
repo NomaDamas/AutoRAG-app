@@ -12,6 +12,7 @@
  * layer drives it only through {@link FirstRunHost}.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactElement } from "react";
 import { accountLegalUrl, type AccountLegalRoute, type AccountStatus } from "../../../shared/account-contract";
 import { APP_NAME } from "../../../shared/app-info";
@@ -1280,7 +1281,7 @@ export function SignInSheet({ platform, onFinish }: { readonly platform: string;
 		void account$
 			.signIn({ provider })
 			.then(setAccount)
-			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+			.catch((reason: unknown) => setError(errorReason(reason)));
 	};
 	const requestCode = async (address: string): Promise<void> => {
 		const trimmed = address.trim();
@@ -1297,7 +1298,7 @@ export function SignInSheet({ platform, onFinish }: { readonly platform: string;
 			setCode("");
 			setResendIn(RESEND_COOLDOWN_SECONDS);
 		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : String(reason));
+			setError(errorReason(reason));
 		} finally {
 			setBusy(false);
 		}
@@ -1317,7 +1318,7 @@ export function SignInSheet({ platform, onFinish }: { readonly platform: string;
 				setAccount(next);
 				if (next.state !== "signedIn" && next.error !== null) setError(next.error);
 			})
-			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+			.catch((reason: unknown) => setError(errorReason(reason)))
 			.finally(() => setBusy(false));
 	};
 	const resetEmail = (): void => {

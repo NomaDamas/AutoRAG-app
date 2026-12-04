@@ -4,6 +4,7 @@
  * wires it to the bridge and draws it.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactElement } from "react";
 import type { ContentSearchState } from "../../../shared/content-search-contract";
 import { useTranslation } from "../../../shared/i18n";
@@ -160,7 +161,7 @@ export function QuickSearch({ bridge }: { readonly bridge: QuickSearchBridge }):
 		}
 		if (previewTarget.path === previewPath) return;
 		setPreviewPath(previewTarget.path);
-		void bridge.preview.show({ path: previewTarget.path, name: previewTarget.name, kind: previewTarget.kind }, rowIconRect(listRef.current, selection.focus)).catch((error: unknown) => setNotice(error instanceof Error ? error.message : String(error)));
+		void bridge.preview.show({ path: previewTarget.path, name: previewTarget.name, kind: previewTarget.kind }, rowIconRect(listRef.current, selection.focus)).catch((error: unknown) => setNotice(errorReason(error)));
 	}, [bridge, previewPath, previewTarget, selection.focus]);
 
 	// The panel closes itself (Escape or Space with it focused) and steps through the rows with its arrow keys.
@@ -191,7 +192,7 @@ export function QuickSearch({ bridge }: { readonly bridge: QuickSearchBridge }):
 			setPreviewPath(row.entry.path);
 			void bridge.preview.show({ path: row.entry.path, name: row.entry.name, kind: row.entry.kind }, rowIconRect(listRef.current, index)).catch((error: unknown) => {
 				setPreviewPath(null);
-				setNotice(error instanceof Error ? error.message : String(error));
+				setNotice(errorReason(error));
 			});
 		},
 		[bridge, previewPath, rows],
@@ -244,7 +245,7 @@ export function QuickSearch({ bridge }: { readonly bridge: QuickSearchBridge }):
 						return;
 				}
 			} catch (error) {
-				flash(error instanceof Error ? error.message : String(error));
+				flash(errorReason(error));
 			}
 		},
 		[bridge, flash, query, rows, selection, t, togglePreview],
