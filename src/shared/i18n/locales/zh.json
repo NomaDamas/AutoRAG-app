@@ -2529,7 +2529,11 @@
       "resetInMinutes": "{{minutes}}分钟",
       "planManage": "管理套餐",
       "resetIn": "{{time}}后重置",
-      "usedPercent": "已使用 {{percent}}%"
+      "usedPercent": "已使用 {{percent}}%",
+      "marketingName": "通过邮件接收资讯和优惠",
+      "marketingHint": "可选。登录验证码和账单邮件仍会照常发送。",
+      "marketingRecordedOn": "NomaDamas 已于 {{date}} 记录您的同意:我们将通过邮件向您发送 Dazzi 资讯和优惠。",
+      "marketingRecordedOff": "NomaDamas 已于 {{date}} 记录您的选择:我们将不再向您发送 Dazzi 营销邮件。"
     },
     "ai": {
       "kind": {
@@ -3822,7 +3826,9 @@
       "google": "使用 Google 继续",
       "github": "使用 GitHub 继续",
       "later": "以访客身份继续",
-      "continue": "开始使用"
+      "continue": "开始使用",
+      "marketingOptIn": "通过电子邮件接收 Dazzi 产品资讯和优惠(可选)",
+      "marketingOptInHint": "您可以随时退订。登录验证码和账单邮件无论是否同意都会发送。"
     }
   },
   "tutorials": {

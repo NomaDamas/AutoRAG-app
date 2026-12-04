@@ -274,7 +274,7 @@ export function FirstRun({
 				</div>
 			) : null}
 			{screen === "tour" ? <Tour host={host} demo={status?.demo ?? null} platform={platform} skipCinema={cinemaSkipped} onEnd={() => (localModel ? finish() : setScreen("signin"))} /> : null}
-			{screen === "signin" ? <SignInSheet onFinish={finish} /> : null}
+			{screen === "signin" ? <SignInSheet platform={platform} onFinish={finish} /> : null}
 			{screen === "tour" || screen === "signin" ? <BackgroundReading status={status} /> : null}
 		</div>
 	);
@@ -1232,7 +1232,7 @@ function openLegal(baseUrl: string | undefined, route: AccountLegalRoute): void 
 }
 
 /** The end of the first run: Google, GitHub, or an in-app email code, or "나중에 할게요". No plan choice here; plans live in Settings. */
-function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElement {
+export function SignInSheet({ platform, onFinish }: { readonly platform: string; readonly onFinish: () => void }): ReactElement {
 	const { t } = useTranslation();
 	const [account, setAccount] = useState<AccountStatus | null>(null);
 	const [email, setEmail] = useState("");
@@ -1241,6 +1241,9 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [resendIn, setResendIn] = useState(0);
+	// Marketing email is opt-in: the box starts empty and only a tick is sent to the account.
+	const [marketingOptIn, setMarketingOptIn] = useState(false);
+	const marketingRecorded = useRef(false);
 	const account$ = window.autorag.account;
 	useEffect(() => {
 		let live = true;
@@ -1266,6 +1269,12 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 
 	const signedIn = account?.state === "signedIn";
 	const signingIn = account?.state === "signingIn";
+	// Whichever way the sign-in finished (Google, GitHub, email code), the account now exists.
+	useEffect(() => {
+		if (!signedIn || !marketingOptIn || marketingRecorded.current) return;
+		marketingRecorded.current = true;
+		void account$.setMarketingConsent(true, "app-signup").catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+	}, [account$, marketingOptIn, signedIn]);
 	const signIn = (provider: "google" | "github"): void => {
 		setError(null);
 		void account$
@@ -1436,6 +1445,13 @@ function SignInSheet({ onFinish }: { readonly onFinish: () => void }): ReactElem
 										{busy ? t("firstRun.signin.sendingCode") : t("firstRun.signin.continueEmail")}
 									</button>
 								</form>
+								<label className="fr-consent">
+									<input type="checkbox" data-consent="marketing" checked={marketingOptIn} disabled={busy} onChange={(event) => setMarketingOptIn(event.target.checked)} />
+									<span>
+										<strong>{t("firstRun.signin.marketingOptIn")}</strong>
+										<small>{t("firstRun.signin.marketingOptInHint")}</small>
+									</span>
+								</label>
 							</div>
 						)}
 						{visibleError !== null && (signingIn || sentTo === null) ? (
