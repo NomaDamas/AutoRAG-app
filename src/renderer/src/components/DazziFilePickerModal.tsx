@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Loader2, X } from "lucide-react";
@@ -259,7 +260,7 @@ function DazziFilePickerInner({
 				setEntries(filtered);
 			} catch (err: unknown) {
 				if (cancelled || seq !== requestSeqRef.current) return;
-				setError(err instanceof Error ? err.message : String(err));
+				setError(errorReason(err));
 				setEntries([]);
 			} finally {
 				if (!cancelled && seq === requestSeqRef.current) setLoading(false);

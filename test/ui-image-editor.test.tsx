@@ -142,6 +142,55 @@ const SAMPLE_PAYLOAD: DocumentEditorImagePayload = {
 };
 
 describe("ImageDocumentEditor UI", () => {
+	it("opens a thickness slider under each drawing tool, keeps a width per tool, and leaves it out of the color popover", async () => {
+		const host = createMockBridge({ ok: true, path: SAMPLE_PAYLOAD.path, size: 5120, modifiedAt: "2026-12-03T00:01:00.000Z", mtimeMs: 2000 });
+		(window as unknown as { autorag: { documentEditor: DocumentEditorBridge } }).autorag = { documentEditor: host.bridge };
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		act(() => {
+			root!.render(<ImageDocumentEditor payload={SAMPLE_PAYLOAD} />);
+		});
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		const tool = (id: string) => container!.querySelector<HTMLButtonElement>(`[data-image-tool="${id}"]`)!;
+		const popover = () => container!.querySelector<HTMLElement>('[data-image-popover="brush-size"]');
+		const slider = () => popover()!.querySelector<HTMLInputElement>('input[type="range"]')!;
+		const setSlider = (value: number) => {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+			act(() => {
+				setter.call(slider(), String(value));
+				slider().dispatchEvent(new Event("input", { bubbles: true }));
+			});
+		};
+
+		// The color popover is colors and fill only.
+		act(() => container!.querySelector<HTMLButtonElement>('[data-image-action="color"]')!.click());
+		expect(container!.querySelector('[data-image-popover="color"]')?.textContent).not.toMatch(/px/u);
+
+		// Clicking the pen opens its slider; a second click closes it.
+		act(() => tool("pen").click());
+		expect(container!.querySelector('[data-image-popover="color"]')).toBeNull();
+		expect(popover()?.textContent).toContain("Pen");
+		expect(slider().value).toBe("4");
+		setSlider(12);
+		expect(popover()!.textContent).toContain("12 px");
+		act(() => tool("pen").click());
+		expect(popover()).toBeNull();
+
+		// The highlighter keeps its own width, and the pen's survives the switch.
+		act(() => tool("highlighter").click());
+		expect(slider().value).toBe("16");
+		act(() => tool("pen").click());
+		expect(slider().value).toBe("12");
+
+		// A tool that does not draw a line has no slider.
+		act(() => tool("text").click());
+		expect(popover()).toBeNull();
+	});
+
 	it("drives rotate, flip, crop bar, adjust popover, undo/redo, and save overwrite", async () => {
 		const host = createMockBridge({
 			ok: true,

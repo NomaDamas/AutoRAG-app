@@ -5,7 +5,7 @@
  */
 
 import type { TFunction } from "i18next";
-import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, jevModelsFor, ocrModelsFor, rerankModelsFor } from "../../../../shared/ai-roles";
+import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, jevModelsFor, ocrModelsFor, type RoleProviderRef, rerankModelsFor } from "../../../../shared/ai-roles";
 import type { AutoRagConfigSnapshot, AutoRagConfigUpdate, ModelCatalogEntry, ProviderSummary } from "../../../../shared/settings-contract";
 import { asRecord, getAt, stringOf } from "./configSupport";
 import type { RolePickerSelection } from "./ModelPicker";
@@ -27,7 +27,8 @@ function staticCatalogEntry(provider: ProviderSummary, id: string, name: string)
  * the shared default returns instead of the unsupported `jev: false`. Settings and the onboarding
  * model step disconnect through this, so both leave the same config behind.
  */
-export function providerRoleCleanup(config: AutoRagConfigSnapshot["config"], providerId: string): AutoRagConfigUpdate[] {
+export function providerRoleCleanup(config: AutoRagConfigSnapshot["config"], provider: string | RoleProviderRef): AutoRagConfigUpdate[] {
+	const providerId = typeof provider === "string" ? provider : provider.id;
 	const model = asRecord(getAt(config, ["model"]));
 	const decomposition = asRecord(getAt(config, ["queryDecomposition", "model"]));
 	const rerank = asRecord(getAt(config, ["rerank"]));
@@ -41,7 +42,7 @@ export function providerRoleCleanup(config: AutoRagConfigSnapshot["config"], pro
 	if (stringOf(model?.provider) === providerId) ops.push({ path: ["model"], remove: true });
 	if (stringOf(decomposition?.provider) === providerId) ops.push({ path: ["queryDecomposition"], remove: true });
 	if (stringOf(rerank?.provider) === providerId) ops.push({ path: ["rerank"], value: false });
-	if (stringOf(jev?.backend) === jevBackendFor(providerId)) ops.push({ path: ["jev"], remove: true });
+	if (stringOf(jev?.backend) === jevBackendFor(provider)) ops.push({ path: ["jev"], remove: true });
 	// A VLM extractor (or `ocr.engine: "vlm"`) that names no model reads with the hosted default, which only the plan serves.
 	const implicitVlm = visualModel === null && stringOf(visualExtractor?.kind) === "vlm" && visualParse?.enabled !== false;
 	const implicitOcr = visualOcrModel === null && stringOf(visualOcr?.engine) === "vlm" && visualParse?.enabled !== false;
@@ -59,7 +60,7 @@ export function providerRoleCleanup(config: AutoRagConfigSnapshot["config"], pro
 }
 
 export function jevOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
-	return connected.flatMap((provider) => jevModelsFor(provider.id).map((model) => ({ provider, model: staticCatalogEntry(provider, model.id, model.label) })));
+	return connected.flatMap((provider) => jevModelsFor(provider).map((model) => ({ provider, model: staticCatalogEntry(provider, model.id, model.label) })));
 }
 
 export function rerankOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
@@ -188,7 +189,7 @@ export function roleSelectionFor(
 		if (backend === JEV_SLLM_BACKEND) return { kind: "special", value: JEV_SLLM_BACKEND };
 		const modelId = stringOf(record?.model);
 		if (backend.length === 0 || modelId.length === 0) return null;
-		const matched = connected.find((provider) => jevBackendFor(provider.id) === backend);
+		const matched = connected.find((provider) => jevBackendFor(provider) === backend);
 		return matched === undefined ? null : { kind: "model", provider: matched.id, modelId };
 	}
 	if (role === "visualParse") {

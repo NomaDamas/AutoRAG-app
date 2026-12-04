@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { PreviewDocument } from "../shared/contract";
@@ -29,7 +30,7 @@ export function HwpView({ file, anchor = null }: { readonly file: PreviewDocumen
 				setPages(opened);
 			})
 			.catch((caught: unknown) => {
-				if (!cancelled) setError(caught instanceof Error ? caught.message : t("quickLook.hwp.openFailed"));
+				if (!cancelled) setError(errorReason(caught, t("quickLook.hwp.openFailed")));
 			});
 		return () => {
 			cancelled = true;

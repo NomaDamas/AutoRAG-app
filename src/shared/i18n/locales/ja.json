@@ -282,6 +282,7 @@
     },
     "actions": {
       "open": "開く",
+      "edit": "編集",
       "openWith": "このアプリケーションで開く",
       "compress": "圧縮",
       "compressZip": "ZIPで圧縮",
@@ -582,7 +583,15 @@
     "notePlaceholder": "代わりにどうしますか？（例：コピーで作業）",
     "sendNote": "送信",
     "prevQuestion": "前の質問",
-    "nextQuestion": "次の質問"
+    "nextQuestion": "次の質問",
+    "send": {
+      "headline": "このメッセージを送信しますか?",
+      "channel": "チャンネル",
+      "to": "宛先",
+      "subject": "件名",
+      "dontSend": "送信しない",
+      "send": "送信"
+    }
   },
   "automations": {
     "list": "自動化ルール",
@@ -845,7 +854,8 @@
       "yesterday": "昨日"
     },
     "assistant": {
-      "caption": "自動化の作成や変更はAIに聞いてください"
+      "title": "何をお手伝いしましょうか？",
+      "desc": "自動化を言葉で作ったり直したり、わからないことを質問したりできます。"
     },
     "recs": {
       "section": "ほかにも試せる自動化",
@@ -1445,7 +1455,7 @@
       "preflightMissingKey": "エンベッダー {{id}} には API キーが必要ですが、{{env}} が設定されていません。インデックス作成の前に設定してください。",
       "preflightKeyEnvIgnored": "エンベッダー {{id}} は apiKeyEnv に {{configured}} を指定していますが、インデクサーはキーを {{env}} からしか読まず、{{env}} が設定されていません。キーを {{env}} に設定してください。",
       "preflightBaseUrlV1": "{{url}} のエンベッダーが 404 を返しました。インデクサーは /v1/embeddings を自分で付け足すため、/v1 で終わるベース URL ではパスが二重になります。{{suggested}} を使ってください。",
-      "preflightStatus": "{{url}} のエンベッダーがテストリクエストを拒否しました: HTTP {{status}} {{detail}}",
+      "preflightStatus": "{{url}} のエンベッダーがテストリクエストを拒否しました: {{detail}}",
       "preflightUnreachable": "{{url}} のエンベッダーに接続できません: {{reason}}",
       "preflightTimeout": "{{url}} のエンベッダーが {{seconds}} 秒以内にテストリクエストへ応答しませんでした。",
       "preflightNoVector": "{{url}} のエンベッダーが、使えるベクトルのないままテストリクエストに応答しました。",
@@ -2067,8 +2077,7 @@
       "presetCustomEmpty": "設定を変更すると、その構成がここに保存されます",
       "favoritesTitle": "お気に入り",
       "favoritesDesc": "お気に入りフォルダの表示と並び順を設定します。AI エージェントと自動化は非表示にできません。",
-      "lockedBadge": "常時表示",
-      "lockedHint": "AI エージェントと自動化は非表示にできません。",
+      "lockedHint": "AI エージェントは非表示にできません。お気に入りをオフにしても、サイドバーのいちばん上に残ります。",
       "customBadge": "カスタムフォルダ",
       "removeCustom": "{{name}} を削除",
       "addCustomFolder": "フォルダを追加",
@@ -2077,7 +2086,6 @@
       "addCustomPathLabel": "フォルダパス",
       "addCustomPathPlaceholder": "~/Projects または /Users/me/Work",
       "addCustomConfirm": "追加",
-      "sectionAlwaysShown": "お気に入りセクションは常に表示されます",
       "sectionCount": "{{visible}}/{{total}} 表示",
       "emptyCloud": "接続されたクラウドドライブはありません。",
       "emptyConnections": "接続済みアプリの添付フォルダはありません。",
@@ -2286,8 +2294,7 @@
       "appearanceHint": "ライトテーマとダークテーマのどちらかを選びます。",
       "appearanceLight": "ライト",
       "appearanceDark": "ダーク",
-      "appLanguage": "アプリの言語",
-      "appLanguageHint": "メニューと設定に表示する言語を選びます。",
+      "appLanguage": "表示言語",
       "finderTitle": "ファイル",
       "showHiddenFiles": "隠しファイルを表示",
       "showHiddenFilesHint": "名前がピリオド（.）で始まるファイルとフォルダをファイル一覧に表示します。",
@@ -2447,7 +2454,13 @@
         "qrCopyLink": "リンクをコピー",
         "qrExpires": "有効期限: {{time}}（1回限り）",
         "piiRiskConsent": "PII マスキングはベストエフォートであり、100% の除去を保証するものではありません。外部 AI エージェントに機密情報が送信される可能性があることを理解し同意します。",
-        "fullRiskConsent": "マスキングなしで元のファイル内容と個人情報が外部 AI エージェントへ送信されます。信頼できるエージェントのみに使用し、リスクを理解して同意します。"
+        "fullRiskConsent": "マスキングなしで元のファイル内容と個人情報が外部 AI エージェントへ送信されます。信頼できるエージェントのみに使用し、リスクを理解して同意します。",
+        "aiAppTitle": "AIアプリ連携 (Claude, ChatGPT, Grok)",
+        "aiAppHint": "AIアプリにこのMCPサーバーURLを追加し、Dazziアカウントでサインインしてこのコンピュータを選択します。トークンや接続コードは不要です。",
+        "aiAppUrl": "MCPサーバーURL",
+        "aiAppMask": "個人情報をマスク",
+        "aiAppMaskHint": "応答がこのコンピュータを出る前に、メールアドレス、電話番号、マイナンバー、カード番号、APIキーなどの個人情報を隠します。",
+        "aiAppUnmaskedWarning": "個人情報のマスクがオフです。このコンピュータのファイル名とパスがそのまま連携中のAIアプリに送られます。"
       },
       "deviceNever": "記録なし",
       "deviceRename": "{{name}} の名前を変更",
@@ -2530,7 +2543,11 @@
       "resetInMinutes": "{{minutes}}分",
       "planManage": "プランの管理",
       "resetIn": "{{time}}後にリセット",
-      "usedPercent": "{{percent}}% 使用済み"
+      "usedPercent": "{{percent}}% 使用済み",
+      "marketingName": "お知らせ・特典メールの受信",
+      "marketingHint": "任意です。ログインコードと請求メールは引き続き送信されます。",
+      "marketingRecordedOn": "{{date}}にNomaDamasが受信への同意を記録しました。Dazziのお知らせや特典をメールでお送りします。",
+      "marketingRecordedOff": "{{date}}にNomaDamasが配信停止を記録しました。今後、広告メールはお送りしません。"
     },
     "ai": {
       "kind": {
@@ -2631,6 +2648,10 @@
         "discover": "モデルを再検索"
       },
       "searchModels": "モデルを検索",
+      "detectDecision": "判定モデルを検出",
+      "detectingDecision": "検出中…",
+      "detectFound": "判定モデルを{{count}}件見つけました",
+      "detectNone": "接続したサーバーで判定モデルは見つかりませんでした",
       "emptySearchModels": "一致するモデルがありません。",
       "emptyRoleModels": "この役割で使える対応モデルがありません。先に該当のサービスを接続してください。",
       "emptyModels": "接続済みサービスから利用できるモデルがありません。",
@@ -2911,180 +2932,71 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "telecrawl アーカイブから Telegram メッセージを検索します。"
+        "summary": "Telegram のチャットを検索します。"
       },
       "whatsapp": {
-        "summary": "wacrawl アーカイブから WhatsApp メッセージを検索します。"
+        "summary": "WhatsApp のチャットを検索します。"
       },
       "slack": {
-        "summary": "slacrawl アーカイブから Slack メッセージを検索します。"
+        "summary": "Slack アプリのチャンネルと会話を検索します。"
       },
       "discord": {
-        "summary": "discrawl アーカイブから Discord メッセージを検索します。"
+        "summary": "このコンピュータの Discord アプリから、選んだチャンネルのメッセージを検索します。"
       },
       "clawgallery": {
-        "summary": "clawgallery 画像アーカイブを検索します。"
+        "summary": "ClawGallery の画像ライブラリを検索します。"
       },
       "notion": {
-        "summary": "notcrawl アーカイブから Notion ドキュメントを検索します。"
+        "summary": "Notion のページとドキュメントを検索します。"
       },
       "lark": {
-        "summary": "lark-cli で Lark のメッセージとドキュメントを検索します。"
+        "summary": "Lark のメッセージとドキュメントを検索します。"
       },
       "kakao": {
-        "summary": "lazykatok アーカイブから KakaoTalk メッセージを検索します。"
+        "summary": "カカオトークのチャットを検索します。"
       },
       "github": {
-        "summary": "GitHub の issue と PR を REST API でインデックスします。"
+        "summary": "リポジトリの Issue と PR を検索します。"
       },
       "githubGist": {
-        "summary": "認証済みアカウントの GitHub Gist をインデックスします。"
+        "summary": "自分の GitHub Gist を検索します。"
       },
       "cloudDrive": {
-        "summary": "rclone リモートを増分ミラーリングしてインデックスします。"
+        "summary": "クラウドドライブのファイルを検索します。"
       },
       "mailcrawl": {
-        "summary": "mailcrawl でメールとローカルの .eml / .mbox アーカイブを検索します。"
+        "summary": "メールボックスと .eml / .mbox メールファイルを検索します。"
       },
       "obsidian": {
-        "summary": "MinSync で Obsidian の保管庫を検索します。"
+        "summary": "Obsidian Vault のノートを検索します。"
       },
       "rss": {
-        "summary": "RSS 2.0 / Atom フィードをポーリングしてインデックスします。"
+        "summary": "購読している RSS・Atom フィードの新しい記事を検索します。"
       },
       "nogon": {
         "name": "ブラウザ履歴",
         "summary": "ブラウザで閲覧したウェブページを検索します。"
       },
       "calendar": {
-        "summary": "EventKit MCP 経由で macOS のカレンダー予定とリマインダーをライブ照会します。"
+        "summary": "macOS のカレンダーの予定とリマインダーをその都度調べます。"
       },
       "spotlight": {
-        "summary": "macOS Spotlight (mdfind) でローカルファイルをライブ照会します。"
+        "summary": "macOS Spotlight でこの Mac のファイルをその都度探します。"
       },
       "wombat": {
-        "summary": "Claude Code や Codex などの AI コーディングエージェントとの過去の会話を wombat で検索します。"
+        "summary": "Claude Code や Codex などの AI コーディングエージェントとの過去の会話を検索します。"
       }
     },
-    "groups": {
-      "advancedRuntime": "詳細 · 実行環境",
-      "advanced": "詳細",
-      "contentScope": "コンテンツ範囲",
-      "parserLanguages": "パーサー（ドキュメント言語）",
-      "telegram": "Telegram (telecrawl)",
-      "whatsapp": "WhatsApp (wacrawl)",
-      "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
-      "clawGallery": "ClawGallery",
-      "notion": "Notion (notcrawl)",
-      "lark": "Lark (lark-cli)",
-      "kakao": "KakaoTalk (lazykatok)",
-      "github": "GitHub",
-      "githubGist": "GitHub Gist",
-      "cloudDrive": "Cloud Drive (rclone)",
-      "mail": "Mail",
-      "obsidian": "Obsidian",
-      "rss": "RSS / News",
-      "nogon": "ブラウザ履歴",
-      "calendar": "Apple カレンダー・リマインダー (EventKit MCP)",
-      "spotlight": "Spotlight (mdfind)",
-      "aiSessions": "AI セッション"
-    },
     "fields": {
-      "binaryPath": "実行ファイルのパス",
-      "databasePath": "データベースのパス",
-      "sourcePath": "ソースのパス",
-      "configPath": "設定ファイルのパス",
-      "syncSource": "同期ソース",
-      "searchTimeoutMs": "検索タイムアウト (ms)",
-      "indexTimeoutMs": "インデックス タイムアウト (ms)",
-      "maxBufferBytes": "最大バッファ (bytes)",
-      "env": "環境変数",
-      "workspaceId": "ワークスペース id",
-      "guildId": "ギルド id",
-      "defaultMode": "デフォルトの検索モード",
-      "embeddingProvider": "埋め込みプロバイダー",
-      "embeddingModel": "埋め込みモデル",
-      "embedLimit": "埋め込みの最大数",
-      "root": "ルートパス",
-      "workspacePath": "作業ディレクトリ",
-      "timeoutMs": "タイムアウト (ms)",
       "vaultPath": "アーカイブのパス",
-      "configDir": "設定ディレクトリ",
-      "vdrBackend": "VDR バックエンド",
-      "syncVisual": "ビジュアルデータを同期",
-      "embedderBaseUrl": "埋め込み base URL",
-      "dataDir": "データディレクトリ",
-      "sourceAdapter": "ソースアダプター",
       "repos": "リポジトリ (owner/repo)",
-      "tokenEnv": "トークン環境変数名",
-      "baseUrl": "REST base URL",
-      "maxPages": "最大ページ数",
-      "maxDocuments": "最大ドキュメント数",
-      "ghCliFallback": "gh CLI トークンにフォールバック",
-      "statePath": "増分カーソルのパス",
-      "maxGists": "最大 Gist 数",
-      "provider": "プロバイダー",
-      "remote": "リモート名",
-      "rcloneConfigPath": "rclone 設定のパス",
-      "extensions": "含める拡張子",
-      "includeGlob": "含める glob",
-      "excludeGlob": "除外する glob",
-      "exportFormats": "エクスポート形式",
-      "maxBytesPerFile": "ファイルあたりの最大バイト数",
-      "maxContentChars": "ドキュメントあたりの最大文字数",
-      "concurrency": "同時実行数",
-      "bandwidthLimit": "帯域幅制限",
-      "dryRun": "ドライラン",
       "docLanguages": "ドキュメント言語",
-      "kordocOcr": "kordoc OCR",
-      "rcloneBinaryPath": "rclone 実行ファイルのパス",
       "mailPaths": "メールファイル・ディレクトリのパス",
-      "account": "アカウント",
-      "mailbox": "メールボックス",
-      "backend": "バックエンド",
-      "source": "ソース",
-      "fixture": "フィクスチャ",
-      "himalayaConfig": "himalaya 設定",
       "feeds": "フィード",
-      "maxItemsPerFeed": "フィードあたりの最大項目数",
-      "queries": "クエリ",
-      "onlyIn": "検索ディレクトリ (-onlyin)",
-      "maxResultsPerQuery": "クエリあたりの最大結果数",
-      "semantic": "セマンティック検索を有効化",
       "requireWriteConfirmation": "予定・リマインダーの変更時に確認を要求",
-      "mcpExposure": "MCP ツール公開方式",
-      "command": "MCP 実行コマンド",
-      "args": "MCP 実行引数",
-      "defaultOption": "(デフォルト)",
-      "envAria": "環境変数 (JSON)",
-      "envEditorHint": "子プロセスに注入する環境変数です。秘密のトークンやパスワードはここではなく OS の環境変数に置いてください。",
       "hint": {
-        "binaryPathEmpty": "空欄にすると PATH から探します。",
-        "nativeConfig": "自分で指定したネイティブ設定は Dazzi が書き換えません。",
-        "env": "子プロセスに注入する環境変数です。秘密の値は OS の環境変数に置いてください。",
-        "workspace": "slacrawl の検索はワークスペースを指定しないと結果が出ません。",
-        "embeddingProvider": "discrawl のネイティブ設定で使うプロバイダー。",
-        "embeddingModel": "discrawl のネイティブ設定で使うモデル。",
-        "envSimple": "秘密の値は OS の環境変数に置いてください。",
-        "defaultOn": "デフォルト: オン。",
-        "defaultOff": "デフォルト: オフ。",
-        "tokenEnv": "トークンそのものではなく、トークンが入った環境変数の名前です。",
-        "rcloneConfig": "自分で指定した rclone.conf は読み取り専用でのみ使います。",
-        "nogonSemantic": "ブラウザ履歴でセマンティック検索が有効になっている必要があります。",
         "requireWriteConfirmation": "オンにすると、確認なしで予定やリマインダーを変更しません (--require-write-confirmation)。",
-        "mcpExposure": "direct はツールを直接モデルに公開し、codemode はスクリプト経由で呼び出します。",
-        "calendarCommand": "空欄にすると npx で mcp-server-apple-events を起動します。",
-        "agents": "空欄ならインストール済みのすべてのエージェント（Claude Code、Codex、OpenCode、Gemini、Kiro など20種）を読み取ります。例: claude-code, codex",
-        "includeSubagents": "サブエージェントやサイドチェーンの会話もインデックスします。既定はオフです。",
-        "includeEphemeral": "ヘッドレス、ベンチマーク、一時フォルダで実行されたセッションもインデックスします。既定はオフです。",
-        "wombatDataDir": "wombat が会話のコピーとインデックスを保存するフォルダです。空欄なら ~/.wombat を使います。"
-      },
-      "envError": {
-        "object": "環境変数は JSON オブジェクトでなければなりません。",
-        "string": "'{{name}}' の値は文字列でなければなりません。",
-        "secret": "'{{name}}' の値が平文の秘密情報に見えるため保存を拒否します。OS の環境変数に移してください。",
-        "json": "有効な JSON ではありません。"
+        "agents": "空欄ならインストール済みのすべてのエージェント（Claude Code、Codex、OpenCode、Gemini、Kiro など20種）を読み取ります。例: claude-code, codex"
       },
       "list": {
         "removeItem": "項目を削除",
@@ -3101,9 +3013,7 @@
         "addAria": "フィードを追加",
         "addLabel": "+ フィードを追加"
       },
-      "agents": "エージェント",
-      "includeSubagents": "サブエージェントのセッションを含める",
-      "includeEphemeral": "一時的なセッションを含める"
+      "agents": "エージェント"
     },
     "cadence": {
       "min5": "5分",
@@ -3196,17 +3106,20 @@
         "cloudDev": "クラウド・開発",
         "newsOther": "ニュース・その他"
       },
-      "empty": "接続済みのアプリがありません。下から追加してください。",
-      "connectApps": "アプリを接続",
-      "connect": "接続",
-      "promptTitle": "{{name}} を接続",
-      "promptDesc": "接続 ID を入力してください。空欄にするとテンプレート名を使います。",
-      "promptLabel": "接続 ID",
-      "promptConfirm": "接続を追加",
       "macOnlyCalendar": "macOS（EventKit）でのみ利用できます。",
       "macOnlySpotlight": "macOS（Spotlight）でのみ利用できます。",
       "macOnlyWhatsapp": "macOS（WhatsApp）でのみ利用できます。",
-      "disconnect": "接続を解除"
+      "search": "アプリを検索",
+      "noMatch": "「{{query}}」に一致するアプリはありません。",
+      "connected": "接続済み",
+      "groupDescriptions": {
+        "messengers": "チャットやチャンネルのメッセージを検索します。",
+        "docsNotes": "文書、ノート、画像ライブラリを検索します。",
+        "aiSessions": "AI コーディングエージェントとの会話を検索します。",
+        "mail": "メールボックスのメールを検索します。",
+        "cloudDev": "クラウドドライブと開発ツールの資料を検索します。",
+        "newsOther": "ブラウザ履歴、予定、ニュースなどその他の資料です。"
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "この接続の設定を管理します。",
@@ -3339,6 +3252,65 @@
         "hour12": "12時間ごと",
         "day1": "1日ごと"
       }
+    },
+    "chats": {
+      "connectChannels": "{{count}} 件のチャンネルを接続",
+      "save": "保存",
+      "retry": "再試行",
+      "searchChannels": "チャンネルを検索",
+      "selectAll": "すべて選択",
+      "unnamedServer": "サーバー · {{channels}}",
+      "unnamedServerEmpty": "名前のないサーバー",
+      "directMessages": "ダイレクトメッセージ",
+      "thread": "スレッド",
+      "messages": "メッセージ {{count}} 件",
+      "channelsRow": "読むチャンネル",
+      "channelsSome": "選んだチャンネルだけを読みます。読み取り専用です。",
+      "channelsAll": "すべてのチャンネルを読みます。読み取り専用です。",
+      "unnamedChannel": "名前のないチャンネル",
+      "expand": "{{name}} を開く",
+      "collapse": "{{name}} を閉じる",
+      "channelCount": "チャンネル {{count}} 件",
+      "channelsPicked": "{{count}} 件中 {{picked}} 件を選択",
+      "descServers": "選んだチャンネルのメッセージだけを検索します。サーバーを選ぶと、その中のチャンネルがすべて選ばれます。",
+      "detected": "{{name}} アプリを検出",
+      "appMissing": "{{name}} アプリが必要",
+      "connectChats": "{{count}} 件のチャットを接続",
+      "loading": "{{name}} アプリから一覧を読み込み中…",
+      "emptyChannels": "{{name}} アプリから取り込んだチャンネルはまだありません。今接続するとすべてのチャンネルを読み込みます。読みたいチャンネルをアプリで一度開いてから再試行すると、ここで選べます。",
+      "emptyChats": "{{name}} アプリから取り込んだチャットはまだありません。今接続するとすべてのチャットを読み込み、会話がたまるとここで選べます。",
+      "errorAppMissing": "このコンピューターで {{name}} アプリが見つかりません。インストールしてから再試行してください。",
+      "errorToolMissing": "{{name}} を読み取るツールが見つかりません。Dazzi を再インストールしてください。",
+      "errorFailed": "一覧を読み込めませんでした: {{detail}}",
+      "searchChats": "チャットを検索",
+      "unnamedWorkspace": "ワークスペース · {{channels}}",
+      "unnamedWorkspaceEmpty": "名前不明のワークスペース",
+      "chatsRow": "読み込むチャット",
+      "chatsSome": "選んだチャットだけを読み込みます。読み取り専用です。",
+      "chatsAll": "すべてのチャットを読み込みます。読み取り専用です。",
+      "unnamedChat": "名前不明のチャット",
+      "descWorkspaces": "選んだチャンネルのメッセージだけを検索に使います。ワークスペースを選ぶと、その中のチャンネルがすべて選ばれます。",
+      "descChats": "選んだチャットのメッセージだけを検索に使います。"
+    },
+    "connect": {
+      "crumbAria": "現在地",
+      "connect": "接続",
+      "install": "{{name}} をインストール",
+      "needsName": "必要なもの",
+      "needsApp": "このコンピュータの {{name}} アプリ",
+      "appInstalled": "インストール済み",
+      "appMissing": "未インストール",
+      "readName": "アクセス",
+      "readOnly": "読み取り専用です。検索に必要な内容だけを読み、何も送信・変更しません。",
+      "availabilityName": "このコンピュータ",
+      "notHere": "このコンピュータでは接続できません。"
+    },
+    "gmail": {
+      "title": "Gmail でメールを送信",
+      "connect": "接続",
+      "disconnect": "接続を解除",
+      "waiting": "Google の応答を待っています…",
+      "noClient": "このビルドには Google ログインが設定されていません。"
     }
   },
   "localSpec": {
@@ -3455,7 +3427,6 @@
     "connectedTo": "{{name}} に接続中",
     "back": "戻る",
     "more": "その他",
-    "moreFor": "{{name}} のメニュー",
     "add": "追加",
     "settings": "設定",
     "collapse": "{{name}} を折りたたむ",
@@ -3471,7 +3442,24 @@
       "name": "名前",
       "date": "変更日",
       "size": "サイズ",
-      "kind": "種類"
+      "kind": "種類",
+      "ascending": "昇順 ↑",
+      "descending": "降順 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "このフォルダを要約して",
+      "folderLatest": "いちばん新しい書類はどれ？",
+      "fileSummary": "このファイルを要約して",
+      "fileKeyPoints": "要点を3行でまとめて",
+      "selectionCommon": "共通点をまとめて",
+      "selectionDiff": "違いを見つけて"
+    },
+    "askBar": {
+      "folder": "このフォルダについて聞く",
+      "file": "このファイルについて聞く",
+      "selection": "選択した {{count}} 件について聞く",
+      "expand": "全画面で表示",
+      "collapse": "小さく表示"
     },
     "view": {
       "options": "表示オプション",
@@ -3479,8 +3467,6 @@
       "list": "リスト",
       "select": "選択"
     },
-    "folderInfo": "フォルダ情報",
-    "askFolder": "このフォルダについて聞く",
     "pathMenu": "上のフォルダへ移動",
     "select": {
       "all": "すべて選択",
@@ -3490,9 +3476,12 @@
       "count": "{{count}} 件選択",
       "move": "移動",
       "copy": "コピー",
-      "ask": "AI に聞く",
       "trash": "ゴミ箱",
       "restore": "戻す"
+    },
+    "index": {
+      "ready": "AI検索可能",
+      "reading": "読み込み中"
     },
     "swipe": {
       "trash": "ゴミ箱",
@@ -3502,17 +3491,10 @@
       "copy": "コピー",
       "move": "移動",
       "download": "ダウンロード",
-      "quickLook": "クイックルック",
       "info": "情報を見る",
       "reveal": "内包フォルダで表示",
-      "askOne": "AI 要約",
-      "askFolder": "このフォルダについて聞く",
-      "askMany": "{{count}} 項目について AI に聞く",
-      "magic": "自動化",
       "tools": "クイックアクション",
-      "toolsHint": "圧縮 · インデックス · 複製",
-      "agent": "AI エージェント",
-      "script": "スクリプト"
+      "toolsHint": "インデックス · 複製 · パスをコピー"
     },
     "picker": {
       "move": "{{count}} 項目を移動",
@@ -3548,16 +3530,10 @@
       "uploaded": "‘{{name}}’ をアップロードしました",
       "uploadFailed": "‘{{name}}’ をアップロードできませんでした。",
       "uploadedMany": "{{count}} 件のファイルをアップロードしました",
-      "magicStarted": "‘{{name}}’ を実行中",
       "failed": "失敗: {{message}}"
     },
     "info": {
       "title": "情報",
-      "quickLook": "クイックルック",
-      "download": "ダウンロード",
-      "ask": "AI 要約",
-      "askFolder": "聞く",
-      "move": "移動",
       "indexed": "AI エージェントに含める",
       "indexedOn": "内容まで検索できます",
       "indexedOff": "名前だけで検索できます",
@@ -3605,9 +3581,9 @@
       "open": "進行中と待機中の作業"
     },
     "rules": {
-      "add": "AI エージェントでルールを作成",
-      "section": "ルール",
-      "foot": "ファイルが追加・変更されたときに Dazzi が行うことを決めておきます。ルールは AI エージェントで設定できます。",
+      "section": "自動化（{{count}}）",
+      "foot": "自動化の作成や変更は、{{machine}} の Dazzi で行ってください。",
+      "daemonHint": "コンピュータの電源が入っている間に実行します",
       "daemonToggle": "バックグラウンドで実行"
     },
     "ai": {
@@ -3619,15 +3595,44 @@
       "suggest2": "ダウンロードフォルダを整理して",
       "suggest3": "最近の議事録を要約して"
     },
+    "set": {
+      "loading": "設定を読み込み中…",
+      "email": "メールアドレス",
+      "machine": "接続中の{{machine}}",
+      "currentPlan": "現在のプラン",
+      "usage": "今週の使用量",
+      "renewsOn": "次回のお支払い日",
+      "endsOn": "利用終了日",
+      "language": "言語",
+      "hiddenFiles": "隠しファイルを表示",
+      "answerModel": "回答モデル",
+      "webSearch": "ウェブ検索",
+      "webSearchHint": "回答するときにウェブも検索します",
+      "acOnly": "電源に接続しているときのみ",
+      "indexTime": "インデックス作成の時間",
+      "timeAlways": "常に",
+      "timeNight": "午前0時〜午前6時",
+      "timeOffHours": "業務時間外",
+      "exclude": "除外するパス",
+      "excludeNone": "なし",
+      "excludeHint": "インデックスから除外するパスをカンマで区切って入力します。",
+      "signOutTitle": "ログアウトしますか？",
+      "signOutBody": "{{machine}}のDazziからもログアウトされます。"
+    },
     "settingsHub": {
       "title": "設定",
-      "connection": "リモートアクセス · {{address}} · Dazzi {{version}}",
+      "plan": "プラン",
+      "ai": "AI",
       "signedOut": "サインインしていません"
+    },
+    "browseSettings": {
+      "hint": "「ブラウズ」タブに表示する項目を選びます。ここで隠しても{{machine}}のサイドバーは変わりません。",
+      "sections": "セクション",
+      "showAll": "隠した{{count}}件を再表示",
+      "note": "{{machine}}のサイドバーにフォルダを追加すると、ここにも表示されます。順序は{{machine}}のサイドバーに従います。"
     },
     "create": {
       "newFolder": "新規フォルダ",
-      "newText": "新規テキスト書類",
-      "newMarkdown": "新規 Markdown 書類",
       "upload": "このデバイスからアップロード",
       "uploadHint": "写真 · ファイル"
     },
@@ -3670,9 +3675,39 @@
     "defaultFileManagerOpenSettings": "設定を開く"
   },
   "firstRun": {
+    "back": "戻る",
+    "ai": {
+      "title": "AIをどこで使いますか？",
+      "lead": "回答をどこで作るかを決めます。あとから設定で変更できます。",
+      "recommended": "おすすめ",
+      "continue": "続ける",
+      "cloud": {
+        "title": "{{app}} クラウド",
+        "body": "回答に必要な部分だけを {{app}} のサーバーで処理します。読んだファイルは収集しません。"
+      },
+      "local": {
+        "title": "このコンピュータ",
+        "body": "Ollama や LM Studio などのローカル AI を接続します。すべての処理がこのコンピュータ内で行われます。"
+      }
+    },
+    "server": {
+      "title": "サーバーを接続してください",
+      "lead": "Ollama や LM Studio のように、このコンピュータで実行中のサーバーだけを接続できます。",
+      "connect": "接続",
+      "connecting": "接続しています…",
+      "later": "あとで接続"
+    },
+    "model": {
+      "title": "モデルを選択してください",
+      "connected": "✓ {{name}} に接続しました。",
+      "search": "モデルを検索",
+      "none": "モデルが見つかりません。",
+      "hint": "あとから設定で変更できます。",
+      "done": "完了"
+    },
     "folders": {
       "title": "{{app}}がこのフォルダを読み込みます",
-      "lead": "ここにあるファイルはすぐに検索できます。外したいフォルダはクリックしてオフにしてください。",
+      "lead": "読み終わると、ファイルを内容で探せます。不要なフォルダはクリックして外せます。",
       "groupLabel": "読み込むフォルダ",
       "kind": {
         "desktop": "デスクトップ",
@@ -3726,6 +3761,12 @@
       "counts": "バックグラウンドで読み込み中 · {{processed}} / {{total}}個",
       "reading": "バックグラウンドで読み込み中"
     },
+    "indexDone": {
+      "title": "ファイルをすべて読み込みました",
+      "body": "{{files}}個のファイルを読み込みました。ファイルについて何でも質問できます。",
+      "bodyNoCount": "ファイルについて何でも質問できます。",
+      "ask": "質問する"
+    },
     "cinema": {
       "title": "{{name}}へようこそ",
       "subtitleMac": "あなたのAIファインダー",
@@ -3762,8 +3803,6 @@
     },
     "signin": {
       "title": "{{app}}をはじめる",
-      "lead": "プランと使用量はアカウントに紐づきます。ファイルと検索インデックスはこのMacに保存されます。",
-      "leadPc": "プランと使用量はアカウントに紐づきます。ファイルと検索インデックスはこのPCに保存されます。",
       "busy": "ブラウザでログイン中…",
       "busyNote": "認証が完了すると自動的に戻ります。",
       "cancel": "キャンセル",
@@ -3778,18 +3817,20 @@
       "verifyingCode": "確認中…",
       "resendCode": "コードを再送",
       "resendIn": "{{seconds}}秒後に再送",
-      "useDifferentEmail": "別のメールを使う",
+      "useDifferentEmail": "別のメールアドレスでログイン",
       "signedIn": "ログインが完了しました",
       "otherAccount": "別のアカウントでログイン",
-      "offline": "サーバーに接続できないため、最後に確認した情報を表示しています。",
-      "agreeLead": "続行すると、Dazziの以下に同意したものとみなされます:",
+      "offline": "サーバーに接続できないため、\n最後に確認した情報を表示しています。",
+      "agreeLead": "続行すると、Dazziの以下に同意したものとみなされます",
       "agreeTerms": "利用規約",
       "agreePrivacy": "プライバシーポリシー",
       "agreeUse": "受け入れ可能な利用ポリシー",
       "google": "Googleで続ける",
       "github": "GitHubで続ける",
-      "later": "あとで",
-      "continue": "はじめる"
+      "later": "ゲストとして続行",
+      "continue": "はじめる",
+      "marketingOptIn": "Dazziのお知らせや特典をメールで受け取る(任意)",
+      "marketingOptInHint": "配信はいつでも停止できます。ログインコードと請求に関するメールは同意の有無にかかわらず送信されます。"
     }
   },
   "tutorials": {
@@ -3839,6 +3880,11 @@
     "rowName": "フルディスクアクセス"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "取り消す",
+      "redo": "やり直す",
+      "clearCount": "{{count}}件のマークをすべて消去"
+    },
     "errors": {
       "fileLocked": "ほかのアプリがこのファイルを使用しているため、変更を保存できませんでした。ファイルを開いているアプリを閉じてから、もう一度お試しください。",
       "noPermission": "このファイルを変更する権限がないため、保存できませんでした。読み取り専用になっていないか確認してください。",
@@ -3913,7 +3959,8 @@
       "undo": "AI編集を元に戻す",
       "undone": "AI編集を元に戻しました。",
       "cancelled": "AI編集をキャンセルしました。",
-      "failed": "AI編集に失敗しました: {{message}}"
+      "failed": "AI で文書を編集できませんでした。もう一度お試しください。",
+      "undoBlocked": "編集後に文書が変更されたため、元に戻せません。"
     },
     "package": {
       "hint": "ペン・枠・下線でドキュメントに印を付けてAIに修正を依頼してください。",
@@ -4120,6 +4167,10 @@
       "pages": "{{count}}ページ"
     },
     "image": {
+      "brush": {
+        "size": "太さ",
+        "value": "{{size}}px"
+      },
       "tools": {
         "select": "選択",
         "crop": "切り抜き",
@@ -4139,7 +4190,7 @@
         "flipV": "上下反転",
         "resize": "サイズ調整",
         "adjust": "カラー調整",
-        "color": "カラーと線の太さ",
+        "color": "カラー",
         "fill": "塗りつぶし",
         "deleteSelected": "選択項目を削除",
         "revert": "元に戻す",
@@ -4234,6 +4285,28 @@
       "single": "{{kind}}を{{count}}{{event}}とき",
       "multiple": "{{kind}}を{{count}}{{event}}とき",
       "any": "{{kind}}を{{count}}{{event}}とき"
+    }
+  },
+  "errors": {
+    "reason": {
+      "permission": "権限がありません。",
+      "busy": "ほかのアプリが使用しています。",
+      "notFound": "ファイルまたはフォルダが見つかりません。",
+      "noSpace": "ディスクの空き容量が足りません。",
+      "exists": "同じ名前のものがすでにあります。",
+      "notEmpty": "フォルダが空ではありません。",
+      "readOnly": "読み取り専用の場所です。",
+      "nameTooLong": "名前が長すぎます。",
+      "auth": "サインインまたは API キーを確認してください。",
+      "rateLimit": "リクエストが多すぎます。しばらくしてから、もう一度お試しください。",
+      "timeout": "応答に時間がかかりすぎています。しばらくしてから、もう一度お試しください。",
+      "network": "インターネットまたはサーバーに接続できませんでした。",
+      "server": "サーバーで問題が発生しました。しばらくしてから、もう一度お試しください。",
+      "missingTool": "必要なプログラムがインストールされていません。",
+      "notAvailable": "指定したアドレスまたはモデルが見つかりません。",
+      "billing": "支払い情報や残りのクレジットを確認してください。",
+      "badFile": "ファイルが破損しているか、対応していない形式です。",
+      "unknown": "予期しない問題が発生しました。しばらくしてから、もう一度お試しください。"
     }
   },
   "settingsPrivacy": {

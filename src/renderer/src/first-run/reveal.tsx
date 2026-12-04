@@ -43,6 +43,9 @@ function clearStyle(element: Styled | null | undefined): void {
 }
 
 const LAYER = "opacity, transform, filter";
+
+/** The ready screen shows its 110px sunflower at the 60px of the screens before it (first-run.css); the reveal grows it back on the way to the centre. */
+export const READY_MARK_SCALE = 60 / 110;
 /** How long after the hand-off the Finder keeps its own compositing layers, so dropping them never lands on a moving frame. */
 const RELEASE_MS = 1500;
 
@@ -122,6 +125,8 @@ export function Reveal({
 		const logo = ready?.querySelector<HTMLElement>(".fr-done-mark") ?? null;
 		const sweep = ready?.querySelector<HTMLElement>(".fr-reveal-sweep > span") ?? null;
 		const desk = document.querySelector<HTMLElement>(".desk");
+		/** The ready screen's thin light (StageLight.tsx, drawn by FirstRun over this layer's background): it leaves with that background. */
+		const stageLight = document.querySelector<HTMLElement>(".fr-stage-light");
 
 		const box = logo?.getBoundingClientRect();
 		const targetX = window.innerWidth / 2;
@@ -178,12 +183,13 @@ export function Reveal({
 			// The ready screen's background gives way to the dusk.
 			setStyle(base, { opacity: String(s.readyBg) });
 			setStyle(bgw, { opacity: String(s.readyBg) });
+			setStyle(stageLight, { opacity: String(s.readyBg) });
 
 			lightRenderer?.render(scene, s.light);
 
 			// The sunflower stays crisp: it glides to the centre, then fades while it turns.
 			setStyle(logo, {
-				transform: `translate(${(dx * s.logo.move).toFixed(2)}px, ${(dy * s.logo.move).toFixed(2)}px) rotate(${s.logo.rotate.toFixed(2)}deg)`,
+				transform: `translate(${(dx * s.logo.move).toFixed(2)}px, ${(dy * s.logo.move).toFixed(2)}px) rotate(${s.logo.rotate.toFixed(2)}deg) scale(${(READY_MARK_SCALE + (1 - READY_MARK_SCALE) * s.logo.move).toFixed(4)})`,
 				filter: "none",
 				opacity: String(s.logo.opacity),
 			});

@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { isJsonObject, type JsonObject, type McpExposure, type McpServerInput, type McpServerRow, type McpSnapshot } from "../shared/settings-contract";
@@ -108,13 +109,13 @@ export function createMcpSettingsService(deps: McpSettingsDeps): McpSettingsServ
 			text = await readFile(path, "utf8");
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-			throw new Error(t("main.mcp.errors.unreadable", { path, reason: error instanceof Error ? error.message : String(error) }));
+			throw new Error(t("main.mcp.errors.unreadable", { path, reason: errorReason(error) }));
 		}
 		let parsed: unknown;
 		try {
 			parsed = text.trim().length === 0 ? {} : JSON.parse(text);
 		} catch (error) {
-			throw new Error(t("main.mcp.errors.unreadable", { path, reason: error instanceof Error ? error.message : String(error) }));
+			throw new Error(t("main.mcp.errors.unreadable", { path, reason: errorReason(error) }));
 		}
 		if (!isJsonObject(parsed)) throw new Error(t("main.mcp.errors.unreadable", { path, reason: t("main.mcp.errors.notObject") }));
 		if (parsed.mcpServers !== undefined && !isJsonObject(parsed.mcpServers)) {

@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatAttachment, SearchStreamEvent } from "../../../shared/search-contract";
 import { summaryRequest, type SummaryLanguage } from "../state/ai-summary";
@@ -178,7 +179,7 @@ export function useInspectorChats(language: SummaryLanguage): InspectorChats {
 				if (runRef.current?.searchId !== searchId) return;
 				runRef.current = null;
 				setRunning(null);
-				const message = error instanceof Error ? error.message : String(error);
+				const message = errorReason(error);
 				changeChat(tabId, (next) => updateLastTurn(next, (turn) => ({ ...turn, error: message })));
 			});
 			return true;

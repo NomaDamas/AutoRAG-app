@@ -298,7 +298,7 @@ try {
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-view");
 	await page.locator(".settings-nav-item", { hasText: "General" }).click();
-	await pickSelect(page.locator(selectField("App Language")), "ko");
+	await pickSelect(page.locator(selectField("Display Language")), "ko");
 	await page.waitForFunction(() => document.querySelector(".settings-sidebar-back")?.textContent?.trim() === "앱으로 돌아가기", null, { timeout: 10_000 });
 	check("the back row follows the interface language", (await page.locator(".settings-sidebar-back").innerText()).trim() === "앱으로 돌아가기");
 	await shot("07-settings-ko");

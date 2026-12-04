@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import {
 	useCallback,
 	useEffect,
@@ -729,7 +730,7 @@ function RunStatus({
 					data-edit-state="error"
 					role="alert"
 				>
-					{t("quickLook.markup.failed", { message: run.message })}
+					{t("quickLook.markup.failed", { message: errorReason(run.message) })}
 				</div>
 			);
 		case "cancelled":

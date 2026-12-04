@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from "../src/shared/i18n/core";
 import { act, createRef, type PointerEvent as ReactPointerEvent, type ReactElement, type SyntheticEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -597,6 +598,6 @@ describe("useSidebarPins writes the settings the Settings page writes", () => {
 			await Promise.resolve();
 		});
 		expect(set).toHaveBeenCalled();
-		expect(onError).toHaveBeenCalledWith("disk full");
+		expect(onError).toHaveBeenCalledWith(t("errors.reason.noSpace"));
 	});
 });

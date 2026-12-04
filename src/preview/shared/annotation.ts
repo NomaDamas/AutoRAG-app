@@ -53,7 +53,11 @@ export type DocumentEditEvent =
 	| { readonly type: "progress"; readonly runId: string; readonly text: string }
 	| { readonly type: "draft"; readonly runId: string; readonly text: string }
 	| { readonly type: "done"; readonly runId: string; readonly path: string; readonly changed: boolean; readonly reply: string }
-	| { readonly type: "error"; readonly runId: string; readonly message: string }
+	/**
+	 * `message` is for logs only. `reason: "changedSinceEdit"` is an undo the file refused because it changed after the
+	 * edit; the edit itself stands.
+	 */
+	| { readonly type: "error"; readonly runId: string; readonly message: string; readonly reason?: "changedSinceEdit" }
 	| { readonly type: "cancelled"; readonly runId: string }
 	| { readonly type: "undone"; readonly runId: string; readonly path: string };
 

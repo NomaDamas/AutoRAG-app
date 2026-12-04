@@ -8,6 +8,7 @@
  * page the writers it needs, so a write from one page reconciles the others.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -22,6 +23,7 @@ import { AiPage } from "./settings/AiPage";
 import { LtrPage } from "./settings/LtrPage";
 import { PrivacyPage } from "./settings/PrivacyPage";
 import { AppsPage, IndexingPage, SourceDetailPage } from "./settings/AppsPages";
+import { ConnectAppPage } from "./settings/ConnectAppPage";
 import { DuplicatesPage, WebPage } from "./settings/ConfigPages";
 import { GeneralPage } from "./settings/GeneralPage";
 import { AppCustomizerPanel } from "./settings/AppCustomizerPanel";
@@ -49,7 +51,8 @@ const autorag = { settings };
 export type StaticSettingsCategory = "account" | "plan" | "general" | "sidebar" | "contextMenu" | "shortcuts" | "remote" | "privacy" | "about" | "ai" | "web" | "ltr" | "mcp" | "indexing" | "reading" | "duplicates" | "apps";
 /** Legacy ids stay accepted so an old deep link still lands on a page. 검색 범위 (`scope`) is part of 인덱싱 now. */
 type LegacyCategory = "llm" | "embedding" | "reranker" | "sources" | "deep" | "light" | "scope";
-export type SettingsCategory = StaticSettingsCategory | LegacyCategory | `source:${string}`;
+/** `source:<alias>` is one connection's page; `connect:<template>` is an app's page before it is connected. */
+export type SettingsCategory = StaticSettingsCategory | LegacyCategory | `source:${string}` | `connect:${string}`;
 
 type NavLabelKey =
 	| "settingsCore.nav.account"
@@ -120,6 +123,10 @@ export function sourceAliasOf(category: SettingsCategory): string | null {
 	return category.startsWith("source:") ? category.slice("source:".length) : null;
 }
 
+export function connectTemplateOf(category: SettingsCategory): string | null {
+	return category.startsWith("connect:") ? category.slice("connect:".length) : null;
+}
+
 function sourceType(raw: unknown, alias: string): string {
 	return isJsonObject(raw) && typeof raw.type === "string" && raw.type.length > 0 ? raw.type : alias;
 }
@@ -141,7 +148,7 @@ function datasourceEntries(snapshot: AutoRagConfigSnapshot | null): readonly Sou
 }
 
 function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
+	return errorReason(error);
 }
 
 /**
@@ -151,6 +158,7 @@ function errorMessage(error: unknown): string {
  */
 function customizerSurfaceOf(page: SettingsCategory): AppCustomizerSurface {
 	if (sourceAliasOf(page) !== null) return "source";
+	if (connectTemplateOf(page) !== null) return "apps";
 	return isAppCustomizerSurface(page) ? page : "all";
 }
 
@@ -299,10 +307,26 @@ export function SettingsPageContent({
 }): ReactElement {
 	const { t } = useTranslation();
 	const { appSettings, snapshot, sources, sourcesReady, saveSnapshot, setSources, setError, changeAppSettings } = data;
-	if (data.loading || appSettings === null || snapshot === null) return <p className="linear-section-desc">{t("common.loading")}</p>;
+	if (data.loading || appSettings === null || snapshot === null) return <p className="linear-section-desc settings-loading">{t("common.loading")}</p>;
 	const page = normalizeCategory(category);
 	const sourceAlias = sourceAliasOf(page);
-	if (sourceAlias !== null) return <SourceDetailPage key={sourceAlias} snapshot={snapshot} onSaved={saveSnapshot} alias={sourceAlias} sources={sources} sourcesPending={!sourcesReady} setSources={setSources} />;
+	if (sourceAlias !== null) return <SourceDetailPage key={sourceAlias} snapshot={snapshot} onSaved={saveSnapshot} alias={sourceAlias} sources={sources} sourcesPending={!sourcesReady} setSources={setSources} onOpenApps={() => onNavigate("apps")} />;
+	const connectTemplate = connectTemplateOf(page);
+	if (connectTemplate !== null) {
+		return (
+			<ConnectAppPage
+				key={connectTemplate}
+				snapshot={snapshot}
+				onSaved={saveSnapshot}
+				template={connectTemplate}
+				onConnected={(alias) => {
+					onNavigate(`source:${alias}`);
+					void autorag.settings.sourcesList().then(setSources, () => undefined);
+				}}
+				onBack={() => onNavigate("apps")}
+			/>
+		);
+	}
 	switch (page) {
 		case "account":
 			return <AccountPage />;
@@ -342,7 +366,7 @@ export function SettingsPageContent({
 		case "mcp":
 			return <McpPage key={data.assistantRevision} />;
 		default:
-			return <AppsPage snapshot={snapshot} onSaved={saveSnapshot} sources={sources} sourcesPending={!sourcesReady} onOpenSource={(alias) => onNavigate(`source:${alias}`)} />;
+			return <AppsPage snapshot={snapshot} onSaved={saveSnapshot} sources={sources} sourcesPending={!sourcesReady} onOpenSource={(alias) => onNavigate(`source:${alias}`)} onOpenTemplate={(template) => onNavigate(`connect:${template}`)} />;
 	}
 }
 
@@ -545,6 +569,23 @@ export function SettingsView({
 	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 
+	// Settings' sidebar slides like the Finder's (DESIGN.md "Showing and hiding a sidebar"). The window's left column keeps
+	// its width while Settings is open, so the slide is this slot's: its width runs to or from zero while the sidebar keeps
+	// its own width inside, clipped, and stays drawn (inert) until it has slid out. Only a toggle slides: opening Settings
+	// with the sidebar hidden, or dragging its width, changes the slot at once. A folded sidebar opened over the pages
+	// (`sidebarOverlay`) takes no room in the row, so the slot stays at zero and the sidebar drops in instead of sliding.
+	const navInputRef = useRef({ hidden: sidebarHidden, overlay: sidebarOverlay, width: navWidth });
+	const navSlideRef = useRef(false);
+	const navInput = navInputRef.current;
+	if (navInput.hidden !== sidebarHidden || navInput.overlay !== sidebarOverlay || navInput.width !== navWidth) {
+		navSlideRef.current = navInput.hidden !== sidebarHidden && navInput.overlay === sidebarOverlay && !sidebarOverlay && navInput.width === navWidth;
+		navInputRef.current = { hidden: sidebarHidden, overlay: sidebarOverlay, width: navWidth };
+	}
+	const navDrawn = useLingering(!sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
+	// The show buttons stay while the sidebar that replaces them slides in over their place, as in the Finder's toolbar.
+	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
+	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
+
 	return (
 		<div className="settings-view settings-panel" role="region" aria-label={t("settings.title")}>
 			<div
@@ -598,7 +639,8 @@ export function SettingsView({
 								<div className="settings-sidebar-group-title">{t(group.groupKey)}</div>
 								{group.pages.map((page) => {
 									const Icon = page.icon;
-									const active = sourceAlias === null && normalizeCategory(category) === page.id;
+									// An app's page before it is connected belongs to 모든 연결, which stays lit.
+									const active = sourceAlias === null && (normalizeCategory(category) === page.id || (page.id === "apps" && connectTemplateOf(category) !== null));
 									return (
 										<button key={page.id} type="button" data-settings-nav={page.id} className={`settings-nav-item${active ? " is-active" : ""}`} aria-current={active ? "true" : undefined} onClick={() => setCategory(page.id)}>
 											<span className="settings-nav-icon" aria-hidden="true">

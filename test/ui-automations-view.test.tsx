@@ -455,7 +455,7 @@ describe("AutomationsView a rule's own page (Figma 621:4882)", () => {
 		const runs = [...host.querySelectorAll("[data-run]")];
 		expect(runs.map((run) => run.querySelector("[data-run-tone]")?.getAttribute("data-run-tone"))).toEqual(["error", "error", "ok"]);
 		expect(text(runs[0])).toContain("파일 1개시간 초과");
-		expect(text(runs[1])).toContain("spawn hwp5 ENOENT");
+		expect(text(runs[1])).toContain("필요한 프로그램이 설치되어 있지 않습니다.");
 		expect(text(runs[2])).toContain("파일 3개완료");
 		Reflect.deleteProperty(runLogs, "pdf");
 	});

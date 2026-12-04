@@ -8,6 +8,8 @@ import {
 } from "../shared/actions-contract";
 import { FS_CHANNELS } from "../shared/fs-contract";
 import { isSearchRouteOverride, SEARCH_CHANNELS, type SearchBridge } from "../shared/search-contract";
+import { GMAIL_CHANNELS } from "../shared/gmail-contract";
+import type { GmailConnectService } from "./gmail-connect";
 import { INTERACTION_CHANNELS, isApprovalMode, type ApprovalMode } from "../shared/interaction-contract";
 import type { InteractionHub } from "./interaction-hub";
 import { ERROR_FIX_CHANNELS, isErrorFixRequest } from "../shared/error-fix-contract";
@@ -23,7 +25,7 @@ import type { ChatStore } from "./chat-store";
 import { saveMagicActionToHistory } from "./magic-action-history";
 import { OS_REQUEST_CHANNELS } from "../shared/os-request-contract";
 import { SETTINGS_CHANNELS, type EmbeddingChangeRequest, type JsonValue, type McpServerInput, type ProviderAuthKind, type ProviderServerInput, type SettingsBridge } from "../shared/settings-contract";
-import { ACCOUNT_CHANNELS, isAccountSignInOptions, isPaidPlanId } from "../shared/account-contract";
+import { ACCOUNT_CHANNELS, isAccountSignInOptions, isMarketingConsentSource, isPaidPlanId } from "../shared/account-contract";
 import { isPickPathKind, ONBOARDING_CHANNELS } from "../shared/onboarding-contract";
 import { isRevealLightFrame, type RevealLightFrame } from "../shared/reveal-light";
 import { isServiceRunRequest, SERVICES_CHANNELS } from "../shared/services-contract";
@@ -210,6 +212,14 @@ export function registerInteractionIpcHandlers(deps: InteractionIpcDeps): void {
 	ipcMain.handle(INTERACTION_CHANNELS.answer, (_event, id: unknown, answer: unknown) =>
 		typeof id === "string" ? deps.hub.answer(id, answer) : false,
 	);
+}
+
+/** Settings → Apps → Send mail with Gmail: the Google login, its status, and its removal. No argument is read from the page. */
+export function registerGmailIpcHandlers(service: GmailConnectService): void {
+	ipcMain.handle(GMAIL_CHANNELS.status, () => service.status());
+	ipcMain.handle(GMAIL_CHANNELS.connect, () => service.connect());
+	ipcMain.handle(GMAIL_CHANNELS.cancel, () => service.cancel());
+	ipcMain.handle(GMAIL_CHANNELS.disconnect, () => service.disconnect());
 }
 
 export function registerErrorFixIpcHandlers(service: ErrorFixService): void {
@@ -444,6 +454,7 @@ export function registerSettingsIpcHandlers(service: SettingsBridge): void {
 	ipcMain.handle(SETTINGS_CHANNELS.providersUpsert, (_event, input: unknown) => service.providersUpsert(requireProviderServerInput(input)));
 	ipcMain.handle(SETTINGS_CHANNELS.providersRemove, (_event, id: unknown) => service.providersRemove(requireNonEmptyString(id, "provider id")));
 	ipcMain.handle(SETTINGS_CHANNELS.providersTest, (_event, id: unknown) => service.providersTest(requireNonEmptyString(id, "provider id")));
+	ipcMain.handle(SETTINGS_CHANNELS.providersDetectDecision, (_event, id: unknown) => service.providersDetectDecision(requireNonEmptyString(id, "provider id")));
 	ipcMain.handle(SETTINGS_CHANNELS.sourcesSync, (_event, id: unknown) => service.sourcesSync(requireNonEmptyString(id, "datasource id")));
 	ipcMain.handle(SETTINGS_CHANNELS.refreshScheduleGet, () => service.refreshScheduleGet());
 	ipcMain.handle(SETTINGS_CHANNELS.refreshScheduleApply, () => service.refreshScheduleApply());
@@ -458,6 +469,8 @@ export function registerSettingsIpcHandlers(service: SettingsBridge): void {
 	ipcMain.handle(SETTINGS_CHANNELS.mcpUpsert, (_event, input: unknown) => service.mcpUpsert(requireMcpServerInput(input)));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpRemove, (_event, name: unknown) => service.mcpRemove(requireNonEmptyString(name, "MCP server name")));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpConnectInfo, () => service.mcpConnectInfo());
+	ipcMain.handle(SETTINGS_CHANNELS.chatProbe, (_event, type: unknown) => service.chatProbe(String(type)));
+	ipcMain.handle(SETTINGS_CHANNELS.chatList, (_event, type: unknown) => service.chatList(String(type)));
 }
 
 /** AutoRAG account: every renderer-supplied sign-in, plan and promo payload is validated here. */
@@ -476,6 +489,12 @@ export function registerAccountIpcHandlers(service: AccountService): void {
 		if (typeof email !== "string" || email.trim().length === 0) throw new TypeError("account:verifyEmailOtp expects a non-empty email string");
 		if (typeof code !== "string" || !/^\d{6}$/u.test(code.trim())) throw new TypeError("account:verifyEmailOtp expects a 6-digit code");
 		return service.verifyEmailOtp(email, code);
+	});
+	ipcMain.handle(ACCOUNT_CHANNELS.marketingConsent, () => service.marketingConsent());
+	ipcMain.handle(ACCOUNT_CHANNELS.setMarketingConsent, (_event, subscribed: unknown, source: unknown) => {
+		if (typeof subscribed !== "boolean") throw new TypeError("account:setMarketingConsent expects subscribed as a boolean");
+		if (!isMarketingConsentSource(source)) throw new TypeError("account:setMarketingConsent expects \"app-signup\" or \"app-settings\"");
+		return service.setMarketingConsent(subscribed, source);
 	});
 	ipcMain.handle(ACCOUNT_CHANNELS.cancelSignIn, () => service.cancelSignIn());
 	ipcMain.handle(ACCOUNT_CHANNELS.signOut, () => service.signOut());

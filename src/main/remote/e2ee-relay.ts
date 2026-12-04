@@ -107,6 +107,8 @@ interface StoredState {
 	readonly relayUrl: string;
 	readonly enabled: boolean;
 	readonly agentTokens: readonly StoredToken[];
+	/** What AI apps connected through the relay's `/mcp` receive; personal data is masked unless turned off. */
+	readonly aiAppMode: RelayAgentAccessMode;
 }
 
 interface PendingRpc {
@@ -134,6 +136,7 @@ export interface E2eeRelayService {
 	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
+	setAiAppMode(mode: RelayAgentAccessMode): Promise<RemoteRelayStatus>;
 	stop(): Promise<void>;
 }
 
@@ -194,6 +197,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 							relayUrl: asString(parsed.relayUrl) || defaultUrl,
 							enabled: parsed.enabled === true,
 							agentTokens: Array.isArray(parsed.agentTokens) ? (parsed.agentTokens as StoredToken[]) : [],
+							aiAppMode: parsed.aiAppMode === "full-access" ? "full-access" : "pii-redacted",
 						};
 						return state;
 					}
@@ -210,6 +214,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				relayUrl: defaultUrl,
 				enabled: true,
 				agentTokens: [],
+				aiAppMode: "pii-redacted",
 			};
 			await persist(fresh);
 			return fresh;
@@ -236,6 +241,8 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 					? { code: activePairing.code, url: activePairing.url, expiresAt: new Date(activePairing.expiresAtMs).toISOString() }
 					: null,
 			mcpEndpoint: `${base}/agent/${state.gatewayId}/mcp`,
+			aiAppEndpoint: `${base}/mcp`,
+			aiAppMode: state.aiAppMode,
 			searchEndpoint: `${base}/agent/${state.gatewayId}/api/search`,
 		};
 	}
@@ -500,9 +507,13 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		{
 			name: "dazzi_list_files",
 			title: "List a folder",
-			description: "List a folder on this computer; omit path for the top-level locations.",
+			description:
+				"List a folder on this computer. path must be an absolute path (for example /Users/name/Documents or C:\\Users\\name\\Documents); \"~\" and relative paths are not expanded. Omit path to get the top-level locations with their absolute paths, then list from there.",
 			annotations: READ_ONLY,
-			inputSchema: { type: "object", properties: { path: { type: "string" } } },
+			inputSchema: {
+				type: "object",
+				properties: { path: { type: "string", description: "Absolute path of the folder to list, as returned by this tool or dazzi_search_files. Omit for the top-level locations." } },
+			},
 		},
 	];
 
@@ -593,10 +604,11 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	/**
 	 * An AI app connected at relay.dazziapp.com/mcp: the person signed in with Dazzi on the relay and picked this
 	 * computer, and the relay marks its calls with an `oauth-grant` principal (it strips any such field a client sends).
-	 * That opens `/mcp` only, with personal data masked.
+	 * That opens `/mcp` only, with personal data masked unless the person turned masking off for AI apps.
 	 */
 	function grantOf(principal: unknown, route: string): Pick<StoredToken, "mode"> | null {
-		return route === "/mcp" && isJsonObject(principal) && principal.kind === "oauth-grant" ? { mode: "pii-redacted" } : null;
+		if (route !== "/mcp" || !isJsonObject(principal) || principal.kind !== "oauth-grant") return null;
+		return { mode: state?.aiAppMode === "full-access" ? "full-access" : "pii-redacted" };
 	}
 
 	async function routeTunnel(request: { method: string; path: string; headers: Record<string, string>; body: string; principal?: unknown }): Promise<{ status: number; body: unknown; mode?: RelayAgentAccessMode }> {
@@ -876,6 +888,12 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			await persist({ ...current, agentTokens: next });
 			emit();
 			return true;
+		},
+		async setAiAppMode(mode) {
+			const current = await load();
+			await persist({ ...current, aiAppMode: mode === "full-access" ? "full-access" : "pii-redacted" });
+			emit();
+			return snapshot();
 		},
 		async stop() {
 			cancelReconnect();

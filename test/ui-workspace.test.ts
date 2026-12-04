@@ -458,7 +458,7 @@ describe("a tab's sort and grouping while it moves", () => {
 	it("survives splitting the tab off into a new pane", () => {
 		const ws = moveTab(arranged(), tabId(arranged(), 1, "/b"), { kind: "split", paneId: 1, edge: "right" });
 		expect(view(ws, 2, "/b")).toEqual({ sort: bySize, grouping: "kind" });
-		expect(view(ws, 1, "/a")).toEqual({ sort: null, grouping: null });
+		expect(view(ws, 1, "/a")).toEqual({ sort: undefined, grouping: null });
 	});
 
 	it("survives merging into another pane's strip or body", () => {

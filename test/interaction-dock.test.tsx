@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractionDock } from "../src/renderer/src/components/InteractionDock";
-import type { ApprovalRequest, InteractionRequest, Question, QuestionRequest } from "../src/shared/interaction-contract";
+import type { ApprovalRequest, InteractionRequest, Question, QuestionRequest, SendRequest } from "../src/shared/interaction-contract";
 import { setAppLanguage, t } from "../src/shared/i18n";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -304,5 +304,107 @@ describe("InteractionDock — right-click automation confirmation card", () => {
 
 		act(() => host.querySelector<HTMLButtonElement>('[data-action="automation-request-cancel"]')?.click());
 		expect(answer).toHaveBeenCalledWith("m2", { kind: "cancel" });
+	});
+});
+
+const sendRequest = (patch: Partial<SendRequest> = {}): SendRequest => ({
+	kind: "send",
+	id: "m1",
+	searchId: "s1",
+	channel: "mail",
+	destination: "your own Gmail (me@gmail.com)",
+	to: ["minji@example.com", "kim@example.com"],
+	subject: "Q3 numbers",
+	text: "Attached.\n두 번째 줄",
+	...patch,
+});
+
+describe("InteractionDock send card", () => {
+	it("shows the whole draft: where it goes, who gets it, the subject, and every line of the text", () => {
+		render(sendRequest());
+		const card = host.textContent ?? "";
+		expect(card).toContain("minji@example.com");
+		expect(card).toContain("kim@example.com");
+		expect(card).toContain("Q3 numbers");
+		expect(card).toContain("your own Gmail (me@gmail.com)");
+		expect(card).toContain("Attached.");
+		expect(card).toContain("두 번째 줄");
+	});
+
+	it("never cuts a long text", () => {
+		const long = `start ${"word ".repeat(5000)}END`;
+		render(sendRequest({ text: long }));
+		expect(host.textContent).toContain("END");
+		expect(host.textContent).toContain("start");
+	});
+
+	it("leaves out what a chat has no use for: no recipients and no subject lines when there are none", () => {
+		const { to: _to, subject: _subject, ...chat } = sendRequest({ channel: "tg", destination: "Telegram chat -100123" });
+		render(chat);
+		expect(host.textContent).not.toContain(t("interaction.send.to"));
+		expect(host.textContent).not.toContain(t("interaction.send.subject"));
+		expect(host.textContent).toContain("Telegram chat -100123");
+	});
+
+	it("sends only when the person presses the send button", () => {
+		render(sendRequest());
+		act(() => buttonByText(t("interaction.send.send")).click());
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
+	});
+
+	it("does not send on the don't-send button", () => {
+		render(sendRequest());
+		act(() => buttonByText(t("interaction.send.dontSend")).click());
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "deny" });
+	});
+
+	it("puts the don't-send button in focus, so a stray Enter cannot send a message", () => {
+		render(sendRequest());
+		expect(document.activeElement?.textContent?.trim()).toBe(t("interaction.send.dontSend"));
+	});
+
+	it("Escape refuses the send, it does not send and it does not stop the run", () => {
+		render(sendRequest());
+		act(() => {
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+		expect(answer).toHaveBeenCalledWith("m1", { kind: "send", choice: "deny" });
+		expect(answer).not.toHaveBeenCalledWith("m1", { kind: "send", choice: "send" });
+	});
+
+	it("shows the channel's own line for the person, with nothing for the model in it", () => {
+		render(sendRequest({ destination: 'your own mailbox (your own Gmail (me@gmail.com))' }));
+		expect(host.textContent).toContain('your own mailbox (your own Gmail (me@gmail.com))');
+		expect(host.textContent).not.toMatch(/needs "to"/);
+	});
+
+	it("reads like a mail: recipients and subject are a labelled list above the body, and the body is its own block", () => {
+		render(sendRequest());
+		const draft = host.querySelector("[data-send-draft]");
+		expect(draft).not.toBeNull();
+		const terms = [...(draft?.querySelectorAll("dl > dt") ?? [])].map((term) => term.textContent?.trim());
+		expect(terms).toEqual([t("interaction.send.channel"), t("interaction.send.to"), t("interaction.send.subject")]);
+		const values = [...(draft?.querySelectorAll("dl > dd") ?? [])].map((value) => value.textContent ?? "");
+		expect(values[0]).toBe('your own Gmail (me@gmail.com)');
+		expect(values[1]).toBe("minji@example.com, kim@example.com");
+		expect(values[2]).toBe("Q3 numbers");
+		const body = draft?.querySelector("[data-send-body]");
+		expect(body?.textContent).toBe("Attached.\n두 번째 줄");
+		expect(draft?.querySelector("dl")?.contains(body ?? null)).toBe(false);
+	});
+
+	it("is just the draft and two buttons: no icon, no title or reassurance line, no grey box inside the card", () => {
+		render(sendRequest());
+		expect(host.querySelector("svg")).toBeNull();
+		expect(host.querySelector("strong")).toBeNull();
+		expect(host.textContent).not.toContain(t("interaction.send.headline"));
+		expect(host.querySelector("[data-send-draft]")?.className ?? "").not.toMatch(/\bbg-code\b/);
+		const labels = [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
+		expect(labels).toEqual([t("interaction.send.dontSend"), t("interaction.send.send")]);
+	});
+
+	it("still names the card for a screen reader though it shows no title", () => {
+		render(sendRequest());
+		expect(host.querySelector('[role="alertdialog"]')?.getAttribute("aria-label")).toBe(t("interaction.send.headline"));
 	});
 });

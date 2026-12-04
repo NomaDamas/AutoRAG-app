@@ -2,14 +2,15 @@
  * The 자동화 tab's right column: the AI chat, nothing else. A rule's details, its runs and the 새 자동화 card all live
  * in the tab's own column (Figma 621:4556, 621:4882, 621:5262), so this side is where the person asks the AI to make
  * or change an automation; the agent manages the rules with its own tools. Until a conversation starts it shows the
- * faded mark over a line saying so, above the same ask box the file inspector has.
+ * chat welcome the Settings assistant has (the colour mark over a title and a line saying so), above the same ask box
+ * the file inspector has.
  */
 
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutomationRule } from "../../../shared/automation-contract";
 import { RefreshIcon, SparklesIcon, ZapIcon } from "./icons";
-import { FadedDazziMark } from "./Inspector";
+import { SidebarChatEmpty } from "./SidebarChat";
 
 export interface AutomationInspectorProps {
 	/** The ask-anything box at the foot, the same one the file inspector has. */
@@ -37,7 +38,9 @@ export function AutomationInspector({ chatDock, chatView, chatHead }: Automation
 			) : (
 				<>
 					{chatHead === undefined || chatHead === null ? null : chatHead}
-					<FadedDazziMark caption={t("automations.assistant.caption")} />
+					<div className="customizer-panel__body flex flex-1 min-h-0 flex-col">
+						<SidebarChatEmpty title={t("automations.assistant.title")} description={t("automations.assistant.desc")} />
+					</div>
 					{chatDock === undefined || chatDock === null ? null : <div className="inspector-dock-slot flex-none bg-subtle">{chatDock}</div>}
 				</>
 			)}

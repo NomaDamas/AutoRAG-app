@@ -3,33 +3,36 @@
  * renders instead of the desktop Finder (src/renderer/src/main.tsx picks it).
  *
  * The desktop window (sidebar · tabbed panes · inspector · right-click menu)
- * becomes four tabs and a search button, the way Files and Music arrange an
- * iPhone app:
+ * becomes three bottom tabs, drawn in Dazzi's own look (flat white, hairlines,
+ * the sunflower and its yellow/blue accents):
  *
- * - 둘러보기: the sidebar as a grouped list; folders push full-screen lists.
- * - 최근 항목: Recents grouped by day.
- * - AI 검색: the desktop's AI Search panel, full screen; evidence is a sheet.
- * - 자동화: the desktop's rules list.
- * - 설정 (gear in 둘러보기): the desktop settings pages as a stack.
+ * - 둘러보기: filename search on top, then the sidebar as a list (최근 항목
+ *   included); folders push full-screen lists. A bar over the tab bar asks the
+ *   AI about the folder, the selection or the file on screen: the chat rises as
+ *   a sheet over that screen, and the same conversation is the AI 에이전트 tab's.
+ * - AI 에이전트: 채팅 (the desktop's AI Search panel; evidence is a sheet) and
+ *   자동화 (the desktop's rules list) behind one switch.
+ * - 설정: the desktop settings pages as a stack.
  *
  * Every action calls the same `FinderSource` the desktop calls, so the host
  * does the work and the desktop sees the change live. The phone only lays
  * things out and maps touch to those calls (docs/remote-access.md).
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	ArrowDownUp,
 	BookOpen,
-	Bot,
 	ChevronLeft,
+	ChevronRight,
 	Copy,
+	CreditCard,
+	Database,
 	Download,
 	Ellipsis,
-	Eye,
 	FileArchive,
-	FilePlus,
 	Files,
 	FolderInput,
 	FolderOpen,
@@ -39,38 +42,39 @@ import {
 	LayoutGrid,
 	Link2,
 	List,
+	ChevronDown,
+	Maximize2,
+	Minimize2,
 	PackageOpen,
 	Pencil,
 	Plus,
 	RotateCcw,
-	Search,
 	Settings as SettingsIcon,
 	Sparkles,
-	SquareCheckBig,
 	SquarePen,
+	Sun,
 	Tag,
 	Trash2,
 	Upload,
-	WandSparkles,
+	User,
+	Wrench,
 	Zap,
 } from "lucide-react";
 import type { ActionCapabilities } from "../../../shared/actions-contract";
 import { NO_CAPABILITIES } from "../../../shared/actions-contract";
 import type { AccountStatus } from "../../../shared/account-contract";
-import type { AutomationRule } from "../../../shared/automation-contract";
 import { DEFAULT_CONTEXT_MENU_SETTINGS, type ContextMenuSettings, type MagicAction } from "../../../shared/context-menu-contract";
 import { RECENTS_PATH, isTagPath, tagNameOf, type FsBatchResult, type FsFileDetails } from "../../../shared/fs-contract";
 import { setAppLanguage } from "../../../shared/i18n";
 import { REMOTE_ROUTES } from "../../../shared/remote-contract";
 import type { CitationEvidence, ChatAttachment } from "../../../shared/search-contract";
 import { DEFAULT_SETTINGS, type AppSettings } from "../../../shared/settings-contract";
-import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from "../../../shared/sidebar-contract";
+import { DEFAULT_MOBILE_BROWSE_SETTINGS, DEFAULT_SIDEBAR_SETTINGS, mobileSidebarOf, type MobileBrowseSettings, type SidebarSettings } from "../../../shared/sidebar-contract";
 import { AiSearchPanel, type AiDockHandle } from "../components/AiSearchPanel";
 import { ErrorFixDialog } from "../components/ErrorFixDialog";
-import { MagicActionDialog } from "../components/MagicActionDialog";
 import { placeGroupLabel, placeItemLabel } from "../components/Sidebar";
+import { PhoneSettingsContext } from "../components/settings/SelectField";
 import { PAGES, SettingsPageContent, normalizeCategory, useSettingsData, type SettingsCategory } from "../components/SettingsView";
-import dazziMark from "../assets/dazzi-mark.png";
 import type { FinderEntry } from "../data/entries";
 import { navGroups, type NavItem } from "../data/places";
 import { useFinderSource } from "../hooks/useFinderSource";
@@ -83,7 +87,7 @@ import { useIndexProblem } from "../hooks/useIndexProblem";
 import { openMagicActionDialog, startMagicActionRun, useMagicActionStore } from "../hooks/useMagicAction";
 import { cn } from "../lib/cn";
 import { deliverToDock, mergeDelivery, type AiDelivery, type AiDeliveryRequest } from "../state/ai-delivery";
-import { ruleTitle, rulesWatching } from "../state/automations";
+import { rulesWatching } from "../state/automations";
 import { batchToast, formatSize, historyToast, indexToast } from "../state/format";
 import { useModelDownload } from "../state/model-download";
 import { basename, dirname } from "../state/paths";
@@ -94,9 +98,10 @@ import { familyViewFor } from "../state/version-family";
 import {
 	DEFAULT_MOBILE_SORT,
 	INITIAL_STACKS,
+	MOBILE_BAR_TABS, MOBILE_SETTINGS_PAGES,
 	MOBILE_SORT_KEYS,
-	MOBILE_TABS,
 	ancestorPaths,
+	barTabOf,
 	groupRecents,
 	itemMenu,
 	mobileListing,
@@ -106,6 +111,7 @@ import {
 	previewKind,
 	pushRoute,
 	revealStack,
+	selectionActions,
 	toolItems,
 	type MobileRoute,
 	type MobileSort,
@@ -113,10 +119,12 @@ import {
 	type MobileTab,
 } from "./model";
 import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type MenuAnchor } from "./overlays";
-import { Cell, GlassButton, GlassText, LargeTitle, NavTitle, ProgressRing, Section } from "./parts";
-import { EntryList, PlacesBody, RecentsBody, RowMeta, SearchField, tagCss, type RowActions, type RowContext } from "./screens";
-import { ActivitySheet, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
-import { RuleBody, RulesBody } from "./rules";
+import { Cell, GlassButton, GlassText, NavTitle, ProgressRing, Section, Segment } from "./parts";
+import { PhoneSettingsPage, isPhoneSettingsPage } from "./settings";
+import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
+import { ActivitySheet, EvidenceBody, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
+import { MagicResult } from "./magic";
+import { RulesBody } from "./rules";
 import { useMobileFiles } from "./useMobileFiles";
 
 /* ----------------------------------------------------------- Remote URLs -- */
@@ -146,59 +154,25 @@ function download(paths: readonly string[]): void {
 type UploadFs = { readonly uploadFiles?: (folder: string, files: File[]) => Promise<{ name: string; ok: boolean }[]> };
 
 function messageOf(cause: unknown): string {
-	return cause instanceof Error ? cause.message : String(cause);
+	return errorReason(cause);
 }
 
 /* ------------------------------------------------------------- Overlays -- */
 
-type MenuKind = "item" | "view" | "add" | "path" | "selMore";
+type MenuKind = "item" | "view" | "add" | "path";
 
 type Overlay =
-	| { readonly type: "menu"; readonly kind: MenuKind; readonly anchor: MenuAnchor; readonly entries: readonly FinderEntry[]; readonly open?: "magic" | "tools" | "tags" | undefined }
+	| { readonly type: "menu"; readonly kind: MenuKind; readonly anchor?: MenuAnchor | undefined; readonly entries: readonly FinderEntry[]; readonly open?: "tools" | "tags" | undefined }
 	| { readonly type: "info"; readonly entry: FinderEntry }
 	| { readonly type: "picker"; readonly verb: "move" | "copy"; readonly entries: readonly FinderEntry[] }
-	| { readonly type: "ql"; readonly list: readonly FinderEntry[]; readonly index: number; readonly anchor?: readonly string[] }
-	| { readonly type: "alert"; readonly kind: "rename" | "newFolder" | "emptyTrash" | "deleteRule"; readonly entry?: FinderEntry; readonly rule?: AutomationRule }
+	| { readonly type: "ql"; readonly list: readonly FinderEntry[]; readonly index: number; readonly anchor?: readonly string[]; readonly info?: boolean }
+	| { readonly type: "alert"; readonly kind: "rename" | "newFolder" | "emptyTrash"; readonly entry?: FinderEntry }
 	| { readonly type: "evidence" }
 	| { readonly type: "activity" };
 
 interface ToastState {
 	readonly message: string;
 	readonly action?: { readonly label: string; readonly run: () => void } | undefined;
-}
-
-const MENU_WIDTH = 268;
-
-/** A menu anchored to a button: under it when it fits, else over it; right-aligned to the screen edge. */
-function anchorUnder(el: HTMLElement, frame: HTMLElement): MenuAnchor {
-	const r = el.getBoundingClientRect();
-	const f = frame.getBoundingClientRect();
-	const right = Math.max(12, f.right - r.right);
-	const below = f.bottom - r.bottom - 20;
-	const above = r.top - f.top - 20;
-	if (below >= 320 || below >= above) return { style: { top: r.bottom - f.top + 8, right, maxHeight: below, ["--phone-origin" as string]: "top right" } };
-	return { style: { bottom: f.bottom - r.top + 8, right, maxHeight: above, ["--phone-origin" as string]: "bottom right" } };
-}
-
-/**
- * Long-press: the row lifts in place and the menu opens under it. When the
- * menu would not fit, the lifted row slides up instead (iOS never squeezes a
- * context menu).
- */
-function anchorLift(row: HTMLElement, frame: HTMLElement, entry: FinderEntry, count: number, meta: ReactNode): MenuAnchor {
-	const r = row.getBoundingClientRect();
-	const f = frame.getBoundingClientRect();
-	const liftH = 64;
-	const gap = 10;
-	const top = parseFloat(getComputedStyle(frame).getPropertyValue("--phone-sa-top")) || 0;
-	const menuH = Math.min(560, f.height - top - 16 - liftH - gap - 24);
-	let liftTop = r.top - f.top;
-	if (liftTop + liftH + gap + menuH > f.height - 24) liftTop = f.height - 24 - menuH - gap - liftH;
-	liftTop = Math.max(top + 16, liftTop);
-	return {
-		style: { top: liftTop + liftH + gap, right: 16, maxHeight: menuH, width: Math.min(MENU_WIDTH, f.width - 32), ["--phone-origin" as string]: "top right" },
-		lift: { entry, top: liftTop, count, previewUrl: previewUrlFor(entry), meta },
-	};
 }
 
 /* ------------------------------------------------------------- The app -- */
@@ -213,7 +187,6 @@ export function MobileApp(): ReactElement {
 	const [stacks, setStacks] = useState<MobileStacks>(INITIAL_STACKS);
 	const [motion, setMotion] = useState<"push" | "pop" | null>(null);
 	const [scrolled, setScrolled] = useState(false);
-	const [minimized, setMinimized] = useState(false);
 	const [overlay, setOverlay] = useState<Overlay | null>(null);
 	const [toast, setToast] = useState<ToastState | null>(null);
 	const [sort, setSort] = useState<MobileSort>(DEFAULT_MOBILE_SORT);
@@ -221,6 +194,7 @@ export function MobileApp(): ReactElement {
 	const [selecting, setSelecting] = useState(false);
 	const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+	const [chatTitle, setChatTitle] = useState<string | null>(null);
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [hits, setHits] = useState<readonly FinderEntry[] | null>(null);
@@ -231,11 +205,9 @@ export function MobileApp(): ReactElement {
 	const [appSettings, setAppSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 	const [account, setAccount] = useState<AccountStatus | null>(null);
 	const searchInput = useRef<HTMLInputElement>(null);
-	/** The page's previous scrollTop, to tell scrolling down (shrink the tab bar) from up (restore it). */
-	const lastScroll = useRef(0);
 
 	const showToast = useCallback((message: string, action?: ToastState["action"]) => setToast({ message, action }), []);
-	const showError = useCallback((message: string) => setToast({ message: t("mobile.toast.failed", { message }) }), [t]);
+	const showError = useCallback((message: string) => setToast({ message: t("mobile.toast.failed", { message: errorReason(message) }) }), [t]);
 	useEffect(() => {
 		if (toast === null) return;
 		const timer = window.setTimeout(() => setToast(null), toast.action === undefined ? 2600 : 5000);
@@ -263,7 +235,14 @@ export function MobileApp(): ReactElement {
 	const sidebar: SidebarSettings = appSettings.sidebar ?? DEFAULT_SIDEBAR_SETTINGS;
 	const contextMenu: ContextMenuSettings = appSettings.contextMenu ?? DEFAULT_CONTEXT_MENU_SETTINGS;
 	const magicActions: readonly MagicAction[] = useMemo(() => contextMenu.magicActions.filter((action) => action.enabled), [contextMenu.magicActions]);
-	const groups = useMemo(() => navGroups(files.locations, sidebarTags(files.tagCatalog), sidebar), [files.locations, files.tagCatalog, sidebar]);
+	// 둘러보기 is the desktop sidebar minus what this phone layout hides; hiding here never touches the desktop's own layout.
+	const mobileBrowse: MobileBrowseSettings = appSettings.mobileBrowse ?? DEFAULT_MOBILE_BROWSE_SETTINGS;
+	const desktopGroups = useMemo(() => navGroups(files.locations, sidebarTags(files.tagCatalog), sidebar), [files.locations, files.tagCatalog, sidebar]);
+	const groups = useMemo(() => navGroups(files.locations, sidebarTags(files.tagCatalog), mobileSidebarOf(sidebar, mobileBrowse)), [files.locations, files.tagCatalog, sidebar, mobileBrowse]);
+	const setMobileBrowse = useCallback((next: MobileBrowseSettings) => {
+		setAppSettings((current) => ({ ...current, mobileBrowse: next }));
+		void window.autorag.settings.set({ mobileBrowse: next }).then(setAppSettings, (error: unknown) => showError(error instanceof Error ? error.message : String(error)));
+	}, [showError]);
 	const tagColors = useMemo(() => tagColorsOf(files.tagCatalog), [files.tagCatalog]);
 	const machine = window.autorag.platform === "darwin" ? "Mac" : "PC";
 
@@ -290,20 +269,16 @@ export function MobileApp(): ReactElement {
 		setSelected(new Set());
 	}, []);
 
-	// A new page starts at its top, so the tab bar it inherits must be full size again: shrinking follows the
-	// page being scrolled, and a page left minimized would hide the tabs on a screen too short to scroll back.
 	const go = useCallback((next: MobileRoute) => {
 		setStacks((current) => pushRoute(current, tab, next));
 		setMotion("push");
 		setScrolled(false);
-		setMinimized(false);
 		leaveSelection();
 	}, [leaveSelection, tab]);
 	const back = useCallback(() => {
 		setStacks((current) => popRoute(current, tab));
 		setMotion("pop");
 		setScrolled(false);
-		setMinimized(false);
 		leaveSelection();
 	}, [leaveSelection, tab]);
 	const switchTab = useCallback((next: MobileTab) => {
@@ -311,15 +286,14 @@ export function MobileApp(): ReactElement {
 		setTab(next);
 		setMotion(null);
 		setScrolled(false);
-		setMinimized(false);
 		setSearchOpen(false);
 		leaveSelection();
 	}, [leaveSelection, tab]);
 	const revealIn = useCallback((path: string, flash?: string) => {
 		setStacks((current) => ({ ...current, browse: revealStack(path, ancestorPaths(path)) }));
+		setAiSheet(null);
 		setTab("browse");
 		setMotion("push");
-		setMinimized(false);
 		setSearchOpen(false);
 		setOverlay(null);
 		leaveSelection();
@@ -331,7 +305,6 @@ export function MobileApp(): ReactElement {
 
 	useEffect(() => {
 		pageRef.current?.scrollTo({ top: 0 });
-		lastScroll.current = 0;
 	}, [route, tab]);
 	useEffect(() => {
 		if (flashPath === null) return;
@@ -348,6 +321,7 @@ export function MobileApp(): ReactElement {
 	const [selectedEvidence, setSelectedEvidence] = useState<number | null>(null);
 	const deliverToAi = useCallback((request: AiDeliveryRequest) => {
 		aiPending.current = mergeDelivery(aiPending.current, request);
+		setAiSheet(null);
 		setTab("ai");
 		setOverlay(null);
 		setSearchOpen(false);
@@ -362,17 +336,73 @@ export function MobileApp(): ReactElement {
 		deliverToDock(dock, pending);
 	}, [aiTick, tab]);
 	const attachmentsOf = (entries: readonly FinderEntry[]): ChatAttachment[] => entries.map((entry) => ({ kind: entry.kind, id: entry.path, name: entry.name }));
-	const askAi = useCallback((entries: readonly FinderEntry[]) => {
-		if (entries.length === 1) deliverToAi({ summarize: attachmentsOf(entries) });
-		else deliverToAi({ attach: attachmentsOf(entries) });
-	}, [deliverToAi]);
+
+	// The chat as a sheet over the screen it was asked from. It is the AI 에이전트 tab's own panel, lifted over the
+	// page, so the conversation is one; what the sheet attached is taken back out if it closes without a question.
+	const [aiSheet, setAiSheet] = useState<readonly string[] | null>(null);
+	const [aiSheetTarget, setAiSheetTarget] = useState<{ readonly kind: "folder" | "file" | "selection"; readonly name: string; readonly count: number } | null>(null);
+	// Full screen is the same sheet grown to the top: the screen it was asked from is still under it, so closing it
+	// returns to that folder or preview at the same depth.
+	const [aiSheetFull, setAiSheetFull] = useState(false);
+	// A source opened from the sheet is a second screen inside it, not a sheet over a sheet: same sheet, same height,
+	// and a back button to the chat.
+	const [aiSheetSource, setAiSheetSource] = useState(false);
+	const [aiSheetHistory, setAiSheetHistory] = useState(false);
+	/** What the sheet was opened about, so a new chat started from the sheet is still about it. */
+	const aiSheetAttachments = useRef<readonly ChatAttachment[]>([]);
+	const aiSheetIds = useRef<readonly string[] | null>(null);
+	aiSheetIds.current = aiSheet;
+	const openAiSheet = useCallback((attachments: readonly ChatAttachment[]) => {
+		const dock = aiRef.current;
+		if (dock === null) return;
+		dock.attach(attachments, { focus: false });
+		aiSheetAttachments.current = attachments;
+		const only = attachments.length === 1 ? attachments[0] : undefined;
+		setAiSheetTarget(only === undefined ? { kind: "selection", name: "", count: attachments.length } : { kind: only.kind === "folder" ? "folder" : "file", name: only.name, count: 1 });
+		setAiSheetFull(false);
+		setAiSheetSource(false);
+		setAiSheet(attachments.map((attachment) => attachment.id));
+	}, []);
+	const closeAiSheet = useCallback(() => {
+		if (aiSheetIds.current !== null) aiRef.current?.detach(aiSheetIds.current);
+		setAiSheetSource(false);
+		setAiSheet(null);
+	}, []);
+	useEffect(() => {
+		if (aiSheet === null) return;
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key !== "Escape") return;
+			// One step back at a time: the source screen first, then the sheet.
+			if (aiSheetSource) setAiSheetSource(false);
+			else closeAiSheet();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [aiSheet, aiSheetSource, closeAiSheet]);
 	const imageActions = useMemo(() => ({
 		onOpenImage: (target: { readonly path: string; readonly name: string }) => {
+			// Over the chat sheet the preview stands above it, so closing the preview is back on the chat.
 			const entry = { name: target.name, path: target.path, kind: "file" as const, ext: target.name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
 			setOverlay({ type: "ql", list: [entry], index: 0 });
 		},
 		onOpenUrl: (target: string) => void window.open(target, "_blank", "noopener"),
 	}), []);
+	/** Open a source: a web page in a new tab, a file in the preview with the cited lines marked. */
+	const revealEvidence = (path: string, excerpts?: readonly string[]): void => {
+		if (/^https?:/u.test(path)) {
+			window.open(path, "_blank", "noopener");
+			return;
+		}
+		const name = basename(path);
+		const entry: FinderEntry = { name, path, kind: "file", ext: name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
+		// A phone browser frames a PDF as its first page only; its own viewer in a new tab scrolls, zooms and searches.
+		if (previewKind(entry) === "pdf") {
+			window.open(previewUrlFor(entry) ?? "", "_blank", "noopener");
+			return;
+		}
+		// Every other file previews here, the cited lines marked in text; a type no browser draws gets the download card, not a jump to its folder.
+		setOverlay({ type: "ql", list: [entry], index: 0, ...(excerpts === undefined ? {} : { anchor: excerpts }) });
+	};
 	const evidenceNumber = evidence.find((item) => item.number === selectedEvidence)?.number ?? evidence[0]?.number ?? 1;
 
 	// Questions and file-change approvals the agent is waiting on: the AI 검색 tab carries a red badge while another tab is shown.
@@ -419,6 +449,7 @@ export function MobileApp(): ReactElement {
 	const openSettingsPage = useCallback((category: SettingsCategory) => {
 		requestSettingsCategory(category);
 		setStacks((current) => ({ ...current, settings: [{ kind: "settings" }, { kind: "settingsPage", category }] }));
+		setAiSheet(null);
 		setTab("settings");
 		setOverlay(null);
 	}, []);
@@ -584,6 +615,12 @@ export function MobileApp(): ReactElement {
 		where: route.kind === "recents" || searchOpen ? (entry) => basename(dirname(entry.path)) || dirname(entry.path) : undefined,
 	};
 	const listFor = (): readonly FinderEntry[] => (searchOpen ? (hits ?? []) : route.kind === "recents" ? (recents ?? []) : (listing ?? []));
+	/** An element's box inside the phone frame, for the small menu that opens beside it. */
+	const anchorOf = (element: HTMLElement): MenuAnchor => {
+		const box = element.getBoundingClientRect();
+		const frame = frameRef.current?.getBoundingClientRect();
+		return { top: box.top - (frame?.top ?? 0), bottom: box.bottom - (frame?.top ?? 0), right: box.right - (frame?.left ?? 0) };
+	};
 	const rowActions: RowActions = {
 		onOpen: (entry) => open(entry, listFor()),
 		onToggleSelect: (entry) => setSelected((current) => {
@@ -593,19 +630,15 @@ export function MobileApp(): ReactElement {
 			return next;
 		}),
 		onLongPress: (entry, row) => {
-			if (frameRef.current === null) return;
 			navigator.vibrate?.(8);
-			setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorLift(row, frameRef.current, entry, 1, <RowMeta entry={entry} ctx={ctx} />) });
+			setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorOf(row) });
 		},
-		onMore: (entry, anchor) => {
-			if (frameRef.current !== null) setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorUnder(anchor, frameRef.current) });
-		},
+		onMore: (entry, button) => setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorOf(button.closest<HTMLElement>(".phone-row") ?? button) }),
 		onTrash: (entry) => trash([entry]),
 	};
 	const selectedEntries = (): readonly FinderEntry[] => listFor().filter((entry) => selected.has(entry.path));
-	const openMenu = (kind: MenuKind, el: HTMLElement, entries: readonly FinderEntry[] = []): void => {
-		if (frameRef.current !== null) setOverlay({ type: "menu", kind, entries, anchor: anchorUnder(el, frameRef.current) });
-	};
+	/** ＋ opens a small menu under the button; 보기 and the path are lists to choose from, so they stay sheets. */
+	const openMenu = (kind: MenuKind, from: HTMLElement): void => setOverlay({ type: "menu", kind, entries: [], ...(kind === "add" ? { anchor: anchorOf(from) } : {}) });
 
 	/* ---------------------------------------------------------- Screens -- */
 
@@ -621,38 +654,64 @@ export function MobileApp(): ReactElement {
 
 	let nav: ReactNode = null;
 	let body: ReactNode = null;
-	let plain = false;
 	let hosted: "ai" | "settings" | null = null;
 
 	const backButton = stack.length > 1 ? (
-		<GlassButton label={t("mobile.back")} onClick={back}><ChevronLeft size={24} strokeWidth={2.4} /></GlassButton>
+		<GlassButton label={t("mobile.back")} onClick={back}><ChevronLeft size={22} strokeWidth={1.6} /></GlassButton>
 	) : null;
-	const selectNav = (title: string): ReactNode => (
+	const selectNav = (): ReactNode => (
 		<>
 			<GlassText onClick={() => setSelected(new Set(selected.size === listFor().length ? [] : listFor().map((entry) => entry.path)))}>{selected.size === listFor().length && selected.size > 0 ? t("mobile.select.none") : t("mobile.select.all")}</GlassText>
-			<NavTitle always title={selected.size === 0 ? title : t("mobile.select.count", { count: selected.size })} />
+			<NavTitle title={selected.size === 0 ? t("mobile.select.title") : t("mobile.select.count", { count: selected.size })} />
 			<span className="phone-spacer" />
 			<GlassText prominent onClick={leaveSelection}>{t("mobile.select.done")}</GlassText>
 		</>
 	);
 	const viewButton = (
-		<GlassButton label={t("mobile.view.options")} onClick={(event) => openMenu("view", event.currentTarget)}><Ellipsis size={22} strokeWidth={2.2} /></GlassButton>
+		<GlassButton label={t("mobile.view.options")} onClick={(event) => openMenu("view", event.currentTarget)}><Ellipsis size={22} strokeWidth={1.6} /></GlassButton>
+	);
+	const selectButton = <GlassText onClick={() => setSelecting(true)}>{t("mobile.view.select")}</GlassText>;
+	const openSearch = (): void => {
+		leaveSelection();
+		setSearchOpen(true);
+	};
+	const closeSearch = (): void => {
+		setSearchOpen(false);
+		setQuery("");
+		setHits(null);
+	};
+	// 채팅 | 자동화: the two halves of the AI 에이전트 tab.
+	const agentSegment = (
+		<Segment
+			label={t("aiSearch.segment.label")}
+			value={tab === "automations" ? "automations" : "ai"}
+			options={[
+				{ value: "ai", label: t("aiSearch.segment.chat") },
+				{ value: "automations", label: t("aiSearch.segment.automations") },
+			]}
+			onChange={(next) => switchTab(next)}
+		/>
+	);
+	const historyButton = (
+		<GlassButton label={t("mobile.ai.history")} onClick={() => aiRef.current?.toggleHistory()}><History size={22} strokeWidth={1.6} /></GlassButton>
 	);
 
 	if (searchOpen) {
-		plain = true;
-		nav = <NavTitle always title={t("mobile.tabs.search")} />;
 		const needle = query.trim();
 		body = (
 			<>
-				<LargeTitle title={t("mobile.tabs.search")} />
 				{needle.length === 0 ? (
-					<div className="phone-empty">{t("mobile.search.typeHint")}</div>
+					<div className="phone-empty"><span>{t("mobile.search.typeHint")}</span></div>
 				) : (
 					<>
-						<Section>
-							<Cell icon={<Sparkles size={22} strokeWidth={2} />} title={t("mobile.search.askAi", { query: needle })} subtitle={t("mobile.search.askAiHint")} tone="accent" onClick={() => deliverToAi({ query: needle })} testId="phone-ask-ai" />
-						</Section>
+						<button type="button" className="phone-ask" onClick={() => deliverToAi({ query: needle })} data-testid="phone-ask-ai">
+							<Sparkles size={20} strokeWidth={1.6} aria-hidden="true" />
+							<span>
+								<b>{t("mobile.search.askAi", { query: needle })}</b>
+								<small>{t("mobile.search.askAiHint")}</small>
+							</span>
+							<ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
+						</button>
 						{hits === null ? (
 							<div className="phone-empty">{t("mobile.loading")}</div>
 						) : hits.length === 0 ? (
@@ -670,14 +729,14 @@ export function MobileApp(): ReactElement {
 	} else if (tab === "browse" && route.kind === "places") {
 		nav = (
 			<>
-				<span className="phone-spacer" />
 				<NavTitle title={t("mobile.tabs.browse")} />
 				<span className="phone-spacer" />
+				<span className="phone-conn"><span className="phone-live-dot" />{t("mobile.connectedTo", { name: machine })}</span>
 			</>
 		);
 		body = (
 			<>
-				<LargeTitle title={t("mobile.tabs.browse")} subtitle={<><span className="phone-live-dot" />{t("mobile.connectedTo", { name: machine })}</>} />
+				<SearchButton onClick={openSearch} />
 				<PlacesBody
 					groups={groups}
 					groupLabel={groupLabel}
@@ -694,146 +753,140 @@ export function MobileApp(): ReactElement {
 			</>
 		);
 	} else if (route.kind === "folder") {
-		plain = true;
 		const title = folderTitle(route.path);
 		const folder = files.folder?.path === route.path ? files.folder : null;
 		const entries = listing ?? [];
 		const totalSize = entries.reduce((sum, entry) => sum + (entry.size ?? 0), 0);
-		nav = selecting ? selectNav(title) : (
+		const parents = ancestorPaths(route.path).length > 0;
+		nav = selecting ? selectNav() : (
 			<>
 				{backButton}
-				<NavTitle title={title} />
+				<NavTitle title={title} onClick={parents ? (event) => openMenu("path", event.currentTarget) : undefined} label={parents ? t("mobile.pathMenu") : undefined} />
 				<span className="phone-spacer" />
-				<div className="phone-ggroup phone-glass">
-					{inTrash ? null : <button type="button" className="phone-gbtn" aria-label={t("mobile.add")} onClick={(event) => openMenu("add", event.currentTarget)}><Plus size={22} strokeWidth={2.2} /></button>}
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.view.options")} onClick={(event) => openMenu("view", event.currentTarget)}><Ellipsis size={22} strokeWidth={2.2} /></button>
-				</div>
+				{inTrash ? null : <GlassButton label={t("mobile.add")} onClick={(event) => openMenu("add", event.currentTarget)}><Plus size={22} strokeWidth={1.6} /></GlassButton>}
+				{selectButton}
 			</>
 		);
 		body = (
 			<>
-				<LargeTitle title={title} titleLabel={t("mobile.pathMenu")} onTitle={ancestorPaths(route.path).length > 0 ? (event) => openMenu("path", event.currentTarget) : undefined} subtitle={folder?.loading === false ? (totalSize > 0 ? t("mobile.itemCountSize", { count: entries.length, size: formatSize(totalSize) }) : t("mobile.itemCount", { count: entries.length })) : undefined} />
+				{selecting ? null : <SearchButton onClick={openSearch} />}
 				{inTrash && entries.length > 0 ? (
-					<div className="phone-chips"><button type="button" className="phone-chip" onClick={() => setOverlay({ type: "alert", kind: "emptyTrash" })}><Trash2 size={15} strokeWidth={2.2} />{t("contextMenu.emptyTrash")}</button></div>
+					<div className="phone-chips"><button type="button" className="phone-chip" onClick={() => setOverlay({ type: "alert", kind: "emptyTrash" })}><Trash2 size={15} strokeWidth={1.6} />{t("contextMenu.emptyTrash")}</button></div>
 				) : null}
 				{folder === null || folder.loading ? (
 					<div className="phone-empty">{t("mobile.loading")}</div>
 				) : folder.error !== null ? (
-					<div className="phone-empty">{t("mobile.loadFailed", { message: folder.error })}</div>
+					<div className="phone-empty">{t("mobile.loadFailed", { message: errorReason(folder.error) })}</div>
 				) : entries.length === 0 ? (
 					<div className="phone-empty"><b>{inTrash ? t("mobile.emptyTrash") : t("mobile.emptyFolder")}</b>{inTrash ? null : <span>{t("mobile.emptyFolderHint")}</span>}</div>
 				) : (
 					<>
+						<div className="phone-list-head">
+							<span>{totalSize > 0 ? t("mobile.itemCountSize", { count: entries.length, size: formatSize(totalSize) }) : t("mobile.itemCount", { count: entries.length })}</span>
+							<button type="button" aria-label={t("mobile.view.options")} onClick={(event) => openMenu("view", event.currentTarget)} data-testid="phone-view-menu">{t(`mobile.sort.${sort.key}`)}<ArrowDownUp size={14} strokeWidth={1.6} aria-hidden="true" /></button>
+						</div>
 						<EntryList entries={entries} ctx={ctx} actions={rowActions} grid={grid} />
-						<div className="phone-list-foot">{t("mobile.itemCount", { count: entries.length })}</div>
 					</>
 				)}
 			</>
 		);
 	} else if (route.kind === "recents") {
-		plain = true;
 		const groupsByDay = groupRecents(recents ?? [], Date.now());
-		nav = selecting ? selectNav(t("mobile.tabs.recents")) : (
+		nav = selecting ? selectNav() : (
 			<>
 				{backButton}
 				<NavTitle title={t("mobile.tabs.recents")} />
 				<span className="phone-spacer" />
 				{viewButton}
+				{selectButton}
 			</>
 		);
-		body = (
-			<>
-				<LargeTitle title={t("mobile.tabs.recents")} />
-				{recents === null ? <div className="phone-empty">{t("mobile.loading")}</div> : <RecentsBody groups={groupsByDay} ctx={ctx} actions={rowActions} grid={grid} bucketLabel={(group) => t(`mobile.recents.buckets.${group.bucket}`)} />}
-			</>
-		);
+		body = recents === null ? <div className="phone-empty">{t("mobile.loading")}</div> : <RecentsBody groups={groupsByDay} ctx={ctx} actions={rowActions} grid={grid} bucketLabel={(group) => t(`mobile.recents.buckets.${group.bucket}`)} />;
 	} else if (route.kind === "chat") {
 		hosted = "ai";
+		const title = chatTitle ?? t("mobile.tabs.ai");
 		nav = (
 			<>
-				<GlassButton label={t("mobile.ai.history")} onClick={() => aiRef.current?.toggleHistory()}><History size={21} strokeWidth={2.1} /></GlassButton>
-				<NavTitle always title={t("mobile.tabs.ai")} />
+				{historyButton}
+				<NavTitle title={title} />
 				<span className="phone-spacer" />
-				<div className="phone-ggroup phone-glass">
-					{evidence.length === 0 ? null : <button type="button" className="phone-gbtn" aria-label={t("inspector.evidence")} title={t("inspector.evidence")} onClick={() => setOverlay({ type: "evidence" })}><BookOpen size={20} strokeWidth={2.1} /></button>}
-					<button type="button" className="phone-gbtn" aria-label={t("mobile.ai.newChat")} title={t("mobile.ai.newChat")} onClick={() => aiRef.current?.newChat()}><SquarePen size={20} strokeWidth={2.1} /></button>
-				</div>
+				{evidence.length === 0 ? null : <GlassButton label={t("inspector.evidence")} onClick={() => setOverlay({ type: "evidence" })}><BookOpen size={22} strokeWidth={1.6} /></GlassButton>}
+				<GlassButton label={t("mobile.ai.newChat")} onClick={() => aiRef.current?.newChat()}><SquarePen size={22} strokeWidth={1.6} /></GlassButton>
 			</>
 		);
 	} else if (route.kind === "rules") {
-		nav = (
-			<>
-				<span className="phone-spacer" />
-				<NavTitle title={t("mobile.tabs.automations")} />
-				<GlassButton label={t("automations.menu.add")} onClick={() => automations.props.onAdd()}><Plus size={22} strokeWidth={2.2} /></GlassButton>
-			</>
-		);
+		// A phone only turns automations on and off; making and changing one is the desktop's job.
+		nav = <NavTitle title={t("mobile.tabs.ai")} />;
 		body = (
 			<RulesBody
 				state={automationsView.state}
 				daemonBusy={automationsView.daemonBusy}
+				machine={machine}
 				onSetDaemon={automations.props.onSetDaemon}
-				onOpen={(rule) => go({ kind: "rule", id: rule.id })}
-				onAdd={() => automations.props.onAdd()}
+				onToggleRule={automations.props.onToggleRule}
 			/>
 		);
-	} else if (route.kind === "rule") {
-		const rule = automationsView.state.rules.find((item) => item.id === route.id);
-		nav = (
-			<>
-				{backButton}
-				<NavTitle title={rule === undefined ? t("mobile.tabs.automations") : ruleTitle(rule)} />
-			</>
-		);
-		body = rule === undefined ? (
-			<div className="phone-empty">{t("automations.inspector.empty")}</div>
-		) : (
-			<RuleBody rule={rule} onOpenFolder={(path) => revealIn(path)} onEdit={() => automations.edit(rule)} onDelete={() => automations.askDelete(rule)} />
-		);
 	} else if (route.kind === "settings") {
-		nav = (
-			<>
-				<span className="phone-spacer" />
-				<NavTitle title={t("mobile.settingsHub.title")} />
-				<span className="phone-spacer" />
-			</>
-		);
+		nav = <NavTitle title={t("mobile.settingsHub.title")} />;
 		const snapshot = account?.account ?? null;
-		const pagesByGroup = PAGES.reduce<Map<string, (typeof PAGES)[number][]>>((map, page) => {
-			map.set(page.groupKey, [...(map.get(page.groupKey) ?? []), page]);
-			return map;
-		}, new Map());
+		// Two groups, as a phone's own settings read: who is signed in and what they pay for, then what can be changed.
+		const hubRow = (id: (typeof MOBILE_SETTINGS_PAGES)[number], icon: ReactNode, title: string, value?: string): ReactElement => (
+			<Cell key={id} icon={icon} title={title} value={value} onClick={() => go({ kind: "settingsPage", category: id })} testId="phone-settings-page" />
+		);
+		const labelOf = (id: string): string => {
+			const page = PAGES.find((meta) => meta.id === id);
+			return page === undefined ? id : t(page.labelKey);
+		};
 		body = (
 			<>
-				<LargeTitle title={t("mobile.settingsHub.title")} />
-				<div className="phone-hub-conn">
-					<img className="phone-acct-mark" src={dazziMark} alt="" />
-					<div style={{ flex: 1, minWidth: 0 }}>
-						<b>{snapshot?.email ?? t("mobile.settingsHub.signedOut")}</b>
-						<small>{t("mobile.settingsHub.connection", { address: location.host, version: window.autorag.version })}</small>
-					</div>
-					{snapshot === null ? null : <span className="phone-plan-badge">{snapshot.plan}</span>}
-				</div>
-				{[...pagesByGroup.entries()].map(([groupKey, pages]) => (
-					<Section key={groupKey} title={t(groupKey as (typeof PAGES)[number]["groupKey"])}>
-						{pages.map((page) => {
-							const Icon = page.icon;
-							return <Cell key={page.id} icon={<Icon size={20} strokeWidth={2} />} title={t(page.labelKey)} onClick={() => go({ kind: "settingsPage", category: page.id })} testId="phone-settings-page" />;
-						})}
-					</Section>
-				))}
+				<Section>
+					{hubRow("account", <User size={22} strokeWidth={1.6} />, labelOf("account"), snapshot?.email ?? t("mobile.settingsHub.signedOut"))}
+					{hubRow("plan", <CreditCard size={22} strokeWidth={1.6} />, t("mobile.settingsHub.plan"), snapshot?.plan)}
+				</Section>
+				<Section>
+					{hubRow("general", <Sun size={22} strokeWidth={1.6} />, labelOf("general"))}
+					{hubRow("ai", <Sparkles size={22} strokeWidth={1.6} />, t("mobile.settingsHub.ai"))}
+					{hubRow("indexing", <Database size={22} strokeWidth={1.6} />, labelOf("indexing"))}
+					{hubRow("sidebar", <FolderOpen size={22} strokeWidth={1.6} />, t("mobile.tabs.browse"))}
+				</Section>
 			</>
 		);
-	} else if (route.kind === "settingsPage") {
-		hosted = "settings";
-		const page = PAGES.find((meta) => meta.id === normalizeCategory(route.category as SettingsCategory));
+	} else if (route.kind === "settingsPage" && normalizeCategory(route.category as SettingsCategory) === "sidebar") {
+		// The desktop page arranges the sidebar; a phone only chooses what 둘러보기 leaves out.
 		nav = (
 			<>
 				{backButton}
-				<NavTitle always title={page === undefined ? route.category.replace(/^source:/u, "") : t(page.labelKey)} />
+				<NavTitle title={t("mobile.tabs.browse")} />
+			</>
+		);
+		body = <BrowseSettingsBody groups={desktopGroups} hidden={mobileBrowse} groupLabel={(label) => placeGroupLabel(t, label)} itemLabel={(item) => placeItemLabel(t, item)} machine={machine} onChange={setMobileBrowse} />;
+	} else if (route.kind === "settingsPage") {
+		const category = normalizeCategory(route.category as SettingsCategory);
+		const page = PAGES.find((meta) => meta.id === category);
+		// The pages the phone lists are its own rows; a page only a link names (a datasource, 원격 접속) is the desktop's.
+		if (isPhoneSettingsPage(category)) {
+			body = (
+				<PhoneSettingsPage
+					key={category}
+					page={category}
+					account={account}
+					machine={machine}
+					onError={showError}
+					onSignOut={() => void window.autorag.account?.signOut().then(setAccount, (error: unknown) => showError(error instanceof Error ? error.message : String(error)))}
+				/>
+			);
+		} else {
+			hosted = "settings";
+		}
+		nav = (
+			<>
+				{backButton}
+				<NavTitle title={page === undefined ? route.category.replace(/^source:/u, "") : page.id === "ai" ? t("mobile.settingsHub.ai") : page.id === "plan" ? t("mobile.settingsHub.plan") : t(page.labelKey)} />
 			</>
 		);
 	}
+	/** The segment sits under the bar on the AI 에이전트 tab's two roots, chat and rules. */
+	const segmented = !searchOpen && (route.kind === "chat" || route.kind === "rules");
 
 	/* -------------------------------------------------------------- Menus -- */
 
@@ -841,7 +894,7 @@ export function MobileApp(): ReactElement {
 		const close = (): void => setOverlay(null);
 		const entries = menu.entries;
 		const first = entries[0];
-		const toggleOpen = (part: "magic" | "tools" | "tags"): void => setOverlay({ ...menu, open: menu.open === part ? undefined : part });
+		const toggleOpen = (part: "tools" | "tags"): void => setOverlay({ ...menu, open: menu.open === part ? undefined : part });
 		switch (menu.kind) {
 			case "item": {
 				if (first === undefined) return null;
@@ -856,49 +909,49 @@ export function MobileApp(): ReactElement {
 				});
 				const many = entries.length > 1;
 				const shared = sharedTags(entries.map((entry) => entry.finder));
-				const items = model.items.map((id): ReactNode => {
+				const paths = entries.map((entry) => entry.path);
+				return model.items.map((id): ReactNode => {
 					switch (id) {
 						case "restore":
-							return <MenuItem key={id} icon={<RotateCcw size={20} strokeWidth={2} />} label={many ? t("contextMenu.putBackCount", { count: entries.length }) : t("contextMenu.putBack")} onClick={() => trash(entries)} />;
-						case "quickLook":
-							return <MenuItem key={id} icon={<Eye size={20} strokeWidth={2} />} label={t("mobile.menu.quickLook")} onClick={() => open(first, listFor())} />;
-						case "info":
-							return <MenuItem key={id} icon={<Info size={20} strokeWidth={2} />} label={t("mobile.menu.info")} onClick={() => openInfo(first)} />;
+							return <MenuItem key={id} icon={<RotateCcw size={20} strokeWidth={1.6} />} label={many ? t("contextMenu.putBackCount", { count: entries.length }) : t("contextMenu.putBack")} onClick={() => trash(entries)} />;
+						case "download":
+							return <MenuItem key={id} icon={<Download size={20} strokeWidth={1.6} />} label={t("mobile.menu.download")} onClick={() => { close(); download(paths); showToast(many ? t("mobile.toast.downloadingMany", { count: entries.length }) : t("mobile.toast.downloading", { name: first.name })); }} />;
+						case "rename":
+							return <MenuItem key={id} icon={<Pencil size={20} strokeWidth={1.6} />} label={t("contextMenu.rename")} onClick={() => setOverlay({ type: "alert", kind: "rename", entry: first })} />;
+						case "copy":
+							return <MenuItem key={id} icon={<Copy size={20} strokeWidth={1.6} />} label={t("mobile.menu.copy")} onClick={() => setOverlay({ type: "picker", verb: "copy", entries })} />;
+						case "move":
+							return <MenuItem key={id} icon={<FolderInput size={20} strokeWidth={1.6} />} label={t("mobile.menu.move")} onClick={() => setOverlay({ type: "picker", verb: "move", entries })} />;
+						case "compress":
+							return <MenuItem key={id} icon={<FileArchive size={20} strokeWidth={1.6} />} label={many ? t("contextMenu.compressCount", { count: entries.length }) : t("contextMenu.compress")} onClick={() => archive("compress", entries)} />;
 						case "reveal":
-							return <MenuItem key={id} icon={<FolderOpen size={20} strokeWidth={2} />} label={t("mobile.menu.reveal")} onClick={() => revealIn(dirname(first.path), first.path)} />;
-						case "ask":
-							return <MenuItem key={id} icon={<Sparkles size={20} strokeWidth={2} />} tone="accent" label={many ? t("mobile.menu.askMany", { count: entries.length }) : first.kind === "folder" ? t("mobile.menu.askFolder") : t("mobile.menu.askOne")} onClick={() => askAi(entries)} />;
+							return <MenuItem key={id} icon={<FolderOpen size={20} strokeWidth={1.6} />} label={t("mobile.menu.reveal")} onClick={() => revealIn(dirname(first.path), first.path)} />;
 						case "magic":
+							// Each automation that fits the file is a row under its own name, its mark in the accent; its result opens over the list.
 							return (
 								<div key={id} style={{ display: "contents" }}>
-									<MenuItem icon={<WandSparkles size={20} strokeWidth={2} />} label={t("mobile.menu.magic")} submenu open={menu.open === "magic"} onClick={() => toggleOpen("magic")} />
-									{menu.open === "magic" ? model.magic.map((action) => (
-										<MenuItem key={action.id} sub icon={action.execution.kind === "agent" ? <Bot size={18} strokeWidth={2} /> : <Zap size={18} strokeWidth={2} />} label={action.label} hint={action.execution.kind === "agent" ? t("mobile.menu.agent") : t("mobile.menu.script")} onClick={() => {
+									{model.magic.map((action) => (
+										<MenuItem key={action.id} tone="accent" icon={<Zap size={20} strokeWidth={1.6} />} label={action.label} testId="phone-menu-magic" onClick={() => {
 											close();
-											startMagicActionRun(action, entries.map((entry) => entry.path));
-											showToast(t("mobile.toast.magicStarted", { name: action.label }));
+											startMagicActionRun(action, paths);
 										}} />
-									)) : null}
+									))}
 								</div>
 							);
 						case "tools": {
 							const tools = toolItems(entries, capabilities.archive);
 							return (
 								<div key={id} style={{ display: "contents" }}>
-									<MenuItem icon={<Zap size={20} strokeWidth={2} />} label={t("mobile.menu.tools")} hint={t("mobile.menu.toolsHint")} submenu open={menu.open === "tools"} onClick={() => toggleOpen("tools")} />
+									<MenuItem icon={<Wrench size={20} strokeWidth={1.6} />} label={t("mobile.menu.tools")} hint={t("mobile.menu.toolsHint")} submenu open={menu.open === "tools"} onClick={() => toggleOpen("tools")} />
 									{menu.open === "tools" ? tools.map((tool) => {
-										if (tool === "compress") return <MenuItem key={tool} sub icon={<FileArchive size={18} strokeWidth={2} />} label={many ? t("contextMenu.compressCount", { count: entries.length }) : t("contextMenu.compress")} onClick={() => archive("compress", entries)} />;
-										if (tool === "extract") return <MenuItem key={tool} sub icon={<PackageOpen size={18} strokeWidth={2} />} label={t("contextMenu.extract")} onClick={() => archive("extract", entries)} />;
-										if (tool === "index") return <MenuItem key={tool} sub icon={<Sparkles size={18} strokeWidth={2} />} label={model.indexIncludes ? t("contextMenu.includeInIndex") : t("contextMenu.excludeFromIndex")} onClick={() => setIndexed(entries, model.indexIncludes)} />;
-										return <MenuItem key={tool} sub icon={<Files size={18} strokeWidth={2} />} label={t("contextMenu.duplicate")} onClick={() => { close(); run(source.duplicate(entries.map((entry) => entry.path)), (result) => afterBatch("duplicate", result, true)); }} />;
+										if (tool === "extract") return <MenuItem key={tool} sub icon={<PackageOpen size={18} strokeWidth={1.6} />} label={t("contextMenu.extract")} onClick={() => archive("extract", entries)} />;
+										if (tool === "index") return <MenuItem key={tool} sub icon={<Sparkles size={18} strokeWidth={1.6} />} label={model.indexIncludes ? t("contextMenu.includeInIndex") : t("contextMenu.excludeFromIndex")} onClick={() => setIndexed(entries, model.indexIncludes)} />;
+										if (tool === "copyPath") return <MenuItem key={tool} sub icon={<Link2 size={18} strokeWidth={1.6} />} label={t("contextMenu.copyPath")} onClick={() => { close(); run(source.copyPaths(paths), () => showToast(t("toasts.copiedPath"))); }} />;
+										return <MenuItem key={tool} sub icon={<Files size={18} strokeWidth={1.6} />} label={t("contextMenu.duplicate")} onClick={() => { close(); run(source.duplicate(paths), (result) => afterBatch("duplicate", result, true)); }} />;
 									}) : null}
 								</div>
 							);
 						}
-						case "rename":
-							return <MenuItem key={id} icon={<Pencil size={20} strokeWidth={2} />} label={t("contextMenu.rename")} onClick={() => setOverlay({ type: "alert", kind: "rename", entry: first })} />;
-						case "copyPath":
-							return <MenuItem key={id} icon={<Link2 size={20} strokeWidth={2} />} label={t("contextMenu.copyPath")} onClick={() => { close(); run(source.copyPaths(entries.map((entry) => entry.path)), () => showToast(t("toasts.copiedPath"))); }} />;
 						case "tags":
 							return (
 								<div key={id} className="phone-menu-tags" role="group" aria-label={t("contextMenu.tags")}>
@@ -912,45 +965,32 @@ export function MobileApp(): ReactElement {
 									})}
 								</div>
 							);
+						case "info":
+							return <MenuItem key={id} icon={<Info size={20} strokeWidth={1.6} />} label={t("mobile.menu.info")} onClick={() => openInfo(first)} />;
 						case "trash":
-							return <MenuItem key={id} icon={<Trash2 size={20} strokeWidth={2} />} tone="danger" label={many ? t("contextMenu.moveToTrashCount", { count: entries.length }) : t("contextMenu.moveToTrash")} onClick={() => trash(entries)} />;
+							return (
+								<div key={id} style={{ display: "contents" }}>
+									<MenuSeparator />
+									<MenuItem icon={<Trash2 size={20} strokeWidth={1.6} />} tone="danger" label={t("mobile.select.trash")} onClick={() => trash(entries)} />
+								</div>
+							);
 						default:
 							return null;
 					}
 				});
-				return (
-					<>
-						{model.quick ? (
-							<>
-								<div className="phone-menu-quick">
-									<button type="button" onClick={() => setOverlay({ type: "picker", verb: "copy", entries })}><Copy size={22} strokeWidth={1.9} />{t("mobile.menu.copy")}</button>
-									<button type="button" onClick={() => setOverlay({ type: "picker", verb: "move", entries })}><FolderInput size={22} strokeWidth={1.9} />{t("mobile.menu.move")}</button>
-									<button type="button" onClick={() => { close(); download(entries.map((entry) => entry.path)); showToast(many ? t("mobile.toast.downloadingMany", { count: entries.length }) : t("mobile.toast.downloading", { name: first.name })); }}><Download size={22} strokeWidth={1.9} />{t("mobile.menu.download")}</button>
-								</div>
-								<MenuSeparator />
-							</>
-						) : null}
-						{items}
-					</>
-				);
 			}
 			case "view": {
 				return (
 					<>
-						<MenuItem icon={<SquareCheckBig size={20} strokeWidth={2} />} label={t("mobile.view.select")} onClick={() => { close(); setSelecting(true); }} />
-						<MenuSeparator />
-						<MenuItem icon={<LayoutGrid size={20} strokeWidth={2} />} label={t("mobile.view.grid")} checked={grid} onClick={() => { close(); setGrid(true); }} />
-						<MenuItem icon={<List size={20} strokeWidth={2} />} label={t("mobile.view.list")} checked={!grid} onClick={() => { close(); setGrid(false); }} />
+						<MenuItem icon={<LayoutGrid size={20} strokeWidth={1.6} />} label={t("mobile.view.grid")} selected={grid} onClick={() => { close(); setGrid(true); }} />
+						<MenuItem icon={<List size={20} strokeWidth={1.6} />} label={t("mobile.view.list")} selected={!grid} onClick={() => { close(); setGrid(false); }} />
 						{route.kind === "folder" ? (
 							<>
 								<MenuSeparator />
 								<MenuLabel>{t("mobile.sort.title")}</MenuLabel>
 								{MOBILE_SORT_KEYS.map((key) => (
-									<MenuItem key={key} icon={<ArrowDownUp size={18} strokeWidth={2} />} checked={sort.key === key} label={t(`mobile.sort.${key}`)} hint={sort.key === key ? (sort.ascending ? "↑" : "↓") : undefined} onClick={() => setSort((current) => nextSort(current, key))} />
+									<MenuItem key={key} checked={sort.key === key} selected={sort.key === key} label={t(`mobile.sort.${key}`)} trailing={sort.key === key ? t(sort.ascending ? "mobile.sort.ascending" : "mobile.sort.descending") : undefined} onClick={() => setSort((current) => nextSort(current, key))} />
 								))}
-								<MenuSeparator />
-								<MenuItem icon={<Info size={20} strokeWidth={2} />} label={t("mobile.folderInfo")} onClick={() => run(source.stat(route.path), openInfo)} />
-								<MenuItem icon={<Sparkles size={20} strokeWidth={2} />} tone="accent" label={t("mobile.askFolder")} onClick={() => deliverToAi({ attach: [{ kind: "folder", id: route.path, name: folderTitle(route.path) }] })} />
 							</>
 						) : null}
 					</>
@@ -959,21 +999,10 @@ export function MobileApp(): ReactElement {
 			case "add": {
 				if (route.kind !== "folder") return null;
 				const dir = route.path;
-				const create = (kind: "text" | "markdown"): void => {
-					close();
-					run(source.createFile(dir, kind), (made) => {
-						files.refresh();
-						setFlashPath(made.path);
-						showToast(t("mobile.toast.created", { name: made.name }));
-					});
-				};
 				return (
 					<>
-						<MenuItem icon={<FolderPlus size={20} strokeWidth={2} />} label={t("mobile.create.newFolder")} onClick={() => setOverlay({ type: "alert", kind: "newFolder" })} />
-						<MenuItem icon={<FilePlus size={20} strokeWidth={2} />} label={t("mobile.create.newText")} onClick={() => create("text")} />
-						<MenuItem icon={<FilePlus size={20} strokeWidth={2} />} label={t("mobile.create.newMarkdown")} onClick={() => create("markdown")} />
-						<MenuSeparator />
-						<MenuItem icon={<Upload size={20} strokeWidth={2} />} label={t("mobile.create.upload")} hint={t("mobile.create.uploadHint")} onClick={() => { close(); upload(dir); }} />
+						<MenuItem icon={<FolderPlus size={20} strokeWidth={1.6} />} label={t("mobile.create.newFolder")} onClick={() => setOverlay({ type: "alert", kind: "newFolder" })} />
+						<MenuItem icon={<Upload size={20} strokeWidth={1.6} />} label={t("mobile.create.upload")} hint={t("mobile.create.uploadHint")} onClick={() => { close(); upload(dir); }} />
 					</>
 				);
 			}
@@ -982,21 +1011,11 @@ export function MobileApp(): ReactElement {
 				return (
 					<>
 						{[...ancestorPaths(route.path)].reverse().map((path) => (
-							<MenuItem key={path} icon={<FolderOpen size={20} strokeWidth={2} />} label={folderTitle(path)} onClick={() => revealIn(path)} />
+							<MenuItem key={path} icon={<FolderOpen size={20} strokeWidth={1.6} />} label={folderTitle(path)} onClick={() => revealIn(path)} />
 						))}
 					</>
 				);
 			}
-			case "selMore":
-				return (
-					<>
-						<MenuItem icon={<Download size={20} strokeWidth={2} />} label={t("mobile.menu.download")} onClick={() => { close(); download(entries.map((entry) => entry.path)); leaveSelection(); }} />
-						<MenuItem icon={<Files size={20} strokeWidth={2} />} label={t("contextMenu.duplicate")} onClick={() => { close(); leaveSelection(); run(source.duplicate(entries.map((entry) => entry.path)), (result) => afterBatch("duplicate", result, true)); }} />
-						{capabilities.archive ? <MenuItem icon={<FileArchive size={20} strokeWidth={2} />} label={t("contextMenu.compressCount", { count: entries.length })} onClick={() => archive("compress", entries)} /> : null}
-						<MenuItem icon={<Sparkles size={20} strokeWidth={2} />} label={t("contextMenu.includeInIndex")} onClick={() => { leaveSelection(); setIndexed(entries, true); }} />
-						<MenuItem icon={<Link2 size={20} strokeWidth={2} />} label={t("contextMenu.copyPath")} onClick={() => { close(); run(source.copyPaths(entries.map((entry) => entry.path)), () => showToast(t("toasts.copiedPath"))); }} />
-					</>
-				);
 		}
 	};
 
@@ -1005,51 +1024,56 @@ export function MobileApp(): ReactElement {
 	const overlayNode = ((): ReactNode => {
 		if (overlay === null) return null;
 		const close = (): void => setOverlay(null);
+		const infoSheet = (entry: FinderEntry, onClose: () => void): ReactElement => (
+			<InfoSheet
+				entry={entry}
+				details={details}
+				status={files.indexStatus.get(entry.path)}
+				family={familyViewFor(entry.path, files.families)}
+				rules={entry.kind === "folder" ? rulesWatching(automationsView.state.rules, entry.path) : []}
+				tagColors={tagColors}
+				previewUrl={previewUrlFor(entry)}
+				onClose={onClose}
+				onToggleIndex={(included) => run(files.setIndexed([entry], included), () => showToast(indexToast(entry.name, included)))}
+				onOpenMember={(path) => revealIn(dirname(path), path)}
+				onOpenRule={() => switchTab("automations")}
+			/>
+		);
 		switch (overlay.type) {
 			case "menu":
 				return <MenuLayer anchor={overlay.anchor} label={t("mobile.more")} onDismiss={close}>{menuBody(overlay)}</MenuLayer>;
-			case "info": {
-				const entry = overlay.entry;
-				return (
-					<InfoSheet
-						entry={entry}
-						details={details}
-						status={files.indexStatus.get(entry.path)}
-						family={familyViewFor(entry.path, files.families)}
-						rules={entry.kind === "folder" ? rulesWatching(automationsView.state.rules, entry.path) : []}
-						tagColors={tagColors}
-						previewUrl={previewUrlFor(entry)}
-						onClose={close}
-						onQuickLook={() => open(entry, listFor())}
-						onDownload={() => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
-						onAsk={() => askAi([entry])}
-						onMove={() => setOverlay({ type: "picker", verb: "move", entries: [entry] })}
-						onToggleIndex={(included) => run(files.setIndexed([entry], included), () => showToast(indexToast(entry.name, included)))}
-						onOpenMember={(path) => revealIn(dirname(path), path)}
-						onOpenRule={() => switchTab("automations")}
-					/>
-				);
-			}
+			case "info":
+				return infoSheet(overlay.entry, close);
 			case "picker": {
 				const start = route.kind === "folder" ? route.path : (overlay.entries[0] === undefined ? null : dirname(overlay.entries[0].path));
 				return <FolderPicker source={source} roots={pickerRoots} start={start} verb={overlay.verb} count={overlay.entries.length} onClose={close} onPick={(folder) => moveOrCopy(overlay.verb, overlay.entries, folder)} onError={showError} />;
 			}
-			case "ql":
+			case "ql": {
+				// 정보 rises over the preview and leaves it where it was; closing the sheet is back on the file.
+				const shown = overlay.list[overlay.index];
+				const closeInfo = (): void => setOverlay({ ...overlay, info: false });
 				return (
+					<>
 					<QuickLook
 						entries={overlay.list}
 						index={overlay.index}
 						previewUrl={previewUrlFor}
 						onIndex={(index) => setOverlay({ ...overlay, index })}
 						onClose={close}
-						onInfo={openInfo}
+						onInfo={(entry) => {
+							setDetails(null);
+							setOverlay({ ...overlay, info: true });
+							window.autorag.fs.details(entry.path).then(setDetails, () => undefined);
+						}}
 						onDownload={(entry) => { download([entry.path]); showToast(t("mobile.toast.downloading", { name: entry.name })); }}
-						onAsk={(entry) => askAi([entry])}
-						onMore={(entry, anchor) => frameRef.current !== null && setOverlay({ type: "menu", kind: "item", entries: [entry], anchor: anchorUnder(anchor, frameRef.current) })}
+						onAsk={(entry) => openAiSheet(attachmentsOf([entry]))}
 						onTrash={(entry) => trash([entry])}
 						anchor={overlay.anchor}
 					/>
+					{overlay.info === true && shown !== undefined ? <div className="phone-over-ql">{infoSheet(shown, closeInfo)}</div> : null}
+					</>
 				);
+			}
 			case "alert":
 				if (overlay.kind === "rename" && overlay.entry !== undefined) {
 					const entry = overlay.entry;
@@ -1094,21 +1118,7 @@ export function MobileApp(): ReactElement {
 						evidence={evidence}
 						selected={evidenceNumber}
 						onSelect={setSelectedEvidence}
-						onReveal={(path, excerpts) => {
-							if (/^https?:/u.test(path)) {
-								window.open(path, "_blank", "noopener");
-								return;
-							}
-							const name = basename(path);
-							const entry: FinderEntry = { name, path, kind: "file", ext: name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
-							// A phone browser frames a PDF as its first page only; its own viewer in a new tab scrolls, zooms and searches.
-							if (previewKind(entry) === "pdf") {
-								window.open(previewUrlFor(entry) ?? "", "_blank", "noopener");
-								return;
-							}
-							// Every other file previews here, the cited lines marked in text; a type no browser draws gets the download card, not a jump to its folder.
-							setOverlay({ type: "ql", list: [entry], index: 0, ...(excerpts === undefined ? {} : { anchor: excerpts }) });
-						}}
+						onReveal={revealEvidence}
 						onShowInFolder={(path) => revealIn(dirname(path), path)}
 						imageActions={imageActions}
 						onClose={close}
@@ -1119,27 +1129,14 @@ export function MobileApp(): ReactElement {
 		}
 	})();
 
-	// The 자동화 rule confirm and the per-rule menu come from the shared shell.
-	const ruleConfirm = automations.confirm === null ? null : (
-		<Alert
-			title={t("automations.confirm.title", { title: automations.confirm.id })}
-			text={t("automations.confirm.message")}
-			okLabel={t("automations.confirm.action")}
-			cancelLabel={t("common.cancel")}
-			danger
-			onCancel={automations.cancelDelete}
-			onOk={() => void automations.confirmDelete()}
-		/>
-	);
-
 	/* ------------------------------------------------------------ Bottom -- */
 
 	const pendingApprovals = openRequests.size;
 	const primaryActivity = activities[0];
 	const accessory = primaryActivity === undefined || searchOpen || selecting ? null : (
-		<button type="button" className="phone-accessory phone-glass" onClick={() => setOverlay({ type: "activity" })} aria-label={t("mobile.activity.open")} data-testid="phone-accessory">
+		<button type="button" className="phone-accessory" onClick={() => setOverlay({ type: "activity" })} aria-label={t("mobile.activity.open")} data-testid="phone-accessory">
 			<ProgressRing percent={primaryActivity.tone === "queued" ? 0 : primaryActivity.percent} tone={primaryActivity.tone === "error" ? "error" : undefined}>
-				<Sparkles size={13} strokeWidth={2.4} />
+				<Sparkles size={13} strokeWidth={1.6} />
 			</ProgressRing>
 			<span className="phone-acc-main">
 				<b>{primaryActivity.headline}</b>
@@ -1149,90 +1146,143 @@ export function MobileApp(): ReactElement {
 		</button>
 	);
 	const tabIcon = (id: MobileTab): ReactElement => {
-		if (id === "browse") return <FolderOpen size={24} strokeWidth={2} />;
-		if (id === "settings") return <SettingsIcon size={24} strokeWidth={2} />;
-		if (id === "ai") return <Sparkles size={24} strokeWidth={2} />;
-		return <Zap size={24} strokeWidth={2} />;
+		if (id === "browse") return <FolderOpen size={24} strokeWidth={1.8} />;
+		if (id === "settings") return <SettingsIcon size={24} strokeWidth={1.8} />;
+		return <Sparkles size={24} strokeWidth={1.8} />;
 	};
 	const selection = selectedEntries();
+	// What the bar over the tab bar asks about: the picked rows while selecting, else the folder on screen.
+	const askTarget = ((): { readonly label: string; readonly attachments: readonly ChatAttachment[] } | null => {
+		if (searchOpen || tab !== "browse" || inTrash) return null;
+		if (selecting) return selection.length === 0 ? null : { label: t("mobile.askBar.selection", { count: selection.length }), attachments: attachmentsOf(selection) };
+		if (route.kind !== "folder") return null;
+		return { label: t("mobile.askBar.folder"), attachments: [{ kind: "folder", id: route.path, name: folderTitle(route.path) }] };
+	})();
+	const askBar = askTarget === null ? null : (
+		<button type="button" className="phone-askbar" onClick={() => openAiSheet(askTarget.attachments)} data-testid="phone-askbar">
+			<Sparkles size={20} strokeWidth={1.6} aria-hidden="true" />
+			<span>{askTarget.label}</span>
+		</button>
+	);
+	const selectionButton = (action: ReturnType<typeof selectionActions>[number]): ReactElement => {
+		const off = selection.length === 0;
+		const paths = selection.map((entry) => entry.path);
+		switch (action) {
+			case "restore":
+				return <button key={action} type="button" disabled={off} onClick={() => trash(selection)}><RotateCcw size={22} strokeWidth={1.6} />{t("mobile.select.restore")}</button>;
+			case "download":
+				return <button key={action} type="button" disabled={off} onClick={() => { download(paths); showToast(selection.length === 1 ? t("mobile.toast.downloading", { name: selection[0]?.name ?? "" }) : t("mobile.toast.downloadingMany", { count: selection.length })); leaveSelection(); }}><Download size={22} strokeWidth={1.6} />{t("mobile.menu.download")}</button>;
+			case "copy":
+				return <button key={action} type="button" disabled={off} onClick={() => setOverlay({ type: "picker", verb: "copy", entries: selection })}><Copy size={22} strokeWidth={1.6} />{t("mobile.select.copy")}</button>;
+			case "move":
+				return <button key={action} type="button" disabled={off} onClick={() => setOverlay({ type: "picker", verb: "move", entries: selection })}><FolderInput size={22} strokeWidth={1.6} />{t("mobile.select.move")}</button>;
+			case "compress":
+				return <button key={action} type="button" disabled={off} onClick={() => archive("compress", selection)}><FileArchive size={22} strokeWidth={1.6} />{t("contextMenu.compress")}</button>;
+			case "trash":
+				return <button key={action} type="button" className="is-danger" disabled={off} onClick={() => trash(selection)}><Trash2 size={22} strokeWidth={1.6} />{t("mobile.select.trash")}</button>;
+		}
+	};
 	const bottom = (
-		<div className={cn("phone-bottom", minimized && !selecting && !searchOpen && "is-min")}>
+		<div className="phone-bottom">
 			{toast === null ? null : (
-				<div className={cn("phone-toast phone-glass", toast.action === undefined && "is-plain")} role="status">
+				<div className={cn("phone-toast", toast.action === undefined && "is-plain")} role="status">
 					<span>{toast.message}</span>
 					{toast.action === undefined ? null : <button type="button" onClick={() => { toast.action?.run(); setToast(null); }}>{toast.action.label}</button>}
 				</div>
 			)}
-			{searchOpen ? (
-				<SearchField value={query} onChange={setQuery} onClose={() => { setSearchOpen(false); setQuery(""); setHits(null); }} inputRef={searchInput} />
-			) : selecting ? (
-				<div className="phone-selbar phone-glass" role="toolbar" aria-label={t("mobile.select.title")}>
-					{inTrash ? (
-						<button type="button" disabled={selection.length === 0} onClick={() => trash(selection)}><RotateCcw size={22} strokeWidth={2} />{t("mobile.select.restore")}</button>
-					) : (
-						<>
-							<button type="button" disabled={selection.length === 0} onClick={() => setOverlay({ type: "picker", verb: "move", entries: selection })}><FolderInput size={22} strokeWidth={2} />{t("mobile.select.move")}</button>
-							<button type="button" disabled={selection.length === 0} onClick={() => setOverlay({ type: "picker", verb: "copy", entries: selection })}><Copy size={22} strokeWidth={2} />{t("mobile.select.copy")}</button>
-							<button type="button" disabled={selection.length === 0} onClick={() => askAi(selection)}><Sparkles size={22} strokeWidth={2} />{t("mobile.select.ask")}</button>
-							<button type="button" disabled={selection.length === 0} onClick={(event) => openMenu("selMore", event.currentTarget, selection)}><Ellipsis size={22} strokeWidth={2} />{t("mobile.more")}</button>
-							<button type="button" className="is-danger" disabled={selection.length === 0} onClick={() => trash(selection)}><Trash2 size={22} strokeWidth={2} />{t("mobile.select.trash")}</button>
-						</>
-					)}
-				</div>
+			{selecting ? (
+				<>
+					{askBar}
+					<div className="phone-selbar" role="toolbar" aria-label={t("mobile.select.title")}>
+						{selectionActions(inTrash, capabilities.archive).map(selectionButton)}
+					</div>
+				</>
 			) : (
 				<>
 					{accessory}
-					<div className="phone-bar-row">
-						<div className="phone-tabbar phone-glass" role="tablist" aria-label={t("mobile.tabs.aria")} style={{ ["--phone-i" as string]: MOBILE_TABS.indexOf(tab) }}>
-							<span className="phone-tab-lens" aria-hidden="true" />
-							{MOBILE_TABS.map((id) => (
-								<button key={id} type="button" role="tab" className="phone-tab" aria-selected={tab === id} onClick={() => switchTab(id)} data-testid={`phone-tab-${id}`}>
+					{askBar}
+					{searchOpen ? null : (
+						<div className="phone-tabbar" role="tablist" aria-label={t("mobile.tabs.aria")}>
+							{MOBILE_BAR_TABS.map((id) => (
+								<button key={id} type="button" role="tab" className="phone-tab" aria-selected={barTabOf(tab) === id} onClick={() => switchTab(id)} data-testid={`phone-tab-${id}`}>
 									{tabIcon(id)}
 									<span>{t(`mobile.tabs.${id}`)}</span>
 									{id === "ai" && tab !== "ai" && pendingApprovals > 0 ? <i className="phone-tab-badge">{pendingApprovals}</i> : null}
 								</button>
 							))}
 						</div>
-						<button type="button" className="phone-gbtn phone-glass phone-search-tab" aria-label={t("mobile.tabs.search")} onClick={() => { setSearchOpen(true); setMinimized(false); }} data-testid="phone-tab-search">
-							<Search size={24} strokeWidth={2.1} />
-						</button>
-					</div>
+					)}
 				</>
 			)}
 		</div>
 	);
 
 	return (
-		<div ref={frameRef} className={cn("phone-app", plain && "is-plain", scrolled && "is-scrolled")} data-testid="mobile-app">
-			{hosted === null ? (
+		<div ref={frameRef} className={cn("phone-app", scrolled && "is-scrolled", segmented && "has-segment", selecting && "is-selecting", searchOpen && "is-search", askTarget !== null && "has-askbar", aiSheet !== null && "has-ai-sheet")} data-testid="mobile-app">
+			{hosted === null || searchOpen ? (
 				<div
 					ref={pageRef}
 					key={`${tab}:${stack.length}:${searchOpen ? "s" : ""}`}
 					className={cn("phone-page", motion === "push" && "is-push", motion === "pop" && "is-pop")}
-					onScroll={(event) => {
-						const top = event.currentTarget.scrollTop;
-						setScrolled(top > 24);
-						// The tab bar shrinks while scrolling down through a long list and comes back on the way up.
-						if (top > lastScroll.current + 6 && top > 120) setMinimized(true);
-						else if (top < lastScroll.current - 6) setMinimized(false);
-						lastScroll.current = top;
-					}}
+					onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 4)}
 				>
 					{body}
 				</div>
 			) : null}
-			<div className={cn("phone-hosted is-ai", hosted !== "ai" && "hidden")} aria-hidden={hosted !== "ai" ? true : undefined}>
+			{aiSheet === null ? null : <button type="button" className="phone-scrim is-ai" aria-label={t("common.close")} onClick={closeAiSheet} data-testid="phone-ai-scrim" />}
+			<div
+				className={cn("phone-hosted is-ai", aiSheet !== null && "is-sheet", aiSheet !== null && aiSheetFull && "is-full", aiSheet === null && (hosted !== "ai" || searchOpen) && "hidden")}
+				role={aiSheet === null ? undefined : "dialog"}
+				aria-modal={aiSheet === null ? undefined : true}
+				aria-label={aiSheet === null ? undefined : t("mobile.tabs.ai")}
+				aria-hidden={aiSheet === null && hosted !== "ai" ? true : undefined}
+				data-testid={aiSheet === null ? undefined : "phone-ai-sheet"}
+			>
+				{aiSheet === null ? null : (
+					<AiSheetHead
+						title={chatTitle ?? t("mobile.ai.newChat")}
+						historyLabel={t("mobile.ai.history")}
+						historyOpen={aiSheetHistory}
+						onHistory={() => aiRef.current?.toggleHistory()}
+						newChatLabel={t("mobile.ai.newChat")}
+						onNewChat={() => {
+							// A new chat empties the composer; the sheet is still about what it was opened on.
+							aiRef.current?.newChat();
+							aiRef.current?.attach(aiSheetAttachments.current, { focus: false });
+						}}
+						full={aiSheetFull}
+						expandLabel={t("mobile.askBar.expand")}
+						collapseLabel={t("mobile.askBar.collapse")}
+						onExpand={() => setAiSheetFull(true)}
+						onCollapse={() => setAiSheetFull(false)}
+						onClose={closeAiSheet}
+						source={aiSheetSource ? { title: t("inspector.evidence"), backLabel: t("mobile.back"), onBack: () => setAiSheetSource(false) } : null}
+					/>
+				)}
+				{aiSheet !== null && aiSheetSource ? (
+					<div className="phone-ai-sheet-source" data-testid="phone-ai-sheet-source">
+						<EvidenceBody evidence={evidence} selected={evidenceNumber} onSelect={setSelectedEvidence} onReveal={revealEvidence} imageActions={imageActions} />
+					</div>
+				) : null}
 				<AiSearchPanel
 					ref={aiRef}
-					active={tab === "ai"}
-					visible={tab === "ai"}
+					active={tab === "ai" || aiSheet !== null}
+					phoneSheet={aiSheet === null || aiSheetTarget === null ? undefined : {
+						placeholder: aiSheetTarget.kind === "folder" ? t("mobile.askBar.folder") : aiSheetTarget.kind === "file" ? t("mobile.askBar.file") : t("mobile.askBar.selection", { count: aiSheetTarget.count }),
+						suggestions: aiSheetTarget.kind === "folder" ? [t("mobile.askSheet.folderSummary"), t("mobile.askSheet.folderLatest")] : aiSheetTarget.kind === "file" ? [t("mobile.askSheet.fileSummary"), t("mobile.askSheet.fileKeyPoints")] : [t("mobile.askSheet.selectionCommon"), t("mobile.askSheet.selectionDiff")],
+					}}
+					visible={tab === "ai" || aiSheet !== null}
 					selectedEvidence={evidence.length === 0 ? null : evidenceNumber}
 					onSelectEvidence={setSelectedEvidence}
 					onCitation={(number) => {
 						setSelectedEvidence(number);
-						setOverlay({ type: "evidence" });
+						// From the chat sheet the source is a screen inside the sheet; on the AI 에이전트 tab it rises as its own sheet.
+						if (aiSheetIds.current !== null) setAiSheetSource(true);
+						else setOverlay({ type: "evidence" });
 					}}
 					phone
+					onTitle={setChatTitle}
+					onHistoryOpen={setAiSheetHistory}
 					onPublish={(next) => setEvidence(next)}
 					imageActions={imageActions}
 					language={appSettings.language}
@@ -1243,14 +1293,76 @@ export function MobileApp(): ReactElement {
 			{hosted === "settings" && route.kind === "settingsPage" ? (
 				<HostedSettings category={route.category as SettingsCategory} onNavigate={(category) => go({ kind: "settingsPage", category })} />
 			) : null}
-			<div className="phone-edge-top" aria-hidden="true" />
-			<nav className="phone-navbar" aria-label={t("mobile.tabs.aria")}>{nav}</nav>
-			{hosted === "settings" ? null : <div className="phone-edge-bottom" aria-hidden="true" />}
+			{searchOpen ? (
+				<SearchHead value={query} onChange={setQuery} onClose={closeSearch} inputRef={searchInput} />
+			) : (
+				<nav className="phone-navbar" aria-label={t("mobile.tabs.aria")}>{nav}</nav>
+			)}
+			{segmented ? agentSegment : null}
 			{bottom}
 			{overlayNode}
-			{ruleConfirm}
 			<ErrorFixDialog onOpenSettings={(page) => openSettingsPage(page)} onOpenSource={(alias) => openSettingsPage(`source:${alias}`)} />
-			<MagicActionDialog />
+			<MagicResult />
+		</div>
+	);
+}
+
+/**
+ * The chat sheet's head: the handle, the chat's title (a tap drops the chat history under it), a new chat, and the
+ * button that grows the sheet to full screen or brings it back to half. A tap or an upward pull on the handle grows it; a downward pull takes it one step smaller
+ * (full to half, half to closed). There is no ✕: the dimmed screen behind the half sheet closes it. While a source is
+ * open the left side is the way back to the chat and the handle is gone at full size, where nothing is left to pull.
+ */
+function AiSheetHead({ title, historyLabel, historyOpen, onHistory, newChatLabel, onNewChat, full, expandLabel, collapseLabel, onExpand, onCollapse, onClose, source }: {
+	readonly source: { readonly title: string; readonly backLabel: string; readonly onBack: () => void } | null;
+	readonly title: string;
+	readonly historyLabel: string;
+	readonly historyOpen: boolean;
+	readonly onHistory: () => void;
+	readonly newChatLabel: string;
+	readonly onNewChat: () => void;
+	readonly full: boolean;
+	readonly expandLabel: string;
+	readonly collapseLabel: string;
+	readonly onExpand: () => void;
+	readonly onCollapse: () => void;
+	readonly onClose: () => void;
+}): ReactElement {
+	const start = useRef<number | null>(null);
+	return (
+		<div
+			className={cn("phone-ai-sheet-head", full && "is-full")}
+			onPointerDown={(event) => {
+				if ((event.target as HTMLElement).closest("button") !== null) return;
+				start.current = event.clientY;
+				event.currentTarget.setPointerCapture(event.pointerId);
+			}}
+			onPointerUp={(event) => {
+				if (start.current === null) return;
+				const dy = event.clientY - start.current;
+				start.current = null;
+				// A pull down takes the sheet one step smaller (full to half, half to closed); a tap or a pull up grows it.
+				if (dy > 60) (full ? onCollapse : onClose)();
+				else if (dy < 12 && !full) onExpand();
+			}}
+			onPointerCancel={() => { start.current = null; }}
+		>
+			{full ? null : <span className="phone-grabber" aria-hidden="true" />}
+			{source !== null ? (
+				<>
+					<button type="button" className="phone-gbtn is-back" aria-label={source.backLabel} onClick={source.onBack} data-testid="phone-ai-sheet-back"><ChevronLeft size={22} strokeWidth={1.6} /></button>
+					<b className="phone-ai-sheet-title">{source.title}</b>
+				</>
+			) : (
+				<>
+					<button type="button" className="phone-ai-sheet-chat" aria-haspopup="menu" aria-expanded={historyOpen} aria-label={`${title}, ${historyLabel}`} onClick={onHistory} data-testid="phone-ai-sheet-chat">
+						<span>{title}</span>
+						<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+					</button>
+					<button type="button" className="phone-gbtn" aria-label={newChatLabel} title={newChatLabel} onClick={onNewChat} data-testid="phone-ai-sheet-new"><SquarePen size={20} strokeWidth={1.6} /></button>
+				</>
+			)}
+			<button type="button" className="phone-gbtn" aria-label={full ? collapseLabel : expandLabel} title={full ? collapseLabel : expandLabel} onClick={full ? onCollapse : onExpand} data-testid="phone-ai-expand">{full ? <Minimize2 size={20} strokeWidth={1.6} /> : <Maximize2 size={20} strokeWidth={1.6} />}</button>
 		</div>
 	);
 }
@@ -1264,7 +1376,9 @@ function HostedSettings({ category, onNavigate }: { readonly category: SettingsC
 				<main className="settings-content">
 					<div className="settings-content-wrap">
 						{data.error !== null ? <div className="settings-error" role="alert">{data.error}</div> : null}
-						<SettingsPageContent data={data} category={category} onNavigate={onNavigate} />
+						<PhoneSettingsContext.Provider value={true}>
+							<SettingsPageContent data={data} category={category} onNavigate={onNavigate} />
+						</PhoneSettingsContext.Provider>
 					</div>
 				</main>
 			</div>

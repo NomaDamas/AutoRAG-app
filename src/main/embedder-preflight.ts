@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import { isJsonObject } from "../shared/settings-contract";
 import { t } from "../shared/i18n/core";
 
@@ -108,7 +109,7 @@ export async function preflightEmbedder(embedder: PreflightEmbedder | undefined,
 		if (error instanceof Error && error.name === "TimeoutError") {
 			return { ok: false, reason: "timeout", message: t("main.refresh.preflightTimeout", { url: baseUrl, seconds: Math.round(timeoutMs / 1000) }) };
 		}
-		return { ok: false, reason: "unreachable", message: t("main.refresh.preflightUnreachable", { url: baseUrl, reason: error instanceof Error ? error.message : String(error) }) };
+		return { ok: false, reason: "unreachable", message: t("main.refresh.preflightUnreachable", { url: baseUrl, reason: errorReason(error) }) };
 	}
 
 	if (!response.ok) {
@@ -116,7 +117,7 @@ export async function preflightEmbedder(embedder: PreflightEmbedder | undefined,
 		if (suggested !== null) return { ok: false, reason: "base-url-v1", message: t("main.refresh.preflightBaseUrlV1", { url: baseUrl, suggested }) };
 		// 5xx and 429 mean the server could not answer now; any other status is the server refusing this request.
 		const reason = response.status >= 500 || response.status === 429 ? "server-error" : "rejected";
-		return { ok: false, reason, message: t("main.refresh.preflightStatus", { url: baseUrl, status: response.status, detail: detailOf(await response.text().catch(() => "")) }) };
+		return { ok: false, reason, message: t("main.refresh.preflightStatus", { url: baseUrl, detail: errorReason(`status ${response.status} ${detailOf(await response.text().catch(() => ""))}`) }) };
 	}
 
 	let parsed: unknown;

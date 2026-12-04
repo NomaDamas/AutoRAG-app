@@ -127,7 +127,23 @@ export interface MagicActionRequest extends RequestBase {
 	readonly isUpdate: boolean;
 }
 
-export type InteractionRequest = QuestionRequest | ApprovalRequest | AutomationRequest | MagicActionRequest;
+/**
+ * `send_message`: the agent wants to send a message out of this machine (email, a chat). It cannot be taken back, so
+ * the person sees the whole draft and decides; nothing is sent before that answer. `destination` is the channel's own
+ * one-line description (whose mailbox, which chat); `text` is never cut.
+ */
+export interface SendRequest extends RequestBase {
+	readonly kind: "send";
+	readonly channel: string;
+	readonly destination?: string;
+	readonly to?: readonly string[];
+	readonly subject?: string;
+	readonly text: string;
+}
+
+export type InteractionRequest = QuestionRequest | ApprovalRequest | AutomationRequest | MagicActionRequest | SendRequest;
+
+export type SendChoice = "send" | "deny" | "deny-with-note";
 
 export type ApprovalChoice = "allow-once" | "allow-session" | "deny" | "deny-with-note";
 
@@ -145,6 +161,8 @@ export type InteractionAnswer =
 	| { readonly kind: "automation"; readonly rule: AutomationDraft }
 	/** 추가하기 on a right-click automation request: the verified action to save, as the person left it. */
 	| { readonly kind: "magic-action"; readonly action: MagicAction }
+	/** The person's decision on a message to send; `note` goes with `deny-with-note` (what the model should do instead). */
+	| { readonly kind: "send"; readonly choice: SendChoice; readonly note?: string }
 	/** The person dismissed the request (Esc, Skip). The model is told nothing was answered. */
 	| { readonly kind: "cancel" };
 

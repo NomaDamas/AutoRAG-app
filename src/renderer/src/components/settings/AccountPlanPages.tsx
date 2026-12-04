@@ -8,14 +8,16 @@
  * never sees a password or a card number.
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
-import type { AccountPlanId, AccountSnapshot, AccountStatus } from "../../../../shared/account-contract";
+import type { AccountPlanId, AccountSnapshot, AccountStatus, MarketingConsent } from "../../../../shared/account-contract";
 import { accountDashboardUrl, accountLegalUrl, creditsResetAt, splitRemaining, type AccountLegalRoute } from "../../../../shared/account-contract";
 import { Note, PlainRow, SettingsPageHead } from "./SettingsKit";
 import { cn } from "../../lib/cn";
 import { buttonClass } from "../primitives/button";
+import { Switch } from "../primitives/Switch";
 
 function openExternal(url: string): void {
 	const open = window.autorag?.fs?.openUrl;
@@ -47,8 +49,7 @@ function useAccount(): { readonly status: AccountStatus | null; readonly busy: b
 		setError(null);
 		action()
 			.then(undefined, (cause: unknown) => {
-				const text = cause instanceof Error ? cause.message : String(cause);
-				setError(text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/u, ""));
+				setError(errorReason(cause));
 			})
 			.finally(() => setBusy(false));
 	}, []);
@@ -61,10 +62,37 @@ function accountOf(status: AccountStatus | null): AccountSnapshot | null {
 }
 
 export function AccountPage(): ReactElement {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const { status, busy, error, run } = useAccount();
 	const account = accountOf(status);
 	const signedIn = status?.state === "signedIn";
+	const [marketing, setMarketing] = useState<MarketingConsent | null>(null);
+	const [marketingResult, setMarketingResult] = useState<string | null>(null);
+
+	useEffect(() => {
+		setMarketing(null);
+		setMarketingResult(null);
+		if (!signedIn) return;
+		let live = true;
+		window.autorag.account.marketingConsent().then(
+			(next) => {
+				if (live) setMarketing(next);
+			},
+			() => undefined,
+		);
+		return () => {
+			live = false;
+		};
+	}, [signedIn]);
+
+	/** Every change is confirmed with who recorded it and when, as Korean law asks for consent changes. */
+	const toggleMarketing = (): void =>
+		run(async () => {
+			const next = await window.autorag.account.setMarketingConsent(!(marketing?.subscribed ?? false), "app-settings");
+			setMarketing(next);
+			const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "long" }).format(next.updatedAt === null ? new Date() : new Date(next.updatedAt));
+			setMarketingResult(t(next.subscribed ? "settingsCore.account.marketingRecordedOn" : "settingsCore.account.marketingRecordedOff", { date }));
+		});
 	const who = status?.state === "signingIn" ? t("settingsCore.account.signingIn") : (account?.email ?? (signedIn ? t("settingsCore.common.unknown") : t("settingsCore.account.signedOut")));
 
 	return (
@@ -100,6 +128,15 @@ export function AccountPage(): ReactElement {
 							{t("settingsCore.account.useManaged")}
 						</button>
 					</PlainRow>
+					<PlainRow name={t("settingsCore.account.marketingName")} hint={t("settingsCore.account.marketingHint")} anchor="marketing">
+						<Switch
+							checked={marketing?.subscribed === true}
+							disabled={!signedIn || marketing === null || busy}
+							ariaLabel={t("settingsCore.account.marketingName")}
+							onChange={toggleMarketing}
+						/>
+					</PlainRow>
+					{marketingResult !== null ? <Note>{marketingResult}</Note> : null}
 				</div>
 			</section>
 			<hr className="ai-divider account-divider" />

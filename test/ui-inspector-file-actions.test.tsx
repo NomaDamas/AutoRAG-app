@@ -31,7 +31,7 @@ const pdf: FinderEntry = { name: "deck.pdf", path: "/work/deck.pdf", kind: "file
 const folder: FinderEntry = { name: "Reports", path: "/work/Reports", kind: "folder", ext: "", size: 0, mtimeMs: 1_700_000_000_000, birthtimeMs: 0 };
 
 function render(
-	handlers: { onTrash?: (entry: FinderEntry) => void; onToggleIndex?: (entry: FinderEntry) => void; onAction?: (target: unknown, anchor: unknown) => void } = {},
+	handlers: { onTrash?: (entry: FinderEntry) => void; onToggleIndex?: (entry: FinderEntry) => void; onEditDocument?: (entry: FinderEntry) => void; onAction?: (target: unknown, anchor: unknown) => void } = {},
 	folderInView = false,
 	shown: FinderEntry = pdf,
 	indexStatus: IndexStatus | null = null,
@@ -46,6 +46,7 @@ function render(
 				onToggleIndex={handlers.onToggleIndex ?? noop}
 				onTrash={handlers.onTrash ?? noop}
 				onCopyPath={noop}
+				onEditDocument={handlers.onEditDocument ?? noop}
 				onAskAi={noop}
 				actionCapabilities={NO_CAPABILITIES}
 				onAction={handlers.onAction ?? noop}
@@ -87,7 +88,8 @@ describe("the inspector's file actions", () => {
 	it("are one row of icon buttons named by their tooltips, without Open or AI 요약", () => {
 		render();
 		const labels = names();
-		expect(labels.slice(0, 3)).toEqual(["인덱싱에 포함", "휴지통", "경로 복사"]);
+		expect(labels.slice(0, 3)).toEqual(["편집하기", "휴지통", "경로 복사"]);
+		expect(labels).not.toContain("인덱싱에 포함");
 		expect(labels).not.toContain("열기");
 		expect(labels).not.toContain("AI 요약");
 		for (const button of group()?.querySelectorAll("button") ?? []) expect(button.textContent).toBe(button.getAttribute("aria-label"));
@@ -95,16 +97,16 @@ describe("the inspector's file actions", () => {
 
 	it("runs the clicked action on the shown file", () => {
 		const onTrash = vi.fn();
-		const onToggleIndex = vi.fn();
-		render({ onTrash, onToggleIndex });
+		const onEditDocument = vi.fn();
+		render({ onTrash, onEditDocument });
 		const press = (id: string): void => {
 			const button = [...(group()?.querySelectorAll("button") ?? [])].find((candidate) => candidate.dataset["action"] === id);
 			act(() => button?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 		};
 		press("trash");
-		press("index");
+		press("edit");
 		expect(onTrash).toHaveBeenCalledWith(pdf);
-		expect(onToggleIndex).toHaveBeenCalledWith(pdf);
+		expect(onEditDocument).toHaveBeenCalledWith(pdf);
 	});
 
 	it("offers no Trash for the folder standing in for an empty selection", () => {
@@ -112,14 +114,11 @@ describe("the inspector's file actions", () => {
 		expect(names()).not.toContain("휴지통");
 	});
 
-	it("offers the index toggle for a folder the index can take or drop", () => {
+	it("offers 편집하기 only for a file the document editor opens, never for a folder", () => {
 		render({}, false, folder, { path: folder.path, kind: "included", excluded: false, toggleable: true, detail: "" });
-		expect(names().slice(0, 3)).toEqual(["인덱싱에 포함", "휴지통", "경로 복사"]);
-	});
-
-	it("leaves the index toggle out for a folder whose status it cannot change", () => {
-		render({}, false, folder, { path: folder.path, kind: "included", excluded: false, toggleable: false, detail: "" });
-		expect(names()).not.toContain("인덱싱에 포함");
+		expect(names().slice(0, 2)).toEqual(["휴지통", "경로 복사"]);
+		render({}, false, { ...pdf, name: "clip.mp4", path: "/work/clip.mp4", ext: "mp4" });
+		expect(names()).not.toContain("편집하기");
 	});
 });
 
