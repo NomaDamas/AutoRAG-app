@@ -3531,7 +3531,6 @@
       "list": "列表",
       "select": "选择"
     },
-    "folderInfo": "文件夹信息",
     "pathMenu": "转到上级文件夹",
     "select": {
       "all": "全选",
@@ -3558,11 +3557,8 @@
       "download": "下载",
       "info": "显示简介",
       "reveal": "在所在文件夹中显示",
-      "magic": "自动化",
       "tools": "快速操作",
-      "toolsHint": "索引 · 复制 · 拷贝路径",
-      "agent": "AI 智能体",
-      "script": "脚本"
+      "toolsHint": "索引 · 复制 · 拷贝路径"
     },
     "picker": {
       "move": "移动 {{count}} 项",
@@ -3598,7 +3594,6 @@
       "uploaded": "已上传“{{name}}”",
       "uploadFailed": "无法上传“{{name}}”。",
       "uploadedMany": "已上传 {{count}} 个文件",
-      "magicStarted": "正在运行“{{name}}”",
       "failed": "失败：{{message}}"
     },
     "info": {
@@ -3650,9 +3645,9 @@
       "open": "进行中和排队的任务"
     },
     "rules": {
-      "add": "用 AI 智能体创建规则",
-      "section": "规则",
-      "foot": "设定文件新建或变更时 Dazzi 要执行的操作。规则可以通过 AI 智能体设置。",
+      "section": "自动化（{{count}}）",
+      "foot": "要创建或修改自动化，请在 {{machine}} 上的 Dazzi 中操作。",
+      "daemonHint": "电脑开机期间运行",
       "daemonToggle": "在后台运行"
     },
     "ai": {

@@ -68,10 +68,12 @@
 .phone-app .phone-hosted .ai .composer [role="alertdialog"], .phone-app .phone-hosted .ai .composer [role="dialog"] { border: 1px solid var(--phone-sep); border-radius: 16px; padding: 16px; background: var(--phone-plain); box-shadow: none; }
 .phone-app .phone-hosted .ai .composer [role="alertdialog"] button, .phone-app .phone-hosted .ai .composer [role="dialog"] button { min-height: 44px; border-radius: 12px; font-size: 16px; }
 
-/* 대화 기록: a full-width card under the top bar instead of the desktop popover. */
-.phone-app .phone-hosted .ai .history { left: 16px; right: 16px; top: 8px; width: auto; max-height: calc(100% - 16px); border: 1px solid var(--phone-sep); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
-.phone-app .phone-hosted .ai .history input { height: 44px; padding: 0 14px; font-size: 16px; }
-.phone-app .phone-hosted .ai .history-item { min-height: 48px; padding: 10px 12px; font-size: 16px; }
+/* The file permission is the shield alone, the size of the send arrow beside it; its two modes rise as a sheet. */
+.phone-app .phone-hosted .ai .composer .approval-mode-phone { width: 32px; height: 32px; }
+
+/* What an automation printed, in the result alert: the desktop's own rendering at a phone's reading size. */
+.phone-app .phone-magic-out [data-testid="magic-action-output"] { font-size: 15px; line-height: 23px; color: var(--phone-body); }
+.phone-app .phone-magic-out [data-testid="magic-action-output"] code, .phone-app .phone-magic-out pre { font-size: 13px; line-height: 20px; }
 
 /* Settings: one column; the 설정 hub is the page list, so the desktop nav rail goes. */
 .phone-app .phone-hosted .settings-view { flex: 1; }

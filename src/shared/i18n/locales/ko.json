@@ -3531,7 +3531,6 @@
       "list": "목록",
       "select": "선택"
     },
-    "folderInfo": "폴더 정보",
     "pathMenu": "상위 폴더로 이동",
     "select": {
       "all": "모두 선택",
@@ -3558,11 +3557,8 @@
       "download": "내려받기",
       "info": "정보 보기",
       "reveal": "상위 폴더에서 보기",
-      "magic": "자동화",
       "tools": "빠른 작업",
-      "toolsHint": "인덱싱 · 복제 · 경로 복사",
-      "agent": "AI 에이전트",
-      "script": "스크립트"
+      "toolsHint": "인덱싱 · 복제 · 경로 복사"
     },
     "picker": {
       "move": "{{count}}개 항목 이동",
@@ -3598,7 +3594,6 @@
       "uploaded": "‘{{name}}’ 올림",
       "uploadFailed": "‘{{name}}’을(를) 올리지 못했습니다.",
       "uploadedMany": "{{count}}개 파일 올림",
-      "magicStarted": "‘{{name}}’ 실행 중",
       "failed": "실패: {{message}}"
     },
     "info": {
@@ -3650,9 +3645,9 @@
       "open": "진행 및 대기 중인 작업"
     },
     "rules": {
-      "add": "AI 에이전트로 규칙 만들기",
-      "section": "규칙",
-      "foot": "파일이 생기거나 바뀔 때 Dazzi가 할 일을 정해 두세요. 규칙은 AI 에이전트를 통해 설정할 수 있습니다.",
+      "section": "자동화 ({{count}})",
+      "foot": "자동화를 만들거나 고치려면 {{machine}}의 Dazzi에서 여세요.",
+      "daemonHint": "컴퓨터가 켜져 있는 동안 실행합니다",
       "daemonToggle": "백그라운드 실행"
     },
     "ai": {

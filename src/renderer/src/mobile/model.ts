@@ -291,7 +291,6 @@ export type MobileRoute =
 	| { readonly kind: "recents" }
 	| { readonly kind: "chat" }
 	| { readonly kind: "rules" }
-	| { readonly kind: "rule"; readonly id: string }
 	| { readonly kind: "settings" }
 	| { readonly kind: "settingsPage"; readonly category: string };
 

@@ -3531,7 +3531,6 @@
       "list": "List",
       "select": "Select"
     },
-    "folderInfo": "Folder info",
     "pathMenu": "Go to an enclosing folder",
     "select": {
       "all": "Select all",
@@ -3558,11 +3557,8 @@
       "download": "Download",
       "info": "Get Info",
       "reveal": "Show in Enclosing Folder",
-      "magic": "Automations",
       "tools": "Quick actions",
-      "toolsHint": "Indexing · Duplicate · Copy Path",
-      "agent": "AI agent",
-      "script": "Script"
+      "toolsHint": "Indexing · Duplicate · Copy Path"
     },
     "picker": {
       "move": "Move {{count}} items",
@@ -3598,7 +3594,6 @@
       "uploaded": "Uploaded ‘{{name}}’",
       "uploadFailed": "Couldn't upload ‘{{name}}’.",
       "uploadedMany": "Uploaded {{count}} files",
-      "magicStarted": "Running ‘{{name}}’",
       "failed": "Failed: {{message}}"
     },
     "info": {
@@ -3650,9 +3645,9 @@
       "open": "Running and queued tasks"
     },
     "rules": {
-      "add": "Create a rule with AI Agent",
-      "section": "Rules",
-      "foot": "Tell Dazzi what to do when files appear or change. You can set up rules through AI Agent.",
+      "section": "Automations ({{count}})",
+      "foot": "To create or change an automation, open Dazzi on your {{machine}}.",
+      "daemonHint": "Runs while the computer is on",
       "daemonToggle": "Run in background"
     },
     "ai": {

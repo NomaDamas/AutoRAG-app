@@ -1,5 +1,10 @@
 import { Select } from "@base-ui/react";
-import type { CSSProperties, ReactElement } from "react";
+import { createContext, useContext, useRef, useState, type CSSProperties, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
+import { PhoneChoiceSheet, phoneFrameOf } from "../primitives/PhoneSheet";
+
+/** True inside the phone shell's hosted Settings pages: a dropdown's options rise as a bottom sheet there. */
+export const PhoneSettingsContext = createContext(false);
 
 export interface SelectOption {
 	readonly value: string;
@@ -41,6 +46,45 @@ export function SelectField({
 	readonly "data-testid"?: string;
 }): ReactElement {
 	const current = options.find((option) => option.value === value);
+	const phone = useContext(PhoneSettingsContext);
+	const { t } = useTranslation();
+	const [sheetOpen, setSheetOpen] = useState(false);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	if (phone) {
+		const frame = sheetOpen ? phoneFrameOf(triggerRef.current) : null;
+		return (
+			<>
+				<button
+					ref={triggerRef}
+					type="button"
+					className={className === undefined ? "select-field" : `select-field ${className}`}
+					style={style}
+					title={title}
+					aria-label={ariaLabel}
+					aria-haspopup="dialog"
+					aria-expanded={sheetOpen}
+					disabled={disabled}
+					data-testid={testId}
+					data-value={value}
+					onClick={() => setSheetOpen(true)}
+				>
+					<span className="select-field__value">{current?.label ?? ""}</span>
+				</button>
+				{frame === null ? null : (
+					<PhoneChoiceSheet
+						frame={frame}
+						title={ariaLabel ?? title ?? current?.label ?? ""}
+						closeLabel={t("common.close")}
+						options={options}
+						value={value}
+						onChoose={onValueChange}
+						onClose={() => setSheetOpen(false)}
+						testId="phone-select-sheet"
+					/>
+				)}
+			</>
+		);
+	}
 	return (
 		<Select.Root
 			value={toInner(value)}

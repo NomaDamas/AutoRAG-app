@@ -24,7 +24,6 @@ import { useTranslation } from "react-i18next";
 import {
 	ArrowDownUp,
 	BookOpen,
-	Bot,
 	ChevronLeft,
 	ChevronRight,
 	Copy,
@@ -51,13 +50,11 @@ import {
 	Tag,
 	Trash2,
 	Upload,
-	WandSparkles,
 	Zap,
 } from "lucide-react";
 import type { ActionCapabilities } from "../../../shared/actions-contract";
 import { NO_CAPABILITIES } from "../../../shared/actions-contract";
 import type { AccountStatus } from "../../../shared/account-contract";
-import type { AutomationRule } from "../../../shared/automation-contract";
 import { DEFAULT_CONTEXT_MENU_SETTINGS, type ContextMenuSettings, type MagicAction } from "../../../shared/context-menu-contract";
 import { RECENTS_PATH, isTagPath, tagNameOf, type FsBatchResult, type FsFileDetails } from "../../../shared/fs-contract";
 import { setAppLanguage } from "../../../shared/i18n";
@@ -67,8 +64,8 @@ import { DEFAULT_SETTINGS, type AppSettings } from "../../../shared/settings-con
 import { DEFAULT_MOBILE_BROWSE_SETTINGS, DEFAULT_SIDEBAR_SETTINGS, mobileSidebarOf, type MobileBrowseSettings, type SidebarSettings } from "../../../shared/sidebar-contract";
 import { AiSearchPanel, type AiDockHandle } from "../components/AiSearchPanel";
 import { ErrorFixDialog } from "../components/ErrorFixDialog";
-import { MagicActionDialog } from "../components/MagicActionDialog";
 import { placeGroupLabel, placeItemLabel } from "../components/Sidebar";
+import { PhoneSettingsContext } from "../components/settings/SelectField";
 import { PAGES, SettingsPageContent, normalizeCategory, useSettingsData, type SettingsCategory } from "../components/SettingsView";
 import dazziMark from "../assets/dazzi-mark.png";
 import type { FinderEntry } from "../data/entries";
@@ -83,7 +80,7 @@ import { useIndexProblem } from "../hooks/useIndexProblem";
 import { openMagicActionDialog, startMagicActionRun, useMagicActionStore } from "../hooks/useMagicAction";
 import { cn } from "../lib/cn";
 import { deliverToDock, mergeDelivery, type AiDelivery, type AiDeliveryRequest } from "../state/ai-delivery";
-import { ruleTitle, rulesWatching } from "../state/automations";
+import { rulesWatching } from "../state/automations";
 import { batchToast, formatSize, historyToast, indexToast } from "../state/format";
 import { useModelDownload } from "../state/model-download";
 import { basename, dirname } from "../state/paths";
@@ -118,7 +115,8 @@ import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type M
 import { Cell, GlassButton, GlassText, NavTitle, ProgressRing, Section, Segment } from "./parts";
 import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
 import { ActivitySheet, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
-import { RuleBody, RulesBody } from "./rules";
+import { MagicResult } from "./magic";
+import { RulesBody } from "./rules";
 import { useMobileFiles } from "./useMobileFiles";
 
 /* ----------------------------------------------------------- Remote URLs -- */
@@ -156,11 +154,11 @@ function messageOf(cause: unknown): string {
 type MenuKind = "item" | "view" | "add" | "path";
 
 type Overlay =
-	| { readonly type: "menu"; readonly kind: MenuKind; readonly anchor?: MenuAnchor | undefined; readonly entries: readonly FinderEntry[]; readonly open?: "magic" | "tools" | "tags" | undefined }
+	| { readonly type: "menu"; readonly kind: MenuKind; readonly anchor?: MenuAnchor | undefined; readonly entries: readonly FinderEntry[]; readonly open?: "tools" | "tags" | undefined }
 	| { readonly type: "info"; readonly entry: FinderEntry }
 	| { readonly type: "picker"; readonly verb: "move" | "copy"; readonly entries: readonly FinderEntry[] }
 	| { readonly type: "ql"; readonly list: readonly FinderEntry[]; readonly index: number; readonly anchor?: readonly string[]; readonly info?: boolean }
-	| { readonly type: "alert"; readonly kind: "rename" | "newFolder" | "emptyTrash" | "deleteRule"; readonly entry?: FinderEntry; readonly rule?: AutomationRule }
+	| { readonly type: "alert"; readonly kind: "rename" | "newFolder" | "emptyTrash"; readonly entry?: FinderEntry }
 	| { readonly type: "evidence" }
 	| { readonly type: "activity" };
 
@@ -662,7 +660,7 @@ export function MobileApp(): ReactElement {
 		/>
 	);
 	const historyButton = (
-		<GlassButton label={t("mobile.ai.history")} onClick={() => { if (tab !== "ai") switchTab("ai"); aiRef.current?.toggleHistory(); }}><History size={22} strokeWidth={1.6} /></GlassButton>
+		<GlassButton label={t("mobile.ai.history")} onClick={() => aiRef.current?.toggleHistory()}><History size={22} strokeWidth={1.6} /></GlassButton>
 	);
 
 	if (searchOpen) {
@@ -784,35 +782,16 @@ export function MobileApp(): ReactElement {
 			</>
 		);
 	} else if (route.kind === "rules") {
-		nav = (
-			<>
-				{historyButton}
-				<NavTitle title={t("mobile.tabs.ai")} />
-				<span className="phone-spacer" />
-				<GlassButton label={t("automations.menu.add")} onClick={() => automations.props.onAdd()}><Plus size={22} strokeWidth={1.6} /></GlassButton>
-			</>
-		);
+		// A phone only turns automations on and off; making and changing one is the desktop's job.
+		nav = <NavTitle title={t("mobile.tabs.ai")} />;
 		body = (
 			<RulesBody
 				state={automationsView.state}
 				daemonBusy={automationsView.daemonBusy}
+				machine={machine}
 				onSetDaemon={automations.props.onSetDaemon}
-				onOpen={(rule) => go({ kind: "rule", id: rule.id })}
-				onAdd={() => automations.props.onAdd()}
+				onToggleRule={automations.props.onToggleRule}
 			/>
-		);
-	} else if (route.kind === "rule") {
-		const rule = automationsView.state.rules.find((item) => item.id === route.id);
-		nav = (
-			<>
-				{backButton}
-				<NavTitle title={rule === undefined ? t("mobile.tabs.automations") : ruleTitle(rule)} />
-			</>
-		);
-		body = rule === undefined ? (
-			<div className="phone-empty">{t("automations.inspector.empty")}</div>
-		) : (
-			<RuleBody rule={rule} onOpenFolder={(path) => revealIn(path)} onEdit={() => automations.edit(rule)} onDelete={() => automations.askDelete(rule)} />
 		);
 	} else if (route.kind === "settings") {
 		nav = <NavTitle title={t("mobile.settingsHub.title")} />;
@@ -869,7 +848,7 @@ export function MobileApp(): ReactElement {
 		const close = (): void => setOverlay(null);
 		const entries = menu.entries;
 		const first = entries[0];
-		const toggleOpen = (part: "magic" | "tools" | "tags"): void => setOverlay({ ...menu, open: menu.open === part ? undefined : part });
+		const toggleOpen = (part: "tools" | "tags"): void => setOverlay({ ...menu, open: menu.open === part ? undefined : part });
 		switch (menu.kind) {
 			case "item": {
 				if (first === undefined) return null;
@@ -902,16 +881,15 @@ export function MobileApp(): ReactElement {
 						case "reveal":
 							return <MenuItem key={id} icon={<FolderOpen size={20} strokeWidth={1.6} />} label={t("mobile.menu.reveal")} onClick={() => revealIn(dirname(first.path), first.path)} />;
 						case "magic":
+							// Each automation that fits the file is a row under its own name, its mark in the accent; its result opens over the list.
 							return (
 								<div key={id} style={{ display: "contents" }}>
-									<MenuItem icon={<WandSparkles size={20} strokeWidth={1.6} />} label={t("mobile.menu.magic")} submenu open={menu.open === "magic"} onClick={() => toggleOpen("magic")} />
-									{menu.open === "magic" ? model.magic.map((action) => (
-										<MenuItem key={action.id} sub icon={action.execution.kind === "agent" ? <Bot size={18} strokeWidth={1.6} /> : <Zap size={18} strokeWidth={1.6} />} label={action.label} hint={action.execution.kind === "agent" ? t("mobile.menu.agent") : t("mobile.menu.script")} onClick={() => {
+									{model.magic.map((action) => (
+										<MenuItem key={action.id} tone="accent" icon={<Zap size={20} strokeWidth={1.6} />} label={action.label} testId="phone-menu-magic" onClick={() => {
 											close();
 											startMagicActionRun(action, paths);
-											showToast(t("mobile.toast.magicStarted", { name: action.label }));
 										}} />
-									)) : null}
+									))}
 								</div>
 							);
 						case "tools": {
@@ -967,8 +945,6 @@ export function MobileApp(): ReactElement {
 								{MOBILE_SORT_KEYS.map((key) => (
 									<MenuItem key={key} checked={sort.key === key} selected={sort.key === key} label={t(`mobile.sort.${key}`)} trailing={sort.key === key ? t(sort.ascending ? "mobile.sort.ascending" : "mobile.sort.descending") : undefined} onClick={() => setSort((current) => nextSort(current, key))} />
 								))}
-								<MenuSeparator />
-								<MenuItem icon={<Info size={20} strokeWidth={1.6} />} label={t("mobile.folderInfo")} onClick={() => run(source.stat(route.path), openInfo)} />
 							</>
 						) : null}
 					</>
@@ -1121,19 +1097,6 @@ export function MobileApp(): ReactElement {
 		}
 	})();
 
-	// The 자동화 rule confirm and the per-rule menu come from the shared shell.
-	const ruleConfirm = automations.confirm === null ? null : (
-		<Alert
-			title={t("automations.confirm.title", { title: automations.confirm.id })}
-			text={t("automations.confirm.message")}
-			okLabel={t("automations.confirm.action")}
-			cancelLabel={t("common.cancel")}
-			danger
-			onCancel={automations.cancelDelete}
-			onOk={() => void automations.confirmDelete()}
-		/>
-	);
-
 	/* ------------------------------------------------------------ Bottom -- */
 
 	const pendingApprovals = openRequests.size;
@@ -1275,9 +1238,8 @@ export function MobileApp(): ReactElement {
 			{segmented ? agentSegment : null}
 			{bottom}
 			{overlayNode}
-			{ruleConfirm}
 			<ErrorFixDialog onOpenSettings={(page) => openSettingsPage(page)} onOpenSource={(alias) => openSettingsPage(`source:${alias}`)} />
-			<MagicActionDialog />
+			<MagicResult />
 		</div>
 	);
 }
@@ -1320,7 +1282,9 @@ function HostedSettings({ category, onNavigate }: { readonly category: SettingsC
 				<main className="settings-content">
 					<div className="settings-content-wrap">
 						{data.error !== null ? <div className="settings-error" role="alert">{data.error}</div> : null}
-						<SettingsPageContent data={data} category={category} onNavigate={onNavigate} />
+						<PhoneSettingsContext.Provider value={true}>
+							<SettingsPageContent data={data} category={category} onNavigate={onNavigate} />
+						</PhoneSettingsContext.Provider>
 					</div>
 				</main>
 			</div>

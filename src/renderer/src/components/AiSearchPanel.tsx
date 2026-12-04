@@ -72,6 +72,7 @@ import { iconButtonClass } from "./primitives/icon-button";
 import { FileTile } from "./primitives/FileTile";
 import { FileMention } from "./FileMention";
 import { ApprovalModeMenu, useApprovalMode } from "./ApprovalModeMenu";
+import { PhoneSheet, phoneFrameOf } from "./primitives/PhoneSheet";
 import { ComposerField } from "./ComposerField";
 import { InteractionDock } from "./InteractionDock";
 import { AgentSegment } from "./AgentSegment";
@@ -1224,6 +1225,8 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	</div>
 	);
 
+	// On a phone 대화 기록 is a sheet over the whole frame, not a card inside the panel.
+	const historyFrame = historyOpen && phone ? phoneFrameOf(bodyRef.current) : null;
 	return (
 		<section
 			className={cn("ai relative min-h-0 flex-1 flex-col overflow-hidden bg-subtle-alt", visible ? "flex" : "hidden")}
@@ -1272,7 +1275,36 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				</button>
 			</div>
 
-			{historyOpen ? (
+			{historyFrame !== null ? (
+				// A phone lists the chats in a sheet from the bottom edge: the first question over when it was asked, no marks.
+				<PhoneSheet frame={historyFrame} title={t("aiSearch.history")} closeLabel={t("common.close")} onClose={closeHistory} testId="phone-history-sheet">
+					<input
+						value={historyQuery}
+						onChange={(event) => onHistoryQueryChange(event.target.value)}
+						placeholder={t("aiSearch.searchHistory")}
+						aria-label={t("aiSearch.searchHistory")}
+						enterKeyHint="search"
+						className="phone-sheet-search"
+					/>
+					{historyGroups.length === 0 ? (
+						<div className="phone-empty"><span>{historyEmptyText(historyQuery)}</span></div>
+					) : (
+						historyGroups.map((group) => (
+							<div key={group.label}>
+								<div className="phone-menu-label">{t(HISTORY_BUCKET_KEYS[group.label])}</div>
+								{group.items.map((item) => (
+									<button type="button" key={item.id} className={cn("phone-mi phone-history-item", item.id === chatId && "is-current")} aria-current={item.id === chatId ? "true" : undefined} onClick={() => void loadHistory(item.id)}>
+										<span className="phone-mi-main">
+											<span className="phone-history-title">{item.title}</span>
+											<small>{item.time}</small>
+										</span>
+									</button>
+								))}
+							</div>
+						))
+					)}
+				</PhoneSheet>
+			) : historyOpen ? (
 				<>
 					<div className="absolute inset-0 z-20" aria-hidden="true" onClick={closeHistory} />
 					<div className="history absolute right-16 top-36 z-30 flex max-h-[72%] w-358 flex-col overflow-hidden rounded-[16px] border border-divider bg-window py-12 shadow-[0_0_10px_rgba(0,0,0,0.2)]" aria-label={t("aiSearch.history")}>
@@ -1635,7 +1667,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 								)}
 								{/* The words on their own row; the mode and the send button share the row under them. */}
 								<div className="composer-toolbar flex items-center justify-between gap-8">
-									<ApprovalModeMenu mode={approvalMode} onChange={changeMode} />
+									<ApprovalModeMenu mode={approvalMode} onChange={changeMode} phone={phone} />
 									{composerActions}
 								</div>
 							</>
