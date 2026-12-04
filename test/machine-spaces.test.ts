@@ -4,6 +4,7 @@ import {
 	stepMachineIndex,
 	accumulateHorizontalSwipe,
 	LOCAL_MACHINE_ID,
+	withReconnectingMachine,
 } from "../src/renderer/src/state/machine-spaces";
 import type { RemoteRelayStatus } from "../src/shared/remote-relay-contract";
 
@@ -39,6 +40,24 @@ describe("machine-spaces", () => {
 		expect(spaces[0]?.kind).toBe("local");
 		expect(spaces[1]?.kind).toBe("remote");
 		expect(spaces[2]?.platform).toBe("win32");
+	});
+
+	it("keeps the selected remote machine, offline, while it reconnects, and only that one", () => {
+		const online = buildMachineSpaces(
+			relayStatus([{ deviceId: "peer-1", deviceName: "MacBook Pro", platform: "darwin", idPub: "p1", fingerprint: "1111", secure: true }]),
+			"This Mac",
+		);
+		const held = online[1] ?? null;
+		const dropped = buildMachineSpaces(relayStatus([]), "This Mac");
+
+		const during = withReconnectingMachine(dropped, "peer-1", held);
+		expect(during.map((s) => [s.id, s.online])).toEqual([
+			[LOCAL_MACHINE_ID, true],
+			["peer-1", false],
+		]);
+		expect(withReconnectingMachine(online, "peer-1", held)).toBe(online);
+		expect(withReconnectingMachine(dropped, LOCAL_MACHINE_ID, held)).toBe(dropped);
+		expect(withReconnectingMachine(dropped, "peer-1", null)).toBe(dropped);
 	});
 
 	it("clamps stepMachineIndex at boundaries", () => {

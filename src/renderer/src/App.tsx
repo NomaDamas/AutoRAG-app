@@ -29,7 +29,7 @@ import { ErrorFixDialog } from "./components/ErrorFixDialog";
 import { MagicActionDialog } from "./components/MagicActionDialog";
 import { ReduceSizeDialog } from "./components/primitives/ReduceSizeDialog";
 import { SidebarMachineDropdown } from "./components/SidebarMachineSwitcher";
-import { buildMachineSpaces, LOCAL_MACHINE_ID } from "./state/machine-spaces";
+import { buildMachineSpaces, LOCAL_MACHINE_ID, type MachineSpace, withReconnectingMachine } from "./state/machine-spaces";
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
 import { hostPlatform } from "./lib/shortcuts";
 import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
@@ -82,6 +82,9 @@ import { showAiSearchAlone } from "./first-run/tour";
 import { Tutorials } from "./first-run/Tutorials";
 import type { TutorialEffect, TutorialFacts } from "./first-run/tutorial-steps";
 import { cn } from "./lib/cn";
+
+/** How long a selected remote machine that dropped off the relay keeps its screen before this computer's returns. */
+const REMOTE_RECONNECT_GRACE_MS = 15_000;
 
 const autorag = window.autorag;
 
@@ -1006,7 +1009,14 @@ export function App(): ReactElement {
 		};
 	}, []);
 
-	const machines = useMemo(() => buildMachineSpaces(relayStatus, t("machines.thisComputer")), [relayStatus, t]);
+	const relayMachines = useMemo(() => buildMachineSpaces(relayStatus, t("machines.thisComputer")), [relayStatus, t]);
+	// The selected remote machine as last seen online: a reconnect keeps it (and its screen) instead of this computer's.
+	const [heldRemote, setHeldRemote] = useState<MachineSpace | null>(null);
+	useEffect(() => {
+		const selected = relayMachines.find((m) => m.id === activeMachineId && m.kind === "remote");
+		if (selected !== undefined) setHeldRemote(selected);
+	}, [activeMachineId, relayMachines]);
+	const machines = useMemo(() => withReconnectingMachine(relayMachines, activeMachineId, heldRemote), [relayMachines, activeMachineId, heldRemote]);
 	const activeMachine = useMemo(
 		() => machines.find((m) => m.id === activeMachineId) ?? machines[0],
 		[activeMachineId, machines],
@@ -1014,11 +1024,17 @@ export function App(): ReactElement {
 	const isRemoteMachineActive = !isEmbeddedRemoteFrame && activeMachine?.kind === "remote";
 
 	useEffect(() => {
-		if (activeMachineId !== LOCAL_MACHINE_ID && !machines.some((m) => m.id === activeMachineId)) {
-			setActiveMachineId(LOCAL_MACHINE_ID);
-			setPeerUiUrl(null);
-		}
-	}, [activeMachineId, machines]);
+		if (activeMachineId === LOCAL_MACHINE_ID || relayMachines.some((m) => m.id === activeMachineId)) return;
+		const reconnecting = heldRemote?.id === activeMachineId;
+		const timer = setTimeout(
+			() => {
+				setActiveMachineId(LOCAL_MACHINE_ID);
+				setPeerUiUrl(null);
+			},
+			reconnecting ? REMOTE_RECONNECT_GRACE_MS : 0,
+		);
+		return () => clearTimeout(timer);
+	}, [activeMachineId, relayMachines, heldRemote]);
 
 	const handleMachineChord = useCallback(
 		(chord: string): boolean => {
@@ -1129,14 +1145,16 @@ export function App(): ReactElement {
 		};
 	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
 
+	// Keyed on the id, not the machine object: a status update or a reconnect must not reload the remote screen.
+	const remoteMachineId = isRemoteMachineActive ? activeMachine?.id : undefined;
 	useEffect(() => {
-		if (!isRemoteMachineActive || activeMachine === undefined) {
+		if (remoteMachineId === undefined) {
 			setPeerUiUrl(null);
 			return;
 		}
 		let alive = true;
 		void window.autorag.remoteRelay
-			.openPeerUi(activeMachine.id)
+			.openPeerUi(remoteMachineId)
 			.then((url) => {
 				if (alive) setPeerUiUrl(url);
 			})
@@ -1146,7 +1164,7 @@ export function App(): ReactElement {
 		return () => {
 			alive = false;
 		};
-	}, [activeMachine, isRemoteMachineActive]);
+	}, [remoteMachineId]);
 
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */

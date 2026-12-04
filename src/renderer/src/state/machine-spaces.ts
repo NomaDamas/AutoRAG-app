@@ -53,6 +53,15 @@ export function buildMachineSpaces(status: RemoteRelayStatus | null, fallbackLoc
 	return [local, ...remotes];
 }
 
+/**
+ * The relay list with the selected remote machine kept in it, offline, while that machine reconnects
+ * (a dropped socket comes back within seconds), so its screen is not swapped for this computer's.
+ */
+export function withReconnectingMachine(machines: readonly MachineSpace[], activeId: string, held: MachineSpace | null): readonly MachineSpace[] {
+	if (held === null || held.id !== activeId || machines.some((machine) => machine.id === held.id)) return machines;
+	return [...machines, { ...held, online: false }];
+}
+
 export function stepMachineIndex(currentIndex: number, total: number, delta: -1 | 1): number {
 	if (total <= 1) return 0;
 	const next = currentIndex + delta;
