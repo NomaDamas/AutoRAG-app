@@ -114,6 +114,7 @@
 		"test/release-bundle-librarian.test.ts",
 		"test/interaction-dock.test.tsx",
 		"test/approval-mode-menu.test.tsx",
+		"test/ui-mobile-sheets.test.tsx",
 		"test/run-error-notice.test.tsx",
 		"test/index-notice.test.tsx",
 		"test/ui-answer-links.test.tsx",
