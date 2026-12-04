@@ -105,7 +105,7 @@ const NONE_PROFILE_ID = "none";
 const LOOPBACK_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "::1": true, "[::1]": true };
 
 /** Datasource templates whose read-only sidecar embeds with the shared embedder. */
-const SIDECAR_TEMPLATES: Record<string, true> = { kakao: true, slack: true, telegram: true, whatsapp: true };
+const SIDECAR_TEMPLATES: Record<string, true> = { kakao: true, slack: true, teams: true, telegram: true, whatsapp: true };
 
 /**
  * The embedding choices: nowhere (keyword-only), on this computer through MinSync (EmbeddingGemma 2), in the

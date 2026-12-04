@@ -6,7 +6,7 @@
  */
 
 /** Messengers whose connection picks the chats it reads. */
-export const CHAT_PICKER_TYPES: ReadonlySet<string> = new Set(["discord", "slack", "telegram", "whatsapp", "kakao"]);
+export const CHAT_PICKER_TYPES: ReadonlySet<string> = new Set(["discord", "slack", "teams", "telegram", "whatsapp", "kakao"]);
 
 /** The group id of a messenger with no servers or workspaces: its chats are one flat list. */
 export const UNGROUPED = "";
