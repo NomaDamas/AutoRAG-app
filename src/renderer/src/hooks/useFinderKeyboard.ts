@@ -21,6 +21,7 @@ const WINDOW_KEY_ACTIONS: Partial<Record<KeyAction["type"], true>> = {
 	newTab: true,
 	reopenTab: true,
 	closeTab: true,
+	cycleTab: true,
 	openSettings: true,
 	toggleSidebar: true,
 	toggleInspector: true,
@@ -168,6 +169,8 @@ export interface FinderKeyboardInput {
 		newFile(format: NewFileFormatId): void;
 		reopenClosedTab(): void;
 		closeTab(): void;
+		/** ⌃⇥ / ⌃⇧⇥: show the next or previous tab of this pane. */
+		cycleTab(delta: 1 | -1): void;
 		openSettings(): void;
 		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
 		toggleSidebar(): void;
@@ -286,6 +289,11 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 				case "closeTab":
 					event.preventDefault();
 					actions.closeTab();
+					return;
+				// Always consumed, even with one tab: an unanswered ⌃⇥ takes focus out of the file list.
+				case "cycleTab":
+					event.preventDefault();
+					actions.cycleTab(action.delta);
 					return;
 				case "openSettings":
 					event.preventDefault();

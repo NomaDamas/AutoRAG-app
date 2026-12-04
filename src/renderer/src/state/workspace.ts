@@ -194,6 +194,18 @@ export function focusTab(ws: Workspace, tabId: number): Workspace {
 	return remember({ ...shown, focusedPaneId: pane.id });
 }
 
+/**
+ * ⌃⇥ / ⌃⇧⇥: show the focused pane's next (`1`) or previous (`-1`) tab, wrapping at either end of its strip.
+ * A pane with a single tab returns `ws` itself.
+ */
+export function cycleWorkspaceTab(ws: Workspace, delta: 1 | -1): Workspace {
+	const pane = ws.panes.find((candidate) => candidate.id === ws.focusedPaneId);
+	if (pane === undefined || pane.tabs.length < 2) return ws;
+	const at = Math.max(0, pane.tabs.findIndex((tab) => tab.id === pane.activeId));
+	const next = pane.tabs[(at + delta + pane.tabs.length) % pane.tabs.length];
+	return next === undefined ? ws : focusTab(ws, next.id);
+}
+
 /** The tab a pane shows after `removed` leaves it: the one focused most recently, else its strip neighbor. */
 function fallbackActive(ws: Workspace, pane: Pane, removed: number): number {
 	const left = pane.tabs.filter((tab) => tab.id !== removed);

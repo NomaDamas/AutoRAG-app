@@ -62,6 +62,8 @@ export type KeyAction =
 	| { readonly type: "newTab" }
 	| { readonly type: "reopenTab" }
 	| { readonly type: "closeTab" }
+	/** ⌃⇥ / ⌃⇧⇥: show the next or previous tab of the focused pane. */
+	| { readonly type: "cycleTab"; readonly delta: 1 | -1 }
 	| { readonly type: "newFolder" }
 	| { readonly type: "newFile"; readonly format: NewFileFormatId }
 	| { readonly type: "openSettings" }
@@ -213,6 +215,14 @@ export function resolveKeyAction(
 		) {
 			return { type: "editPath" };
 		}
+	}
+
+	// ⌃⇥ and ⌃⇧⇥ step through the tabs, as Finder's Window menu and every browser do. The page has to answer the
+	// key itself: left alone it travels on to the window, and focus leaves the file list (the selection goes grey and
+	// the arrow keys stop working) while Finder keeps it. Answered before the typing check, so it also works from a
+	// text field, and only when no shortcut of the person's own already took the chord above.
+	if (event.key === "Tab" && event.ctrl === true && !event.meta && !event.alt) {
+		return { type: "cycleTab", delta: event.shift ? -1 : 1 };
 	}
 
 	if (context.typing) {

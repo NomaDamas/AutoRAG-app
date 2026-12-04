@@ -121,6 +121,7 @@ import {
 } from "../state/tabs";
 import {
 	closeWorkspaceTab,
+	cycleWorkspaceTab,
 	evacuateWorkspace,
 	focusTab,
 	focusAiSearchInWorkspace,
@@ -2330,6 +2331,7 @@ export function useFinderController(
 			return next;
 		}),
 	);
+	const cycleTab = useLatestCallback((delta: 1 | -1) => updateWorkspace((workspace) => cycleWorkspaceTab(workspace, delta)));
 	const shownTabId = tab.id;
 	useEffect(() => {
 		if (!revealOnReopenRef.current) return;
@@ -2353,6 +2355,7 @@ export function useFinderController(
 			newFolder,
 			newFile,
 			closeTab: closeActiveTab,
+			cycleTab,
 			openSettings,
 			toggleSidebar,
 			toggleInspector,
@@ -2386,6 +2389,7 @@ export function useFinderController(
 			newFile,
 			newTab,
 			reopenClosedTab,
+			cycleTab,
 			openSettings,
 			toggleSidebar,
 			toggleInspector,
