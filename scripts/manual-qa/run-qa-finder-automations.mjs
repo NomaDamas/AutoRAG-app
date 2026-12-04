@@ -362,6 +362,9 @@ async function english() {
 		await page.waitForFunction((id) => document.querySelector(`[role="row"][data-rule-id="${id}"]`) === null, ruleB.id);
 		check("confirming removes the row", JSON.stringify(await rowIds(page)) === JSON.stringify([ruleA.id, ruleC.id]));
 		check("the rules file lost only that rule, the others byte-for-byte", JSON.stringify(readRules()) === JSON.stringify([original[0], original[2]]));
+		// The row leaves as soon as the rules file changes; the next rule is selected once the removal has returned
+		// (useAutomationsShell.confirmDelete), a moment later where the CLI is slower (Windows).
+		await page.waitForSelector(`${ROW(ruleC.id)}[aria-selected="true"]`, { timeout: 10_000 }).catch(() => undefined);
 		check("the next rule is selected", (await page.locator(`${ROW(ruleC.id)}[aria-selected="true"]`).count()) === 1);
 		const deletedToast = en.automations.toast.deleted.replace("{{title}}", ruleB.id);
 		await page.waitForFunction((words) => document.querySelector("output.toast")?.textContent?.includes(words) === true && document.querySelector("output.toast button") !== null, deletedToast, { timeout: 15_000 });
