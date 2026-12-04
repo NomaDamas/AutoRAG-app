@@ -29,7 +29,8 @@ import { buildUnifiedWorkflowsPrompt, isMagicActionManagementQuery } from "./wor
 import { buildMessengerToolsPrompt, createMessengerTools, isMessengerRelayQuery } from "./agents/messenger-tools";
 import type { MessengerService } from "./messenger-service";
 import { ensureEmbeddingForConfig } from "./embedding-daemon";
-import { OPENROUTER_DEFAULT_DECOMPOSITION_MODEL, resolveSllmDecisionModel } from "./decision-model";
+import { OPENROUTER_DEFAULT_DECOMPOSITION_MODEL, resolveDecisionBackendsForConfig, resolveSllmDecisionModel } from "./decision-model";
+import { systemOneDecisionProvider } from "./decision-providers";
 import { agentOptionsForSemantic, applySemanticPolicyToAgent } from "./semantic-policy";
 import { withoutAgentAutoTrain } from "./ltr-service";
 import { syncCalendarMcpConfig } from "./calendar-mcp";
@@ -1055,6 +1056,12 @@ export function createDefaultAgentFactory(options: DefaultAgentFactoryOptions): 
 		syncCalendarMcpConfig(raw, raw, agentDir);
 		const decomposition = await resolveDecomposition(effective, input.env, input.cwd);
 		const sllm = await resolveSllmDecisionModel(effective, input.env, input.cwd, agentDir, { allowFallback: false });
+		// The pinned librarian registers only the System One providers it shipped with; the app's own table is the
+		// authority for these, so the agent gets the app's backend instead of looking the provider id up itself.
+		const appDecisionBackend =
+			systemOneDecisionProvider(effective.jev?.backend ?? "") === undefined
+				? undefined
+				: (await resolveDecisionBackendsForConfig(effective, input.env, input.cwd)).primary;
 		// The decomposition model's thinking is upstream-fixed off; only the
 		// two-phase answer model takes config thinking.fast/final.
 		const thinking = readThinking(raw);
@@ -1100,7 +1107,15 @@ export function createDefaultAgentFactory(options: DefaultAgentFactoryOptions): 
 			...baseOptions,
 			...(subagents.length > 0 ? { subagents } : {}),
 			tools: [...(baseOptions.tools ?? []), sandboxAutomationTool, ...magicActionTools, ...messengerTools],
-			...(sllm !== undefined ? { jev: { ...baseOptions.jev, sllm } } : {}),
+			...(sllm !== undefined || appDecisionBackend !== undefined
+				? {
+						jev: {
+							...baseOptions.jev,
+							...(sllm !== undefined ? { sllm } : {}),
+							...(appDecisionBackend !== undefined ? { backend: appDecisionBackend } : {}),
+						},
+					}
+				: {}),
 			model: resolved.model,
 			piAgentDir: agentDir,
 			piSessionDir: options.sessionDir,

@@ -10,7 +10,7 @@ export { providerConnectRoute, withoutAutorag } from "./account-contract";
  * account service read one source.
  */
 
-export type JevBackend = "dazzi" | "typesafe" | "openrouter" | "vercel-ai-gateway" | "bivia" | "openai" | "cloudflare-workers-ai";
+export type JevBackend = "dazzi" | "typesafe" | "openrouter" | "vercel-ai-gateway" | "bivia" | "alibaba-decision" | "openai" | "cloudflare-workers-ai";
 
 /**
  * `jev.backend` that makes the small chat model (`jev.sllm.model`, else the question-decomposition model) the decision
@@ -49,6 +49,7 @@ const JEV_BACKEND_BY_PROVIDER: Readonly<Record<string, JevBackend>> = {
 	openrouter: "openrouter",
 	"vercel-ai-gateway": "vercel-ai-gateway",
 	bivia: "bivia",
+	"alibaba-decision": "alibaba-decision",
 	openai: "openai",
 	"cloudflare-workers-ai": "cloudflare-workers-ai",
 };
@@ -78,6 +79,7 @@ const JEV_MODELS_BY_BACKEND: Readonly<Record<JevBackend, readonly RoleModelSpec[
 		{ id: "typesafe-ai/jev", labelKey: "finderState.roles.jevLatest" },
 	],
 	bivia: [{ id: "dec-1", label: "Bivia (dec-1)" }],
+	"alibaba-decision": [{ id: "decision-model", label: "Alibaba Decision Model" }],
 	openai: [{ id: "gpt-6-luna", label: "GPT-6 Luna" }],
 	"cloudflare-workers-ai": [
 		{ id: "@cf/cloudflare/clef-omni", label: "Clef Omni" },
