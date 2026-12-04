@@ -34,6 +34,8 @@ export const SHORTCUT_IDS = [
 	"closeTab",
 	"editPath",
 	"parentFolder",
+	"goBack",
+	"goForward",
 	// View Modes
 	"viewIcons",
 	"viewList",
@@ -84,6 +86,8 @@ export const SHORTCUT_CATALOG: readonly ShortcutCatalogItem[] = [
 	{ id: "closeTab", group: "window", scope: "window", defaultChord: "Mod+W", allowWhileTyping: true },
 	{ id: "editPath", group: "window", scope: "finder", defaultChord: "Mod+Shift+G", allowWhileTyping: true },
 	{ id: "parentFolder", group: "window", scope: "finder", defaultChord: "Alt+ArrowUp", allowWhileTyping: false },
+	{ id: "goBack", group: "window", scope: "window", defaultChord: "Mod+[", allowWhileTyping: false },
+	{ id: "goForward", group: "window", scope: "window", defaultChord: "Mod+]", allowWhileTyping: false },
 	// View Modes
 	{ id: "viewIcons", group: "view", scope: "window", defaultChord: "Mod+1", allowWhileTyping: true },
 	{ id: "viewList", group: "view", scope: "window", defaultChord: "Mod+2", allowWhileTyping: true },
@@ -138,9 +142,10 @@ export type ShortcutPresetId = "default" | "macFinder" | "windowsExplorer";
 export const EDIT_PATH_LEGACY_CHORD = "Mod+L";
 
 /**
- * Official macOS Finder bindings mapped onto Dazzi's 28-action catalog (`toggleSidebar` and `toggleInspector`
+ * Official macOS Finder bindings mapped onto Dazzi's 30-action catalog (`toggleSidebar` and `toggleInspector`
  * already default to Finder's ⌥⌘S and ⇧⌘P, and `editPath` already defaults to `⇧⌘G`).
  * - `parentFolder`: `⌘↑` (`Go > Enclosing Folder`)
+ * - `goBack` / `goForward`: `⌘[` / `⌘]` (`Go > Back` / `Forward`), the catalog's own defaults
  * - `openItem`: `⌘O` (`File > Open`, freeing Return for Rename)
  * - `rename`: `↩` (`Return` renames the selected item)
  * - `trash`: `⌘⌫` (`File > Move to Trash`)
@@ -153,7 +158,9 @@ export const MAC_FINDER_SHORTCUT_OVERRIDES: Readonly<Partial<Record<ShortcutId, 
 };
 
 /**
- * Official Windows 11/10 File Explorer bindings mapped onto Dazzi's 28-action catalog:
+ * Official Windows 11/10 File Explorer bindings mapped onto Dazzi's 30-action catalog:
+ * - `goBack`: `Alt+←` (Back)
+ * - `goForward`: `Alt+→` (Forward)
  * - `editPath`: `Alt+D` (Select address bar)
  * - `viewIcons`: `Ctrl+Shift+2` (Large icons)
  * - `viewList`: `Ctrl+Shift+6` (Details table view)
@@ -164,6 +171,8 @@ export const MAC_FINDER_SHORTCUT_OVERRIDES: Readonly<Partial<Record<ShortcutId, 
  * - `redo`: `Ctrl+Y` (Redo last operation)
  */
 export const WINDOWS_EXPLORER_SHORTCUT_OVERRIDES: Readonly<Partial<Record<ShortcutId, string>>> = {
+	goBack: "Alt+ArrowLeft",
+	goForward: "Alt+ArrowRight",
 	editPath: "Alt+D",
 	viewIcons: "Mod+Shift+2",
 	viewList: "Mod+Shift+6",
@@ -305,6 +314,24 @@ const ACTION_ALIAS_MAP: Readonly<Record<string, ShortcutId>> = {
 	親フォルダ: "parentFolder",
 	上级文件夹: "parentFolder",
 	返回上级: "parentFolder",
+	// goBack
+	goback: "goBack",
+	back: "goBack",
+	navigateback: "goBack",
+	뒤로: "goBack",
+	뒤로가기: "goBack",
+	이전: "goBack",
+	戻る: "goBack",
+	后退: "goBack",
+	返回: "goBack",
+	// goForward
+	goforward: "goForward",
+	forward: "goForward",
+	navigateforward: "goForward",
+	앞으로: "goForward",
+	앞으로가기: "goForward",
+	進む: "goForward",
+	前进: "goForward",
 	// viewIcons
 	viewicons: "viewIcons",
 	iconsview: "viewIcons",
@@ -1110,7 +1137,7 @@ export function findShortcutConflict(
 
 /**
  * Assigns `nextChord` to `id`; if an overlapping-scope action currently holds
- * `nextChord`, swaps that action onto `id`'s previous chord so all 28 actions
+ * `nextChord`, swaps that action onto `id`'s previous chord so all 30 actions
  * remain uniquely bound.
  */
 export function swapShortcutBinding(
@@ -1169,6 +1196,8 @@ function rememberedShortcutOverrides(raw: unknown): Readonly<Partial<Record<Shor
 const ADDED_AFTER_CUSTOMIZATION: Readonly<Partial<Record<ShortcutId, true>>> = {
 	toggleSidebar: true,
 	toggleInspector: true,
+	goBack: true,
+	goForward: true,
 };
 
 /**

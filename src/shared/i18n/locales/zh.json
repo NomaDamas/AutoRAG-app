@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "返回",
     "forward": "前进",
+    "backKey": "后退 ({{shortcut}})",
+    "forwardKey": "前进 ({{shortcut}})",
     "showSidebar": "显示边栏",
     "hideSidebar": "隐藏边栏",
     "viewAs": "以{{label}}显示 ({{shortcut}})",
@@ -2250,6 +2252,8 @@
         "closeTab": "关闭标签页",
         "editPath": "编辑路径栏",
         "parentFolder": "前往上级文件夹",
+        "goBack": "后退",
+        "goForward": "前进",
         "viewIcons": "图标视图",
         "viewList": "列表视图",
         "viewColumns": "分栏视图",

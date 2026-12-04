@@ -493,6 +493,8 @@ export function useFinderController(
 		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
 		readonly onToggleSidebar?: () => void;
 		readonly onToggleInspector?: () => void;
+		/** ⌘[: a view that keeps its own history (Automations) steps back itself and answers true; false leaves it to the tab's history. */
+		readonly onStepBack?: () => boolean;
 		/** The window's toast: one for every pane. */
 		readonly onToast?: (message: string) => void;
 		/** A failure: the toast with the red badge (and the notification center). Without it, failures fall back to `onToast`. */
@@ -512,6 +514,8 @@ export function useFinderController(
 	toggleSidebarRef.current = options.onToggleSidebar;
 	const toggleInspectorRef = useRef(options.onToggleInspector);
 	toggleInspectorRef.current = options.onToggleInspector;
+	const stepBackRef = useRef(options.onStepBack);
+	stepBackRef.current = options.onStepBack;
 	const toastRef = useRef(options.onToast);
 	toastRef.current = options.onToast;
 	const errorToastRef = useRef(options.onErrorToast);
@@ -2374,6 +2378,9 @@ export function useFinderController(
 	}, [shownTabId]);
 	const back = useLatestCallback(() => setTabsState((state) => goBack(state)));
 	const forward = useLatestCallback(() => setTabsState((state) => goForward(state)));
+	const stepBack = useLatestCallback(() => {
+		if (stepBackRef.current?.() !== true) back();
+	});
 	const openSettings = useLatestCallback(() => updateWorkspace(openOrSelectSettingsInWorkspace));
 	const toggleSidebar = useLatestCallback(() => toggleSidebarRef.current?.());
 	const toggleInspector = useLatestCallback(() => toggleInspectorRef.current?.());
@@ -2404,6 +2411,8 @@ export function useFinderController(
 			trash: trashPaths,
 			renameFocused,
 			goToParentFolder,
+			goBack: stepBack,
+			goForward: forward,
 			copySelection,
 			cutSelection,
 			pasteClipboard,
@@ -2437,6 +2446,7 @@ export function useFinderController(
 			trashPaths,
 			renameFocused,
 			goToParentFolder,
+			stepBack,
 			copySelection,
 			cutSelection,
 			pasteClipboard,

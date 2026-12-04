@@ -204,7 +204,7 @@ export function Toolbar({
 			<button
 				type="button"
 				className={`${NAV_BUTTON} [-webkit-app-region:no-drag]`}
-				title={t("toolbar.back")}
+				title={t("toolbar.backKey", { shortcut: formatShortcutChord(effectiveShortcuts.goBack, platform) })}
 				aria-label={t("toolbar.back")}
 				disabled={!canGoBack}
 				onClick={onBack}
@@ -214,7 +214,7 @@ export function Toolbar({
 			<button
 				type="button"
 				className={`${NAV_BUTTON} [-webkit-app-region:no-drag]`}
-				title={t("toolbar.forward")}
+				title={t("toolbar.forwardKey", { shortcut: formatShortcutChord(effectiveShortcuts.goForward, platform) })}
 				aria-label={t("toolbar.forward")}
 				disabled={!canGoForward}
 				onClick={onForward}

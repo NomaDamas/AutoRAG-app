@@ -44,6 +44,8 @@ export type KeyAction =
 	| { readonly type: "trash" }
 	| { readonly type: "rename" }
 	| { readonly type: "parentFolder" }
+	| { readonly type: "goBack" }
+	| { readonly type: "goForward" }
 	| { readonly type: "copy" }
 	| { readonly type: "cut" }
 	| { readonly type: "paste"; readonly move: boolean }
@@ -106,6 +108,10 @@ function actionForShortcutId(id: ShortcutId): KeyAction | null {
 			return { type: "editPath" };
 		case "parentFolder":
 			return { type: "parentFolder" };
+		case "goBack":
+			return { type: "goBack" };
+		case "goForward":
+			return { type: "goForward" };
 		case "viewIcons":
 			return { type: "setViewMode", mode: "icons" };
 		case "viewList":

@@ -131,6 +131,15 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("ArrowUp"), finder)).toEqual({ type: "moveSelection", delta: -1 });
 	});
 
+	it("maps ⌘[ and ⌘] to Back and Forward from any zone, never while typing", () => {
+		expect(resolveKeyAction(key("[", { meta: true }), finder)).toEqual({ type: "goBack" });
+		expect(resolveKeyAction(key("]", { meta: true }), finder)).toEqual({ type: "goForward" });
+		expect(resolveKeyAction(key("[", { meta: true }), { zone: "evidence", typing: false })).toEqual({ type: "goBack" });
+		expect(resolveKeyAction(key("[", { meta: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("]", { meta: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("[", {}), finder)).toBeNull();
+	});
+
 	it("maps ⇧↑ / ⇧↓ to extending the selection in the Finder zone", () => {
 		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder)).toEqual({ type: "extendSelection", delta: 1 });
 		expect(resolveKeyAction(key("ArrowUp", { shift: true }), finder)).toEqual({ type: "extendSelection", delta: -1 });

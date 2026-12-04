@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "戻る",
     "forward": "進む",
+    "backKey": "戻る ({{shortcut}})",
+    "forwardKey": "進む ({{shortcut}})",
     "showSidebar": "サイドバーを表示",
     "hideSidebar": "サイドバーを非表示",
     "viewAs": "{{label}}で表示 ({{shortcut}})",
@@ -2250,6 +2252,8 @@
         "closeTab": "タブを閉じる",
         "editPath": "パスを直接入力",
         "parentFolder": "上のフォルダへ移動",
+        "goBack": "前の項目に戻る",
+        "goForward": "次の項目に進む",
         "viewIcons": "アイコン表示",
         "viewList": "リスト表示",
         "viewColumns": "カラム表示",

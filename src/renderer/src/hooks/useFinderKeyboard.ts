@@ -24,6 +24,8 @@ const WINDOW_KEY_ACTIONS: Partial<Record<KeyAction["type"], true>> = {
 	openSettings: true,
 	toggleSidebar: true,
 	toggleInspector: true,
+	goBack: true,
+	goForward: true,
 	setViewMode: true,
 };
 
@@ -189,6 +191,9 @@ export interface FinderKeyboardInput {
 		renameFocused(): void;
 		/** Go up to the enclosing folder and select the folder just left (⌥↑). */
 		goToParentFolder(): void;
+		/** ⌘[ / ⌘]: step back or forward through the tab's history, like the toolbar's arrows (owned by the App shell). */
+		goBack(): void;
+		goForward(): void;
 		copySelection(): void;
 		cutSelection(): void;
 		pasteClipboard(move: boolean): void;
@@ -395,6 +400,14 @@ export function useFinderKeyboard(input: FinderKeyboardInput): void {
 				case "parentFolder":
 					event.preventDefault();
 					actions.goToParentFolder();
+					return;
+				case "goBack":
+					event.preventDefault();
+					actions.goBack();
+					return;
+				case "goForward":
+					event.preventDefault();
+					actions.goForward();
 					return;
 				case "copy":
 					event.preventDefault();
