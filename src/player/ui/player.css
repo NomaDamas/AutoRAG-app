@@ -8,7 +8,8 @@ body.player-page #root {
 	background: var(--ql-media);
 }
 
-/* media-captions draws cues inside .player-captions; these are its documented custom properties. */
+/* media-captions draws cues inside .player-captions; these are its documented custom properties. Its stylesheet
+ * lifts the overlay to z-index 1, so the control bar, its menus, and the on-screen messages sit at z-10. */
 .player-captions {
 	--overlay-padding: 2%;
 	--cue-font-size: calc(var(--overlay-height) / 100 * 4.6 * var(--player-sub-scale, 1));

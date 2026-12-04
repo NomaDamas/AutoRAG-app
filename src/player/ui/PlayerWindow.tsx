@@ -184,12 +184,12 @@ export function PlayerWindow({ bridge }: { readonly bridge: PlayerWindowBridge }
 				/>
 			) : null}
 			{osd === null ? null : (
-				<div className="player-osd absolute left-16 top-16 px-12 py-6 rounded-8 bg-ql-hud text-ql-hud-ink text-[13px] font-medium [backdrop-filter:var(--backdrop-ql-hud)] pointer-events-none" role="status">
+				<div className="player-osd absolute z-10 left-16 top-16 px-12 py-6 rounded-8 bg-ql-hud text-ql-hud-ink text-[13px] font-medium [backdrop-filter:var(--backdrop-ql-hud)] pointer-events-none" role="status">
 					{osd}
 				</div>
 			)}
 			{dragging ? (
-				<div className="absolute inset-8 grid place-items-center rounded-14 border-2 border-dashed border-ql-player-accent bg-ql-hud-badge text-[14px] pointer-events-none">{t("player.dropHint")}</div>
+				<div className="absolute z-10 inset-8 grid place-items-center rounded-14 border-2 border-dashed border-ql-player-accent bg-ql-hud-badge text-[14px] pointer-events-none">{t("player.dropHint")}</div>
 			) : null}
 		</div>
 	);

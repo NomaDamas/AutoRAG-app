@@ -333,7 +333,7 @@ export function VideoView(props: VideoViewProps): ReactElement {
 			{failed || copy.failed ? <p className="player-failed absolute inset-0 m-0 grid place-items-center text-ql-hud-ink-dim text-[14px] pointer-events-none">{t("player.failed")}</p> : null}
 			{subtitles.failed ? <p className="absolute left-16 top-16 m-0 text-ql-hud-ink-dim text-[12px]">{t("player.subtitleLoadFailed")}</p> : null}
 			<div
-				className="player-hud absolute left-1/2 bottom-16 flex flex-col gap-6 w-[min(860px,calc(100%-32px))] px-14 pt-10 pb-8 rounded-[16px] bg-ql-hud text-ql-hud-ink shadow-ql-hud [backdrop-filter:var(--backdrop-ql-hud)] -translate-x-1/2 transition-opacity duration-300 data-[hidden=true]:opacity-0 data-[hidden=true]:pointer-events-none data-[capturing=true]:transition-none"
+				className="player-hud absolute z-10 left-1/2 bottom-16 flex flex-col gap-6 w-[min(860px,calc(100%-32px))] px-14 pt-10 pb-8 rounded-[16px] bg-ql-hud text-ql-hud-ink shadow-ql-hud [backdrop-filter:var(--backdrop-ql-hud)] -translate-x-1/2 transition-opacity duration-300 data-[hidden=true]:opacity-0 data-[hidden=true]:pointer-events-none data-[capturing=true]:transition-none"
 				data-hidden={hidden}
 				data-capturing={capturing}
 			>
