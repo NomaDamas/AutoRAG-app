@@ -15,6 +15,7 @@ const bridge = vi.hoisted(() => {
 		get: vi.fn(),
 		configGet: vi.fn(),
 		sourcesList: vi.fn(),
+		discordProbe: vi.fn(() => Promise.resolve({ appInstalled: null })),
 		refreshScheduleGet: vi.fn(),
 	};
 	Reflect.set(globalThis, "autorag", {
