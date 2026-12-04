@@ -19,9 +19,11 @@ import {
 	type RemoteRelayStatus,
 } from "../../shared/remote-relay-contract";
 import {
+	clampRangeHeader,
 	DEFAULT_REMOTE_QUICKLOOK_THRESHOLDS,
 	decideRemoteQuickLookStrategy,
 	parseContentRangeTotalBytes,
+	REMOTE_RANGE_CHUNK_BYTES,
 	type RemoteQuickLookThresholds,
 } from "../../shared/remote-quicklook-policy";
 import { createRemoteQuickLookCache } from "./quicklook-cache";
@@ -47,6 +49,13 @@ import { redactJson } from "./pii-redactor";
  */
 
 const RPC_TIMEOUT_MS = 30_000;
+/**
+ * Largest plaintext sent as one cipher frame. The relay closes a socket that sends a frame over its limit
+ * (Bun 16 MiB, Cloudflare 32 MiB); a frame is about 1.4x its plaintext, so larger messages go as fragments.
+ */
+const CIPHER_FRAGMENT_CHARS = 4 * 1024 * 1024;
+/** Fragments one message may span (256 MiB of plaintext): a peer cannot make this machine buffer without bound. */
+const MAX_CIPHER_FRAGMENTS = 64;
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 const PING_INTERVAL_MS = 25_000;
 const PAIRING_TTL_MS = 10 * 60 * 1000;
@@ -200,6 +209,8 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	const handshakes = new Map<string, PendingHandshake>();
 	const sessionWaiters = new Map<string, Array<{ resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>>();
 	const rpcs = new Map<string, PendingRpc>();
+	/** Fragments of one large message, by `<peer>:<id>`, until its last fragment arrives. */
+	const fragmentBuffers = new Map<string, { readonly parts: string[]; received: number }>();
 
 	async function persist(next: StoredState): Promise<void> {
 		state = next;
@@ -281,6 +292,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 
 	function dropSession(peerId: string, reason: string): void {
 		sessions.delete(peerId);
+		dropFragments(peerId);
 		handshakes.delete(peerId);
 		for (const waiter of sessionWaiters.get(peerId) ?? []) {
 			clearTimeout(waiter.timer);
@@ -442,8 +454,46 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		const session = sessions.get(peerId);
 		const current = state;
 		if (session === undefined || current === null) throw new Error("no secure session");
-		const frame = session.encrypt(JSON.stringify(payload));
-		send({ type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...frame });
+		const text = JSON.stringify(payload);
+		const sendText = (plain: string): void => {
+			send({ type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...session.encrypt(plain) });
+		};
+		if (text.length <= CIPHER_FRAGMENT_CHARS) {
+			sendText(text);
+			return;
+		}
+		const id = randomUUID();
+		const total = Math.ceil(text.length / CIPHER_FRAGMENT_CHARS);
+		if (total > MAX_CIPHER_FRAGMENTS) throw new Error("message is too large for the relay");
+		for (let index = 0; index < total; index += 1) {
+			const data = text.slice(index * CIPHER_FRAGMENT_CHARS, (index + 1) * CIPHER_FRAGMENT_CHARS);
+			sendText(JSON.stringify({ kind: "fragment", id, index, total, data }));
+		}
+	}
+
+	function dropFragments(peerId: string): void {
+		for (const key of fragmentBuffers.keys()) if (key.startsWith(`${peerId}:`)) fragmentBuffers.delete(key);
+	}
+
+	/** The whole message once every fragment has arrived, else null. */
+	function assembleFragment(from: string, fragment: Record<string, unknown>): string | null {
+		const total = Number(fragment.total);
+		const index = Number(fragment.index);
+		if (!Number.isInteger(total) || total < 1 || total > MAX_CIPHER_FRAGMENTS || !Number.isInteger(index) || index < 0 || index >= total) return null;
+		const key = `${from}:${asString(fragment.id)}`;
+		let entry = fragmentBuffers.get(key);
+		if (entry === undefined) {
+			entry = { parts: new Array<string>(total), received: 0 };
+			fragmentBuffers.set(key, entry);
+		}
+		if (entry.parts.length !== total) return null;
+		if (entry.parts[index] === undefined) {
+			entry.parts[index] = asString(fragment.data);
+			entry.received += 1;
+		}
+		if (entry.received < total) return null;
+		fragmentBuffers.delete(key);
+		return entry.parts.join("");
 	}
 
 	async function callPeer(peerId: string, target: string, method: string, args: readonly unknown[]): Promise<unknown> {
@@ -514,6 +564,11 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		let payload: unknown;
 		try {
 			payload = JSON.parse(session.decrypt({ seq: Number(message.seq), iv: asString(message.iv), ct: asString(message.ct) } satisfies CipherFrame));
+			if (isJsonObject(payload) && payload.kind === "fragment") {
+				const whole = assembleFragment(from, payload);
+				if (whole === null) return;
+				payload = JSON.parse(whole);
+			}
 		} catch (error) {
 			console.warn(`[relay] dropped cipher frame from ${from}: ${describe(error)}`);
 			return;
@@ -906,6 +961,19 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return snapshot();
 	}
 
+	/** Downloads a remote file as bounded ranges: one whole-file reply could exceed the relay's frame limit. */
+	async function fetchPeerFileInChunks(peerId: string, previewPath: string, totalBytes: number): Promise<Buffer> {
+		const parts: Buffer[] = [];
+		for (let start = 0; start < totalBytes; start += REMOTE_RANGE_CHUNK_BYTES) {
+			const end = Math.min(totalBytes, start + REMOTE_RANGE_CHUNK_BYTES) - 1;
+			const raw = await callPeer(peerId, "ui", "http", [{ method: "GET", path: previewPath, headers: { range: `bytes=${start}-${end}` }, bodyBase64: "" }]);
+			const reply = isJsonObject(raw) ? raw : {};
+			if (reply.status !== 206) throw new Error(`Remote file fetch failed (HTTP ${typeof reply.status === "number" ? reply.status : 502})`);
+			parts.push(Buffer.from(asString(reply.bodyBase64), "base64"));
+		}
+		return Buffer.concat(parts);
+	}
+
 	async function ensurePeerUiServer(): Promise<number> {
 		if (peerUiServer !== null && peerUiPort > 0) return peerUiPort;
 		const server = createServer((req, res) => {
@@ -931,6 +999,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 					if (lower === "connection" || lower === "content-length") continue;
 					headers[lower] = Array.isArray(v) ? v.join(", ") : v;
 				}
+				if (headers.range !== undefined) headers.range = clampRangeHeader(headers.range);
 				headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${peerUiPort}`;
 				headers["x-forwarded-proto"] = "http";
 				void callPeer(targetPeer, "ui", "http", [
@@ -1020,12 +1089,6 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return `http://127.0.0.1:${port}/?_peer=${encodeURIComponent(peerId)}`;
 		},
 		async preparePeerQuickLook(peerId, remotePath, options) {
-			const cacheKey = `${peerId}:${remotePath}`;
-			const cached = quickLookCache.get(cacheKey);
-			if (cached !== null) {
-				return { kind: "native", localPath: cached, sizeBytes: null, strategy: "native-cache" };
-			}
-
 			const previewPath = `/remote/preview?path=${encodeURIComponent(remotePath)}`;
 			const probeRaw = await callPeer(peerId, "ui", "http", [
 				{
@@ -1046,10 +1109,19 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			};
 
 			const mime = headerVal("content-type");
-			let sizeBytes = parseContentRangeTotalBytes(headerVal("content-range"));
+			const rangedSize = parseContentRangeTotalBytes(headerVal("content-range"));
+			let sizeBytes = rangedSize;
 			if (sizeBytes === null && probeStatus === 200) {
 				const cl = Number.parseInt(headerVal("content-length") ?? "", 10);
 				if (Number.isFinite(cl) && cl >= 0) sizeBytes = cl;
+			}
+
+			// The remote file's size and mtime are part of the key, so an edited file is fetched again
+			// instead of showing the copy cached before the edit.
+			const cacheKey = `${peerId}:${remotePath}:${sizeBytes ?? ""}:${headerVal("last-modified") ?? ""}`;
+			const cached = quickLookCache.get(cacheKey);
+			if (cached !== null) {
+				return { kind: "native", localPath: cached, sizeBytes, strategy: "native-cache" };
 			}
 
 			const decision = decideRemoteQuickLookStrategy({
@@ -1079,6 +1151,18 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				};
 			}
 
+			if (probeStatus === 206 && rangedSize !== null) {
+				const bytes = await fetchPeerFileInChunks(peerId, previewPath, rangedSize);
+				const localPath = await quickLookCache.put(cacheKey, basename(remotePath), bytes);
+				return {
+					kind: "native",
+					localPath,
+					sizeBytes: bytes.byteLength,
+					strategy: decision.strategy === "native-cache-large" ? "native-cache-large" : "native-cache",
+				};
+			}
+
+			// A peer that did not answer the ranged probe gets one whole-file request, as before.
 			const raw = await callPeer(peerId, "ui", "http", [
 				{
 					method: "GET",

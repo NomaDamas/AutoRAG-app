@@ -28,6 +28,25 @@ function detectStreamableMediaKind(filePath: string, mime: string | null): "vide
 	return null;
 }
 
+/**
+ * Bytes one E2EE call carries for a remote file range. The reply is base64 inside a cipher frame that is
+ * base64 again (about 1.8x), so 4 MiB stays far below the relay's frame limit (Bun 16 MiB, Cloudflare 32 MiB).
+ */
+export const REMOTE_RANGE_CHUNK_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Caps a single `bytes=a-` or `bytes=a-b` request to one chunk. A media element asks `bytes=0-` and accepts a
+ * shorter 206, then asks for the rest; suffix and multi-range requests pass through unchanged.
+ */
+export function clampRangeHeader(range: string): string {
+	const match = /^bytes=(\d+)-(\d*)$/.exec(range.trim());
+	if (match === null) return range;
+	const start = Number.parseInt(match[1] ?? "0", 10);
+	const last = start + REMOTE_RANGE_CHUNK_BYTES - 1;
+	const requested = match[2] === undefined || match[2] === "" ? last : Number.parseInt(match[2], 10);
+	return `bytes=${start}-${Math.min(requested, last)}`;
+}
+
 export function parseContentRangeTotalBytes(contentRange: string | null | undefined): number | null {
 	if (!contentRange) return null;
 	const match = /^bytes\s+\d+-\d+\/(\d+)$/i.exec(contentRange.trim());

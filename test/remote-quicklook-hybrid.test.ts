@@ -1,13 +1,15 @@
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { WebSocket as WsClient, WebSocketServer } from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	clampRangeHeader,
 	DEFAULT_REMOTE_QUICKLOOK_THRESHOLDS,
 	decideRemoteQuickLookStrategy,
 	parseContentRangeTotalBytes,
+	REMOTE_RANGE_CHUNK_BYTES,
 } from "../src/shared/remote-quicklook-policy";
 import { createE2eeRelayService } from "../src/main/remote/e2ee-relay";
 import { createRemoteQuickLookCache } from "../src/main/remote/quicklook-cache";
@@ -88,6 +90,16 @@ describe("remote-quicklook-policy", () => {
 		expect(parseContentRangeTotalBytes(null)).toBeNull();
 		expect(parseContentRangeTotalBytes("invalid")).toBeNull();
 	});
+
+	it("caps one remote range request to a single chunk so a media element's open-ended request never ships the whole file in one frame", () => {
+		const last = REMOTE_RANGE_CHUNK_BYTES - 1;
+		expect(clampRangeHeader("bytes=0-")).toBe(`bytes=0-${last}`);
+		expect(clampRangeHeader("bytes=10-")).toBe(`bytes=10-${10 + last}`);
+		expect(clampRangeHeader("bytes=0-999999999")).toBe(`bytes=0-${last}`);
+		expect(clampRangeHeader("bytes=100-200")).toBe("bytes=100-200");
+		expect(clampRangeHeader("bytes=-500")).toBe("bytes=-500");
+		expect(clampRangeHeader("bytes=0-1,5-9")).toBe("bytes=0-1,5-9");
+	});
 });
 
 describe("RemoteQuickLookCache (LRU temp cache)", () => {
@@ -130,6 +142,18 @@ describe("RemoteQuickLookCache (LRU temp cache)", () => {
 		await cache.clear();
 		expect(existsSync(root)).toBe(false);
 	});
+
+	it("keeps a non-ASCII file name, so Open With and Share show the remote file's real name", async () => {
+		const root = await mkdtemp(join(tmpdir(), "dazzi-ql-cache-test-"));
+		createdDirs.push(root);
+		const cache = createRemoteQuickLookCache({ rootDir: root });
+
+		const stored = await cache.put("peer1:/docs/x", "기안문 초안 (최종).hwpx", Buffer.from("hwpx"));
+		const escaped = await cache.put("peer1:/docs/y", "a:b*c?.txt", Buffer.from("t"));
+
+		expect(basename(stored)).toBe("기안문 초안 (최종).hwpx");
+		expect(basename(escaped)).toBe("a_b_c_.txt");
+	});
 });
 
 describe("preparePeerQuickLook live E2EE integration", () => {
@@ -146,7 +170,8 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 		process.env.DAZZI_REMOTE_QL_LARGE_MAX_BYTES = "128";
 
 		const devices = new Map<string, { socket: WsClient; info: Record<string, string> }>();
-		const wss = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+		// Like the hosted relay, the hub refuses one frame above its limit by closing the sender's socket.
+		const wss = new WebSocketServer({ port: 0, host: "127.0.0.1", maxPayload: 8 * 1024 * 1024 });
 		await new Promise<void>((resolve) => wss.once("listening", resolve));
 		const addr = wss.address();
 		const port = typeof addr === "object" && addr !== null ? addr.port : 0;
@@ -191,8 +216,13 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 			"/remote/note.md": { mime: "text/markdown; charset=utf-8", bytes: Buffer.from("# Remote Note\nSmall file") },
 			"/remote/movie.mp4": { mime: "video/mp4", bytes: Buffer.alloc(100, 0x42) },
 			"/remote/huge.pdf": { mime: "application/pdf", bytes: Buffer.alloc(180, 0x25) },
+			"/remote/scan.tiff": { mime: "image/tiff", bytes: Buffer.from(Array.from({ length: 9 * 1024 * 1024 + 7 }, (_unused, i) => i % 251)) },
 		};
-		let fetchCountForNote = 0;
+		/** A renderer asset the size of the HWP engine (rhwp_bg.wasm), which the remote UI loads whole. */
+		const bigAsset = Buffer.from(Array.from({ length: 12 * 1024 * 1024 }, (_unused, i) => (i * 7) % 256));
+		const modified: Record<string, string> = { "/remote/note.md": new Date(1_700_000_000_000).toUTCString() };
+		/** Requests that carried file content, so the bounded `bytes=0-0` size probe is not counted. */
+		const transfers: { path: string; range: string | null }[] = [];
 
 		const dirA = await mkdtemp(join(tmpdir(), "ql-e2ee-a-"));
 		const dirB = await mkdtemp(join(tmpdir(), "ql-e2ee-b-"));
@@ -208,10 +238,14 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 			dispatchRemoteCall: async () => ({}),
 			proxyToLocalUi: async (req) => {
 				const u = new URL(req.path, "http://127.0.0.1");
+				if (u.pathname === "/assets/rhwp_bg.wasm") return { status: 200, headers: { "content-type": "application/wasm" }, body: bigAsset };
 				const filePath = u.searchParams.get("path") ?? "";
 				const file = files[filePath];
 				if (!file) return { status: 404, headers: {} as Record<string, string>, body: Buffer.alloc(0) };
 				const rangeHeader = Object.entries(req.headers).find(([k]) => k.toLowerCase() === "range")?.[1];
+				if (rangeHeader !== "bytes=0-0") transfers.push({ path: filePath, range: rangeHeader ?? null });
+				const stamp = modified[filePath];
+				const lastModified: Record<string, string> = stamp !== undefined ? { "last-modified": stamp } : {};
 				if (rangeHeader) {
 					const m = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader);
 					const start = m ? Number.parseInt(m[1] ?? "0", 10) : 0;
@@ -224,11 +258,11 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 							"content-range": `bytes ${start}-${end}/${file.bytes.byteLength}`,
 							"content-length": String(slice.byteLength),
 							"accept-ranges": "bytes",
+							...lastModified,
 						},
 						body: slice,
 					};
 				}
-				if (filePath === "/remote/note.md") fetchCountForNote += 1;
 				return {
 					status: 200,
 					headers: { "content-type": file.mime, "content-length": String(file.bytes.byteLength) },
@@ -266,11 +300,35 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 		if (small.kind === "native") {
 			expect(await readFile(small.localPath, "utf8")).toBe("# Remote Note\nSmall file");
 		}
-		expect(fetchCountForNote).toBe(1);
+		const noteTransfers = (): number => transfers.filter((t) => t.path === "/remote/note.md").length;
+		expect(noteTransfers()).toBe(1);
 
 		const smallHit = await peerB.preparePeerQuickLook(peerAId, "/remote/note.md");
 		expect(smallHit.kind).toBe("native");
-		expect(fetchCountForNote).toBe(1);
+		expect(noteTransfers()).toBe(1);
+
+		// The remote file is edited in place (same size, new mtime): the next preview shows the edit, as the local Finder does.
+		files["/remote/note.md"] = { mime: "text/markdown; charset=utf-8", bytes: Buffer.from("# Remote Note\nSmall EDIT") };
+		modified["/remote/note.md"] = new Date(1_700_000_060_000).toUTCString();
+		const edited = await peerB.preparePeerQuickLook(peerAId, "/remote/note.md");
+		expect(edited.kind).toBe("native");
+		if (edited.kind === "native") {
+			expect(await readFile(edited.localPath, "utf8")).toBe("# Remote Note\nSmall EDIT");
+		}
+		expect(noteTransfers()).toBe(2);
+
+		// A file larger than one frame arrives whole, in bounded chunks.
+		const scan = await peerB.preparePeerQuickLook(peerAId, "/remote/scan.tiff", { forceDownload: true });
+		expect(scan.kind).toBe("native");
+		if (scan.kind === "native") {
+			expect((await readFile(scan.localPath)).equals(files["/remote/scan.tiff"]?.bytes ?? Buffer.alloc(0))).toBe(true);
+		}
+		const scanSpans = transfers
+			.filter((t) => t.path === "/remote/scan.tiff")
+			.map((t) => /^bytes=(\d+)-(\d+)$/.exec(t.range ?? ""))
+			.map((m) => (m === null ? Number.POSITIVE_INFINITY : Number(m[2]) - Number(m[1]) + 1));
+		expect(scanSpans.length).toBeGreaterThanOrEqual(3);
+		expect(Math.max(...scanSpans)).toBeLessThanOrEqual(REMOTE_RANGE_CHUNK_BYTES);
 
 		const largeVideo = await peerB.preparePeerQuickLook(peerAId, "/remote/movie.mp4");
 		expect(largeVideo.kind).toBe("stream");
@@ -281,6 +339,18 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 			expect(res.status).toBe(206);
 			expect(res.headers.get("content-range")).toBe("bytes 0-15/100");
 			expect((await res.arrayBuffer()).byteLength).toBe(16);
+			const open = await fetch(largeVideo.streamUrl, { headers: { Range: "bytes=0-" } });
+			expect(open.status).toBe(206);
+			await open.arrayBuffer();
+			expect(transfers.filter((t) => t.path === "/remote/movie.mp4").at(-1)?.range).toBe(`bytes=0-${REMOTE_RANGE_CHUNK_BYTES - 1}`);
+
+			// A reply larger than one relay frame arrives whole, and both machines stay connected.
+			const asset = await fetch(new URL("/assets/rhwp_bg.wasm", largeVideo.streamUrl));
+			expect(asset.status).toBe(200);
+			expect(Buffer.from(await asset.arrayBuffer()).equals(bigAsset)).toBe(true);
+			const after = await peerB.status();
+			expect(after.state).toBe("online");
+			expect(after.peers.some((p) => p.deviceId === peerAId && p.secure)).toBe(true);
 		}
 
 		const hugePdf = await peerB.preparePeerQuickLook(peerAId, "/remote/huge.pdf");

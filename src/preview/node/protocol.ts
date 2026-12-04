@@ -53,10 +53,12 @@ export async function handlePreviewRequest(request: Request): Promise<Response> 
 export async function previewResponseForPath(filePath: string, rangeHeader: string | null, contentType?: string): Promise<Response> {
 	if (!isAbsolute(filePath) || filePath.includes("\0")) return new Response("bad path", { status: 400 });
 	let size: number;
+	let modified: Date;
 	try {
 		const followed = await stat(filePath);
 		if (!followed.isFile()) return new Response("not a file", { status: 404 });
 		size = followed.size;
+		modified = followed.mtime;
 	} catch (error) {
 		if (isEnoent(error)) return new Response("missing", { status: 404 });
 		throw error;
@@ -65,6 +67,8 @@ export async function previewResponseForPath(filePath: string, rangeHeader: stri
 		"accept-ranges": "bytes",
 		"content-type": contentType ?? mimeForExtension(extname(filePath).slice(1)),
 		"cache-control": "no-store",
+		// A remote viewer keys its copy of the file on this, so an edited file is fetched again.
+		"last-modified": modified.toUTCString(),
 	});
 	const header = rangeHeader;
 	if (header === null) {

@@ -32,8 +32,9 @@ interface CacheEntry {
 
 const DEFAULT_MAX_CACHE_BYTES = 256 * 1024 * 1024;
 
+/** Keeps the remote name (any script) and replaces only what a file name cannot hold on macOS, Windows or Linux. */
 function sanitizeFilename(name: string): string {
-	return basename(name).replace(/[^\w.\- ()[\]]+/g, "_") || "file";
+	return basename(name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_") || "file";
 }
 
 function hashKey(key: string): string {
