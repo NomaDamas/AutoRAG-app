@@ -2,8 +2,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildAgentOptions } from "@autorag/librarian";
 import type { CliConfig } from "@autorag/librarian/core";
 import { applyAppIndexing, clearDiscoveryCache, readAppIndexing } from "../src/main/app-indexing";
+import { launchTiedToParent } from "../src/main/tied-launch";
 import { DEFAULT_CODE_FOLDER_NAMES } from "../src/shared/settings-contract";
 
 const directories: string[] = [];
@@ -160,5 +162,24 @@ describe("app indexing", () => {
 			);
 			expect(options).toMatchObject({ media: false });
 		});
+	});
+});
+
+describe("the workspace's Everything instance belongs to the app", () => {
+	// Every app refresh on Windows starts the workspace's Everything. The librarian's default launch is detached (it keeps
+	// running between CLI calls on purpose), so each app run left one behind pinning the workspace folder.
+	it("is launched tied to the app on Windows, through the agent options the librarian builds", async () => {
+		const root = await createTree();
+		const effective = await applyAppIndexing(configFor(root), {}, { platform: "win32" });
+		const everything = buildAgentOptions(effective).everything;
+		expect(everything === false ? undefined : everything?.launch).toBe(launchTiedToParent);
+	});
+
+	it("leaves other platforms and a switched-off Everything alone", async () => {
+		const root = await createTree();
+		const mac = buildAgentOptions(await applyAppIndexing(configFor(root), {}, { platform: "darwin" })).everything;
+		expect(mac === false ? undefined : mac?.launch).toBeUndefined();
+		const off = await applyAppIndexing({ ...configFor(root), everything: false }, {}, { platform: "win32" });
+		expect(buildAgentOptions(off).everything).toBe(false);
 	});
 });
