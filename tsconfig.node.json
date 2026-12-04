@@ -21,7 +21,7 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["src/main","src/preload","src/shared","src/preview/shared","src/preview/node","test","electron.vite.config.ts"],
+	"include": ["src/main","src/preload","src/shared","src/preview/shared","src/preview/node","src/preview/ui/utif.d.ts","test","electron.vite.config.ts"],
 	"exclude": [
 		"test/ui-document-editor.test.tsx",
 		"test/ui-pdf-editor.test.tsx",
@@ -166,6 +166,9 @@
 		"test/ui-sidebar-slide.test.tsx",
 		"test/ui-privacy-page.test.tsx",
 		"test/ui-window-panels.test.tsx",
-		"test/ui-toolbar-compact.test.tsx"
+		"test/ui-toolbar-compact.test.tsx",
+		"test/bivia-settings-ui.test.tsx",
+		"test/list-empty.test.tsx",
+		"test/tutorial-blocker.test.ts"
 	]
 }
