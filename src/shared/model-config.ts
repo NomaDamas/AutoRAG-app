@@ -53,7 +53,7 @@ export function decompositionConfigUpdates(entry: ModelCatalogEntry): AutoRagCon
 
 /** The leaf write that makes `entry` the Jev model, with the backend its provider serves. */
 export function jevConfigUpdates(entry: ModelCatalogEntry): AutoRagConfigUpdate[] {
-	const backend = jevBackendFor(entry.provider);
+	const backend = jevBackendFor({ id: entry.provider, baseUrl: entry.baseUrl });
 	return [{ path: ["jev"], value: { model: entry.id, ...(backend === undefined ? {} : { backend }) } }];
 }
 

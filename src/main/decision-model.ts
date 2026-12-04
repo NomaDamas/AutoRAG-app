@@ -14,7 +14,7 @@ import { getAgentDir, type ModelRuntime } from "@earendil-works/pi-coding-agent"
 import { BackendError, type BackendRequest, type BackendResponse, type JevBackend, type Question, type RawAnswer, type State } from "jev-use";
 import { type TSchema, Type } from "typebox";
 import { JEV_SLLM_BACKEND } from "../shared/ai-roles";
-import { getSystemOneEnvApiKey, registerDecisionProviders, SYSTEM_ONE_DEFAULT_MODELS } from "./decision-providers";
+import { decisionGatewayFor, getSystemOneEnvApiKey, registerDecisionProviders, SYSTEM_ONE_DEFAULT_MODELS } from "./decision-providers";
 
 /** Default decomposition / sLLM model when signed in to Dazzi Models vs signed out. */
 export const DAZZI_DEFAULT_DECOMPOSITION_MODEL: AgentModelConfig = {
@@ -280,8 +280,11 @@ function createPiDecisionBackend(options: {
 			};
 			const keys = wireQuestionKeys(request.questions.map((q) => q.id));
 			const textState = typeof request.state === "string" ? request.state : undefined;
+			// An explicit key for the provider wins; otherwise a connected server on the same gateway lends its endpoint and key.
+			const gateway = getSystemOneEnvApiKey(options.provider, cleanEnv) === undefined ? decisionGatewayFor(options.runtime, options.provider) : undefined;
+			const gatewayKey = gateway === undefined ? undefined : (await options.runtime.getAuth(gateway.providerId))?.auth.apiKey;
 			const result = await options.runtime.classify(
-				model,
+				gateway === undefined ? model : { ...model, baseUrl: gateway.baseUrl },
 				{
 					state: request.state as unknown as JsonObject,
 					questions: Object.fromEntries(request.questions.map((q, i) => [keys[i]!, toClassifierQuestion(q, model.api)])),
@@ -290,6 +293,7 @@ function createPiDecisionBackend(options: {
 					timeoutMs: JEV_TIMEOUT_MS,
 					maxRetries: 1,
 					env: cleanEnv,
+					...(gatewayKey === undefined ? {} : { apiKey: gatewayKey }),
 					...(model.api === "openai-decisions" && textState !== undefined
 						? { onPayload: (payload: unknown) => (typeof payload === "object" && payload !== null ? { ...payload, input: textState } : payload) }
 						: {}),
@@ -460,7 +464,8 @@ export async function resolveDecisionBackendsForConfig(
 		DECISION_PROVIDER_ORDER.find(
 			(provider) =>
 				(getSystemOneEnvApiKey(provider, cleanEnv) ?? getEnvApiKey(provider, cleanEnv)) !== undefined ||
-				runtime?.hasConfiguredAuth(provider) === true,
+				runtime?.hasConfiguredAuth(provider) === true ||
+				(runtime !== undefined && decisionGatewayFor(runtime, provider) !== undefined),
 		);
 
 	let primary: JevBackend | undefined;

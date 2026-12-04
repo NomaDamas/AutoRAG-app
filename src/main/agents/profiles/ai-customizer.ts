@@ -106,7 +106,7 @@ export function createAiCustomizerToolkit(deps: AiCustomizerToolkitDeps): Custom
 			const visualModelChoices = connected.flatMap((provider) =>
 				provider.models.filter((model) => model.supportsImage !== false).map((model) => `${provider.id}:${model.id}`),
 			);
-			const jevChoices = connected.flatMap((provider) => jevModelsFor(provider.id).map((model) => `${provider.id}:${model.id}`));
+			const jevChoices = connected.flatMap((provider) => jevModelsFor(provider).map((model) => `${provider.id}:${model.id}`));
 			const rerankChoices = connected.flatMap((provider) => rerankModelsFor(provider.id).map((model) => `${provider.id}:${model.id}`));
 			const ocrChoices = connected.flatMap((provider) => ocrModelsFor(provider.id).map((model) => `${provider.id}:${model.id}`));
 			return textResult({
@@ -255,7 +255,7 @@ export function createAiCustomizerToolkit(deps: AiCustomizerToolkitDeps): Custom
 			if (provider === undefined) {
 				const roleChoices =
 					role === "jev"
-						? connected.flatMap((item) => jevModelsFor(item.id).map((model) => `${item.id}:${model.id}`))
+						? connected.flatMap((item) => jevModelsFor(item).map((model) => `${item.id}:${model.id}`))
 						: role === "rerank"
 							? connected.flatMap((item) => rerankModelsFor(item.id).map((model) => `${item.id}:${model.id}`))
 							: role === "visualParseOcr"
@@ -273,7 +273,7 @@ export function createAiCustomizerToolkit(deps: AiCustomizerToolkitDeps): Custom
 			let updates: readonly AutoRagConfigUpdate[];
 			let summary: Localized;
 			if (role === "jev" || role === "rerank" || role === "visualParseOcr") {
-				const models = role === "jev" ? jevModelsFor(providerId) : role === "rerank" ? rerankModelsFor(providerId) : ocrModelsFor(providerId);
+				const models = role === "jev" ? jevModelsFor(provider) : role === "rerank" ? rerankModelsFor(providerId) : ocrModelsFor(providerId);
 				const match = models.find((model) => model.id === modelId);
 				if (match === undefined) {
 					return textResult({

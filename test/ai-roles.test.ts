@@ -115,3 +115,21 @@ describe("managed Jev and rerank defaults", () => {
 		expect(managedRoleUpdates({ jev: true, rerank: true }, [], [])).toEqual({});
 	});
 });
+
+describe("decision models served by a custom gateway", () => {
+	const workspace = "https://ws-abc123.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+
+	it("recognises an Alibaba Model Studio endpoint on any provider id", () => {
+		expect(jevBackendFor({ id: "custom-alibaba", baseUrl: workspace })).toBe("alibaba-decision");
+		expect(jevBackendFor({ id: "dash", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/" })).toBe("alibaba-decision");
+		expect(jevModelsFor({ id: "custom-alibaba", baseUrl: workspace }).map((model) => model.id)).toEqual(["decision-model"]);
+	});
+
+	it("leaves other endpoints, a bare provider id, and known providers alone", () => {
+		expect(jevBackendFor({ id: "custom-myproxy", baseUrl: "https://proxy.nomadamas.org/v1" })).toBeUndefined();
+		expect(jevBackendFor({ id: "custom-alibaba", baseUrl: "https://ws-abc123.ap-southeast-1.maas.aliyuncs.com/api/v1" })).toBeUndefined();
+		expect(jevBackendFor({ id: "custom-alibaba", baseUrl: null })).toBeUndefined();
+		expect(jevBackendFor("custom-alibaba")).toBeUndefined();
+		expect(jevBackendFor({ id: "openrouter", baseUrl: "https://openrouter.ai/api/v1" })).toBe("openrouter");
+	});
+});

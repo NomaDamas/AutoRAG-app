@@ -6,6 +6,7 @@ import {
 } from "@earendil-works/pi-ai";
 import { typesafeSystemOneApi } from "@earendil-works/pi-ai/api/typesafe-system-one.lazy";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { decisionGatewayBackend } from "../shared/ai-roles";
 
 /**
  * A decision provider that speaks the System One dialect (`POST <baseUrl>/systemone`) but is not in pi-ai's
@@ -112,4 +113,19 @@ export function registerDecisionProviders(runtime: ModelRuntime, env: Record<str
 			runtime.registerNativeProvider(systemOneProvider(spec, env));
 		}
 	}
+}
+
+export interface DecisionGateway {
+	readonly providerId: string;
+	readonly baseUrl: string;
+}
+
+/** The connected provider whose endpoint also serves this decision provider (a custom server pointed at its gateway). */
+export function decisionGatewayFor(runtime: ModelRuntime, decisionProviderId: string): DecisionGateway | undefined {
+	for (const provider of runtime.getProviders()) {
+		if (provider.id === decisionProviderId || !runtime.hasConfiguredAuth(provider.id)) continue;
+		const baseUrl = runtime.getModels(provider.id)[0]?.baseUrl;
+		if (baseUrl !== undefined && decisionGatewayBackend(baseUrl) === decisionProviderId) return { providerId: provider.id, baseUrl };
+	}
+	return undefined;
 }
