@@ -25,7 +25,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -169,8 +169,9 @@ const sweep = () => {
 	loginStore.dispose();
 	try {
 		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
+	} catch (error) {
+		// Windows keeps a file locked for a moment after the app exits; a leftover temp folder is not a failed check.
+		log(`cleanup: ${WORK} stayed behind (${error.code ?? error.message})`);
 	}
 };
 process.on("exit", sweep);
@@ -348,5 +349,8 @@ try {
 }
 
 log(failures.length === 0 ? "ALL CHECKS PASSED" : `FAILED: ${failures.length}\n${failures.map((f) => ` - ${f}`).join("\n")}`);
+// Let the app exit before its folder is removed.
+await app?.close().catch(() => undefined);
+app = undefined;
 sweep();
 process.exit(failures.length === 0 ? 0 : 1);
