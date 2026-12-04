@@ -37,6 +37,7 @@ import {
 } from "../lib/image-editor-state";
 import { loadLocalImageAsPngDataUrl } from "../lib/pdf-image-load";
 import { ImageEditorCanvas } from "./ImageEditorCanvas";
+import { DEFAULT_BRUSH_WIDTHS, isBrushTool, type BrushTool } from "./ImageEditorPopovers";
 import { ImageEditorToolbar, type CropPreset } from "./ImageEditorToolbar";
 
 const MAIN_DECODED_EXTS = new Set(["tif", "tiff", "heic", "heif"]);
@@ -95,7 +96,15 @@ export function ImageDocumentEditor({ payload, onPayloadChange, onStatusChange }
 	const [history, setHistory] = useState(() => createInitialHistory());
 	const [tool, setTool] = useState<ImageTool>("select");
 	const [color, setColor] = useState("#ef4444");
-	const [strokeWidth, setStrokeWidth] = useState(4);
+	/** Each drawing tool keeps its own thickness (a highlighter is wider than a pen). */
+	const [brushWidths, setBrushWidths] = useState<Readonly<Record<BrushTool, number>>>(DEFAULT_BRUSH_WIDTHS);
+	const strokeWidth = isBrushTool(tool) ? brushWidths[tool] : DEFAULT_BRUSH_WIDTHS.pen;
+	const setStrokeWidth = useCallback(
+		(width: number) => {
+			if (isBrushTool(tool)) setBrushWidths((current) => ({ ...current, [tool]: width }));
+		},
+		[tool],
+	);
 	const [fill, setFill] = useState(false);
 	const [textFontSize, setTextFontSize] = useState(28);
 	const [textFontFamily, setTextFontFamily] = useState<ImageFontFamily>("sans");

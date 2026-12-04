@@ -4098,6 +4098,10 @@
       "pages": "{{count}} pages"
     },
     "image": {
+      "brush": {
+        "size": "Thickness",
+        "value": "{{size}} px"
+      },
       "tools": {
         "select": "Select",
         "crop": "Crop",
@@ -4117,7 +4121,7 @@
         "flipV": "Flip Vertical",
         "resize": "Adjust Size",
         "adjust": "Adjust Color",
-        "color": "Color & Stroke",
+        "color": "Color",
         "fill": "Fill Shape",
         "deleteSelected": "Delete Selected",
         "revert": "Revert to Original",

@@ -4098,6 +4098,10 @@
       "pages": "{{count}}페이지"
     },
     "image": {
+      "brush": {
+        "size": "굵기",
+        "value": "{{size}}px"
+      },
       "tools": {
         "select": "선택",
         "crop": "자르기",
@@ -4117,7 +4121,7 @@
         "flipV": "상하 뒤집기",
         "resize": "크기 조절",
         "adjust": "색상 조정",
-        "color": "색상 및 선 굵기",
+        "color": "색상",
         "fill": "채우기",
         "deleteSelected": "선택 항목 삭제",
         "revert": "원본으로 되돌리기",

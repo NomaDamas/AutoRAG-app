@@ -4098,6 +4098,10 @@
       "pages": "{{count}}ページ"
     },
     "image": {
+      "brush": {
+        "size": "太さ",
+        "value": "{{size}}px"
+      },
       "tools": {
         "select": "選択",
         "crop": "切り抜き",
@@ -4117,7 +4121,7 @@
         "flipV": "上下反転",
         "resize": "サイズ調整",
         "adjust": "カラー調整",
-        "color": "カラーと線の太さ",
+        "color": "カラー",
         "fill": "塗りつぶし",
         "deleteSelected": "選択項目を削除",
         "revert": "元に戻す",

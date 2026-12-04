@@ -4098,6 +4098,10 @@
       "pages": "{{count}} 页"
     },
     "image": {
+      "brush": {
+        "size": "粗细",
+        "value": "{{size}}px"
+      },
       "tools": {
         "select": "选择",
         "crop": "裁剪",
@@ -4117,7 +4121,7 @@
         "flipV": "垂直翻转",
         "resize": "调整大小",
         "adjust": "调整颜色",
-        "color": "颜色与线宽",
+        "color": "颜色",
         "fill": "填充形状",
         "deleteSelected": "删除所选",
         "revert": "恢复原图",
