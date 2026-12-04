@@ -380,10 +380,10 @@ try {
 			(await editor.locator('[data-sidebar-switch="magic-editor:useSkills"]').count()) === 0,
 	);
 	await editor.locator('[data-action="test-magic-editor"]').click();
-	await editor.locator('[data-testid="magic-editor-verify-result"][data-verify-ok="true"]').waitFor({ timeout: 15_000 }).catch(async (error) => {
-		console.log(`DIAG editor=${JSON.stringify((await editor.innerText()).slice(0, 1500))}`);
-		throw error;
-	});
+	// The test says how it went on its own button; the output stays folded until asked for (ec521f40).
+	await editor.locator('[data-action="test-magic-editor"][data-test-state="ok"]').waitFor({ timeout: 30_000 });
+	await editor.locator('[data-action="toggle-magic-editor-result"]').click();
+	await editor.locator('[data-testid="magic-editor-verify-result"][data-verify-ok="true"]').waitFor({ timeout: 5_000 });
 	check(
 		"Manual Magic Action editor verifies batch script in temp folder",
 		(await editor.locator('[data-testid="magic-editor-verify-result"]').innerText()).includes("BATCH_COUNT=2"),

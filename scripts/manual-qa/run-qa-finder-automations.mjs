@@ -351,7 +351,8 @@ async function english() {
 		await page.keyboard.press("Delete");
 		await page.waitForSelector('[role="alertdialog"]');
 		const confirm = await text(page, '[role="alertdialog"]');
-		check("delete asks first and says the folder and files stay", confirm.includes("Delete the rule") && confirm.includes(ruleB.id) && confirm.includes("the folder and its files stay"), confirm);
+		// Words from the dictionary: rules became automations on screen.
+		check("delete asks first and says the folder and files stay", confirm.includes(en.automations.confirm.title.replace("{{title}}", ruleB.id)) && confirm.includes(en.automations.confirm.message), confirm);
 		await sleep(350);
 		await page.screenshot({ path: join(EVIDENCE, "09-confirm-en.png") });
 		await page.keyboard.press("Escape");
@@ -363,9 +364,10 @@ async function english() {
 		check("confirming removes the row", JSON.stringify(await rowIds(page)) === JSON.stringify([ruleA.id, ruleC.id]));
 		check("the rules file lost only that rule, the others byte-for-byte", JSON.stringify(readRules()) === JSON.stringify([original[0], original[2]]));
 		check("the next rule is selected", (await page.locator(`${ROW(ruleC.id)}[aria-selected="true"]`).count()) === 1);
-		await page.waitForFunction(() => document.querySelector("output.toast")?.textContent?.includes("Deleted the rule") === true && document.querySelector("output.toast button") !== null, null, { timeout: 15_000 });
+		const deletedToast = en.automations.toast.deleted.replace("{{title}}", ruleB.id);
+		await page.waitForFunction((words) => document.querySelector("output.toast")?.textContent?.includes(words) === true && document.querySelector("output.toast button") !== null, deletedToast, { timeout: 15_000 });
 		const toast = await toastText(page);
-		check("a toast offers Undo", toast.includes("Deleted the rule") && toast.includes("Undo"), toast);
+		check("a toast offers Undo", toast.includes(deletedToast) && toast.includes(en.automations.toast.undo), toast);
 		await sleep(250);
 		await page.screenshot({ path: join(EVIDENCE, "10-deleted-toast-en.png") });
 		await page.locator("output.toast button", { hasText: "Undo" }).click();
@@ -377,7 +379,9 @@ async function english() {
 		// 10. Create from a recommendation, delete from the rule's own page.
 		const recs = await page.locator("[data-quiet-recommendations] [data-template]").count();
 		check("the quiet recommendations are offered under the rules", recs > 0, String(recs));
-		await page.locator('[data-quiet-recommendations] [data-action="automation-template-add"]').first().click();
+		// The recommendations mix right-click actions (summary, translate: they add to the right-click menu, #591) with folder
+		// rules (RECOMMENDATIONS in AutomationsView.tsx); this step adds a folder rule.
+		await page.locator('[data-quiet-recommendations] [data-template]:not([data-template="summary"]):not([data-template="translate"]) [data-action="automation-template-add"]:not([disabled])').first().click();
 		await page.waitForFunction(() => document.querySelectorAll('[role="row"][data-rule-id]').length === 4, null, { timeout: 30_000 });
 		const created = (await rowIds(page)).find((id) => ![ruleA.id, ruleB.id, ruleC.id].includes(id));
 		check("Add writes a new rule to the rules file and lists it", created !== undefined && readRules().length === 4 && readRules().some((rule) => rule.id === created), JSON.stringify(await rowIds(page)));
