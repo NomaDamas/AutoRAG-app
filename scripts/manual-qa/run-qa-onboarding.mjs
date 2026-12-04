@@ -93,7 +93,11 @@ const cursorAim = (page, id) =>
 /** Per-step assertions on the surface the coach points at. */
 const checkStep = async (page, id) => {
 	if (id === "ask" || id === "cite") {
-		await waitCursor(page, id);
+		// The cite ring comes when the demo answer is done: a real answer from the chosen AI (Dazzi's cloud by default)
+		// that reads the demo files first, so it takes what the network and the machine take (over 30 s on the Windows runner).
+		const since = Date.now();
+		await waitCursor(page, id, id === "cite" ? 180_000 : 30_000);
+		if (id === "cite") info(`the demo answer was ready for its citation after ${Math.round((Date.now() - since) / 1000)} s`);
 		check(`the ${id} step guides with an animated cursor and hides Next`, (await page.locator(`.fr-cursor[data-target-step="${id}"]`).count()) === 1 && (await page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).count()) === 0);
 		const aim = await cursorAim(page, id);
 		check(`the ${id} cursor stands on ${id === "ask" ? "the send button" : "a citation chip"}`, aim !== null && (id === "ask" ? /\bsend\b/u.test(aim.under ?? "") : /\bcite\b/u.test(aim.under ?? "")), JSON.stringify(aim));
