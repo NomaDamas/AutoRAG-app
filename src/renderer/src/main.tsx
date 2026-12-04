@@ -5,6 +5,10 @@ import "../styles/app.css";
 import { App } from "./App";
 import { useMobileShell } from "./mobile/device";
 import { applyInterfaceLanguage } from "./lib/interface-language";
+import { guardKeyViewLoop } from "./lib/key-view-loop-guard";
+
+// ⌃⇥ must never leave the page: unanswered, macOS moves focus out of the file list.
+guardKeyViewLoop();
 
 const MobileApp = lazy(() => import("./mobile/MobileApp").then((m) => ({ default: m.MobileApp })));
 

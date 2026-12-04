@@ -224,6 +224,7 @@ import { createAnalytics, createInstallIdStore, readUsageAnalyticsEnabled, resol
 import { hasInWindowMenuBar, mainWindowChrome, windowControlsOverlay } from "./window-chrome";
 import { createPostHogSink } from "./analytics";
 import { createElectronRevealBackdrop } from "./reveal-backdrop";
+import { guardKeyViewLoopInFrames } from "./key-view-loop-guard";
 
 const execFileAsync = promisify(execFile);
 
@@ -543,6 +544,9 @@ app.on("open-file", (event, filePath) => {
 	event.preventDefault();
 	void routeDefaultOpenPath(filePath);
 });
+
+// ⌃⇥ typed inside a sandboxed preview frame would otherwise take focus out of the window (`key-view-loop-guard.ts`).
+app.on("web-contents-created", (_event, contents) => guardKeyViewLoopInFrames(contents));
 
 app.setMaxListeners(24);
 app.whenReady().then(async () => {
