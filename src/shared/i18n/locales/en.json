@@ -4149,6 +4149,9 @@
   },
   "machines": {
     "thisComputer": "This computer",
+    "closePreview": "Close preview",
+    "fileTooLarge": "This file is large ({{sizeMb}} MB). Download it to preview?",
+    "downloadAndPreview": "Download and preview",
     "localBadge": "Local",
     "remoteBadge": "Remote",
     "remoteE2eeHint": "End-to-end encrypted",

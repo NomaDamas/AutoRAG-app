@@ -29,7 +29,7 @@ import { ErrorFixDialog } from "./components/ErrorFixDialog";
 import { MagicActionDialog } from "./components/MagicActionDialog";
 import { ReduceSizeDialog } from "./components/primitives/ReduceSizeDialog";
 import { SidebarMachineDropdown } from "./components/SidebarMachineSwitcher";
-import { buildMachineSpaces, LOCAL_MACHINE_ID } from "./state/machine-spaces";
+import { buildMachineSpaces, LOCAL_MACHINE_ID, type MachineSpace, withReconnectingMachine } from "./state/machine-spaces";
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
 import { hostPlatform } from "./lib/shortcuts";
 import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
@@ -82,6 +82,9 @@ import { showAiSearchAlone } from "./first-run/tour";
 import { Tutorials } from "./first-run/Tutorials";
 import type { TutorialEffect, TutorialFacts } from "./first-run/tutorial-steps";
 import { cn } from "./lib/cn";
+
+/** How long a selected remote machine that dropped off the relay keeps its screen before this computer's returns. */
+const REMOTE_RECONNECT_GRACE_MS = 15_000;
 
 const autorag = window.autorag;
 
@@ -224,6 +227,7 @@ export function App(): ReactElement {
 	previewRef.current = preview;
 	/** Icon of the file the preview closes on: captured before React drops `preview`. */
 	const closingRef = useRef<Bounds | null>(null);
+	const remoteFrameRef = useRef<HTMLIFrameElement | null>(null);
 	const openQuickLook = useCallback((target: QuickLookTarget) => {
 		const open = previewRef.current;
 		if (open?.path === target.path && target.anchor === undefined) closingRef.current = iconRect(open.path);
@@ -669,8 +673,21 @@ export function App(): ReactElement {
 	const moveSelectionBy = finder?.moveSelectionBy;
 	const openDocumentEditor = finder?.openDocumentEditor;
 	useEffect(() => {
-		const offClosed = autorag.preview.onClosed(() => setPreview(null));
-		const offNavigate = autorag.preview.onNavigate((delta) => moveSelectionBy?.(delta));
+		// While a remote machine's Finder is shown, the native Quick Look window
+		// belongs to it: its closing and arrow keys go to that frame.
+		const forwardToRemoteFrame = (message: object): boolean => {
+			const frame = remoteFrameRef.current?.contentWindow;
+			if (frame === null || frame === undefined) return false;
+			frame.postMessage(message, "*");
+			return true;
+		};
+		const offClosed = autorag.preview.onClosed(() => {
+			setPreview(null);
+			forwardToRemoteFrame({ type: "dazzi:remote-quicklook-closed" });
+		});
+		const offNavigate = autorag.preview.onNavigate((delta) => {
+			if (!forwardToRemoteFrame({ type: "dazzi:remote-quicklook-navigate", delta })) moveSelectionBy?.(delta);
+		});
 		const offOpenEdit = autorag.preview.onOpenEdit?.((filePath) => {
 			setPreview(null);
 			openDocumentEditor?.(filePath);
@@ -962,7 +979,21 @@ export function App(): ReactElement {
 	const [relayStatus, setRelayStatus] = useState<RemoteRelayStatus | null>(null);
 	const [activeMachineId, setActiveMachineId] = useState<string>(LOCAL_MACHINE_ID);
 	const [peerUiUrl, setPeerUiUrl] = useState<string | null>(null);
+	const [remoteStreamPreview, setRemoteStreamPreview] = useState<{
+		readonly peerId: string;
+		readonly remotePath: string;
+		readonly name: string;
+		readonly kind: "stream" | "too-large";
+		readonly streamUrl?: string;
+		readonly mediaKind?: "video" | "audio";
+		readonly sizeBytes: number | null;
+		readonly maxAllowedBytes?: number;
+	} | null>(null);
 	const isEmbeddedRemoteFrame = window.autoragIsRemote === true && window.parent !== window;
+	const dismissRemoteStreamPreview = (): void => {
+		setRemoteStreamPreview(null);
+		remoteFrameRef.current?.contentWindow?.postMessage({ type: "dazzi:remote-quicklook-closed" }, "*");
+	};
 
 	useEffect(() => {
 		const bridge = window.autorag.remoteRelay;
@@ -978,7 +1009,14 @@ export function App(): ReactElement {
 		};
 	}, []);
 
-	const machines = useMemo(() => buildMachineSpaces(relayStatus, t("machines.thisComputer")), [relayStatus, t]);
+	const relayMachines = useMemo(() => buildMachineSpaces(relayStatus, t("machines.thisComputer")), [relayStatus, t]);
+	// The selected remote machine as last seen online: a reconnect keeps it (and its screen) instead of this computer's.
+	const [heldRemote, setHeldRemote] = useState<MachineSpace | null>(null);
+	useEffect(() => {
+		const selected = relayMachines.find((m) => m.id === activeMachineId && m.kind === "remote");
+		if (selected !== undefined) setHeldRemote(selected);
+	}, [activeMachineId, relayMachines]);
+	const machines = useMemo(() => withReconnectingMachine(relayMachines, activeMachineId, heldRemote), [relayMachines, activeMachineId, heldRemote]);
 	const activeMachine = useMemo(
 		() => machines.find((m) => m.id === activeMachineId) ?? machines[0],
 		[activeMachineId, machines],
@@ -986,11 +1024,17 @@ export function App(): ReactElement {
 	const isRemoteMachineActive = !isEmbeddedRemoteFrame && activeMachine?.kind === "remote";
 
 	useEffect(() => {
-		if (activeMachineId !== LOCAL_MACHINE_ID && !machines.some((m) => m.id === activeMachineId)) {
-			setActiveMachineId(LOCAL_MACHINE_ID);
-			setPeerUiUrl(null);
-		}
-	}, [activeMachineId, machines]);
+		if (activeMachineId === LOCAL_MACHINE_ID || relayMachines.some((m) => m.id === activeMachineId)) return;
+		const reconnecting = heldRemote?.id === activeMachineId;
+		const timer = setTimeout(
+			() => {
+				setActiveMachineId(LOCAL_MACHINE_ID);
+				setPeerUiUrl(null);
+			},
+			reconnecting ? REMOTE_RECONNECT_GRACE_MS : 0,
+		);
+		return () => clearTimeout(timer);
+	}, [activeMachineId, relayMachines, heldRemote]);
 
 	const handleMachineChord = useCallback(
 		(chord: string): boolean => {
@@ -1037,9 +1081,60 @@ export function App(): ReactElement {
 		};
 		const onMessage = (event: MessageEvent): void => {
 			if (isEmbeddedRemoteFrame) return;
-			const data = event.data as { type?: string; chord?: string } | null;
+			const data = event.data as { type?: string; chord?: string; path?: string; name?: string; anchor?: readonly string[] } | null;
 			if (data?.type === "dazzi:machine-chord" && typeof data.chord === "string") {
 				handleMachineChord(data.chord);
+				return;
+			}
+			if (data?.type === "dazzi:remote-quicklook" && typeof data.path === "string" && data.path !== "" && activeMachine?.kind === "remote") {
+				const peerId = activeMachine.id;
+				const remotePath = data.path;
+				const fallbackName = remotePath.split(/[\\/]/).pop() ?? remotePath;
+				const displayName = typeof data.name === "string" && data.name !== "" ? data.name : fallbackName;
+				const anchor = Array.isArray(data.anchor) ? data.anchor : undefined;
+				void window.autorag.remoteRelay
+					.preparePeerQuickLook(peerId, remotePath)
+					.then((prepared) => {
+						if (prepared.kind === "native") {
+							setRemoteStreamPreview(null);
+							return window.autorag.preview.show(
+								{
+									path: prepared.localPath,
+									name: displayName,
+									kind: "file",
+									...(anchor ? { anchor } : {}),
+								},
+								null,
+							);
+						}
+						if (prepared.kind === "stream") {
+							setRemoteStreamPreview({
+								peerId,
+								remotePath,
+								name: displayName,
+								kind: "stream",
+								streamUrl: prepared.streamUrl,
+								mediaKind: prepared.mediaKind,
+								sizeBytes: prepared.sizeBytes,
+							});
+							return undefined;
+						}
+						setRemoteStreamPreview({
+							peerId,
+							remotePath,
+							name: displayName,
+							kind: "too-large",
+							sizeBytes: prepared.sizeBytes,
+							maxAllowedBytes: prepared.maxAllowedBytes,
+						});
+						return undefined;
+					})
+					.catch(() => undefined);
+				return;
+			}
+			if (data?.type === "dazzi:remote-quicklook-hide") {
+				setRemoteStreamPreview(null);
+				void window.autorag.preview.hide(null).catch(() => undefined);
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
@@ -1048,16 +1143,18 @@ export function App(): ReactElement {
 			window.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("message", onMessage);
 		};
-	}, [handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
+	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
 
+	// Keyed on the id, not the machine object: a status update or a reconnect must not reload the remote screen.
+	const remoteMachineId = isRemoteMachineActive ? activeMachine?.id : undefined;
 	useEffect(() => {
-		if (!isRemoteMachineActive || activeMachine === undefined) {
+		if (remoteMachineId === undefined) {
 			setPeerUiUrl(null);
 			return;
 		}
 		let alive = true;
 		void window.autorag.remoteRelay
-			.openPeerUi(activeMachine.id)
+			.openPeerUi(remoteMachineId)
 			.then((url) => {
 				if (alive) setPeerUiUrl(url);
 			})
@@ -1067,7 +1164,7 @@ export function App(): ReactElement {
 		return () => {
 			alive = false;
 		};
-	}, [activeMachine, isRemoteMachineActive]);
+	}, [remoteMachineId]);
 
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */
@@ -1090,11 +1187,88 @@ export function App(): ReactElement {
 						<SidebarMachineDropdown
 							machines={machines}
 							activeId={activeMachine?.id ?? LOCAL_MACHINE_ID}
-							onSelect={(id) => setActiveMachineId(id)}
+							onSelect={(id) => {
+								setRemoteStreamPreview(null);
+								setActiveMachineId(id);
+							}}
 						/>
 					</div>
+					{remoteStreamPreview !== null ? (
+						<div
+							className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-8 backdrop-blur-md"
+							data-testid="remote-stream-quicklook-overlay"
+							onClick={(ev) => {
+								if (ev.target === ev.currentTarget) dismissRemoteStreamPreview();
+							}}
+						>
+							<div className="flex max-h-[85vh] w-[min(920px,92vw)] flex-col overflow-hidden rounded-xl border border-border bg-window text-ink shadow-2xl">
+								<div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-[13px] font-semibold">
+									<span className="truncate">{remoteStreamPreview.name}</span>
+									<button
+										type="button"
+										className="rounded px-2 py-0.5 text-ink-soft hover:bg-hover hover:text-ink"
+										aria-label={t("machines.closePreview")}
+										onClick={dismissRemoteStreamPreview}
+									>
+										✕
+									</button>
+								</div>
+								<div className="flex min-h-[240px] flex-1 items-center justify-center bg-sidebar p-5">
+									{remoteStreamPreview.kind === "stream" && remoteStreamPreview.mediaKind === "video" && remoteStreamPreview.streamUrl ? (
+										<video
+											src={remoteStreamPreview.streamUrl}
+											controls
+											autoPlay
+											playsInline
+											className="max-h-[72vh] max-w-full rounded-md bg-black"
+											data-testid="remote-stream-video"
+										/>
+									) : remoteStreamPreview.kind === "stream" && remoteStreamPreview.mediaKind === "audio" && remoteStreamPreview.streamUrl ? (
+										<audio
+											src={remoteStreamPreview.streamUrl}
+											controls
+											autoPlay
+											className="w-[min(540px,100%)]"
+											data-testid="remote-stream-audio"
+										/>
+									) : (
+										<div className="flex flex-col items-center gap-3 text-center" data-testid="remote-too-large-notice">
+											<p className="text-[13px] text-ink-soft">
+												{t("machines.fileTooLarge", {
+													sizeMb: Math.max(1, Math.round((remoteStreamPreview.sizeBytes ?? 0) / (1024 * 1024))),
+												})}
+											</p>
+											<button
+												type="button"
+												className="rounded-md bg-accent px-3.5 py-1.5 text-[12px] font-medium text-white hover:opacity-90"
+												onClick={() => {
+													const req = remoteStreamPreview;
+													setRemoteStreamPreview(null);
+													void window.autorag.remoteRelay
+														.preparePeerQuickLook(req.peerId, req.remotePath, { forceDownload: true })
+														.then((prepared) => {
+															if (prepared.kind === "native") {
+																return window.autorag.preview.show(
+																	{ path: prepared.localPath, name: req.name, kind: "file" },
+																	null,
+																);
+															}
+															return undefined;
+														})
+														.catch(() => undefined);
+												}}
+											>
+												{t("machines.downloadAndPreview")}
+											</button>
+										</div>
+									)}
+								</div>
+							</div>
+						</div>
+					) : null}
 					<iframe
 						key={peerUiUrl}
+						ref={remoteFrameRef}
 						data-testid="remote-machine-iframe"
 						title={activeMachine?.name ?? "Remote Dazzi"}
 						src={peerUiUrl}

@@ -4149,6 +4149,9 @@
   },
   "machines": {
     "thisComputer": "이 컴퓨터",
+    "closePreview": "미리보기 닫기",
+    "fileTooLarge": "이 파일은 용량이 큽니다({{sizeMb}} MB). 다운로드 후 미리보시겠습니까?",
+    "downloadAndPreview": "다운로드하여 미리보기",
     "localBadge": "로컬",
     "remoteBadge": "원격",
     "remoteE2eeHint": "종단간 암호화 (E2EE)",

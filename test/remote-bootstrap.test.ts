@@ -8,9 +8,20 @@ import {
 } from "../src/shared/remote-contract";
 
 /** A minimal browser the generated script can run against, so its shape is checked, not just its text. */
-function runBootstrap(script: string): Record<string, unknown> {
+function runBootstrap(script: string, parent?: Record<string, unknown>): Record<string, unknown> {
 	const documentElement = { dataset: {} as Record<string, string> };
-	const window: Record<string, unknown> = {};
+	const messageListeners: ((event: { source: unknown; data: unknown }) => void)[] = [];
+	const window: Record<string, unknown> = {
+		addEventListener: (type: string, listener: (event: { source: unknown; data: unknown }) => void) => {
+			if (type === "message") messageListeners.push(listener);
+		},
+		// Test hook: deliver a postMessage event to this window.
+		deliverMessage: (source: unknown, data: unknown) => {
+			for (const listener of messageListeners) listener({ source, data });
+		},
+	};
+	// A phone browser's page is its own top window; a desktop machine frame has a parent.
+	window.parent = parent ?? window;
 	const document = {
 		documentElement,
 		createElement: () => ({ click: () => {}, remove: () => {}, style: {} }),
@@ -116,6 +127,42 @@ describe("remote bootstrap", () => {
 		expect(opened[0]).toContain("/remote/preview");
 		expect(closedCount).toBe(1);
 		expect(await autorag.actions.capabilities()).toEqual(NO_CAPABILITIES);
+	});
+
+	it("inside a desktop machine frame, hands Quick Look to the parent and learns when its native window closes", async () => {
+		// Given the bootstrap running in a frame whose parent records posted messages.
+		const posted: unknown[] = [];
+		const parent = { postMessage: (data: unknown) => posted.push(data) };
+		const script = buildRemoteBootstrapScript({ token: "T", platform: "darwin", appearance: "light", language: "ko", version: "0.1.0" });
+		const window = runBootstrap(script, parent);
+		const deliver = window.deliverMessage as (source: unknown, data: unknown) => void;
+		const autorag = window.autorag as {
+			preview: {
+				show: (target: { path: string; name: string }) => Promise<void>;
+				onClosed: (listener: () => void) => () => void;
+				onNavigate: (listener: (delta: number) => void) => () => void;
+			};
+		};
+		let closedCount = 0;
+		const deltas: number[] = [];
+		autorag.preview.onClosed(() => {
+			closedCount += 1;
+		});
+		autorag.preview.onNavigate((delta) => deltas.push(delta));
+
+		// When Quick Look opens, stays open until the parent reports its window closed.
+		await autorag.preview.show({ path: "/Users/a/spec.md", name: "spec.md" });
+		await Promise.resolve();
+		expect(posted).toEqual([{ type: "dazzi:remote-quicklook", path: "/Users/a/spec.md", name: "spec.md" }]);
+		expect(closedCount).toBe(0);
+
+		// Then only messages from the parent close it or move the selection.
+		deliver({}, { type: "dazzi:remote-quicklook-closed" });
+		expect(closedCount).toBe(0);
+		deliver(parent, { type: "dazzi:remote-quicklook-navigate", delta: 1 });
+		deliver(parent, { type: "dazzi:remote-quicklook-closed" });
+		expect(deltas).toEqual([1]);
+		expect(closedCount).toBe(1);
 	});
 
 	it("refuses Quick Look for archives, non-browser formats, and folders without opening a tab", async () => {

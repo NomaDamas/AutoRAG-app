@@ -4149,6 +4149,9 @@
   },
   "machines": {
     "thisComputer": "这台电脑",
+    "closePreview": "关闭预览",
+    "fileTooLarge": "此文件较大（{{sizeMb}} MB）。是否下载后预览？",
+    "downloadAndPreview": "下载并预览",
     "localBadge": "本地",
     "remoteBadge": "远程",
     "remoteE2eeHint": "端到端加密",
