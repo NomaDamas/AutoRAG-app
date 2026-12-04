@@ -3456,7 +3456,8 @@
       "folder": "Ask about this folder",
       "file": "Ask about this file",
       "selection": "Ask about the {{count}} selected",
-      "expand": "Open in full screen"
+      "expand": "Open in full screen",
+      "collapse": "Show smaller"
     },
     "view": {
       "options": "View options",

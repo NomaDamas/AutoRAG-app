@@ -3456,7 +3456,8 @@
       "folder": "询问此文件夹",
       "file": "询问此文件",
       "selection": "询问所选的 {{count}} 项",
-      "expand": "全屏显示"
+      "expand": "全屏显示",
+      "collapse": "缩小显示"
     },
     "view": {
       "options": "显示选项",

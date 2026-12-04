@@ -534,7 +534,10 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-hosted.is-ai.is-sheet {
 	inset: auto 0 0 0; z-index: 88; height: 50%; min-height: 340px; padding-top: 0; padding-bottom: var(--phone-sa-bottom); overflow: hidden;
 	border-radius: 20px 20px 0 0; background: var(--phone-sheet); animation: phone-sheet 0.4s var(--phone-ease);
+	transition: height 0.36s var(--phone-ease), border-radius 0.36s var(--phone-ease);
 }
+/* Full screen is the same sheet grown to the top edge; the screen it was asked from stays under it. */
+.phone-hosted.is-ai.is-sheet.is-full { height: 100%; border-radius: 0; padding-top: var(--phone-sa-top); }
 /* The sheet's head: the grabber, then what is asked about on the left and the full-screen button on the right. */
 .phone-ai-sheet-head { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 70px; padding: 28px 6px 6px 16px; touch-action: none; }
 .phone-ai-sheet-head .phone-grabber { position: absolute; top: 12px; left: 50%; margin: 0; transform: translateX(-50%); }

@@ -42,6 +42,7 @@ import {
 	Link2,
 	List,
 	Maximize2,
+	Minimize2,
 	PackageOpen,
 	Pencil,
 	Plus,
@@ -337,6 +338,9 @@ export function MobileApp(): ReactElement {
 	// page, so the conversation is one; what the sheet attached is taken back out if it closes without a question.
 	const [aiSheet, setAiSheet] = useState<readonly string[] | null>(null);
 	const [aiSheetTarget, setAiSheetTarget] = useState<{ readonly kind: "folder" | "file" | "selection"; readonly name: string; readonly count: number } | null>(null);
+	// Full screen is the same sheet grown to the top: the screen it was asked from is still under it, so closing it
+	// returns to that folder or preview at the same depth.
+	const [aiSheetFull, setAiSheetFull] = useState(false);
 	const aiSheetIds = useRef<readonly string[] | null>(null);
 	aiSheetIds.current = aiSheet;
 	const openAiSheet = useCallback((attachments: readonly ChatAttachment[]) => {
@@ -345,14 +349,18 @@ export function MobileApp(): ReactElement {
 		dock.attach(attachments, { focus: false });
 		const only = attachments.length === 1 ? attachments[0] : undefined;
 		setAiSheetTarget(only === undefined ? { kind: "selection", name: "", count: attachments.length } : { kind: only.kind === "folder" ? "folder" : "file", name: only.name, count: 1 });
+		setAiSheetFull(false);
 		setAiSheet(attachments.map((attachment) => attachment.id));
 	}, []);
 	const closeAiSheet = useCallback(() => {
 		if (aiSheetIds.current !== null) aiRef.current?.detach(aiSheetIds.current);
 		setAiSheet(null);
 	}, []);
-	/** The sheet becomes the full AI 에이전트 tab: same chat, same draft. */
-	const expandAiSheet = useCallback(() => {
+	/**
+	 * The sheet becomes the AI 에이전트 tab: same chat, same draft. Only for what has to stand over the chat (a source, a
+	 * picture from an answer); the sheet's own full-screen button grows the sheet in place instead.
+	 */
+	const moveAiSheetToTab = useCallback(() => {
 		setAiSheet(null);
 		setTab("ai");
 		setMotion(null);
@@ -371,12 +379,12 @@ export function MobileApp(): ReactElement {
 	const imageActions = useMemo(() => ({
 		onOpenImage: (target: { readonly path: string; readonly name: string }) => {
 			// A preview or a sheet opened from the chat stands under the chat sheet, so the chat goes full first.
-			if (aiSheetIds.current !== null) expandAiSheet();
+			if (aiSheetIds.current !== null) moveAiSheetToTab();
 			const entry = { name: target.name, path: target.path, kind: "file" as const, ext: target.name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
 			setOverlay({ type: "ql", list: [entry], index: 0 });
 		},
 		onOpenUrl: (target: string) => void window.open(target, "_blank", "noopener"),
-	}), [expandAiSheet]);
+	}), [moveAiSheetToTab]);
 	const evidenceNumber = evidence.find((item) => item.number === selectedEvidence)?.number ?? evidence[0]?.number ?? 1;
 
 	// Questions and file-change approvals the agent is waiting on: the AI 검색 tab carries a red badge while another tab is shown.
@@ -1219,7 +1227,7 @@ export function MobileApp(): ReactElement {
 			) : null}
 			{aiSheet === null ? null : <button type="button" className="phone-scrim is-ai" aria-label={t("common.close")} onClick={closeAiSheet} data-testid="phone-ai-scrim" />}
 			<div
-				className={cn("phone-hosted is-ai", aiSheet !== null && "is-sheet", aiSheet === null && (hosted !== "ai" || searchOpen) && "hidden")}
+				className={cn("phone-hosted is-ai", aiSheet !== null && "is-sheet", aiSheet !== null && aiSheetFull && "is-full", aiSheet === null && (hosted !== "ai" || searchOpen) && "hidden")}
 				role={aiSheet === null ? undefined : "dialog"}
 				aria-modal={aiSheet === null ? undefined : true}
 				aria-label={aiSheet === null ? undefined : t("mobile.tabs.ai")}
@@ -1230,8 +1238,11 @@ export function MobileApp(): ReactElement {
 					<AiSheetHead
 						target={aiSheetTarget === null ? "" : aiSheetTarget.kind === "folder" ? t("mobile.askSheet.folderChip", { name: aiSheetTarget.name }) : aiSheetTarget.kind === "file" ? aiSheetTarget.name : t("mobile.askSheet.selectionChip", { count: aiSheetTarget.count })}
 						folder={aiSheetTarget?.kind === "folder"}
+						full={aiSheetFull}
 						expandLabel={t("mobile.askBar.expand")}
-						onExpand={expandAiSheet}
+						collapseLabel={t("mobile.askBar.collapse")}
+						onExpand={() => setAiSheetFull(true)}
+						onCollapse={() => setAiSheetFull(false)}
 						onClose={closeAiSheet}
 					/>
 				)}
@@ -1246,7 +1257,7 @@ export function MobileApp(): ReactElement {
 					selectedEvidence={evidence.length === 0 ? null : evidenceNumber}
 					onSelectEvidence={setSelectedEvidence}
 					onCitation={(number) => {
-						if (aiSheetIds.current !== null) expandAiSheet();
+						if (aiSheetIds.current !== null) moveAiSheetToTab();
 						setSelectedEvidence(number);
 						setOverlay({ type: "evidence" });
 					}}
@@ -1277,14 +1288,24 @@ export function MobileApp(): ReactElement {
 }
 
 /**
- * The chat sheet's handle and its way to the full tab. A tap or an upward pull on the handle opens the AI 에이전트
- * tab with the same chat; a downward pull closes the sheet. There is no ✕: the dimmed screen behind closes it.
+ * The chat sheet's head: the handle, what is asked about, and the button that grows the sheet to full screen or
+ * brings it back to half. A tap or an upward pull on the handle grows it; a downward pull takes it one step smaller
+ * (full to half, half to closed). There is no ✕: the dimmed screen behind the half sheet closes it.
  */
-function AiSheetHead({ target, folder, expandLabel, onExpand, onClose }: { readonly target: string; readonly folder: boolean; readonly expandLabel: string; readonly onExpand: () => void; readonly onClose: () => void }): ReactElement {
+function AiSheetHead({ target, folder, full, expandLabel, collapseLabel, onExpand, onCollapse, onClose }: {
+	readonly target: string;
+	readonly folder: boolean;
+	readonly full: boolean;
+	readonly expandLabel: string;
+	readonly collapseLabel: string;
+	readonly onExpand: () => void;
+	readonly onCollapse: () => void;
+	readonly onClose: () => void;
+}): ReactElement {
 	const start = useRef<number | null>(null);
 	return (
 		<div
-			className="phone-ai-sheet-head"
+			className={cn("phone-ai-sheet-head", full && "is-full")}
 			onPointerDown={(event) => {
 				if ((event.target as HTMLElement).closest("button") !== null) return;
 				start.current = event.clientY;
@@ -1294,8 +1315,9 @@ function AiSheetHead({ target, folder, expandLabel, onExpand, onClose }: { reado
 				if (start.current === null) return;
 				const dy = event.clientY - start.current;
 				start.current = null;
-				if (dy > 60) onClose();
-				else if (dy < 12) onExpand();
+				// A pull down takes the sheet one step smaller (full to half, half to closed); a tap or a pull up grows it.
+				if (dy > 60) (full ? onCollapse : onClose)();
+				else if (dy < 12 && !full) onExpand();
 			}}
 			onPointerCancel={() => { start.current = null; }}
 		>
@@ -1306,7 +1328,7 @@ function AiSheetHead({ target, folder, expandLabel, onExpand, onClose }: { reado
 					<span>{target}</span>
 				</span>
 			)}
-			<button type="button" className="phone-gbtn" aria-label={expandLabel} title={expandLabel} onClick={onExpand} data-testid="phone-ai-expand"><Maximize2 size={20} strokeWidth={1.6} /></button>
+			<button type="button" className="phone-gbtn" aria-label={full ? collapseLabel : expandLabel} title={full ? collapseLabel : expandLabel} onClick={full ? onCollapse : onExpand} data-testid="phone-ai-expand">{full ? <Minimize2 size={20} strokeWidth={1.6} /> : <Maximize2 size={20} strokeWidth={1.6} />}</button>
 		</div>
 	);
 }

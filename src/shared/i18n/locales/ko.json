@@ -3456,7 +3456,8 @@
       "folder": "이 폴더에 대해 물어보기",
       "file": "이 파일에 대해 물어보기",
       "selection": "선택한 {{count}}개에 대해 물어보기",
-      "expand": "전체 화면으로 보기"
+      "expand": "전체 화면으로 보기",
+      "collapse": "작게 보기"
     },
     "view": {
       "options": "보기 옵션",

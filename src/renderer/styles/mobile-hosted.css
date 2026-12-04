@@ -115,7 +115,7 @@
    attachment pill goes; a row of questions to tap stands over a one-line composer (permission, field, send). */
 .phone-app .phone-hosted.is-sheet .ai .ai-head { display: none; }
 .phone-app .phone-hosted.is-sheet .ai .composer { padding: 0 16px 10px; }
-.phone-app .phone-hosted.is-sheet .ai .composer-attach-tray { display: none; }
+.phone-app .phone-hosted.is-sheet .ai .composer-attach-tray, .phone-app .phone-hosted.is-sheet .ai .composer-attach-thumbs { display: none; }
 .phone-app .phone-hosted.is-sheet .ai .composer p.select-none { display: none; }
 .phone-app .phone-hosted.is-sheet .ai .phone-sugs { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px 10px; overflow-x: auto; scrollbar-width: none; }
 .phone-app .phone-hosted.is-sheet .ai .phone-sugs button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--phone-fill); color: var(--phone-body); font-size: 14px; font-weight: 500; white-space: nowrap; }
