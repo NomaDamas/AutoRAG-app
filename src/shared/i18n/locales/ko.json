@@ -4117,6 +4117,95 @@
       "words": "{{count}}단어",
       "chars": "{{count}}자",
       "pages": "{{count}}페이지"
+    },
+    "image": {
+      "tools": {
+        "select": "선택",
+        "crop": "자르기",
+        "pen": "펜",
+        "highlighter": "형광펜",
+        "line": "선",
+        "arrow": "화살표",
+        "rect": "사각형",
+        "ellipse": "원",
+        "text": "텍스트",
+        "mosaic": "모자이크 가리기"
+      },
+      "actions": {
+        "rotateLeft": "왼쪽으로 90° 회전",
+        "rotateRight": "오른쪽으로 90° 회전",
+        "flipH": "좌우 뒤집기",
+        "flipV": "상하 뒤집기",
+        "resize": "크기 조절",
+        "adjust": "색상 조정",
+        "color": "색상 및 선 굵기",
+        "fill": "채우기",
+        "deleteSelected": "선택 항목 삭제",
+        "revert": "원본으로 되돌리기",
+        "save": "저장",
+        "saveAs": "다른 이름으로 저장…",
+        "zoomIn": "확대",
+        "zoomOut": "축소",
+        "zoomFit": "화면에 맞추기",
+        "zoomActual": "실제 크기 (100%)"
+      },
+      "crop": {
+        "free": "자유",
+        "apply": "자르기 적용",
+        "cancel": "취소",
+        "hint": "이미지 위를 드래그해 자를 영역을 지정하세요"
+      },
+      "resize": {
+        "title": "이미지 크기 조절",
+        "width": "너비 (px)",
+        "height": "높이 (px)",
+        "lockAspect": "비율 유지",
+        "apply": "적용"
+      },
+      "adjust": {
+        "title": "색상 조정",
+        "brightness": "밝기",
+        "contrast": "대비",
+        "saturation": "채도",
+        "blur": "흐림",
+        "grayscale": "흑백",
+        "sepia": "세피아",
+        "reset": "초기화"
+      },
+      "saveAs": {
+        "title": "이미지 내보내기",
+        "format": "형식",
+        "quality": "품질",
+        "export": "내보내기…",
+        "readOnlyHint": "이 형식은 직접 덮어쓸 수 없어 새 파일로 저장합니다.",
+        "savedCopy": "사본을 저장했습니다: {{name}}"
+      },
+      "text": {
+        "placeholder": "텍스트 입력 후 Enter…",
+        "defaultText": "텍스트",
+        "font": "글꼴",
+        "size": "글자 크기",
+        "fonts": {
+          "sans": "고딕 (Sans)",
+          "serif": "명조 (Serif)",
+          "mono": "고정폭 (Mono)",
+          "rounded": "둥근체 (Rounded)"
+        }
+      },
+      "sidebarTitle": "이미지 편집기",
+      "sidebarDesc": "상단 도구 모음에서 자르기, 회전, 뒤집기, 크기 조절, 주석(펜·화살표·도형·텍스트·모자이크), 색상 조정을 바로 적용하고 저장할 수 있습니다.",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "이미지를 어떻게 편집할까요?",
+      "aiEmptyDesc": "회전, 자르기, 색상 보정, 도형·화살표·텍스트 추가, 모자이크 가리기를 말로 지시하면 바로 적용하고 되돌릴 수 있습니다.",
+      "aiPlaceholder": "AI에게 이미지 편집을 요청하세요… (Enter로 실행)",
+      "suggestions": {
+        "enhance": "밝기와 대비를 선명하게 보정해 줘",
+        "squareCrop": "가운데를 기준으로 1:1 정사각형으로 잘라 줘",
+        "rotateRight": "이미지를 오른쪽으로 90도 회전해 줘",
+        "mosaic": "오른쪽 아래 민감한 영역을 모자이크로 가려 줘"
+      }
     }
   },
   "rightClickWhen": {

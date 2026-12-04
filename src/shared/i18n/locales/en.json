@@ -4117,6 +4117,95 @@
       "words": "{{count}} words",
       "chars": "{{count}} chars",
       "pages": "{{count}} pages"
+    },
+    "image": {
+      "tools": {
+        "select": "Select",
+        "crop": "Crop",
+        "pen": "Pen",
+        "highlighter": "Highlighter",
+        "line": "Line",
+        "arrow": "Arrow",
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "text": "Text",
+        "mosaic": "Mosaic Redact"
+      },
+      "actions": {
+        "rotateLeft": "Rotate Left 90°",
+        "rotateRight": "Rotate Right 90°",
+        "flipH": "Flip Horizontal",
+        "flipV": "Flip Vertical",
+        "resize": "Adjust Size",
+        "adjust": "Adjust Color",
+        "color": "Color & Stroke",
+        "fill": "Fill Shape",
+        "deleteSelected": "Delete Selected",
+        "revert": "Revert to Original",
+        "save": "Save",
+        "saveAs": "Save As…",
+        "zoomIn": "Zoom In",
+        "zoomOut": "Zoom Out",
+        "zoomFit": "Zoom to Fit",
+        "zoomActual": "Actual Size (100%)"
+      },
+      "crop": {
+        "free": "Free",
+        "apply": "Apply Crop",
+        "cancel": "Cancel",
+        "hint": "Drag on the image to select a crop area"
+      },
+      "resize": {
+        "title": "Adjust Size",
+        "width": "Width (px)",
+        "height": "Height (px)",
+        "lockAspect": "Lock aspect ratio",
+        "apply": "Apply"
+      },
+      "adjust": {
+        "title": "Adjust Color",
+        "brightness": "Brightness",
+        "contrast": "Contrast",
+        "saturation": "Saturation",
+        "blur": "Blur",
+        "grayscale": "Grayscale",
+        "sepia": "Sepia",
+        "reset": "Reset"
+      },
+      "saveAs": {
+        "title": "Export Image",
+        "format": "Format",
+        "quality": "Quality",
+        "export": "Export…",
+        "readOnlyHint": "This format cannot be overwritten directly and will be saved as a new copy.",
+        "savedCopy": "Saved copy: {{name}}"
+      },
+      "text": {
+        "placeholder": "Type text and press Enter…",
+        "defaultText": "Text",
+        "font": "Font",
+        "size": "Font size",
+        "fonts": {
+          "sans": "Sans",
+          "serif": "Serif",
+          "mono": "Monospace",
+          "rounded": "Rounded"
+        }
+      },
+      "sidebarTitle": "Image Editor",
+      "sidebarDesc": "Use the toolbar above to crop, rotate, flip, resize, annotate with pen, arrows, shapes, text, or mosaic redaction, adjust colors, and save.",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "How would you like to edit this image?",
+      "aiEmptyDesc": "Ask to rotate, crop, resize, adjust colors, add arrows, shapes, text, or mosaic redaction. Every AI edit can be undone.",
+      "aiPlaceholder": "Tell AI how to edit this image… (Enter to run)",
+      "suggestions": {
+        "enhance": "Enhance brightness and contrast cleanly",
+        "squareCrop": "Crop to a centered 1:1 square",
+        "rotateRight": "Rotate the image 90 degrees clockwise",
+        "mosaic": "Blur out the bottom-right corner with mosaic"
+      }
     }
   },
   "rightClickWhen": {
