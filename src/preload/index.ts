@@ -106,6 +106,7 @@ function createRemoteRelayBridge(ipcRenderer: IpcRenderer): RemoteRelayBridge {
 		searchPeer: (peerDeviceId, query, root) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.searchPeer, peerDeviceId, query, root),
 		createAgentToken: (mode, label) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.createAgentToken, mode, label),
 		revokeAgentToken: (id) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.revokeAgentToken, id),
+		setAiAppMode: (mode) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.setAiAppMode, mode),
 		onChange: (listener) => {
 			const handler = (_event: IpcRendererEvent, status: RemoteRelayStatus): void => listener(status);
 			ipcRenderer.on(REMOTE_RELAY_CHANNELS.changed, handler);

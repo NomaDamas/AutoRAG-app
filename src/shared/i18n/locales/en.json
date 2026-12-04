@@ -2446,7 +2446,13 @@
         "qrCopyLink": "Copy link",
         "qrExpires": "Expires at {{time}} (one-time)",
         "piiRiskConsent": "PII redaction is best-effort and cannot guarantee 100% removal. I understand sensitive information may still reach the external AI agent and accept this risk.",
-        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk."
+        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk.",
+        "aiAppTitle": "AI apps (Claude, ChatGPT, Grok)",
+        "aiAppHint": "Add this MCP server URL in the AI app, sign in with your Dazzi account, and pick this computer. No token or pairing code is needed.",
+        "aiAppUrl": "MCP server URL",
+        "aiAppMask": "Mask personal data",
+        "aiAppMaskHint": "Hides emails, phone numbers, national IDs, card numbers, and API keys on this computer before a reply leaves it.",
+        "aiAppUnmaskedWarning": "Personal data masking is off. File names and paths on this computer are sent to connected AI apps unmasked."
       },
       "deviceNever": "never",
       "deviceRename": "Rename {{name}}",
