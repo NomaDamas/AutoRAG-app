@@ -22,7 +22,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { finderWindow, launchFinder } from "./launch-finder.mjs";
@@ -194,11 +194,7 @@ try {
 } finally {
 	watcher?.stop();
 	if (app !== undefined) await app.close().catch(() => undefined);
-	try {
-		rmRetry(work);
-	} catch {
-		rmSync(work, { recursive: true, force: true });
-	}
+	rmRetry(work);
 }
 
 await Bun.write(join(EVIDENCE, "result.json"), JSON.stringify({ platform: process.platform, checks: results }, null, 2));
