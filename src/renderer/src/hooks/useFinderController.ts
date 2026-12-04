@@ -24,6 +24,8 @@ import { useTagCatalog } from "./useTagCatalog";
 import { useSidebarPins, type SidebarPins } from "./useSidebarPins";
 import { useSidebarSettings } from "./useSidebarSettings";
 import { useContextMenuSettings } from "./useContextMenuSettings";
+import { usePlayerState } from "./usePlayerState";
+import { isPlayableVideoName } from "../../../player/shared/subtitles";
 import { useShortcutSettings } from "./useShortcutSettings";
 import { onMagicActionDone, startMagicActionRun } from "./useMagicAction";
 import { sharedTags, sidebarTags, tagKey } from "../state/tags";
@@ -1964,6 +1966,7 @@ export function useFinderController(
 		});
 
 	const contextMenuSettings = useContextMenuSettings();
+	const playerState = usePlayerState();
 	const runMenuAction = useLatestCallback(
 		(
 			action: FinderMenuAction,
@@ -2020,6 +2023,18 @@ export function useFinderController(
 				case "quickLook":
 					presentQuickLook({ path: entry.path, name: entry.name, kind: entry.kind });
 					return;
+				case "playVideos":
+				case "addToPlaylist": {
+					// The playlist follows the listing's order, not the order the rows were clicked in.
+					const chosen = new Set(targets);
+					const videos = viewEntries.filter((row) => chosen.has(row.path) && row.kind === "file" && isPlayableVideoName(row.name)).map((row) => row.path);
+					if (videos.length === 0) return;
+					const replace = action === "playVideos";
+					window.autorag.player
+						?.open({ paths: videos, mode: replace ? "replace" : "append", ...(replace && videos.includes(entry.path) ? { start: entry.path } : {}) })
+						.catch(reportError);
+					return;
+				}
 				case "open":
 					navigate(entry.path);
 					return;
@@ -2534,9 +2549,10 @@ export function useFinderController(
 			tags: { catalog: tagCatalog.catalog, shared: sharedTags(targetPaths.map((target) => tagsOf(target))) },
 			contextMenu: contextMenuSettings,
 			shortcuts: shortcutSettings,
+			...(playerState === undefined ? {} : { player: playerState }),
 		});
 		// `t` changes identity with the language, so the menu re-labels on a switch.
-	}, [contextMenu, menuTargets, viewEntries, sidecar, clipboardCount, path, t, inTrashLocation, actionCapabilities, canCreateIn, menuCreateDir, layout, panePaths, menuServices, tagCatalog, tagsOf, contextMenuSettings, shortcutSettings, sidebarPins]);
+	}, [contextMenu, menuTargets, viewEntries, sidecar, clipboardCount, path, t, inTrashLocation, actionCapabilities, canCreateIn, menuCreateDir, layout, panePaths, menuServices, tagCatalog, tagsOf, contextMenuSettings, shortcutSettings, sidebarPins, playerState]);
 
 	const sidebarSettings = useSidebarSettings();
 	const sidebarGroups = useMemo(
