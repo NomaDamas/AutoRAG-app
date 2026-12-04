@@ -2030,6 +2030,7 @@
     "repeatOne": "单项重复",
     "remove": "从播放列表中移除 {{name}}",
     "togglePlaylist": "显示播放列表",
+    "hidePlaylist": "隐藏播放列表",
     "playPause": "播放/暂停",
     "previous": "上一个视频",
     "next": "下一个视频",

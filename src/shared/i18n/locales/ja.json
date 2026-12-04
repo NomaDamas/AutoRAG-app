@@ -2030,6 +2030,7 @@
     "repeatOne": "1 項目をリピート",
     "remove": "{{name}} をプレイリストから削除",
     "togglePlaylist": "プレイリストを表示",
+    "hidePlaylist": "プレイリストを隠す",
     "playPause": "再生/一時停止",
     "previous": "前のビデオ",
     "next": "次のビデオ",

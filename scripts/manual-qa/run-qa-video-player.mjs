@@ -221,10 +221,26 @@ try {
 		const removed = await poll(state, (now) => (now?.rows.length ?? 0) === 4, 5000);
 		check("a row's × removes it from the playlist", removed?.rows.length === 4 && !(removed.rows.join(" ").includes("Echo")), JSON.stringify(removed?.rows));
 
+		const sidebarCount = () => player.locator(".player-playlist").count();
+		await player.getByRole("button", { name: "Hide Playlist" }).click();
+		check("the playlist's hide button hides it", (await poll(sidebarCount, (count) => count === 0, 3000)) === 0);
+		await player.mouse.move(400, 300);
+		await player.screenshot({ path: join(EVIDENCE, "05-playlist-hidden.png") });
+
 		check("the Finder sees the player as open", (await isOpen()) === true);
-		await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().includes("player.html"))?.close());
+		const closePlayer = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().includes("player.html"))?.close());
+		await closePlayer();
 		const closed = await poll(isOpen, (open) => open === false, 5000);
 		check("closing the window tells the Finder the player is gone", closed === false);
+
+		await main.evaluate((paths) => window.autorag.player.open({ paths, mode: "replace" }), [join(root, "Bravo.mp4")]);
+		const reopened = await playerPage();
+		const reopenedRows = () => reopened.locator(".player-playlist").count();
+		await poll(() => reopened.evaluate(() => document.title).catch(() => ""), (title) => title === "Bravo.mp4", OPEN_MS);
+		check("a reopened player keeps the playlist hidden", (await reopenedRows()) === 0);
+		await reopened.keyboard.press("b");
+		check("B shows the playlist again", (await poll(reopenedRows, (count) => count === 1, 3000)) === 1);
+		await closePlayer();
 	} finally {
 		await app.close();
 	}

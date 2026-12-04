@@ -2030,6 +2030,7 @@
     "repeatOne": "Repeat one",
     "remove": "Remove {{name}} from the playlist",
     "togglePlaylist": "Show playlist",
+    "hidePlaylist": "Hide Playlist",
     "playPause": "Play/Pause",
     "previous": "Previous video",
     "next": "Next video",

@@ -1,4 +1,4 @@
-import { Play, Plus, Repeat, Repeat1, Shuffle, X } from "lucide-react";
+import { PanelRightClose, Play, Plus, Repeat, Repeat1, Shuffle, X } from "lucide-react";
 import { useState, type DragEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { Playlist } from "../shared/playlist";
@@ -15,6 +15,7 @@ export function PlaylistPanel({
 	onAdd,
 	onToggleShuffle,
 	onCycleRepeat,
+	onHide,
 }: {
 	readonly list: Playlist;
 	readonly onSelect: (path: string) => void;
@@ -23,6 +24,7 @@ export function PlaylistPanel({
 	readonly onAdd: () => void;
 	readonly onToggleShuffle: () => void;
 	readonly onCycleRepeat: () => void;
+	readonly onHide: () => void;
 }): ReactElement {
 	const { t } = useTranslation();
 	const [over, setOver] = useState<number | null>(null);
@@ -51,6 +53,9 @@ export function PlaylistPanel({
 				</button>
 				<button type="button" className={HUD_BUTTON} aria-label={t("player.addVideos")} title={t("player.addVideos")} onMouseDown={keepFocus} onClick={onAdd}>
 					<Plus size={17} />
+				</button>
+				<button type="button" className={HUD_BUTTON} aria-label={t("player.hidePlaylist")} title={t("player.hidePlaylist")} onMouseDown={keepFocus} onClick={onHide}>
+					<PanelRightClose size={17} />
 				</button>
 			</header>
 			<ol className="flex-1 min-h-0 m-0 px-6 pb-8 overflow-y-auto list-none" onDragLeave={() => setOver(null)}>

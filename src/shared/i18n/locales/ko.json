@@ -2030,6 +2030,7 @@
     "repeatOne": "한 항목 반복",
     "remove": "재생목록에서 {{name}} 제거",
     "togglePlaylist": "재생목록 보기",
+    "hidePlaylist": "재생목록 숨기기",
     "playPause": "재생/일시 정지",
     "previous": "이전 비디오",
     "next": "다음 비디오",

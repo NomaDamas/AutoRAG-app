@@ -18,6 +18,8 @@ declare global {
 }
 
 const OSD_MS = 1600;
+/** Whether the playlist shows is the person's choice, kept for the next time the window opens. */
+const SIDEBAR_KEY = "dazzi.player.sidebar";
 
 function useOsd(): readonly [string | null, (message: string) => void] {
 	const [message, setMessage] = useState<string | null>(null);
@@ -47,7 +49,8 @@ export function PlayerWindow({ bridge }: { readonly bridge: PlayerWindowBridge }
 	const [list, setList] = useState<Playlist>(() => createPlaylist([]));
 	const [videos, setVideos] = useState<ReadonlyMap<string, PlayerVideo>>(new Map());
 	const [subtitlesByVideo, setSubtitlesByVideo] = useState<ReadonlyMap<string, readonly SubtitleSource[]>>(new Map());
-	const [sidebar, setSidebar] = useState(true);
+	const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== "hidden");
+	useEffect(() => localStorage.setItem(SIDEBAR_KEY, sidebar ? "shown" : "hidden"), [sidebar]);
 	const [rate, setRate] = useState(1);
 	const [subtitleScale, setSubtitleScale] = useState<number>(SUBTITLE_SCALES[1]);
 	const [dragging, setDragging] = useState(false);
@@ -181,6 +184,7 @@ export function PlayerWindow({ bridge }: { readonly bridge: PlayerWindowBridge }
 					onAdd={() => pick("videos")}
 					onToggleShuffle={() => void toggleShuffle()}
 					onCycleRepeat={() => void nextRepeat()}
+					onHide={() => setSidebar(false)}
 				/>
 			) : null}
 			{osd === null ? null : (
