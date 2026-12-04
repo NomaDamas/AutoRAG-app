@@ -3442,7 +3442,8 @@
       "ascending": "Ascending ↑",
       "descending": "Descending ↓"
     },
-    "askSheet": {      "folderSummary": "Summarize this folder",
+    "askSheet": {
+      "folderSummary": "Summarize this folder",
       "folderLatest": "What's the latest document?",
       "fileSummary": "Summarize this file",
       "fileKeyPoints": "Give me the key points in three lines",

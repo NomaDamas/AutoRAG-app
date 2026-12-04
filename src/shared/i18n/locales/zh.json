@@ -3442,7 +3442,8 @@
       "ascending": "升序 ↑",
       "descending": "降序 ↓"
     },
-    "askSheet": {      "folderSummary": "总结这个文件夹",
+    "askSheet": {
+      "folderSummary": "总结这个文件夹",
       "folderLatest": "最新的文档是哪个？",
       "fileSummary": "总结这个文件",
       "fileKeyPoints": "用三行整理要点",

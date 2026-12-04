@@ -3442,7 +3442,8 @@
       "ascending": "昇順 ↑",
       "descending": "降順 ↓"
     },
-    "askSheet": {      "folderSummary": "このフォルダを要約して",
+    "askSheet": {
+      "folderSummary": "このフォルダを要約して",
       "folderLatest": "いちばん新しい書類はどれ？",
       "fileSummary": "このファイルを要約して",
       "fileKeyPoints": "要点を3行でまとめて",
