@@ -31,6 +31,16 @@
 
 /* ---------------------------------------------------------------- Sidebar -- */
 
+/* Where Settings' sidebar sits: its width is the sidebar's, or zero while the sidebar is hidden, and a toggle runs it
+ * between the two (SettingsView). The sidebar keeps its own width inside and is clipped, so its rows do not reflow while
+ * it slides. */
+.settings-sidebar-slot {
+	display: flex;
+	flex: none;
+	min-height: 0;
+	overflow: clip;
+}
+
 /* Settings' own sidebar fills the window's left column (the width comes from the window's sidebar width) and wears the
  * Finder sidebar's surface, so entering Settings swaps the column's content without changing the chrome. */
 .settings-sidebar {
