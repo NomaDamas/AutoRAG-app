@@ -335,6 +335,10 @@ describe("createE2eeRelayService over a local relay hub", () => {
 			expect(typeof tool.title).toBe("string");
 			expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
 		}
+		// The app reads the path as given, so the AI app must send an absolute one (no "~", no relative path).
+		const listFiles = list.body.result.tools.find((tool) => tool.name === "dazzi_list_files") as { description: string; inputSchema: { properties: { path: { description?: string } } } };
+		expect(listFiles.description).toMatch(/absolute path/i);
+		expect(listFiles.inputSchema.properties.path.description).toMatch(/absolute path/i);
 
 		const search = await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "dazzi_search_files", arguments: { query: "report" } } });
 		expect(search.status).toBe(200);
