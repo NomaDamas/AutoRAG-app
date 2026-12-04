@@ -3584,7 +3584,8 @@
     },
     "settingsHub": {
       "title": "设置",
-      "connection": "远程访问 · {{address}} · Dazzi {{version}}",
+      "plan": "套餐",
+      "ai": "AI",
       "signedOut": "未登录"
     },
     "browseSettings": {

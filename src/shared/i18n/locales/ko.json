@@ -3584,7 +3584,8 @@
     },
     "settingsHub": {
       "title": "설정",
-      "connection": "원격 접속 · {{address}} · Dazzi {{version}}",
+      "plan": "요금제",
+      "ai": "AI",
       "signedOut": "로그인하지 않음"
     },
     "browseSettings": {

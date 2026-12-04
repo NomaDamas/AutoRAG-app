@@ -3584,7 +3584,8 @@
     },
     "settingsHub": {
       "title": "Settings",
-      "connection": "Remote access · {{address}} · Dazzi {{version}}",
+      "plan": "Plan",
+      "ai": "AI",
       "signedOut": "Not signed in"
     },
     "browseSettings": {

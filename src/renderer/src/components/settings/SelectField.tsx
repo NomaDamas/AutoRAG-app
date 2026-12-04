@@ -1,6 +1,7 @@
 import { Select } from "@base-ui/react";
 import { createContext, useContext, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { ChevronRight } from "lucide-react";
 import { PhoneChoiceSheet, phoneFrameOf } from "../primitives/PhoneSheet";
 
 /** True inside the phone shell's hosted Settings pages: a dropdown's options rise as a bottom sheet there. */
@@ -69,6 +70,7 @@ export function SelectField({
 					onClick={() => setSheetOpen(true)}
 				>
 					<span className="select-field__value">{current?.label ?? ""}</span>
+					<ChevronRight className="select-field__phone-chev" size={16} strokeWidth={1.8} aria-hidden="true" />
 				</button>
 				{frame === null ? null : (
 					<PhoneChoiceSheet

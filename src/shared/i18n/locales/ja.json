@@ -3584,7 +3584,8 @@
     },
     "settingsHub": {
       "title": "設定",
-      "connection": "リモートアクセス · {{address}} · Dazzi {{version}}",
+      "plan": "プラン",
+      "ai": "AI",
       "signedOut": "サインインしていません"
     },
     "browseSettings": {

@@ -27,6 +27,8 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Copy,
+	CreditCard,
+	Database,
 	Download,
 	Ellipsis,
 	FileArchive,
@@ -47,9 +49,11 @@ import {
 	Settings as SettingsIcon,
 	Sparkles,
 	SquarePen,
+	Sun,
 	Tag,
 	Trash2,
 	Upload,
+	User,
 	Zap,
 } from "lucide-react";
 import type { ActionCapabilities } from "../../../shared/actions-contract";
@@ -67,7 +71,6 @@ import { ErrorFixDialog } from "../components/ErrorFixDialog";
 import { placeGroupLabel, placeItemLabel } from "../components/Sidebar";
 import { PhoneSettingsContext } from "../components/settings/SelectField";
 import { PAGES, SettingsPageContent, normalizeCategory, useSettingsData, type SettingsCategory } from "../components/SettingsView";
-import dazziMark from "../assets/dazzi-mark.png";
 import type { FinderEntry } from "../data/entries";
 import { navGroups, type NavItem } from "../data/places";
 import { useFinderSource } from "../hooks/useFinderSource";
@@ -796,28 +799,26 @@ export function MobileApp(): ReactElement {
 	} else if (route.kind === "settings") {
 		nav = <NavTitle title={t("mobile.settingsHub.title")} />;
 		const snapshot = account?.account ?? null;
-		const pagesByGroup = PAGES.filter((page) => MOBILE_SETTINGS_PAGES.includes(page.id)).reduce<Map<string, (typeof PAGES)[number][]>>((map, page) => {
-			map.set(page.groupKey, [...(map.get(page.groupKey) ?? []), page]);
-			return map;
-		}, new Map());
+		// Two groups, as a phone's own settings read: who is signed in and what they pay for, then what can be changed.
+		const hubRow = (id: (typeof MOBILE_SETTINGS_PAGES)[number], icon: ReactNode, title: string, value?: string): ReactElement => (
+			<Cell key={id} icon={icon} title={title} value={value} onClick={() => go({ kind: "settingsPage", category: id })} testId="phone-settings-page" />
+		);
+		const labelOf = (id: string): string => {
+			const page = PAGES.find((meta) => meta.id === id);
+			return page === undefined ? id : t(page.labelKey);
+		};
 		body = (
 			<>
-				<div className="phone-hub-conn">
-					<img className="phone-acct-mark" src={dazziMark} alt="" />
-					<div style={{ flex: 1, minWidth: 0 }}>
-						<b>{snapshot?.email ?? t("mobile.settingsHub.signedOut")}</b>
-						<small>{t("mobile.settingsHub.connection", { address: location.host, version: window.autorag.version })}</small>
-					</div>
-					{snapshot === null ? null : <span className="phone-plan-badge">{snapshot.plan}</span>}
-				</div>
-				{[...pagesByGroup.entries()].map(([groupKey, pages]) => (
-					<Section key={groupKey} title={t(groupKey as (typeof PAGES)[number]["groupKey"])}>
-						{pages.map((page) => {
-							const Icon = page.icon;
-							return <Cell key={page.id} icon={<Icon size={22} strokeWidth={1.6} />} title={page.id === "sidebar" ? t("mobile.tabs.browse") : t(page.labelKey)} onClick={() => go({ kind: "settingsPage", category: page.id })} testId="phone-settings-page" />;
-						})}
-					</Section>
-				))}
+				<Section>
+					{hubRow("account", <User size={22} strokeWidth={1.6} />, labelOf("account"), snapshot?.email ?? t("mobile.settingsHub.signedOut"))}
+					{hubRow("plan", <CreditCard size={22} strokeWidth={1.6} />, t("mobile.settingsHub.plan"), snapshot?.plan)}
+				</Section>
+				<Section>
+					{hubRow("general", <Sun size={22} strokeWidth={1.6} />, labelOf("general"))}
+					{hubRow("ai", <Sparkles size={22} strokeWidth={1.6} />, t("mobile.settingsHub.ai"))}
+					{hubRow("indexing", <Database size={22} strokeWidth={1.6} />, labelOf("indexing"))}
+					{hubRow("sidebar", <FolderOpen size={22} strokeWidth={1.6} />, t("mobile.tabs.browse"))}
+				</Section>
 			</>
 		);
 	} else if (route.kind === "settingsPage" && normalizeCategory(route.category as SettingsCategory) === "sidebar") {
@@ -835,7 +836,7 @@ export function MobileApp(): ReactElement {
 		nav = (
 			<>
 				{backButton}
-				<NavTitle title={page === undefined ? route.category.replace(/^source:/u, "") : t(page.labelKey)} />
+				<NavTitle title={page === undefined ? route.category.replace(/^source:/u, "") : page.id === "ai" ? t("mobile.settingsHub.ai") : page.id === "plan" ? t("mobile.settingsHub.plan") : t(page.labelKey)} />
 			</>
 		);
 	}
@@ -1284,6 +1285,8 @@ function HostedSettings({ category, onNavigate }: { readonly category: SettingsC
 						{data.error !== null ? <div className="settings-error" role="alert">{data.error}</div> : null}
 						<PhoneSettingsContext.Provider value={true}>
 							<SettingsPageContent data={data} category={category} onNavigate={onNavigate} />
+							{/* 웹 검색 has no row of its own on a phone: it is the end of the AI page. */}
+							{normalizeCategory(category) === "ai" ? <SettingsPageContent data={data} category="web" onNavigate={onNavigate} /> : null}
 						</PhoneSettingsContext.Provider>
 					</div>
 				</main>

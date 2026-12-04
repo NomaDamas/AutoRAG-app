@@ -21,7 +21,7 @@ describe("the phone's own 둘러보기 layout", () => {
 		expect(normalizeMobileBrowseSettings({ hiddenItems: ["place:documents", 3, "app:aiSearch", "place:documents"], hiddenSections: ["cloud", "favorites", "nope"] })).toEqual({ hiddenItems: ["place:documents"], hiddenSections: ["cloud"] });
 	});
 
-	it("lists seven settings pages", () => {
-		expect(MOBILE_SETTINGS_PAGES).toEqual(["account", "plan", "general", "sidebar", "ai", "web", "indexing"]);
+	it("lists six settings pages", () => {
+		expect(MOBILE_SETTINGS_PAGES).toEqual(["account", "plan", "general", "ai", "indexing", "sidebar"]);
 	});
 });

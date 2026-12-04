@@ -1,0 +1,10 @@
+C:\Users\gkwjd\AppData\Local\Temp\claude\3556a0a15882c136\51896e8e-3db9-491e-96c6-8639f2ce3e59\scratchpad\m669\src\main\native\dazzi-core\target\release\deps\weezl-48c262681ee2ac96.d: C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\lib.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\decode.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\encode.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\error.rs
+
+C:\Users\gkwjd\AppData\Local\Temp\claude\3556a0a15882c136\51896e8e-3db9-491e-96c6-8639f2ce3e59\scratchpad\m669\src\main\native\dazzi-core\target\release\deps\libweezl-48c262681ee2ac96.rlib: C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\lib.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\decode.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\encode.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\error.rs
+
+C:\Users\gkwjd\AppData\Local\Temp\claude\3556a0a15882c136\51896e8e-3db9-491e-96c6-8639f2ce3e59\scratchpad\m669\src\main\native\dazzi-core\target\release\deps\libweezl-48c262681ee2ac96.rmeta: C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\lib.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\decode.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\encode.rs C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\error.rs
+
+C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\lib.rs:
+C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\decode.rs:
+C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\encode.rs:
+C:\Users\gkwjd\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\weezl-0.1.12\src\error.rs:
