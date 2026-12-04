@@ -23,6 +23,7 @@
  * Evidence goes to $QA_OUT, else .omo/evidence/ai-finder-app/qa-window-sizes/.
  */
 
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -171,7 +172,44 @@ const verifyLayout = (surface, size, facts, state) => {
 	return where;
 };
 
-const shot = async (page, name) => page.screenshot({ path: join(EVIDENCE, `${name}.png`) });
+/**
+ * The page's own pixels, plus (`-window.png`) the window as the screen shows it. `page.screenshot` leaves out what the
+ * OS draws over the page — the macOS traffic lights, the Windows minimize / maximize / close buttons — so the room the
+ * toolbar keeps for them looks like an empty gap there; the window capture shows them in it.
+ */
+const shot = async (page, name) => {
+	await page.screenshot({ path: join(EVIDENCE, `${name}.png`) });
+	const { bounds, scale } = await app.evaluate(({ BrowserWindow, screen }) => {
+		const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/index.html"));
+		return { bounds: window.getBounds(), scale: screen.getDisplayMatching(window.getBounds()).scaleFactor };
+	});
+	await sleep(250);
+	const file = join(EVIDENCE, `${name}-window.png`);
+	try {
+		if (process.platform === "darwin") execFileSync("screencapture", ["-x", "-R", `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`, file]);
+		else if (isWindows) {
+			const [x, y, w, h] = [bounds.x, bounds.y, bounds.width, bounds.height].map((value) => Math.round(value * scale));
+			execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Drawing; $b = New-Object System.Drawing.Bitmap ${w},${h}; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(${x},${y},0,0,$b.Size); $b.Save('${file}')`]);
+		}
+	} catch (error) {
+		console.log(`INFO no window capture for ${name}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+	}
+};
+
+/** macOS: the sidebar's show button starts after the traffic lights, not under them (they are about 52pt wide). */
+const checkLightsClear = async (page, where) => {
+	if (process.platform !== "darwin") return;
+	const lights = await app.evaluate(({ BrowserWindow }) => {
+		const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/index.html"));
+		return typeof window.getWindowButtonPosition === "function" ? window.getWindowButtonPosition() : null;
+	});
+	const button = await page.evaluate(() => {
+		const element = [...document.querySelectorAll('[data-action="show-sidebar"]')].find((candidate) => candidate.getClientRects().length > 0 && candidate.closest("[inert]") === null);
+		const box = element?.getBoundingClientRect();
+		return box === undefined ? null : { left: Math.round(box.left), top: Math.round(box.top), bottom: Math.round(box.bottom) };
+	});
+	check(`${where}: the show-sidebar button sits after the traffic lights, on their centre line`, lights !== null && button !== null && button.left >= lights.x + 52 + 6 && Math.abs((button.top + button.bottom) / 2 - (lights.y + 7)) <= 3, JSON.stringify({ lights, button }));
+};
 
 const pressEscape = async (page) => {
 	await page.keyboard.press("Escape");
@@ -275,6 +313,7 @@ try {
 	state = await probe(page);
 	check("640×420 with a 280px sidebar: the left sidebar folds", state.sidebar.state === "folded", String(state.sidebar.state));
 	await shot(page, "folded-sidebar-640x420");
+	await checkLightsClear(page, "640×420 with the sidebar folded");
 	await page.locator('[data-action="show-sidebar"]').click();
 	await sleep(450);
 	state = await probe(page);
@@ -406,6 +445,8 @@ try {
 		let settingsSide = await page.evaluate(() => ({ aside: document.querySelector(".settings-view aside.settings-sidebar") !== null, button: document.querySelector('.settings-main [data-action="show-sidebar"]') !== null }));
 		if (sidebarNow + 440 > 640 && !settingsSide.aside) {
 			check("settings @ 640×420: the folded Settings sidebar leaves a show button", settingsSide.button, JSON.stringify(settingsSide));
+			await checkLightsClear(page, "settings @ 640×420 with its sidebar folded");
+			await shot(page, "settings-folded-sidebar-640x420");
 			await page.locator('.settings-main [data-action="show-sidebar"]').click();
 			await sleep(450);
 			const overlay = await page.evaluate(() => {

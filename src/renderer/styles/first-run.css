@@ -1531,11 +1531,15 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 /* ------------------------------------------------------------------ sign-in */
 
+/* The sheet sits in the middle while the window has room for it; a shorter window scrolls the scrim instead of
+ * cutting off the sheet's end (its auto margins become 0 there, so the sheet starts at the top). */
 .fr-sheet-scrim {
 	position: absolute;
 	inset: 0;
-	display: grid;
-	place-items: center;
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	padding: 16px;
 	background: var(--fr-scrim);
 	-webkit-backdrop-filter: blur(6px);
 	backdrop-filter: blur(6px);
@@ -1545,8 +1549,10 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-signin-sheet {
 	display: flex;
+	flex: none;
 	flex-direction: column;
 	align-items: center;
+	margin: auto;
 	width: min(380px, calc(100vw - 64px));
 	padding: 30px 30px 18px;
 	border: 1px solid var(--fr-card-border);
@@ -1737,6 +1743,28 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-signin-later {
 	margin-top: 14px;
+}
+
+/* A short window: the same sheet, closer together, so it fits a 640×420 window or nearly. */
+@media (max-height: 600px) {
+	.fr-signin-sheet {
+		padding: 18px 26px 12px;
+	}
+
+	.fr-signin-head .fr-logo--sm,
+	.fr-signin-mark .fr-logo--sm {
+		width: 44px;
+		height: 44px;
+		margin-bottom: 8px;
+	}
+
+	.fr-signin-form {
+		margin-top: 12px;
+	}
+
+	.fr-signin-later {
+		margin-top: 8px;
+	}
 }
 
 .fr-signin-done {

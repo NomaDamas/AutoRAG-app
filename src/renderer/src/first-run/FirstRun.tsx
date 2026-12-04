@@ -42,6 +42,8 @@ export interface FirstRunHost {
 	 * the content, since a window narrower than the sidebars folds it (`useWindowPanels`).
 	 */
 	showInspector(): void;
+	/** Close the inspector `showInspector` opened over the content, once the step that needed it is over; a docked one stays. */
+	releaseInspector(): void;
 }
 
 const onboarding = (): typeof window.autorag.onboarding => window.autorag.onboarding;
@@ -628,9 +630,12 @@ function Tour({
 	const stepRef = useRef(step);
 	stepRef.current = step;
 
-	// The evidence step frames the inspector, which a narrow window has folded: open it for the step.
+	// The evidence step frames the inspector, which a narrow window has folded: open it for the step, and fold it again
+	// after, so it does not cover the chat the next step points at.
 	useEffect(() => {
-		if (step === "evidence") hostRef.current.showInspector();
+		if (step !== "evidence") return;
+		hostRef.current.showInspector();
+		return () => hostRef.current.releaseInspector();
 	}, [step]);
 
 	// After the reveal there is no cinema timer to wait on, so the first step opens at once. A tour with nothing to show ends rather than sit empty.

@@ -463,6 +463,7 @@ export function App(): ReactElement {
 			},
 			setCovered: setFirstRunCovered,
 			showInspector: () => panels.showInspector(),
+			releaseInspector: () => panels.closeOverlay(),
 		}),
 		[],
 	);

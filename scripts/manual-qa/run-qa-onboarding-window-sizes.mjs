@@ -58,11 +58,13 @@ const setSize = (app, [width, height]) =>
 		[width, height],
 	);
 
-/** Whether `selector`'s first element is entirely inside the window and the element under its centre is itself. */
+/** Whether `selector`'s first element, scrolled into view if its screen scrolls, is entirely inside the window and the element under its centre is itself. */
 const reachable = (page, selector) =>
 	page.evaluate((query) => {
 		const element = document.querySelector(query);
 		if (element === null) return { found: false };
+		// A person scrolls to a control that is below the fold of a scrolling sheet; nothing else on these screens scrolls.
+		element.scrollIntoView({ block: "nearest", inline: "nearest" });
 		const box = element.getBoundingClientRect();
 		const inside = box.left >= -0.5 && box.top >= -0.5 && box.right <= window.innerWidth + 0.5 && box.bottom <= window.innerHeight + 0.5 && box.width > 0;
 		const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
