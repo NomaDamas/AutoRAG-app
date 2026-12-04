@@ -251,6 +251,22 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 	// preview tab, so closed fires at once instead of leaving preview open
 	// and spawning a new tab on every later selection or context-menu click.
 	const previewClosed = new Set();
+	const previewNavigate = new Set();
+	// Inside the desktop's machine frame the parent shows the native Quick Look
+	// window, so it reports that window closing and its arrow keys back here;
+	// without them the Finder keeps believing Quick Look is open and the next
+	// Space hides instead of showing.
+	if (window.parent !== window) {
+		window.addEventListener("message", (event) => {
+			if (event.source !== window.parent) return;
+			const data = event.data;
+			if (data?.type === "dazzi:remote-quicklook-closed") {
+				for (const listener of previewClosed) listener();
+			} else if (data?.type === "dazzi:remote-quicklook-navigate" && typeof data.delta === "number") {
+				for (const listener of previewNavigate) listener(data.delta);
+			}
+		});
+	}
 	const preview = {
 		show: async (target) => {
 			const close = () => {
@@ -297,7 +313,12 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 				previewClosed.delete(listener);
 			};
 		},
-		onNavigate: () => () => {},
+		onNavigate: (listener) => {
+			previewNavigate.add(listener);
+			return () => {
+				previewNavigate.delete(listener);
+			};
+		},
 	};
 	const actions = {
 		capabilities: async () => (${JSON.stringify(NO_CAPABILITIES)}),

@@ -224,6 +224,7 @@ export function App(): ReactElement {
 	previewRef.current = preview;
 	/** Icon of the file the preview closes on: captured before React drops `preview`. */
 	const closingRef = useRef<Bounds | null>(null);
+	const remoteFrameRef = useRef<HTMLIFrameElement | null>(null);
 	const openQuickLook = useCallback((target: QuickLookTarget) => {
 		const open = previewRef.current;
 		if (open?.path === target.path && target.anchor === undefined) closingRef.current = iconRect(open.path);
@@ -669,8 +670,21 @@ export function App(): ReactElement {
 	const moveSelectionBy = finder?.moveSelectionBy;
 	const openDocumentEditor = finder?.openDocumentEditor;
 	useEffect(() => {
-		const offClosed = autorag.preview.onClosed(() => setPreview(null));
-		const offNavigate = autorag.preview.onNavigate((delta) => moveSelectionBy?.(delta));
+		// While a remote machine's Finder is shown, the native Quick Look window
+		// belongs to it: its closing and arrow keys go to that frame.
+		const forwardToRemoteFrame = (message: object): boolean => {
+			const frame = remoteFrameRef.current?.contentWindow;
+			if (frame === null || frame === undefined) return false;
+			frame.postMessage(message, "*");
+			return true;
+		};
+		const offClosed = autorag.preview.onClosed(() => {
+			setPreview(null);
+			forwardToRemoteFrame({ type: "dazzi:remote-quicklook-closed" });
+		});
+		const offNavigate = autorag.preview.onNavigate((delta) => {
+			if (!forwardToRemoteFrame({ type: "dazzi:remote-quicklook-navigate", delta })) moveSelectionBy?.(delta);
+		});
 		const offOpenEdit = autorag.preview.onOpenEdit?.((filePath) => {
 			setPreview(null);
 			openDocumentEditor?.(filePath);
@@ -973,6 +987,10 @@ export function App(): ReactElement {
 		readonly maxAllowedBytes?: number;
 	} | null>(null);
 	const isEmbeddedRemoteFrame = window.autoragIsRemote === true && window.parent !== window;
+	const dismissRemoteStreamPreview = (): void => {
+		setRemoteStreamPreview(null);
+		remoteFrameRef.current?.contentWindow?.postMessage({ type: "dazzi:remote-quicklook-closed" }, "*");
+	};
 
 	useEffect(() => {
 		const bridge = window.autorag.remoteRelay;
@@ -1162,7 +1180,7 @@ export function App(): ReactElement {
 							className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-8 backdrop-blur-md"
 							data-testid="remote-stream-quicklook-overlay"
 							onClick={(ev) => {
-								if (ev.target === ev.currentTarget) setRemoteStreamPreview(null);
+								if (ev.target === ev.currentTarget) dismissRemoteStreamPreview();
 							}}
 						>
 							<div className="flex max-h-[85vh] w-[min(920px,92vw)] flex-col overflow-hidden rounded-xl border border-border bg-window text-ink shadow-2xl">
@@ -1172,7 +1190,7 @@ export function App(): ReactElement {
 										type="button"
 										className="rounded px-2 py-0.5 text-ink-soft hover:bg-hover hover:text-ink"
 										aria-label={t("machines.closePreview")}
-										onClick={() => setRemoteStreamPreview(null)}
+										onClick={dismissRemoteStreamPreview}
 									>
 										✕
 									</button>
@@ -1232,6 +1250,7 @@ export function App(): ReactElement {
 					) : null}
 					<iframe
 						key={peerUiUrl}
+						ref={remoteFrameRef}
 						data-testid="remote-machine-iframe"
 						title={activeMachine?.name ?? "Remote Dazzi"}
 						src={peerUiUrl}
