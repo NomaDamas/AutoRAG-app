@@ -119,7 +119,14 @@ const advance = async (page, id) => {
 		if (target === null || !Number.isFinite(target.x) || !Number.isFinite(target.y)) {
 			throw new Error(`cursor for ${id} has no target coordinates`);
 		}
+		await page.evaluate(() => {
+			window.__diagClick = [];
+			const describe = (node) => (node instanceof Element ? `${node.tagName.toLowerCase()}.${String(node.className).slice(0, 60)} [${node.textContent?.trim().slice(0, 30)}]` : String(node));
+			for (const type of ["pointerdown", "pointerup", "click"]) document.addEventListener(type, (event) => window.__diagClick.push({ type, x: event.clientX, y: event.clientY, target: describe(event.target) }), { capture: true, once: true });
+		});
+		const before = await page.evaluate(([x, y]) => { const node = document.elementFromPoint(x, y); return node === null ? null : `${node.tagName.toLowerCase()}.${String(node.className).slice(0, 60)}`; }, [target.x, target.y]);
 		await page.mouse.click(target.x, target.y);
+		console.log(`DIAG click ${id}: aim=${JSON.stringify(target)} under=${before} viewport=${JSON.stringify(await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))} events=${JSON.stringify(await page.evaluate(() => window.__diagClick))}`);
 		return;
 	}
 	return page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).click();
