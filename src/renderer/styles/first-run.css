@@ -1687,6 +1687,44 @@ html[data-appearance="dark"] .fr-reveal-base {
 	color: var(--fr-muted);
 }
 
+.fr-consent {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin: 6px 0 0;
+	text-align: left;
+	cursor: pointer;
+	-webkit-app-region: no-drag;
+}
+
+.fr-consent input {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 1px 0 0;
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+
+.fr-consent span {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.fr-consent strong {
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1.45;
+	color: var(--fr-ink);
+}
+
+.fr-consent small {
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: var(--fr-muted);
+}
+
 .fr-signin-legal {
 	margin: 8px 0 0;
 	font-size: 11.5px;

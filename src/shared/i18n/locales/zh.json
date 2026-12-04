@@ -2537,7 +2537,11 @@
       "resetInMinutes": "{{minutes}}分钟",
       "planManage": "管理套餐",
       "resetIn": "{{time}}后重置",
-      "usedPercent": "已使用 {{percent}}%"
+      "usedPercent": "已使用 {{percent}}%",
+      "marketingName": "通过邮件接收资讯和优惠",
+      "marketingHint": "可选。登录验证码和账单邮件仍会照常发送。",
+      "marketingRecordedOn": "NomaDamas 已于 {{date}} 记录您的同意:我们将通过邮件向您发送 Dazzi 资讯和优惠。",
+      "marketingRecordedOff": "NomaDamas 已于 {{date}} 记录您的选择:我们将不再向您发送 Dazzi 营销邮件。"
     },
     "ai": {
       "kind": {
@@ -2918,59 +2922,59 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "从 telecrawl 存档中搜索 Telegram 消息。"
+        "summary": "搜索 Telegram 聊天记录。"
       },
       "whatsapp": {
-        "summary": "从 wacrawl 存档中搜索 WhatsApp 消息。"
+        "summary": "搜索 WhatsApp 聊天记录。"
       },
       "slack": {
-        "summary": "从 slacrawl 存档中搜索 Slack 消息。"
+        "summary": "搜索 Slack 应用中的频道和对话。"
       },
       "discord": {
-        "summary": "从 discrawl 存档中搜索 Discord 消息。"
+        "summary": "从这台电脑上的 Discord 应用中搜索所选频道的消息。"
       },
       "clawgallery": {
-        "summary": "搜索 clawgallery 图片存档。"
+        "summary": "搜索 ClawGallery 图片库。"
       },
       "notion": {
-        "summary": "从 notcrawl 存档中搜索 Notion 文档。"
+        "summary": "搜索 Notion 页面和文档。"
       },
       "lark": {
-        "summary": "使用 lark-cli 搜索 Lark 消息和文档。"
+        "summary": "搜索 Lark 消息和文档。"
       },
       "kakao": {
-        "summary": "从 lazykatok 存档中搜索 KakaoTalk 消息。"
+        "summary": "搜索 KakaoTalk 聊天记录。"
       },
       "github": {
-        "summary": "通过 REST API 索引 GitHub 议题和 PR。"
+        "summary": "搜索仓库中的 Issue 和 PR。"
       },
       "githubGist": {
-        "summary": "索引已认证账户的 GitHub Gist。"
+        "summary": "搜索你的 GitHub Gist。"
       },
       "cloudDrive": {
-        "summary": "通过增量镜像索引 rclone 远程。"
+        "summary": "搜索云盘中的文件。"
       },
       "mailcrawl": {
-        "summary": "通过 mailcrawl 搜索邮件及本地 .eml / .mbox 存档。"
+        "summary": "搜索邮箱以及 .eml / .mbox 邮件文件。"
       },
       "obsidian": {
-        "summary": "通过 MinSync 搜索 Obsidian 保管库。"
+        "summary": "搜索 Obsidian 库中的笔记。"
       },
       "rss": {
-        "summary": "轮询并索引 RSS 2.0 / Atom 订阅源。"
+        "summary": "搜索你订阅的 RSS 和 Atom 源中的新文章。"
       },
       "nogon": {
         "name": "浏览器历史记录",
         "summary": "搜索你在浏览器中访问过的网页。"
       },
       "calendar": {
-        "summary": "通过 EventKit MCP 实时查询 macOS 日历日程与提醒事项。"
+        "summary": "随时查询 macOS 日历日程和提醒事项。"
       },
       "spotlight": {
-        "summary": "使用 macOS Spotlight (mdfind) 实时查询本地文件。"
+        "summary": "用 macOS Spotlight 随时查找这台 Mac 上的文件。"
       },
       "wombat": {
-        "summary": "通过 wombat 搜索您与 Claude Code、Codex 等 AI 编程代理的历史对话。"
+        "summary": "搜索你与 Claude Code、Codex 等 AI 编程助手的过往对话。"
       }
     },
     "groups": {
@@ -2981,7 +2985,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -3008,7 +3011,6 @@
       "maxBufferBytes": "最大缓冲区 (bytes)",
       "env": "环境变量",
       "workspaceId": "工作区 id",
-      "guildId": "服务器 id",
       "defaultMode": "默认搜索模式",
       "embeddingProvider": "嵌入提供方",
       "embeddingModel": "嵌入模型",
@@ -3203,17 +3205,20 @@
         "cloudDev": "云端与开发",
         "newsOther": "新闻与其他"
       },
-      "empty": "没有已连接的应用。请在下方添加。",
-      "connectApps": "连接应用",
-      "connect": "连接",
-      "promptTitle": "连接 {{name}}",
-      "promptDesc": "请输入连接 id。留空则使用模板名称。",
-      "promptLabel": "连接 id",
-      "promptConfirm": "添加连接",
       "macOnlyCalendar": "仅在 macOS 上可用（EventKit）。",
       "macOnlySpotlight": "仅在 macOS 上可用（Spotlight）。",
       "macOnlyWhatsapp": "仅在 macOS 上可用（WhatsApp）。",
-      "disconnect": "断开连接"
+      "search": "搜索应用",
+      "noMatch": "没有与“{{query}}”匹配的应用。",
+      "connected": "已连接",
+      "groupDescriptions": {
+        "messengers": "搜索聊天和频道中的消息。",
+        "docsNotes": "搜索文档、笔记和图片库。",
+        "aiSessions": "搜索你与 AI 编程助手的对话。",
+        "mail": "搜索邮箱中的邮件。",
+        "cloudDev": "搜索云盘和开发工具中的资料。",
+        "newsOther": "浏览器历史、日程、新闻等其他资料。"
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "管理此连接的设置。",
@@ -3346,6 +3351,47 @@
         "hour12": "每 12 小时",
         "day1": "每天"
       }
+    },
+    "discord": {
+      "detected": "已检测到 Discord 应用",
+      "appMissing": "需要 Discord 应用",
+      "connect": "连接 {{count}} 个频道",
+      "save": "保存",
+      "loading": "正在从 Discord 应用加载频道…",
+      "empty": "还没有可导入的频道。请先在 Discord 应用中打开想读取的频道，然后重试。",
+      "errorAppMissing": "在这台电脑上找不到 Discord 应用。请安装后重试。",
+      "errorToolMissing": "找不到读取 Discord 的工具 (discrawl)。请尝试重新安装 Dazzi。",
+      "errorFailed": "无法加载频道：{{detail}}",
+      "retry": "重试",
+      "search": "搜索频道",
+      "selectAll": "全选",
+      "unnamedServer": "服务器 · {{channels}}",
+      "directMessages": "私信",
+      "thread": "帖子",
+      "messages": "{{count}} 条消息",
+      "channelsRow": "读取的频道",
+      "channelsSome": "只读取所选频道。只读。",
+      "channelsAll": "读取所有频道。只读。",
+      "unnamedChannel": "未命名频道",
+      "unnamedServerEmpty": "未命名服务器",
+      "expand": "展开 {{name}}",
+      "collapse": "收起 {{name}}",
+      "channelCount": "{{count}} 个频道",
+      "channelsPicked": "已选 {{picked}} / {{count}}"
+    },
+    "connect": {
+      "crumbAria": "位置",
+      "connect": "连接",
+      "install": "安装 {{name}}",
+      "needsName": "需要",
+      "needsApp": "这台电脑上的 {{name}} 应用",
+      "appInstalled": "已安装",
+      "appMissing": "未安装",
+      "readName": "访问方式",
+      "readOnly": "只读。只读取搜索所需的内容，不会发送或更改任何内容。",
+      "availabilityName": "这台电脑",
+      "notHere": "无法在这台电脑上连接此应用。",
+      "channelsDesc": "只搜索所选频道中的消息。选择服务器会选中其中的所有频道。"
     }
   },
   "localSpec": {
@@ -3796,7 +3842,9 @@
       "google": "使用 Google 继续",
       "github": "使用 GitHub 继续",
       "later": "以后再说",
-      "continue": "开始使用"
+      "continue": "开始使用",
+      "marketingOptIn": "通过电子邮件接收 Dazzi 产品资讯和优惠(可选)",
+      "marketingOptInHint": "您可以随时退订。登录验证码和账单邮件无论是否同意都会发送。"
     }
   },
   "tutorials": {

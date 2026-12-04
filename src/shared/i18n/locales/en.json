@@ -2537,7 +2537,11 @@
       "resetInMinutes": "{{minutes}}m",
       "planManage": "Manage plan",
       "resetIn": "Resets in {{time}}",
-      "usedPercent": "{{percent}}% used"
+      "usedPercent": "{{percent}}% used",
+      "marketingName": "Product news and offers by email",
+      "marketingHint": "Optional. Sign-in codes and billing emails are sent either way.",
+      "marketingRecordedOn": "NomaDamas recorded your consent on {{date}}: you will receive Dazzi product news and offers by email.",
+      "marketingRecordedOff": "NomaDamas recorded your choice on {{date}}: you will no longer receive Dazzi marketing email."
     },
     "ai": {
       "kind": {
@@ -2918,59 +2922,59 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "Search Telegram messages from the telecrawl archive."
+        "summary": "Search your Telegram chats."
       },
       "whatsapp": {
-        "summary": "Search WhatsApp messages from the wacrawl archive."
+        "summary": "Search your WhatsApp chats."
       },
       "slack": {
-        "summary": "Search Slack messages from the slacrawl archive."
+        "summary": "Search channels and conversations from the Slack app."
       },
       "discord": {
-        "summary": "Search Discord messages from the discrawl archive."
+        "summary": "Searches messages in the channels you choose, from the Discord app on this computer."
       },
       "clawgallery": {
-        "summary": "Search the clawgallery image archive."
+        "summary": "Search your ClawGallery image library."
       },
       "notion": {
-        "summary": "Search Notion documents from the notcrawl archive."
+        "summary": "Search Notion pages and documents."
       },
       "lark": {
-        "summary": "Search Lark messages and documents with lark-cli."
+        "summary": "Search Lark messages and documents."
       },
       "kakao": {
-        "summary": "Search KakaoTalk messages from the lazykatok archive."
+        "summary": "Search your KakaoTalk chats."
       },
       "github": {
-        "summary": "Index GitHub issues and PRs over the REST API."
+        "summary": "Search issues and pull requests in your repositories."
       },
       "githubGist": {
-        "summary": "Index GitHub Gists from the authenticated account."
+        "summary": "Search your GitHub Gists."
       },
       "cloudDrive": {
-        "summary": "Index an rclone remote by incremental mirroring."
+        "summary": "Search files in a cloud drive."
       },
       "mailcrawl": {
-        "summary": "Search mail and local .eml / .mbox archives with mailcrawl."
+        "summary": "Search your mailbox and .eml / .mbox mail files."
       },
       "obsidian": {
-        "summary": "Search an Obsidian vault, indexed by MinSync."
+        "summary": "Search the notes in an Obsidian vault."
       },
       "rss": {
-        "summary": "Index RSS 2.0 / Atom feeds by polling."
+        "summary": "Search new posts from the RSS and Atom feeds you follow."
       },
       "nogon": {
         "name": "Browser history",
         "summary": "Search the web pages you visited in your browser."
       },
       "calendar": {
-        "summary": "Query macOS Calendar events and Reminders live via EventKit MCP."
+        "summary": "Look up macOS Calendar events and Reminders as you ask."
       },
       "spotlight": {
-        "summary": "Query local files live with macOS Spotlight (mdfind)."
+        "summary": "Find files on this Mac with macOS Spotlight as you ask."
       },
       "wombat": {
-        "summary": "Search your past conversations with AI coding agents such as Claude Code and Codex, through wombat."
+        "summary": "Search past conversations with AI coding agents such as Claude Code and Codex."
       }
     },
     "groups": {
@@ -2981,7 +2985,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -3008,7 +3011,6 @@
       "maxBufferBytes": "Max buffer (bytes)",
       "env": "Environment variables",
       "workspaceId": "Workspace id",
-      "guildId": "Guild id",
       "defaultMode": "Default search mode",
       "embeddingProvider": "Embedding provider",
       "embeddingModel": "Embedding model",
@@ -3203,17 +3205,20 @@
         "cloudDev": "Cloud & dev",
         "newsOther": "News & other"
       },
-      "empty": "No apps connected. Add one below.",
-      "connectApps": "Connect an app",
-      "connect": "Connect",
-      "promptTitle": "Connect {{name}}",
-      "promptDesc": "Enter a connection id. Leave it empty to use the template name.",
-      "promptLabel": "Connection id",
-      "promptConfirm": "Add connection",
       "macOnlyCalendar": "Only available on macOS (EventKit).",
       "macOnlySpotlight": "Only available on macOS (Spotlight).",
       "macOnlyWhatsapp": "Only available on macOS (WhatsApp).",
-      "disconnect": "Disconnect"
+      "search": "Search apps",
+      "noMatch": "No apps match “{{query}}”.",
+      "connected": "Connected",
+      "groupDescriptions": {
+        "messengers": "Search messages from chats and channels.",
+        "docsNotes": "Search documents, notes and image libraries.",
+        "aiSessions": "Search your conversations with AI coding agents.",
+        "mail": "Search the mail in your mailbox.",
+        "cloudDev": "Search files from cloud drives and developer tools.",
+        "newsOther": "Browser history, calendars, news and the rest."
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "Manage the settings for this connection.",
@@ -3346,6 +3351,47 @@
         "hour12": "Every 12 hours",
         "day1": "Every day"
       }
+    },
+    "discord": {
+      "detected": "Discord app found",
+      "appMissing": "Needs the Discord app",
+      "connect": "Connect {{count}} channels",
+      "save": "Save",
+      "loading": "Loading channels from the Discord app…",
+      "empty": "No channels to bring in yet. Open the channels you want in the Discord app once, then try again.",
+      "errorAppMissing": "The Discord app wasn't found on this computer. Install it, then try again.",
+      "errorToolMissing": "The tool that reads Discord (discrawl) wasn't found. Try reinstalling Dazzi.",
+      "errorFailed": "Couldn't load channels: {{detail}}",
+      "retry": "Try again",
+      "search": "Search channels",
+      "selectAll": "Select all",
+      "unnamedServer": "Server · {{channels}}",
+      "directMessages": "Direct messages",
+      "thread": "Thread",
+      "messages": "{{count}} messages",
+      "channelsRow": "Channels to read",
+      "channelsSome": "Reads only the channels you chose. Read-only.",
+      "channelsAll": "Reads every channel. Read-only.",
+      "unnamedChannel": "Unnamed channel",
+      "unnamedServerEmpty": "Unnamed server",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "channelCount": "{{count}} channels",
+      "channelsPicked": "{{picked}} of {{count}} chosen"
+    },
+    "connect": {
+      "crumbAria": "Location",
+      "connect": "Connect",
+      "install": "Install {{name}}",
+      "needsName": "Needs",
+      "needsApp": "The {{name}} app on this computer",
+      "appInstalled": "installed",
+      "appMissing": "not installed",
+      "readName": "Access",
+      "readOnly": "Read-only. Dazzi reads what search needs and never sends or changes anything.",
+      "availabilityName": "This computer",
+      "notHere": "This app can't be connected on this computer.",
+      "channelsDesc": "Only messages in the channels you choose are searched. Choosing a server chooses every channel in it."
     }
   },
   "localSpec": {
@@ -3796,7 +3842,9 @@
       "google": "Continue with Google",
       "github": "Continue with GitHub",
       "later": "Maybe later",
-      "continue": "Get started"
+      "continue": "Get started",
+      "marketingOptIn": "Email me Dazzi product news and offers (optional)",
+      "marketingOptInHint": "You can unsubscribe at any time. Sign-in codes and billing emails are sent either way."
     }
   },
   "tutorials": {

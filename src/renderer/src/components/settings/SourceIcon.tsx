@@ -57,8 +57,8 @@ export function brandFill(hex: string): string {
 	return luma < MIN_BRAND_LUMA ? "currentColor" : `#${hex}`;
 }
 
-export function SourceIcon({ type, label, small = false }: { readonly type: string; readonly label: string; readonly small?: boolean }): ReactElement {
-	const size = small ? 12 : 18;
+export function SourceIcon({ type, label, small = false, large = false }: { readonly type: string; readonly label: string; readonly small?: boolean; readonly large?: boolean }): ReactElement {
+	const size = small ? 12 : large ? 22 : 18;
 	// A connection written before a template was renamed (`hister`) draws the renamed template's icon.
 	const kind = canonicalDatasourceTemplate(type);
 	const brand = BRAND_BY_TEMPLATE[kind];
@@ -89,5 +89,5 @@ export function SourceIcon({ type, label, small = false }: { readonly type: stri
 	} else {
 		mark = <span aria-hidden="true">{(label.trim().slice(0, 1) || "·").toUpperCase()}</span>;
 	}
-	return <span className={`settings-app-icon${small ? " is-sm" : ""}`}>{mark}</span>;
+	return <span className={`settings-app-icon${small ? " is-sm" : large ? " is-lg" : ""}`}>{mark}</span>;
 }
