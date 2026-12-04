@@ -336,12 +336,15 @@ export function MobileApp(): ReactElement {
 	// The chat as a sheet over the screen it was asked from. It is the AI 에이전트 tab's own panel, lifted over the
 	// page, so the conversation is one; what the sheet attached is taken back out if it closes without a question.
 	const [aiSheet, setAiSheet] = useState<readonly string[] | null>(null);
+	const [aiSheetTarget, setAiSheetTarget] = useState<{ readonly kind: "folder" | "file" | "selection"; readonly name: string; readonly count: number } | null>(null);
 	const aiSheetIds = useRef<readonly string[] | null>(null);
 	aiSheetIds.current = aiSheet;
 	const openAiSheet = useCallback((attachments: readonly ChatAttachment[]) => {
 		const dock = aiRef.current;
 		if (dock === null) return;
 		dock.attach(attachments, { focus: false });
+		const only = attachments.length === 1 ? attachments[0] : undefined;
+		setAiSheetTarget(only === undefined ? { kind: "selection", name: "", count: attachments.length } : { kind: only.kind === "folder" ? "folder" : "file", name: only.name, count: 1 });
 		setAiSheet(attachments.map((attachment) => attachment.id));
 	}, []);
 	const closeAiSheet = useCallback(() => {
@@ -1223,10 +1226,22 @@ export function MobileApp(): ReactElement {
 				aria-hidden={aiSheet === null && hosted !== "ai" ? true : undefined}
 				data-testid={aiSheet === null ? undefined : "phone-ai-sheet"}
 			>
-				{aiSheet === null ? null : <AiSheetHead expandLabel={t("mobile.askBar.expand")} onExpand={expandAiSheet} onClose={closeAiSheet} />}
+				{aiSheet === null ? null : (
+					<AiSheetHead
+						target={aiSheetTarget === null ? "" : aiSheetTarget.kind === "folder" ? t("mobile.askSheet.folderChip", { name: aiSheetTarget.name }) : aiSheetTarget.kind === "file" ? aiSheetTarget.name : t("mobile.askSheet.selectionChip", { count: aiSheetTarget.count })}
+						folder={aiSheetTarget?.kind === "folder"}
+						expandLabel={t("mobile.askBar.expand")}
+						onExpand={expandAiSheet}
+						onClose={closeAiSheet}
+					/>
+				)}
 				<AiSearchPanel
 					ref={aiRef}
 					active={tab === "ai" || aiSheet !== null}
+					phoneSheet={aiSheet === null || aiSheetTarget === null ? undefined : {
+						placeholder: aiSheetTarget.kind === "folder" ? t("mobile.askBar.folder") : aiSheetTarget.kind === "file" ? t("mobile.askBar.file") : t("mobile.askBar.selection", { count: aiSheetTarget.count }),
+						suggestions: aiSheetTarget.kind === "folder" ? [t("mobile.askSheet.folderSummary"), t("mobile.askSheet.folderLatest")] : aiSheetTarget.kind === "file" ? [t("mobile.askSheet.fileSummary"), t("mobile.askSheet.fileKeyPoints")] : [t("mobile.askSheet.selectionCommon"), t("mobile.askSheet.selectionDiff")],
+					}}
 					visible={tab === "ai" || aiSheet !== null}
 					selectedEvidence={evidence.length === 0 ? null : evidenceNumber}
 					onSelectEvidence={setSelectedEvidence}
@@ -1265,7 +1280,7 @@ export function MobileApp(): ReactElement {
  * The chat sheet's handle and its way to the full tab. A tap or an upward pull on the handle opens the AI 에이전트
  * tab with the same chat; a downward pull closes the sheet. There is no ✕: the dimmed screen behind closes it.
  */
-function AiSheetHead({ expandLabel, onExpand, onClose }: { readonly expandLabel: string; readonly onExpand: () => void; readonly onClose: () => void }): ReactElement {
+function AiSheetHead({ target, folder, expandLabel, onExpand, onClose }: { readonly target: string; readonly folder: boolean; readonly expandLabel: string; readonly onExpand: () => void; readonly onClose: () => void }): ReactElement {
 	const start = useRef<number | null>(null);
 	return (
 		<div
@@ -1285,6 +1300,12 @@ function AiSheetHead({ expandLabel, onExpand, onClose }: { readonly expandLabel:
 			onPointerCancel={() => { start.current = null; }}
 		>
 			<span className="phone-grabber" aria-hidden="true" />
+			{target.length === 0 ? null : (
+				<span className="phone-ai-sheet-ctx" data-testid="phone-ai-sheet-ctx">
+					{folder ? <FolderOpen size={16} strokeWidth={1.6} aria-hidden="true" /> : <Files size={16} strokeWidth={1.6} aria-hidden="true" />}
+					<span>{target}</span>
+				</span>
+			)}
 			<button type="button" className="phone-gbtn" aria-label={expandLabel} title={expandLabel} onClick={onExpand} data-testid="phone-ai-expand"><Maximize2 size={20} strokeWidth={1.6} /></button>
 		</div>
 	);

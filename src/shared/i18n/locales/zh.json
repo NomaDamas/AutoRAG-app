@@ -3442,6 +3442,16 @@
       "ascending": "升序 ↑",
       "descending": "降序 ↓"
     },
+    "askSheet": {
+      "folderChip": "{{name}} 文件夹",
+      "selectionChip": "已选 {{count}} 项",
+      "folderSummary": "总结这个文件夹",
+      "folderLatest": "最新的文档是哪个？",
+      "fileSummary": "总结这个文件",
+      "fileKeyPoints": "用三行整理要点",
+      "selectionCommon": "整理共同点",
+      "selectionDiff": "找出不同之处"
+    },
     "askBar": {
       "folder": "询问此文件夹",
       "file": "询问此文件",

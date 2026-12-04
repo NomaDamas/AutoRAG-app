@@ -192,6 +192,11 @@ export interface AiSearchPanelProps {
 	readonly phone?: boolean | undefined;
 	/** The shown chat's title (null for a new chat): the phone shell draws it in its own nav bar. */
 	readonly onTitle?: ((title: string | null) => void) | undefined;
+	/**
+	 * The phone shell shows the panel as a sheet over the screen a question is asked from: the composer names what is
+	 * asked about, a row of questions to tap stands over it, and the start mark stays with the full tab.
+	 */
+	readonly phoneSheet?: { readonly placeholder: string; readonly suggestions: readonly string[] } | undefined;
 }
 
 /** The parent folder of a local attachment, derived from its absolute path. */
@@ -206,7 +211,7 @@ export function formatElapsed(ms: number): string {
 }
 
 export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(function AiSearchPanel(
-	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations, onTitle },
+	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations, onTitle, phoneSheet },
 	ref,
 ): ReactElement {
 	const { t } = useTranslation();
@@ -1097,7 +1102,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const centered = fresh && !phone;
 	// The phone starts the same way (Figma 785:1553): the mark and the heading over the composer, a little above the
 	// middle, and the first question sends the composer down to the bottom.
-	const phoneStart = fresh && phone;
+	const phoneStart = fresh && phone && phoneSheet === undefined;
 	const composerRef = useRef<HTMLFormElement>(null);
 	const composerStartTop = useRef<number | null>(null);
 	useLayoutEffect(() => {
@@ -1560,6 +1565,13 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 							<h2>{t("aiSearch.startHeading")}</h2>
 						</div>
 					) : null}
+					{phoneSheet === undefined || phoneSheet.suggestions.length === 0 ? null : (
+						<div className="phone-sugs" data-testid="phone-sheet-suggestions">
+							{phoneSheet.suggestions.map((text) => (
+								<button key={text} type="button" disabled={searchIdRef.current !== null} onClick={() => void runSearch(text, attachmentsRef.current)}>{text}</button>
+							))}
+						</div>
+					)}
 					{attachments.some((att) => !isThumbnailAttachment(att)) ? (
 						<div className="composer-attach-tray flex flex-wrap items-center gap-6 pb-6">
 							{attachments.map((att, index) => (isThumbnailAttachment(att) ? null : <DraftPill key={`${att.id}:${att.name}`} att={att} onRemove={() => removeAttachment(index)} />))}
@@ -1654,7 +1666,9 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 									onAltEnter={() => send(true)}
 									onPasteImages={pasteImages}
 									placeholder={
-										pickedCapability === null
+										phoneSheet !== undefined
+											? phoneSheet.placeholder
+											: pickedCapability === null
 												? t("aiSearch.askPlaceholder")
 												: t(`aiSearch.capability.${pickedCapability.id}Placeholder`)
 									}
