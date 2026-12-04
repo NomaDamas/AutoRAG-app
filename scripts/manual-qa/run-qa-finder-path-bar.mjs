@@ -360,7 +360,23 @@ check(
 		const foldedFolder = page.locator('.path-more-menu [role="menuitem"][data-crumb-path]').first();
 		await foldedFolder.waitFor({ state: "visible", timeout: 5000 });
 		const foldedWant = await foldedFolder.getAttribute("data-copy-path");
-		await foldedFolder.click({ button: "right" });
+		// Right-click where the item is now: on the Windows runner the dropdown sat a row away from where it was first
+		// measured (the click landed on the next item, C:\\Users). Aim at a point the item is actually under.
+		const foldedAt = await page
+			.waitForFunction(
+				(want) => {
+					const item = [...document.querySelectorAll('.path-more-menu [role="menuitem"][data-copy-path]')].find((node) => node.getAttribute("data-copy-path") === want);
+					if (item === undefined) return null;
+					const rect = item.getBoundingClientRect();
+					const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+					return document.elementFromPoint(point.x, point.y)?.closest("[data-copy-path]") === item ? point : null;
+				},
+				foldedWant,
+				{ timeout: 3000 },
+			)
+			.then((handle) => handle.jsonValue(), () => null);
+		check("the folded item is under the pointer before the right-click", foldedAt !== null, foldedWant);
+		await page.mouse.click(foldedAt?.x ?? 0, foldedAt?.y ?? 0, { button: "right" });
 		await copyMenu.waitFor({ state: "visible", timeout: 5000 });
 		await page.waitForTimeout(200);
 		await page.screenshot({ path: join(EVIDENCE, "copy-menu-folded.png") });
