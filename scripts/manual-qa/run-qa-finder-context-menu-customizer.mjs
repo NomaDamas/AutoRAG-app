@@ -244,15 +244,15 @@ try {
 	await page.locator("h1.linear-title", { hasText: "우클릭 메뉴" }).waitFor();
 	await shot("01-settings-context-menu-default");
 
-	// Check Tags switches are locked
-	const tagsItemSwitch = page.locator('[data-sidebar-switch="builtin:tags"]');
-	const tagsSectionSwitch = page.locator('[data-sidebar-switch="cmenu-section:tags"]');
+	// Tags cannot be hidden: the row shows a lock and the section an "always shown" badge, and neither has a switch.
+	const tagsRow = page.locator('[data-cmenu-row="builtin:tags"]');
+	const tagsSection = page.locator('[data-context-menu-section="tags"] .sidebar-section-head');
 	check(
-		"Tags item and section switches are checked and locked (disabled)",
-		(await tagsItemSwitch.getAttribute("aria-checked")) === "true" &&
-			(await tagsItemSwitch.isDisabled()) &&
-			(await tagsSectionSwitch.getAttribute("aria-checked")) === "true" &&
-			(await tagsSectionSwitch.isDisabled()),
+		"Tags item and section are locked on: a lock and a badge, no switch to turn them off",
+		(await tagsRow.locator(".cmenu-row-lock").count()) === 1 &&
+			(await tagsRow.locator("[data-sidebar-switch]").count()) === 0 &&
+			(await tagsSection.locator(".sidebar-always-badge").count()) === 1 &&
+			(await tagsSection.locator("[data-sidebar-switch]").count()) === 0,
 	);
 
 	// Hide 7z로 압축 & 경로 복사, and move `magic` section to the very top
