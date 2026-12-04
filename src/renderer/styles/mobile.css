@@ -543,10 +543,21 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 /* The sheet's head: the grabber, then what is asked about on the left and the full-screen button on the right. */
 .phone-ai-sheet-head { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 70px; padding: 28px 6px 6px 16px; touch-action: none; }
 .phone-ai-sheet-head .phone-grabber { position: absolute; top: 12px; left: 50%; margin: 0; transform: translateX(-50%); }
-.phone-ai-sheet-ctx { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--phone-accent-soft); color: var(--phone-accent); font-size: 13px; font-weight: 500; }
-.phone-ai-sheet-ctx svg { flex: none; }
-.phone-ai-sheet-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phone-ai-sheet-head .phone-gbtn { flex: none; height: 36px; margin-left: auto; color: var(--phone-label-2); }
+/* The chat's title: a tap drops the chat history under the head. */
+.phone-ai-sheet-chat { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 36px; margin: 0 auto 0 -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--phone-label); font-size: 16px; font-weight: 700; }
+.phone-ai-sheet-chat:active, .phone-ai-sheet-chat[aria-expanded="true"] { background: var(--phone-fill); }
+.phone-ai-sheet-chat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-ai-sheet-chat svg { flex: none; color: var(--phone-label-2); transition: transform 0.2s; }
+.phone-ai-sheet-chat[aria-expanded="true"] svg { transform: rotate(180deg); }
+.phone-ai-sheet-head .phone-gbtn { flex: none; height: 36px; color: var(--phone-label-2); }
+.phone-ai-sheet-title { margin-right: auto; }
+/* The chat history inside the chat sheet: a list dropped from the head over the chat, not a second sheet. */
+.phone-sheet-history-scrim { position: absolute; z-index: 20; inset: 0; border: 0; padding: 0; background: rgba(0, 0, 0, 0.16); animation: phone-fade 0.2s ease; }
+.phone-sheet-history {
+	position: absolute; z-index: 21; top: 0; left: 8px; right: 8px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 8px 0;
+	border-radius: 16px; background: var(--phone-sheet); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--phone-sep); scrollbar-width: none; animation: phone-fade 0.2s ease;
+}
+.phone-sheet-history::-webkit-scrollbar { display: none; }
 /* At full size nothing is left to pull, so the handle and its room go. */
 .phone-ai-sheet-head.is-full { height: 50px; padding-top: 8px; }
 /* A source opened from the chat: a screen inside the same sheet, under the same head, with the way back on the left. */

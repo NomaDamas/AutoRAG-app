@@ -3442,10 +3442,7 @@
       "ascending": "오름차순 ↑",
       "descending": "내림차순 ↓"
     },
-    "askSheet": {
-      "folderChip": "{{name}} 폴더",
-      "selectionChip": "선택한 항목 {{count}}개",
-      "folderSummary": "이 폴더 요약해 줘",
+    "askSheet": {      "folderSummary": "이 폴더 요약해 줘",
       "folderLatest": "가장 최근 문서 뭐야?",
       "fileSummary": "이 파일 요약해 줘",
       "fileKeyPoints": "핵심만 세 줄로 정리해 줘",

@@ -41,6 +41,7 @@ import {
 	LayoutGrid,
 	Link2,
 	List,
+	ChevronDown,
 	Maximize2,
 	Minimize2,
 	PackageOpen,
@@ -55,6 +56,7 @@ import {
 	Trash2,
 	Upload,
 	User,
+	Wrench,
 	Zap,
 } from "lucide-react";
 import type { ActionCapabilities } from "../../../shared/actions-contract";
@@ -344,12 +346,16 @@ export function MobileApp(): ReactElement {
 	// A source opened from the sheet is a second screen inside it, not a sheet over a sheet: same sheet, same height,
 	// and a back button to the chat.
 	const [aiSheetSource, setAiSheetSource] = useState(false);
+	const [aiSheetHistory, setAiSheetHistory] = useState(false);
+	/** What the sheet was opened about, so a new chat started from the sheet is still about it. */
+	const aiSheetAttachments = useRef<readonly ChatAttachment[]>([]);
 	const aiSheetIds = useRef<readonly string[] | null>(null);
 	aiSheetIds.current = aiSheet;
 	const openAiSheet = useCallback((attachments: readonly ChatAttachment[]) => {
 		const dock = aiRef.current;
 		if (dock === null) return;
 		dock.attach(attachments, { focus: false });
+		aiSheetAttachments.current = attachments;
 		const only = attachments.length === 1 ? attachments[0] : undefined;
 		setAiSheetTarget(only === undefined ? { kind: "selection", name: "", count: attachments.length } : { kind: only.kind === "folder" ? "folder" : "file", name: only.name, count: 1 });
 		setAiSheetFull(false);
@@ -935,7 +941,7 @@ export function MobileApp(): ReactElement {
 							const tools = toolItems(entries, capabilities.archive);
 							return (
 								<div key={id} style={{ display: "contents" }}>
-									<MenuItem icon={<Zap size={20} strokeWidth={1.6} />} label={t("mobile.menu.tools")} hint={t("mobile.menu.toolsHint")} submenu open={menu.open === "tools"} onClick={() => toggleOpen("tools")} />
+									<MenuItem icon={<Wrench size={20} strokeWidth={1.6} />} label={t("mobile.menu.tools")} hint={t("mobile.menu.toolsHint")} submenu open={menu.open === "tools"} onClick={() => toggleOpen("tools")} />
 									{menu.open === "tools" ? tools.map((tool) => {
 										if (tool === "extract") return <MenuItem key={tool} sub icon={<PackageOpen size={18} strokeWidth={1.6} />} label={t("contextMenu.extract")} onClick={() => archive("extract", entries)} />;
 										if (tool === "index") return <MenuItem key={tool} sub icon={<Sparkles size={18} strokeWidth={1.6} />} label={model.indexIncludes ? t("contextMenu.includeInIndex") : t("contextMenu.excludeFromIndex")} onClick={() => setIndexed(entries, model.indexIncludes)} />;
@@ -1233,8 +1239,16 @@ export function MobileApp(): ReactElement {
 			>
 				{aiSheet === null ? null : (
 					<AiSheetHead
-						target={aiSheetTarget === null ? "" : aiSheetTarget.kind === "folder" ? t("mobile.askSheet.folderChip", { name: aiSheetTarget.name }) : aiSheetTarget.kind === "file" ? aiSheetTarget.name : t("mobile.askSheet.selectionChip", { count: aiSheetTarget.count })}
-						folder={aiSheetTarget?.kind === "folder"}
+						title={chatTitle ?? t("mobile.ai.newChat")}
+						historyLabel={t("mobile.ai.history")}
+						historyOpen={aiSheetHistory}
+						onHistory={() => aiRef.current?.toggleHistory()}
+						newChatLabel={t("mobile.ai.newChat")}
+						onNewChat={() => {
+							// A new chat empties the composer; the sheet is still about what it was opened on.
+							aiRef.current?.newChat();
+							aiRef.current?.attach(aiSheetAttachments.current, { focus: false });
+						}}
 						full={aiSheetFull}
 						expandLabel={t("mobile.askBar.expand")}
 						collapseLabel={t("mobile.askBar.collapse")}
@@ -1267,6 +1281,7 @@ export function MobileApp(): ReactElement {
 					}}
 					phone
 					onTitle={setChatTitle}
+					onHistoryOpen={setAiSheetHistory}
 					onPublish={(next) => setEvidence(next)}
 					imageActions={imageActions}
 					language={appSettings.language}
@@ -1292,15 +1307,19 @@ export function MobileApp(): ReactElement {
 }
 
 /**
- * The chat sheet's head: the handle, what is asked about, and the button that grows the sheet to full screen or
- * brings it back to half. A tap or an upward pull on the handle grows it; a downward pull takes it one step smaller
+ * The chat sheet's head: the handle, the chat's title (a tap drops the chat history under it), a new chat, and the
+ * button that grows the sheet to full screen or brings it back to half. A tap or an upward pull on the handle grows it; a downward pull takes it one step smaller
  * (full to half, half to closed). There is no ✕: the dimmed screen behind the half sheet closes it. While a source is
  * open the left side is the way back to the chat and the handle is gone at full size, where nothing is left to pull.
  */
-function AiSheetHead({ target, folder, full, expandLabel, collapseLabel, onExpand, onCollapse, onClose, source }: {
+function AiSheetHead({ title, historyLabel, historyOpen, onHistory, newChatLabel, onNewChat, full, expandLabel, collapseLabel, onExpand, onCollapse, onClose, source }: {
 	readonly source: { readonly title: string; readonly backLabel: string; readonly onBack: () => void } | null;
-	readonly target: string;
-	readonly folder: boolean;
+	readonly title: string;
+	readonly historyLabel: string;
+	readonly historyOpen: boolean;
+	readonly onHistory: () => void;
+	readonly newChatLabel: string;
+	readonly onNewChat: () => void;
 	readonly full: boolean;
 	readonly expandLabel: string;
 	readonly collapseLabel: string;
@@ -1333,11 +1352,14 @@ function AiSheetHead({ target, folder, full, expandLabel, collapseLabel, onExpan
 					<button type="button" className="phone-gbtn is-back" aria-label={source.backLabel} onClick={source.onBack} data-testid="phone-ai-sheet-back"><ChevronLeft size={22} strokeWidth={1.6} /></button>
 					<b className="phone-ai-sheet-title">{source.title}</b>
 				</>
-			) : target.length === 0 ? null : (
-				<span className="phone-ai-sheet-ctx" data-testid="phone-ai-sheet-ctx">
-					{folder ? <FolderOpen size={16} strokeWidth={1.6} aria-hidden="true" /> : <Files size={16} strokeWidth={1.6} aria-hidden="true" />}
-					<span>{target}</span>
-				</span>
+			) : (
+				<>
+					<button type="button" className="phone-ai-sheet-chat" aria-haspopup="menu" aria-expanded={historyOpen} aria-label={`${title}, ${historyLabel}`} onClick={onHistory} data-testid="phone-ai-sheet-chat">
+						<span>{title}</span>
+						<ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+					</button>
+					<button type="button" className="phone-gbtn" aria-label={newChatLabel} title={newChatLabel} onClick={onNewChat} data-testid="phone-ai-sheet-new"><SquarePen size={20} strokeWidth={1.6} /></button>
+				</>
 			)}
 			<button type="button" className="phone-gbtn" aria-label={full ? collapseLabel : expandLabel} title={full ? collapseLabel : expandLabel} onClick={full ? onCollapse : onExpand} data-testid="phone-ai-expand">{full ? <Minimize2 size={20} strokeWidth={1.6} /> : <Maximize2 size={20} strokeWidth={1.6} />}</button>
 		</div>

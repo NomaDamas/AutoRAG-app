@@ -192,6 +192,8 @@ export interface AiSearchPanelProps {
 	readonly phone?: boolean | undefined;
 	/** The shown chat's title (null for a new chat): the phone shell draws it in its own nav bar. */
 	readonly onTitle?: ((title: string | null) => void) | undefined;
+	/** Told when 대화 기록 opens or closes, for a host that draws its own button for it (the phone's chat sheet). */
+	readonly onHistoryOpen?: ((open: boolean) => void) | undefined;
 	/**
 	 * The phone shell shows the panel as a sheet over the screen a question is asked from: the composer names what is
 	 * asked about, a row of questions to tap stands over it, and the start mark stays with the full tab.
@@ -211,7 +213,7 @@ export function formatElapsed(ms: number): string {
 }
 
 export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(function AiSearchPanel(
-	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations, onTitle, phoneSheet },
+	{ active, visible, selectedEvidence, evidenceJump = null, onSelectEvidence, onPublish, imageActions, language, onOpenSettings, onOpenSource, onCitation, phone = false, onShowAutomations, onTitle, onHistoryOpen, phoneSheet },
 	ref,
 ): ReactElement {
 	const { t } = useTranslation();
@@ -262,6 +264,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const [evidenceSource, setEvidenceSource] = useState<EvidenceSelectionSource | null>(null);
 	chatIdRef.current = chatId;
 	const [historyOpen, setHistoryOpen] = useState(false);
+	useEffect(() => onHistoryOpen?.(historyOpen), [historyOpen, onHistoryOpen]);
 	const [historyQuery, setHistoryQuery] = useState("");
 	const [history, setHistory] = useState<readonly ChatSummary[]>([]);
 	const [attachments, setAttachments] = useState<readonly ChatAttachment[]>([]);
@@ -1230,8 +1233,39 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	</div>
 	);
 
-	// On a phone 대화 기록 is a sheet over the whole frame, not a card inside the panel.
-	const historyFrame = historyOpen && phone ? phoneFrameOf(bodyRef.current) : null;
+	// On a phone 대화 기록 is a sheet over the whole frame, not a card inside the panel. Inside the chat sheet it drops
+	// from the sheet's head instead: a second sheet would stand over the first.
+	const historyFrame = historyOpen && phone && phoneSheet === undefined ? phoneFrameOf(bodyRef.current) : null;
+	// The first question over when it was asked, no marks.
+	const phoneHistoryBody = !historyOpen || !phone ? null : (
+		<>
+			<input
+				value={historyQuery}
+				onChange={(event) => onHistoryQueryChange(event.target.value)}
+				placeholder={t("aiSearch.searchHistory")}
+				aria-label={t("aiSearch.searchHistory")}
+				enterKeyHint="search"
+				className="phone-sheet-search"
+			/>
+			{historyGroups.length === 0 ? (
+				<div className="phone-empty"><span>{historyEmptyText(historyQuery)}</span></div>
+			) : (
+				historyGroups.map((group) => (
+					<div key={group.label}>
+						<div className="phone-menu-label">{t(HISTORY_BUCKET_KEYS[group.label])}</div>
+						{group.items.map((item) => (
+							<button type="button" key={item.id} className={cn("phone-mi phone-history-item", item.id === chatId && "is-current")} aria-current={item.id === chatId ? "true" : undefined} onClick={() => void loadHistory(item.id)}>
+								<span className="phone-mi-main">
+									<span className="phone-history-title">{item.title}</span>
+									<small>{item.time}</small>
+								</span>
+							</button>
+						))}
+					</div>
+				))
+			)}
+		</>
+	);
 	return (
 		<section
 			className={cn("ai relative min-h-0 flex-1 flex-col overflow-hidden bg-subtle-alt", visible ? "flex" : "hidden")}
@@ -1280,34 +1314,15 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				</button>
 			</div>
 
-			{historyFrame !== null ? (
-				// A phone lists the chats in a sheet from the bottom edge: the first question over when it was asked, no marks.
+			{historyOpen && phone && phoneSheet !== undefined ? (
+				<>
+					<button type="button" className="phone-sheet-history-scrim" aria-label={t("common.close")} onClick={closeHistory} />
+					<div className="phone-sheet-history" role="menu" aria-label={t("aiSearch.history")} data-testid="phone-sheet-history">{phoneHistoryBody}</div>
+				</>
+			) : historyFrame !== null ? (
+				// A phone lists the chats in a sheet from the bottom edge.
 				<PhoneSheet frame={historyFrame} title={t("aiSearch.history")} closeLabel={t("common.close")} onClose={closeHistory} testId="phone-history-sheet">
-					<input
-						value={historyQuery}
-						onChange={(event) => onHistoryQueryChange(event.target.value)}
-						placeholder={t("aiSearch.searchHistory")}
-						aria-label={t("aiSearch.searchHistory")}
-						enterKeyHint="search"
-						className="phone-sheet-search"
-					/>
-					{historyGroups.length === 0 ? (
-						<div className="phone-empty"><span>{historyEmptyText(historyQuery)}</span></div>
-					) : (
-						historyGroups.map((group) => (
-							<div key={group.label}>
-								<div className="phone-menu-label">{t(HISTORY_BUCKET_KEYS[group.label])}</div>
-								{group.items.map((item) => (
-									<button type="button" key={item.id} className={cn("phone-mi phone-history-item", item.id === chatId && "is-current")} aria-current={item.id === chatId ? "true" : undefined} onClick={() => void loadHistory(item.id)}>
-										<span className="phone-mi-main">
-											<span className="phone-history-title">{item.title}</span>
-											<small>{item.time}</small>
-										</span>
-									</button>
-								))}
-							</div>
-						))
-					)}
+					{phoneHistoryBody}
 				</PhoneSheet>
 			) : historyOpen ? (
 				<>
@@ -1378,7 +1393,13 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			<div ref={bodyRef} className="ai-body min-h-0 flex-1 overflow-auto overscroll-none [overflow-anchor:none] px-20 py-16" onScroll={onBodyScroll}>
 				<div className={cn(MESSAGES, "flex flex-col space-y-16")}>
 					{showEmpty ? (
-						phoneStart ? null : phone ? (
+						phoneStart ? null : phoneSheet !== undefined ? (
+						// The chat sheet opens on the same mark and greeting as the AI 에이전트 tab, so the sheet is not a blank white panel.
+						<div className="ai-start-phone" data-testid="phone-sheet-start">
+							<img src={dazziMark} alt="" />
+							<h2>{t("aiSearch.startHeading")}</h2>
+						</div>
+					) : phone ? (
 							<div className="ai-empty ai-empty-phone">
 								<img className="ai-empty-logo" src={dazziMark} alt="" />
 								<strong>{t("aiSearch.emptyPromptTitle")}</strong>
