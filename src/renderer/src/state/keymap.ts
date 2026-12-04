@@ -68,6 +68,8 @@ export type KeyAction =
 	| { readonly type: "newTab" }
 	| { readonly type: "reopenTab" }
 	| { readonly type: "closeTab" }
+	| { readonly type: "prevTab" }
+	| { readonly type: "nextTab" }
 	| { readonly type: "newFolder" }
 	| { readonly type: "newFile"; readonly format: NewFileFormatId }
 	| { readonly type: "openSettings" }
@@ -104,6 +106,10 @@ function actionForShortcutId(id: ShortcutId): KeyAction | null {
 			return { type: "reopenTab" };
 		case "closeTab":
 			return { type: "closeTab" };
+		case "prevTab":
+			return { type: "prevTab" };
+		case "nextTab":
+			return { type: "nextTab" };
 		case "editPath":
 			return { type: "editPath" };
 		case "parentFolder":

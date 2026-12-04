@@ -2250,6 +2250,8 @@
         "newTab": "新しいタブ",
         "reopenTab": "閉じたタブを再度開く",
         "closeTab": "タブを閉じる",
+        "prevTab": "前のタブを表示",
+        "nextTab": "次のタブを表示",
         "editPath": "パスを直接入力",
         "parentFolder": "上のフォルダへ移動",
         "goBack": "前の項目に戻る",

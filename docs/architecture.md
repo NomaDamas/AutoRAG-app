@@ -39,7 +39,7 @@ second datasource or model configuration. The sidebar is searchable and grouped:
   **AI Chat** (`app:aiSearch`) and **Automations** (`app:automations`, 자동화) are
   locked core rows at the top of Favorites and can never be hidden.
 - **기본 → 단축키** — keyboard shortcut customization (`ShortcutsPage`,
-  `src/shared/shortcuts-contract.ts`) across Dazzi's fixed catalog of 30
+  `src/shared/shortcuts-contract.ts`) across Dazzi's fixed catalog of 32
   default-bound actions (`window`, `view`, `files`, `aiSearch`), with live
   key-press recording (`chordFromKeyEvent`), pointer modifier+key UI editing,
   conflict swap, three quick presets (`Mac Finder`, `Windows 파일 탐색기`, `기본값`), and the `shortcut-customizer` helper agent
@@ -1005,7 +1005,7 @@ Settings → 우클릭 메뉴 that inspects and edits Dazzi's `AppSettings` (`ge
 the locked `AI Chat` / `Automations` sidebar invariant and the locked `Tags` context-menu invariant. Alongside it,
 the `shortcut-customizer` helper (`src/main/agents/profiles/shortcut-customizer.ts`, routed when
 `AppCustomizerRequest.surface === "shortcuts"`) inspects and edits `AppSettings.shortcuts` (`get_shortcuts`,
-`update_shortcuts`) within the closed 30-action catalog. Finally, the `magic-action` helper
+`update_shortcuts`) within the closed 32-action catalog. Finally, the `magic-action` helper
 (`src/main/agents/profiles/magic-action.ts`, `src/main/magic-action-service.ts`, `src/shared/magic-actions-contract.ts`)
 runs user-defined right-click Magic Actions on selected files and folders — either executing an arbitrary shell script
 or driving a `read` / `organize` pi agent loop that shares the AutoRAG Agent's Skills and connected MCP servers

@@ -2250,6 +2250,8 @@
         "newTab": "새 탭",
         "reopenTab": "닫은 탭 다시 열기",
         "closeTab": "탭 닫기",
+        "prevTab": "이전 탭 보기",
+        "nextTab": "다음 탭 보기",
         "editPath": "경로 직접 입력",
         "parentFolder": "상위 폴더로 이동",
         "goBack": "뒤로 가기",

@@ -23,6 +23,7 @@ import {
 	openTabRevealing,
 	openOrSelectFolderTab,
 	openOrSelectSettingsTab,
+	selectAdjacentTab,
 	selectTab,
 	setActiveTabGrouping,
 	setActiveTabSort,
@@ -159,6 +160,24 @@ describe("tab model", () => {
 		const two = openTab(createTabsState("Recents"));
 		const firstId = two.tabs[0]?.id ?? -1;
 		expect(selectTab(two, firstId).activeId).toBe(firstId);
+	});
+});
+
+describe("selectAdjacentTab", () => {
+	const three = openTabAt(openTabAt(createTabsState("/a"), "/b"), "/c");
+
+	it("steps to the neighbour and wraps at both ends", () => {
+		const first = selectTab(three, three.tabs[0]?.id ?? -1);
+		const last = selectTab(three, three.tabs[2]?.id ?? -1);
+		expect(selectAdjacentTab(first, 1).activeId).toBe(three.tabs[1]?.id);
+		expect(selectAdjacentTab(first, -1).activeId).toBe(last.activeId);
+		expect(selectAdjacentTab(last, 1).activeId).toBe(first.activeId);
+	});
+
+	it("leaves a single tab alone", () => {
+		const one = createTabsState("/a");
+		expect(selectAdjacentTab(one, 1)).toBe(one);
+		expect(selectAdjacentTab(one, -1)).toBe(one);
 	});
 });
 

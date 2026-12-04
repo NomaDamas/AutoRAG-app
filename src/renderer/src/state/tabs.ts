@@ -184,6 +184,15 @@ export function selectTab(state: TabsState, id: number): TabsState {
 	return state.tabs.some((tab) => tab.id === id) ? { ...state, activeId: id } : state;
 }
 
+/** ⇧⌘[ / ⇧⌘]: the neighbouring tab becomes active, wrapping at the ends (Finder's Show Previous / Next Tab). */
+export function selectAdjacentTab(state: TabsState, delta: 1 | -1): TabsState {
+	const count = state.tabs.length;
+	if (count < 2) return state;
+	const index = state.tabs.findIndex((tab) => tab.id === state.activeId);
+	const target = state.tabs[(Math.max(index, 0) + delta + count) % count];
+	return target === undefined ? state : selectTab(state, target.id);
+}
+
 export function navigateTab(state: TabsState, path: string): TabsState {
 	return patchActiveTab(state, (tab) =>
 		tab.path === path
