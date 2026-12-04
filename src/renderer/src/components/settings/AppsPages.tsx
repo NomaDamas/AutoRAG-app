@@ -25,8 +25,8 @@ import type {
 	ScheduledRunRecord,
 } from "../../../../shared/settings-contract";
 import { isCalendarDatasourceType } from "../../../../shared/calendar-platform";
-import type { DiscordProbe } from "../../../../shared/discord-channels";
-import { DiscordChannelPicker } from "./DiscordChannelPicker";
+import { CHAT_PICKER_TYPES, type ChatAppProbe } from "../../../../shared/chat-channels";
+import { ChatPicker, chatNoun } from "./ChatPicker";
 import { canonicalDatasourceTemplate } from "../../../../shared/datasource-template";
 import { datasourceSupported } from "../../../../shared/messenger-platform";
 import { t, type LocaleKey } from "../../../../shared/i18n/core";
@@ -35,6 +35,7 @@ import { readScheduleSettings, scheduleUpdates, type ScheduleSettings } from "..
 import { hostPlatform } from "../../lib/shortcuts";
 import { appDownloadUrl, ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, templateMeta, type FieldSpec } from "./datasourceTemplates";
 import { ModalShell, ModalActions, Note, PlainRow, Row, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
+import { GmailSendSection } from "./GmailSendSection";
 import { SelectField } from "./SelectField";
 import { SourceIcon } from "./SourceIcon";
 import { asRecord, getAt, listOf, listUpdate, stringOf, useConfigWriter } from "./configSupport";
@@ -573,18 +574,20 @@ export function AppsPage({
 }): ReactElement {
 	useTranslation();
 	const [query, setQuery] = useState("");
-	const [discordProbe, setDiscordProbe] = useState<DiscordProbe | null>(null);
+	const [appProbes, setAppProbes] = useState<Readonly<Record<string, ChatAppProbe>>>({});
 	const rows = sources?.sources ?? [];
 	const aliases = sourceAliases(snapshot);
 
 	useEffect(() => {
 		let live = true;
-		void settings.discordProbe().then(
-			(probe) => {
-				if (live) setDiscordProbe(probe);
-			},
-			() => undefined,
-		);
+		for (const type of CHAT_PICKER_TYPES) {
+			void settings.chatProbe(type).then(
+				(probe) => {
+					if (live) setAppProbes((previous) => ({ ...previous, [type]: probe }));
+				},
+				() => undefined,
+			);
+		}
 		return () => {
 			live = false;
 		};
@@ -607,8 +610,8 @@ export function AppsPage({
 	function templateStatus(id: string, connectedAlias: string | null, reason: string | null): ReactNode {
 		if (reason !== null) return reason;
 		if (connectedAlias !== null) return <><StatusDot tone="ok" />{t("settingsSources.apps.connected")}</>;
-		if (id === "discord" && discordProbe?.appInstalled === true) return t("settingsSources.discord.detected");
-		if (id === "discord" && discordProbe?.appInstalled === false) return t("settingsSources.discord.appMissing");
+		if (appProbes[id]?.appInstalled === true) return t("settingsSources.chats.detected", { name: templateLabel(id) });
+		if (appProbes[id]?.appInstalled === false) return t("settingsSources.chats.appMissing", { name: templateLabel(id) });
 		return null;
 	}
 
@@ -663,21 +666,13 @@ export function AppsPage({
 					</div>
 				</section>
 			))}
+			<GmailSendSection />
 			{needle !== "" && groups.length === 0 && mine.length === 0 ? <p className="settings-apps-empty">{t("settingsSources.apps.noMatch", { query: query.trim() })}</p> : null}
 		</div>
 	);
 }
 
 /* ======================================================== Source detail == */
-
-/**
- * Messengers read the desktop app's own data, so their connector fields (a workspace or server id, data and config
- * paths, a source adapter) are left at the defaults and not shown.
- */
-const MESSENGER_TYPES: ReadonlySet<string> = new Set(["slack", "discord", "telegram", "whatsapp", "kakao", "lark"]);
-
-/** Field groups only a developer needs (binary paths, timeouts, buffers, environment variables): not shown. */
-const ADVANCED_GROUPS: ReadonlySet<string> = new Set(["settingsSources.groups.advancedRuntime", "settingsSources.groups.advanced"]);
 
 export function SourceDetailPage({
 	snapshot,
@@ -705,8 +700,8 @@ export function SourceDetailPage({
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [fdaNeeded, setFdaNeeded] = useState(false);
 	const [fdaDialogOpen, setFdaDialogOpen] = useState(false);
-	/** The channels the inline picker has ticked; null until it has loaded. */
-	const [discordPicked, setDiscordPicked] = useState<string[] | null>(null);
+	/** The chats the inline picker has ticked; null until it has loaded. */
+	const [chatsPicked, setChatsPicked] = useState<string[] | null>(null);
 	const activity = useIndexActivity();
 	const liveSourceState = activityItem(activity, `source:${alias}`)?.state ?? null;
 	const sourceSyncActive = busy || liveSourceState === "running" || liveSourceState === "queued";
@@ -716,8 +711,9 @@ export function SourceDetailPage({
 	const connector = entry !== null ? asRecord(entry.connector) : null;
 	const row = sources?.sources.find((item) => item.id === alias) ?? null;
 	const enabled = entry !== null ? entry.enabled !== false : true;
-	const groups = template === undefined || MESSENGER_TYPES.has(type) ? [] : template.groups.filter((group) => !ADVANCED_GROUPS.has(group.title) && group.fields.length > 0);
-	const discordChannelIds = entry === null ? [] : listOf(getAt(entry, ["channels", "ids"]));
+	const fields = template?.fields ?? [];
+	const chatIds = entry === null ? [] : listOf(getAt(entry, ["channels", "ids"]));
+	const noun = chatNoun(type);
 	const pollingRaw = entry === null ? undefined : entry.pollingIntervalMs;
 	const polling = typeof pollingRaw === "number" ? pollingRaw : 0;
 
@@ -899,39 +895,39 @@ export function SourceDetailPage({
 					</Row>
 				) : null}
 			</Section>
-			{type === "discord" ? (
-				<Section anchor="discord-channels" title={t("settingsSources.discord.channelsRow")}>
-					<p className="linear-section-desc">{discordChannelIds.length > 0 ? t("settingsSources.discord.channelsSome") : t("settingsSources.discord.channelsAll")}</p>
-					<DiscordChannelPicker initialIds={discordChannelIds} onChange={(ids) => setDiscordPicked(ids)} />
-					<div className="settings-discord-save">
+			{CHAT_PICKER_TYPES.has(type) ? (
+				<Section anchor="chats" title={t(noun === "channels" ? "settingsSources.chats.channelsRow" : "settingsSources.chats.chatsRow")}>
+					<p className="linear-section-desc">
+						{chatIds.length > 0
+							? t(noun === "channels" ? "settingsSources.chats.channelsSome" : "settingsSources.chats.chatsSome")
+							: t(noun === "channels" ? "settingsSources.chats.channelsAll" : "settingsSources.chats.chatsAll")}
+					</p>
+					<ChatPicker type={type} initialIds={chatIds} onChange={(ids) => setChatsPicked(ids)} />
+					<div className="settings-chat-save">
 						<button
 							type="button"
-							data-action="discord-save"
+							data-action="chats-save"
 							className={cn("linear-btn settings-btn-primary", buttonClass({ size: "md" }))}
-							disabled={discordPicked === null || discordPicked.length === 0 || discordPicked.join(",") === discordChannelIds.join(",")}
-							onClick={() => discordPicked !== null && void run([{ path: ["datasources", alias, "channels", "ids"], value: discordPicked }])}
+							disabled={chatsPicked === null || chatsPicked.length === 0 || chatsPicked.join(",") === chatIds.join(",")}
+							onClick={() => chatsPicked !== null && void run([{ path: ["datasources", alias, "channels", "ids"], value: chatsPicked }])}
 						>
-							{t("settingsSources.discord.save")}
+							{t("settingsSources.chats.save")}
 						</button>
 					</div>
 				</Section>
 			) : null}
-			{template !== undefined && groups.length > 0 ? (
+			{fields.length > 0 ? (
 				<Section title={t("settingsSources.sourceDetail.templateSection", { label: templateLabel(type) })}>
-					{groups.map((group) => (
-						<div key={group.title}>
-							{group.fields.map((field) => (
-								<ConnectorFieldRow
-									key={field.key}
-									field={field}
-									value={connector === null ? undefined : getAt(connector, field.key.split("."))}
-									onChange={(value) => {
-										const path = ["datasources", alias, "connector", ...field.key.split(".")];
-										void run([value === undefined ? { path, remove: true } : { path, value: value as JsonValue }]);
-									}}
-								/>
-							))}
-						</div>
+					{fields.map((field) => (
+						<ConnectorFieldRow
+							key={field.key}
+							field={field}
+							value={connector === null ? undefined : getAt(connector, field.key.split("."))}
+							onChange={(value) => {
+								const path = ["datasources", alias, "connector", ...field.key.split(".")];
+								void run([value === undefined ? { path, remove: true } : { path, value: value as JsonValue }]);
+							}}
+						/>
 					))}
 				</Section>
 			) : null}
@@ -979,7 +975,7 @@ function ConnectorFieldRow({ field, value, onChange }: { readonly field: FieldSp
 			</Row>
 		);
 	}
-	const stack = field.kind === "stringList" || field.kind === "pathList" || field.kind === "env" || field.kind === "feeds";
+	const stack = field.kind === "stringList" || field.kind === "pathList" || field.kind === "feeds";
 	return (
 		<Row name={label} hint={hint} stack={stack}>
 			<ConnectorFieldInput field={field} value={value} onChange={onChange} />

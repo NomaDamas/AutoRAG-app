@@ -8,7 +8,7 @@ import type { AutoRagConfigSnapshot } from "../src/shared/settings-contract";
 // ConnectAppPage reads `window.autorag.settings` while it is being imported; hoisted code runs before the imports,
 // so the one bridge object the module captures is the one the tests spy on.
 const bridge = vi.hoisted(() => {
-	const settings = { configSet: vi.fn(), discordProbe: vi.fn(() => Promise.resolve({ appInstalled: true })) };
+	const settings = { configSet: vi.fn(), chatProbe: vi.fn(() => Promise.resolve({ appInstalled: true })), chatList: vi.fn(() => Promise.resolve({ ok: true, groups: [] })) };
 	Reflect.set(globalThis, "autorag", { platform: "win32", settings });
 	return { settings };
 });

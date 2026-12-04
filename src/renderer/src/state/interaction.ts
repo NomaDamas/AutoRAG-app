@@ -10,6 +10,7 @@
 
 import {
 	type ApprovalChoice,
+	type SendChoice,
 	type ApprovalMode,
 	type ApprovalRequest,
 	type ChangeCategory,
@@ -162,6 +163,11 @@ export function denyAnswer(): InteractionAnswer {
 /** `deny-with-note`; an empty note is allowed, so it is only trimmed, never required. */
 export function denyWithNoteAnswer(note: string): InteractionAnswer {
 	return approvalAnswer("deny-with-note", note.trim());
+}
+
+/** The person's decision on a message to send. A note only ever goes with a refusal. */
+export function sendAnswer(choice: SendChoice, note?: string): InteractionAnswer {
+	return choice === "deny-with-note" && note !== undefined ? { kind: "send", choice, note: note.trim() } : { kind: "send", choice };
 }
 
 // ------------------------------------------------- question answer machine
