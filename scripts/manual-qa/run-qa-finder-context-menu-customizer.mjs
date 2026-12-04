@@ -4,13 +4,14 @@
  * Drives the built Electron app end-to-end with real Playwright mouse/keyboard input:
  *   1. Settings → 우클릭 메뉴 (Context Menu) renders Tags (`builtin:tags` & `cmenu-section:tags`)
  *      locked on, hides selected built-in items (`builtin:compress7z`, `builtin:copyPath`),
- *      reorders `magic` to the top, and manually adds a batch script Magic Action
- *      (`multiple` files, `txt|md` extensions).
+ *      reorders `magic` to the top; 자동화 추가 opens a new-action card in the assistant (not a modal).
  *   2. The AI App Customizer in the window's right sidebar
- *      (`[data-testid="app-customizer-panel"][data-surface="contextMenu"]`) streams live
- *      `.shimmer` `i` progress while calling `get_app_settings`, `update_context_menu`
+ *      (`[data-testid="app-customizer-panel"][data-surface="contextMenu"]`) adds a batch script
+ *      Magic Action (`multiple` files, `txt|md`; tested in a temp folder before it is saved), then
+ *      streams live `.shimmer` `i` progress while calling `get_app_settings`, `update_context_menu`
  *      (attempting to hide `태그` — kept locked!), and `upsert_magic_action` to add a
- *      single-PDF AI Magic Action, which appears in the page beside it right away.
+ *      single-PDF AI Magic Action, which appears in the page beside it right away. The manual editor
+ *      (opened from an existing action's edit button) tests the script in a temp folder.
  *   3. Navigates to Documents in Finder, right-clicks:
  *      - Single `report.pdf` → shows the AI PDF Magic Action, hides the multi-file script,
  *        hides `7z로 압축` & `경로 복사`, keeps visual shortcuts (`⌘C`) and `태그` swatches.
@@ -266,42 +267,60 @@ try {
 	await page.locator('[data-cmenu-section-grip="magic"]').focus();
 	await page.keyboard.press("ArrowUp");
 
-	// Add a multi-file Script Magic Action via manual editor modal
-	await page.locator('[data-action="add-magic-action"]').click();
-	const editor = page.locator('[data-testid="magic-action-editor-modal"]');
-	await editor.waitFor();
-	check(
-		"Magic Action editor defaults both Shared Skills and Connected MCP switches to ON",
-		(await editor.locator('[data-sidebar-switch="magic-editor:useSkills"]').getAttribute("aria-checked")) === "true" &&
-			(await editor.locator('[data-sidebar-switch="magic-editor:useMcp"]').getAttribute("aria-checked")) === "true",
-	);
-	await shot("02a-magic-action-editor-agent-skills-mcp-default-on");
-	await editor.locator('[data-testid="magic-editor-label"]').fill("텍스트 묶음 줄 수 계산");
-	await editor.locator('[data-testid="magic-editor-kind-script"]').click();
-	await editor
-		.locator('[data-testid="magic-editor-command"]')
-		.fill(
-			isWindows
-				? 'Write-Output "BATCH_COUNT=$($env:DAZZI_FILE_COUNT) FIRST=$(Split-Path -Leaf $args[0])"'
-				: 'printf "BATCH_COUNT=%s FIRST=%s\\n" "$DAZZI_FILE_COUNT" "$(basename "$DAZZI_FILE")"',
-		);
-	await editor.locator('[data-testid="magic-editor-selection-multiple"]').click();
-	await editor.locator('[data-testid="magic-editor-extensions"]').fill("txt, md");
-	await editor.locator('[data-action="test-magic-editor"]').click();
-	await editor.locator('[data-testid="magic-editor-verify-result"][data-verify-ok="true"]').waitFor({ timeout: 15_000 });
-	check(
-		"Manual Magic Action editor verifies batch script in temp folder before saving",
-		(await editor.locator('[data-testid="magic-editor-verify-result"]').innerText()).includes("BATCH_COUNT=2"),
-	);
-	await shot("02-magic-action-editor-script");
-	await editor.locator('[data-action="save-magic-editor"]').click();
-	await editor.waitFor({ state: "detached" });
-
-	// 2. Use the AI Customizer in the right sidebar beside ContextMenuPage to create a single-PDF Agent Magic Action + try hiding Tags
+	// 자동화 추가 no longer opens a modal: it opens a new-action card in the assistant beside the page (the manual
+	// editor stays for changing an action that exists, below).
 	const panel = page.locator('[data-testid="app-customizer-panel"][data-surface="contextMenu"]');
 	await panel.waitFor();
+	await page.locator('[data-action="add-magic-action"]').click();
+	const starterCard = panel.locator("[data-magic-starter] [data-automation-request]");
+	await starterCard.waitFor();
+	check(
+		"자동화 추가 opens a right-click-only new-action card in the assistant, not a modal",
+		(await page.locator('[data-testid="magic-action-editor-modal"]').count()) === 0 &&
+			(await starterCard.locator('[data-testid="automation-request-rc-when"]').isVisible()) &&
+			(await starterCard.locator('[data-testid="automation-request-task"]').isVisible()),
+	);
+	await shot("02-new-action-card-in-assistant");
+	await starterCard.locator('[data-action="automation-request-cancel"]').click();
+	await starterCard.waitFor({ state: "detached" });
+
+	// 2. Use the AI Customizer in the right sidebar beside ContextMenuPage to create a multi-file batch script action, then a single-PDF Agent action + try hiding Tags
+
+	const BATCH_COMMAND = isWindows
+		? 'Write-Output "BATCH_COUNT=$($env:DAZZI_FILE_COUNT) FIRST=$(Split-Path -Leaf $args[0])"'
+		: 'printf "BATCH_COUNT=%s FIRST=%s\\n" "$DAZZI_FILE_COUNT" "$(basename "$DAZZI_FILE")"';
 	await shot("03-context-menu-ai-panel-empty");
 
+	const aiInput = panel.locator('textarea[data-testid="app-customizer-input"]');
+	// Turn 1: a script action for several files. The assistant tests it in a temp folder (no model call), then saves it.
+	queue.push(
+		{
+			tool: "upsert_magic_action",
+			args: {
+				i: "텍스트 묶음 줄 수 계산 액션 추가 중",
+				id: "batch-line-count",
+				label: "텍스트 묶음 줄 수 계산",
+				selection: "multiple",
+				targetKind: "file",
+				extensions: ["txt", "md"],
+				executionKind: "script",
+				command: BATCH_COMMAND,
+			},
+			delayMs: 250,
+		},
+		{ text: "여러 개의 txt·md 파일을 우클릭하면 보이는 '텍스트 묶음 줄 수 계산' 자동화를 임시 폴더에서 검증한 뒤 추가했습니다." },
+	);
+	await aiInput.click();
+	await page.keyboard.type("txt나 md 파일 여러 개를 우클릭하면 몇 개인지 세는 스크립트 자동화 추가해줘.");
+	await page.keyboard.press("Enter");
+	await panel.locator(".customizer-turn__reply", { hasText: "텍스트 묶음 줄 수 계산" }).waitFor({ timeout: 20_000 });
+	await shot("03b-context-menu-ai-script-added");
+	check(
+		"The assistant adds the batch script action to the page, verified in a temp folder before saving",
+		(await page.locator('[data-action="edit-magic-batch-line-count"]').count()) === 1,
+	);
+
+	// Turn 2: a single-PDF agent action, plus a try at hiding the locked Tags.
 	queue.push(
 		{ tool: "get_app_settings", args: { i: "우클릭 메뉴 구성을 확인하는 중" }, delayMs: 220 },
 		{
@@ -337,7 +356,6 @@ try {
 		},
 	);
 
-	const aiInput = panel.locator('textarea[data-testid="app-customizer-input"]');
 	await aiInput.click();
 	await page.keyboard.type("PDF 하나 우클릭하면 핵심 3줄 요약해주는 매직 액션 만들고, 잘라내기랑 태그도 숨겨줘.");
 	await page.keyboard.press("Enter");
@@ -350,6 +368,26 @@ try {
 		"The new Magic Action shows up in the page beside the assistant without closing it",
 		(await page.locator(".settings-content", { hasText: "PDF 핵심 3줄 요약" }).count()) === 1 && (await panel.isVisible()),
 	);
+
+	// The manual editor is how an action that exists gets changed: it keeps the action's kind, and its test button runs
+	// the script in a temp folder before anything is saved.
+	await page.locator('[data-action="edit-magic-batch-line-count"]').click();
+	const editor = page.locator('[data-testid="magic-action-editor-modal"]');
+	await editor.waitFor();
+	check(
+		"Editing the script action opens the editor on its own command, with no skills/MCP switches",
+		(await editor.locator('[data-testid="magic-editor-command"]').inputValue()) === BATCH_COMMAND &&
+			(await editor.locator('[data-sidebar-switch="magic-editor:useSkills"]').count()) === 0,
+	);
+	await editor.locator('[data-action="test-magic-editor"]').click();
+	await editor.locator('[data-testid="magic-editor-verify-result"][data-verify-ok="true"]').waitFor({ timeout: 15_000 });
+	check(
+		"Manual Magic Action editor verifies batch script in temp folder",
+		(await editor.locator('[data-testid="magic-editor-verify-result"]').innerText()).includes("BATCH_COUNT=2"),
+	);
+	await shot("03c-magic-action-editor-script");
+	await editor.locator('[data-action="cancel-magic-editor"]').click();
+	await editor.waitFor({ state: "detached" });
 
 	await page.locator("button[aria-label=\"정보 가리기\"], button[aria-label=\"Hide inspector\"], button[aria-label=\"情報パネルを非表示\"], button[aria-label=\"隐藏检查器\"]").first().click();
 	await panel.waitFor({ state: "hidden" });
@@ -372,6 +410,12 @@ try {
 			persisted.settings.contextMenu.hiddenItems.includes("builtin:cut") &&
 			readFileSync(CONFIG, "utf8") === settledConfigBefore,
 		JSON.stringify(persisted.settings.contextMenu),
+	);
+	const agentAction = persisted.settings.contextMenu.magicActions.find((action) => action.id === "pdf-summary");
+	check(
+		"A new agent action shares Skills and MCP servers by default",
+		agentAction?.execution.useSkills !== false && agentAction?.execution.useMcp !== false,
+		JSON.stringify(agentAction?.execution),
 	);
 
 	// 3. Navigate to Documents in Finder and right-click single `report.pdf`

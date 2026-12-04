@@ -133,7 +133,7 @@ const report = {};
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-panel");
 	await page.locator(".settings-nav-item", { hasText: "Duplicate Cleanup" }).first().click();
-	const interval = page.locator(`.settings-panel ${selectField("Check interval")}`);
+	const interval = page.locator(`.settings-panel ${selectField("Duplicate check interval")}`);
 	await interval.waitFor({ timeout: 15_000 });
 	await pickSelect(interval, "15");
 	await sleep(1500);

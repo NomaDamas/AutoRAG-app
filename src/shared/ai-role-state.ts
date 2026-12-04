@@ -6,7 +6,7 @@
  * keeps its own copy.
  */
 
-import { jevBackendFor, JEV_SLLM_BACKEND } from "./ai-roles";
+import { DEFAULT_VISUAL_VLM, jevBackendFor, JEV_SLLM_BACKEND } from "./ai-roles";
 import { isJsonObject, type AutoRagConfigUpdate, type JsonObject, type JsonValue, type ModelCatalogEntry, type ProviderSummary } from "./settings-contract";
 
 /** The model roles Settings → AI 모델 edits. */
@@ -102,9 +102,10 @@ export function roleSelectionFromConfig(role: RoleId, config: JsonObject, connec
 		}
 		const extractor = asRecord(record.extractor);
 		if (stringOf(extractor?.kind) !== "vlm") return { kind: "special", value: "off" };
+		// A VLM extractor that names no model reads with the hosted default, so it is on, not off.
 		const model = asRecord(extractor?.model);
-		const provider = stringOf(model?.provider);
-		const modelId = stringOf(model?.id);
+		const provider = stringOf(model?.provider) || (model === null ? DEFAULT_VISUAL_VLM.provider : "");
+		const modelId = stringOf(model?.id) || (model === null ? DEFAULT_VISUAL_VLM.id : "");
 		return provider.length > 0 && modelId.length > 0 ? { kind: "model", provider, modelId } : { kind: "special", value: "off" };
 	}
 	if (role === "visualParseOcr") {
@@ -121,7 +122,14 @@ export function roleSelectionFromConfig(role: RoleId, config: JsonObject, connec
 				const model = asRecord(ocr.model);
 				const provider = stringOf(model?.provider);
 				const modelId = stringOf(model?.id);
-				return provider.length > 0 && modelId.length > 0 ? { kind: "model", provider, modelId } : { kind: "special", value: "auto" };
+				if (provider.length > 0 && modelId.length > 0) return { kind: "model", provider, modelId };
+				// `engine: "vlm"` without a model reads with the extractor's model, else the hosted default.
+				if (engine === "vlm") {
+					const extractorModel = asRecord(asRecord(record.extractor)?.model);
+					const inherited = stringOf(asRecord(record.extractor)?.kind) === "vlm" ? extractorModel : null;
+					return { kind: "model", provider: stringOf(inherited?.provider) || DEFAULT_VISUAL_VLM.provider, modelId: stringOf(inherited?.id) || DEFAULT_VISUAL_VLM.id };
+				}
+				return { kind: "special", value: "auto" };
 			}
 			if (engine === "kordoc" || engine === "tesseract" || engine === "auto") {
 				return { kind: "special", value: engine };

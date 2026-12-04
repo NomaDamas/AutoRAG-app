@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { previewStreamUrl, type PreviewDocument, type QuickLookWindowBridge } from "../src/preview/shared/contract";
-import type { VideoPlaybackPlan, VideoPlaybackProgress } from "../src/preview/shared/video-playback";
+import type { VideoPlaybackOptions, VideoPlaybackPlan, VideoPlaybackProgress } from "../src/preview/shared/video-playback";
 import { ChromeProvider, type QuickLookChrome } from "../src/preview/ui/chrome";
 import { VideoView } from "../src/preview/ui/player";
 import { setAppLanguage } from "../src/shared/i18n";
@@ -13,7 +13,7 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 const never = (): Promise<never> => new Promise(() => undefined);
 
 interface Calls {
-	readonly started: { path: string; id: string }[];
+	readonly started: { path: string; id: string; options?: VideoPlaybackOptions | undefined }[];
 	readonly cancelled: string[];
 	emit(progress: Partial<VideoPlaybackProgress>): void;
 	finish(plan: VideoPlaybackPlan): void;
@@ -45,8 +45,8 @@ function bridgeWith(): { bridge: QuickLookWindowBridge; calls: Calls } {
 		folderSize: never,
 		audioMetadata: never,
 		videoAudio: () => Promise.resolve({ kind: "native" }),
-		videoPlayback: (path, id) => {
-			started.push({ path, id });
+		videoPlayback: (path, id, options) => {
+			started.push({ path, id, options });
 			return pending.promise;
 		},
 		cancelVideoPlayback: (id) => {
@@ -193,5 +193,84 @@ describe("the video panel for an avi", () => {
 		await show(file, bridge);
 		expect(calls.started).toEqual([]);
 		expect(videoSrc()).toBe(previewStreamUrl(file.path, file));
+	});
+});
+
+function fireVideoError(video: HTMLVideoElement, code: number, currentTime = 0): void {
+	Object.defineProperty(video, "error", { configurable: true, value: { code } });
+	Object.defineProperty(video, "currentTime", { configurable: true, writable: true, value: currentTime });
+	video.dispatchEvent(new Event("error"));
+}
+
+describe("decode-failure fallback for natively opened videos", () => {
+	it("transcodes a mov that fails mid-playback with MEDIA_ERR_DECODE and resumes from the failed position", async () => {
+		const { bridge, calls } = bridgeWith();
+		const file = { ...fileAt("/Movies/demo.mov"), mime: "video/quicktime" };
+		await show(file, bridge);
+		expect(calls.started).toEqual([]);
+		const nativeVideo = host.querySelector("video");
+		expect(nativeVideo).not.toBeNull();
+
+		await act(async () => {
+			fireVideoError(nativeVideo!, 3, 1.84);
+		});
+		expect(calls.started).toHaveLength(1);
+		expect(calls.started[0]?.path).toBe("/Movies/demo.mov");
+		expect(calls.started[0]?.options).toEqual({ forceTranscode: true });
+		expect(host.textContent).not.toContain("Couldn’t play the video");
+
+		await act(async () => calls.finish({ kind: "file", path: "/cache/transcoded.mp4" }));
+		const recovered = host.querySelector("video");
+		expect(recovered?.getAttribute("src")).toBe(previewStreamUrl("/cache/transcoded.mp4"));
+
+		Object.defineProperty(recovered!, "duration", { configurable: true, value: 90 });
+		await act(async () => {
+			recovered!.dispatchEvent(new Event("loadedmetadata"));
+		});
+		expect(recovered!.currentTime).toBeCloseTo(1.84, 2);
+	});
+
+	it("shows the fallback view without looping if the transcoded copy cannot be built or also fails", async () => {
+		const { bridge, calls } = bridgeWith();
+		const file = { ...fileAt("/Movies/broken.mov"), mime: "video/quicktime" };
+		await show(file, bridge);
+		const nativeVideo = host.querySelector("video");
+		await act(async () => {
+			fireVideoError(nativeVideo!, 3, 0);
+		});
+		expect(calls.started).toHaveLength(1);
+
+		await act(async () => calls.finish({ kind: "native" }));
+		expect(host.querySelector("video")).toBeNull();
+		expect(host.textContent).toContain("Couldn’t play the video");
+		expect(calls.started).toHaveLength(1);
+	});
+
+	it("does not request a second transcode if the transcoded copy itself hits MEDIA_ERR_DECODE", async () => {
+		const { bridge, calls } = bridgeWith();
+		const file = { ...fileAt("/Movies/double-fail.mov"), mime: "video/quicktime" };
+		await show(file, bridge);
+		await act(async () => {
+			fireVideoError(host.querySelector("video")!, 3, 2);
+		});
+		await act(async () => calls.finish({ kind: "file", path: "/cache/transcoded.mp4" }));
+		await act(async () => {
+			fireVideoError(host.querySelector("video")!, 3, 2);
+		});
+		expect(calls.started).toHaveLength(1);
+		expect(host.querySelector("video")).toBeNull();
+		expect(host.textContent).toContain("Couldn’t play the video");
+	});
+
+	it("does not transcode on non-decode errors such as MEDIA_ERR_NETWORK", async () => {
+		const { bridge, calls } = bridgeWith();
+		const file = { ...fileAt("/Movies/net.mov"), mime: "video/quicktime" };
+		await show(file, bridge);
+		await act(async () => {
+			fireVideoError(host.querySelector("video")!, 2, 0);
+		});
+		expect(calls.started).toEqual([]);
+		expect(host.querySelector("video")).toBeNull();
+		expect(host.textContent).toContain("Couldn’t play the video");
 	});
 });

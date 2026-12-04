@@ -19,6 +19,13 @@ export type JevBackend = "dazzi" | "typesafe" | "openrouter" | "vercel-ai-gatewa
  */
 export const JEV_SLLM_BACKEND = "sllm";
 
+/**
+ * The vision model the librarian reads visually rich pages with when `visualParse.extractor.kind` is `vlm` and
+ * names no model (the same default serves `visualParse.ocr.engine: "vlm"`). It is served by the hosted plan, so
+ * it needs the Dazzi sign-in; the librarian's `DEFAULT_DAZZI_VLM_MODEL_ID` is the source of the id.
+ */
+export const DEFAULT_VISUAL_VLM = { provider: AUTORAG_PROVIDER_ID, id: "z-ai/glm-5.3-flash", name: "GLM 5.3 Flash" } as const;
+
 export interface RoleModel {
 	readonly id: string;
 	readonly label: string;

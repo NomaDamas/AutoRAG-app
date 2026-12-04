@@ -34,9 +34,10 @@ export interface ModelSpec {
 }
 
 const NATIVE_QWEN3_REVISION = "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3";
+const NATIVE_EMBEDDINGGEMMA2_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e";
 
-/** The one model the app offers, pinned to the revision and hashes MinSync's native embedder was verified with. */
-export function nativeQwen3Spec(baseUrl: string = `https://huggingface.co/${DEFAULT_LOCAL_EMBEDDING_MODEL}/resolve/${NATIVE_QWEN3_REVISION}`): ModelSpec {
+/** Legacy Qwen3-Embedding-0.6B spec, retained for explicit Qwen3 configurations. */
+export function nativeQwen3Spec(baseUrl: string = `https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/resolve/${NATIVE_QWEN3_REVISION}`): ModelSpec {
 	return {
 		repoDir: "models--Qwen--Qwen3-Embedding-0.6B",
 		revision: NATIVE_QWEN3_REVISION,
@@ -49,16 +50,35 @@ export function nativeQwen3Spec(baseUrl: string = `https://huggingface.co/${DEFA
 	};
 }
 
+/** Default on-device EmbeddingGemma 2 spec, pinned to the revision and hashes verified in the local im-not-llm cache. */
+export function nativeEmbeddingGemma2Spec(
+	baseUrl: string = `https://huggingface.co/${DEFAULT_LOCAL_EMBEDDING_MODEL}/resolve/${NATIVE_EMBEDDINGGEMMA2_REVISION}`,
+): ModelSpec {
+	return {
+		repoDir: "models--google--embeddinggemma-2",
+		revision: NATIVE_EMBEDDINGGEMMA2_REVISION,
+		baseUrl: baseUrl.replace(/\/+$/u, ""),
+		files: [
+			{ name: "config.json", bytes: 4_455, sha256: "b8f1e9931b57fbc054acdb445c41765d55b0074c58d145fa82839941ad1b5bb3" },
+			{ name: "tokenizer_config.json", bytes: 1_599, sha256: "17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874" },
+			{ name: "tokenizer.json", bytes: 32_170_510, sha256: "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4" },
+			{ name: "model.safetensors", bytes: 1_488_915_288, sha256: "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79" },
+		],
+	};
+}
+
 export function modelTotalBytes(spec: ModelSpec): number {
 	return spec.files.reduce((sum, file) => sum + file.bytes, 0);
 }
 
 /**
- * The `modelPresent` check of the embedding daemon: the pinned Qwen3 weights must be in the inl cache; any
- * other native model is the daemon's own to fetch.
+ * The `modelPresent` check of the embedding daemon: the pinned default local model weights (EmbeddingGemma 2)
+ * must be in the inl cache; any other native model is the daemon's own to fetch.
  */
 export function localModelPresent(options: { readonly home: string; readonly env: NodeJS.ProcessEnv }): (model: string) => boolean {
-	return (model) => model.toLowerCase() !== DEFAULT_LOCAL_EMBEDDING_MODEL.toLowerCase() || modelFilesPresent(inlModelCacheRoot({ home: options.home, env: options.env }), nativeQwen3Spec());
+	return (model) =>
+		model.toLowerCase() !== DEFAULT_LOCAL_EMBEDDING_MODEL.toLowerCase() ||
+		modelFilesPresent(inlModelCacheRoot({ home: options.home, env: options.env }), nativeEmbeddingGemma2Spec());
 }
 
 function snapshotDir(cacheRoot: string, spec: ModelSpec): string {

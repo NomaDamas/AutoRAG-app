@@ -20,9 +20,18 @@ import type {
 import { isJsonObject } from "../shared/settings-contract";
 import { ALLOWED_AGENT_APIS, isAllowedAgentApi } from "../shared/model-config";
 import type { ProviderCredentialService } from "./provider-credentials";
-import { registerDazziProvider } from "@autorag/librarian";
+import {
+	OPENROUTER_PROVIDER_ID,
+	refreshOpenRouterCatalog,
+	registerDazziProvider,
+	registerOpenRouterDynamicCatalog,
+	registerUpstageProvider,
+	UPSTAGE_API_KEY_ENV,
+	UPSTAGE_PROVIDER_ID,
+} from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
-import { readDazziPlanCredential } from "./dazzi-plan-credential";
+import { BIVIA_API_KEY_ENV, BIVIA_PROVIDER_ID, registerBiviaProvider } from "./bivia-provider";
+import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { t } from "../shared/i18n/core";
 
 /**
@@ -72,6 +81,8 @@ export interface ProviderAuthServiceDeps {
 	readonly fetch?: typeof globalThis.fetch;
 	/** Discovery/probe timeout in ms. */
 	readonly timeoutMs?: number;
+	/** How the hosted plan's model list is re-read from the server; the defaults suit the app, tests tighten them. */
+	readonly dazziCatalog?: Pick<DazziCatalogRefreshOptions, "minIntervalMs" | "timeoutMs" | "now">;
 }
 
 /**
@@ -151,16 +162,17 @@ const ENV_BRIDGES: ReadonlyArray<{ readonly providerId: string; readonly envName
 	{ providerId: "vercel-ai-gateway", envName: "AI_GATEWAY_API_KEY" },
 	{ providerId: "mistral", envName: "MISTRAL_API_KEY" },
 	{ providerId: "nvidia", envName: "NVIDIA_API_KEY" },
+	{ providerId: UPSTAGE_PROVIDER_ID, envName: UPSTAGE_API_KEY_ENV },
 	{ providerId: "zai", envName: "ZAI_API_KEY" },
+	{ providerId: BIVIA_PROVIDER_ID, envName: BIVIA_API_KEY_ENV },
 ];
 
-/** Dedicated non-LLM API providers surfaced in Settings (e.g. Upstage Document Parse) via encrypted credentials. */
 const CREDENTIAL_ONLY_PROVIDERS: ReadonlyArray<{
 	readonly id: string;
 	readonly name: string;
 	readonly baseUrl: string;
 	readonly apiKeyEnv: string;
-}> = [{ id: "upstage", name: "Upstage", baseUrl: "https://api.upstage.ai", apiKeyEnv: "UPSTAGE_API_KEY" }];
+}> = [];
 
 function authKinds(provider: Provider): ProviderAuthKind[] {
 	const kinds: ProviderAuthKind[] = [];
@@ -265,6 +277,9 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 	// for `/login`, the provider list, and its persisted model catalog.
 	const runtimePromise = ModelRuntime.create({ authPath, modelsPath, allowModelNetwork: false }).then(async (created) => {
 		await registerDazziProvider(created, deps.env);
+		await registerOpenRouterDynamicCatalog(created);
+		await registerUpstageProvider(created, deps.env);
+		registerBiviaProvider(created);
 		return created;
 	});
 	/** Process env values this service injected, keyed by env name. */
@@ -370,6 +385,15 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 
 	async function list(): Promise<readonly ProviderSummary[]> {
 		const runtime = await runtimePromise;
+		// The plan's list is the server's: read it again (bounded and throttled) before the picker draws it,
+		// so a model added since sign-in shows up. Offline or signed out, the last catalog is listed as is.
+		await refreshDazziCatalog(runtime, agentDir, deps.dazziCatalog);
+		if (
+			runtime.getProviderAuthStatus(OPENROUTER_PROVIDER_ID).source === "stored" ||
+			Boolean(deps.env.OPENROUTER_API_KEY)
+		) {
+			await refreshOpenRouterCatalog(runtime);
+		}
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);
 		const available = new Set(runtime.getAvailableSnapshot().map((model) => `${model.provider}/${model.id}`));
@@ -390,7 +414,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			}
 			const apiKeyEnv =
 				kind === "runtime"
-					? (findEnvKeys(provider.id)?.[0] ?? null)
+					? (findEnvKeys(provider.id)?.[0] ?? ENV_BRIDGES.find((entry) => entry.providerId === provider.id)?.envName ?? null)
 					: configValueEnvName(typeof custom?.apiKey === "string" ? custom.apiKey : undefined) ?? providerEnvName(provider.id);
 			return {
 				id: provider.id,
@@ -502,8 +526,14 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			await deps.credentials.remove(credentialOnly.apiKeyEnv);
 			return;
 		}
-		await (await runtimePromise).logout(providerId);
 		releaseEnv(providerId);
+		await (await runtimePromise).logout(providerId);
+		if (providerId === UPSTAGE_PROVIDER_ID) {
+			await deps.credentials.remove(UPSTAGE_API_KEY_ENV).catch(() => undefined);
+		}
+		if (providerId === BIVIA_PROVIDER_ID) {
+			await deps.credentials.remove(BIVIA_API_KEY_ENV).catch(() => undefined);
+		}
 	}
 
 	async function fetchJson(target: string, headers: Record<string, string>): Promise<unknown> {
@@ -734,18 +764,11 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			for (const bridge of ENV_BRIDGES) await injectEnv(bridge.providerId);
 		},
 		syncAutoragCatalog: async () => {
-			// Only with an account key: a signed-out provider must make no network call.
-			const key = await readDazziPlanCredential(agentDir);
-			if (key === null) return;
-			const runtime = await runtimePromise;
-			try {
-				// One provider, with the network on: the librarian provider fetches
-				// `/v1/models` with the plan credential the account sign-in stored
-				// in `auth.json` and persists the snapshot; a failure keeps the old one.
-				await runtime.refresh({ allowNetwork: true, providers: [AUTORAG_PROVIDER_ID], force: true });
-			} catch (error) {
-				console.warn("[providers] could not refresh the AutoRAG catalog:", error);
-			}
+			// Only with an account key (a signed-out provider makes no network call). One provider, with the
+			// network on: the librarian provider fetches `/v1/models` with the plan credential the sign-in
+			// stored in `auth.json` and persists the snapshot; a failure keeps the old one. Sign-in asks even
+			// inside the throttle window.
+			await refreshDazziCatalog(await runtimePromise, agentDir, { ...deps.dazziCatalog, force: true });
 		},
 		dispose: async () => {
 			for (const sessionId of [...sessions.keys()]) await cancel(sessionId);

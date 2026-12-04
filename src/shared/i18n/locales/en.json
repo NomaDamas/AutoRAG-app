@@ -129,7 +129,15 @@
       "reset": "Reset Columns"
     },
     "versionBanner": {
-      "retry": "Check again"
+      "retry": "Check again",
+      "missingTitle": "The duplicate-file checker is missing",
+      "missingHint": "Install dupey with the command below to see version stacks.",
+      "scanFailedTitle": "The duplicate-file check didn't finish",
+      "scanFailedHint": "A large folder can take too long to check. Try again in a moment.",
+      "checkingLine": "Checking for duplicate files again. See the progress at the bottom left.",
+      "taskHeadline": "Rechecking duplicate files",
+      "taskDone": "Duplicate check finished",
+      "taskFailed": "Duplicate check didn't finish"
     },
     "pathBar": {
       "edit": "Go to path",
@@ -645,6 +653,7 @@
       "agentAccess": "AI access",
       "agentProfile": "AI profile",
       "more": "More",
+      "openResult": "View result",
       "menuEdit": "Edit",
       "menuDelete": "Delete",
       "runDone": "Done",
@@ -658,7 +667,8 @@
       "noMatches": "No files match right now",
       "notRun": "Not run yet",
       "runFiles": "Files: {{count}}",
-      "runFilesMore": "{{name}} and {{count}} more"
+      "runFilesMore": "{{name}} and {{count}} more",
+      "runFileMissing": "Can't find this file. It may have been moved or deleted."
     },
     "quickLook": {
       "when": "When",
@@ -669,20 +679,20 @@
       "ranFail": "Ran {{time}} · {{reason}}"
     },
     "confirm": {
-      "title": "Delete the rule “{{title}}”?",
-      "message": "Only the rule is removed; the folder and its files stay as they are.",
+      "title": "Delete the automation “{{title}}”?",
+      "message": "Only the automation is removed; the folder and its files stay as they are.",
       "magicMessage": "It only leaves the right-click menu; your files and folders stay as they are.",
       "action": "Delete"
     },
     "toast": {
-      "deleted": "Deleted the rule “{{title}}”.",
+      "deleted": "Deleted the automation “{{title}}”.",
       "creating": "Creating the automation…",
       "created": "Automation created.",
       "saving": "Saving your changes…",
       "saved": "Changes saved.",
-      "deleting": "Deleting the rule ‘{{title}}’…",
+      "deleting": "Deleting the automation ‘{{title}}’…",
       "undo": "Undo",
-      "restored": "Restored the rule “{{title}}”.",
+      "restored": "Restored the automation “{{title}}”.",
       "addingToMenu": "Adding to the right-click menu…",
       "addedToMenu": "Added ‘{{title}}’ to the right-click menu."
     },
@@ -800,6 +810,11 @@
         "desc": "When files in Documents are added or changed, update search right away",
         "task": "Update search right away"
       },
+      "summary": {
+        "title": "Three-line summary",
+        "desc": "Right-click a document to sum it up in three lines",
+        "task": "Sum it up in three lines"
+      },
       "translate": {
         "title": "Translate a document",
         "desc": "Right-click a document to make a copy translated into English",
@@ -819,7 +834,9 @@
       "failed": "Failed",
       "settings": "Settings",
       "history": "Run history",
-      "task": "Task"
+      "task": "Task",
+      "showMore": "Show {{count}} more",
+      "showLess": "Show less"
     },
     "tabs": {
       "rules": "Automations",
@@ -1461,25 +1478,26 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "Off (keyword search only)",
-          "description": "Documents are not embedded; only keyword search is used. No model download or embedding time, and semantic and hybrid search are off."
+          "label": "Keyword search only",
+          "description": "Finds only documents whose words match, without analyzing meaning."
         },
         "local": {
-          "label": "This computer (MinSync local server)",
-          "description": "Dazzi runs the MinSync embedding server on this computer while it is open, so documents are not sent anywhere for embedding."
+          "label": "This computer",
+          "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
-          "label": "This computer — Multimodal images + text (EmbeddingGemma 2)",
-          "description": "Runs EmbeddingGemma 2 locally to embed both documents and standalone images (PNG/JPG/WebP) into one shared semantic search space."
+          "label": "This computer — documents and images",
+          "description": "Analyzes documents and photos (PNG, JPG, WebP) together on this computer, so photos can be found by what's in them too. Nothing is sent outside. (Uses EmbeddingGemma 2)",
+          "needsFfmpeg": "Audio and video need ffmpeg, which was not found. Install it (for example `brew install ffmpeg`) and restart Dazzi; images and text work without it."
         },
         "dazzi": {
           "label": "Dazzi cloud",
-          "description": "Uses the hosted embedding with your Dazzi account. Requires sign-in, and document text is sent to Dazzi's servers.",
+          "description": "Requires a Dazzi account sign-in; documents are sent to Dazzi's servers.",
           "planRequired": "Available on Pro and above (Pro, Max)."
         },
         "byok": {
-          "label": "My own server (OpenAI / TEI compatible)",
-          "description": "Uses an embedding server you run or pay for. Enter its address and API key; if it is off this computer, document text is sent to it."
+          "label": "My own server",
+          "description": "Requires a server address and API key; documents are sent to that server."
         }
       },
       "errors": {
@@ -1488,7 +1506,7 @@
         "httpStatus": "The embedding server responded with HTTP {{status}}.",
         "badJson": "Could not read the embedding server response as JSON.",
         "noVector": "The embedding server did not return a vector.",
-        "dimensionMismatch": "The embedding server dimension is {{actual}}, but {{expected}} was specified.",
+        "dimensionUnknown": "The on-device embedding server did not report how large its vectors are. Wait for it to finish starting and try again.",
         "serverRequired": "A server address is required.",
         "badProtocol": "The server type must be OpenAI or TEI.",
         "unauthorized": "The server rejected the credentials (HTTP {{status}}). Check the API key.",
@@ -1606,8 +1624,6 @@
       "samples": "Samples",
       "sampleName": "Weekly report (example).txt",
       "sampleBody": "Weekly report (example)\n\nDone this week: QA on the new feature, 3 customer interviews\nNext week: release prep, doc cleanup\nBlockers: none\n",
-      "glanceLabel": "Peek at contents",
-      "glanceDesc": "Shows the size and first lines of the selected text files. (A Dazzi practice example)",
       "photos": "Practice Photos",
       "gray": "Black and White"
     }
@@ -2036,9 +2052,11 @@
         "duplicates": "duplicate files versions cleanup dupey",
         "ltr": "learning to rank ltr ranking model train reorder xgboost log search history training data reranker",
         "apps": "connections apps data sources messenger mail cloud",
-        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy"
+        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy",
+        "privacy": "privacy secrets mask redact api key password token one-time code otp mcp remote agent"
       },
-      "mcp": "MCP Servers"
+      "mcp": "MCP Servers",
+      "privacy": "Privacy"
     },
     "view": {
       "navAria": "Settings navigation",
@@ -2167,12 +2185,13 @@
         "commandHint": "Selected paths are passed as positional arguments (\"$@\") and in env vars DAZZI_FILES_JSON, DAZZI_FILE, and DAZZI_FILE_COUNT.",
         "save": "Save",
         "test": "Test in temp folder",
-        "testing": "Testing in temp folder…",
-        "testPassed": "Temp folder test passed",
-        "testFailed": "Temp folder test failed — fix and re-test",
-        "testCreated": "Created: {{files}}",
-        "testModified": "Modified: {{files}}",
-        "testDeleted": "Deleted: {{files}}",
+        "testing": "Testing…",
+        "testPassed": "Test passed",
+        "testFailed": "Test failed",
+        "testCreated": "{{count}} new · {{files}}",
+        "testModified": "{{count}} changed · {{files}}",
+        "testDeleted": "{{count}} deleted · {{files}}",
+        "testShowResult": "Show result",
         "commandPlaceholderWindows": "e.g. Get-FileHash -Algorithm SHA256 -LiteralPath $args or python ~\\scripts\\process.py @args",
         "commandHintWindows": "Runs in Windows PowerShell with selected paths passed in $args and env vars $env:DAZZI_FILES_JSON, $env:DAZZI_FILE, and $env:DAZZI_FILE_COUNT.",
         "modeReadShort": "Read only",
@@ -2234,6 +2253,8 @@
         "viewList": "View as List",
         "viewColumns": "View as Columns",
         "quickLook": "Quick Look",
+        "toggleSidebar": "Show or Hide Sidebar",
+        "toggleInspector": "Show or Hide Inspector",
         "openItem": "Open Selected Item",
         "newFolder": "New Folder",
         "newFile": "New Text File",
@@ -2283,13 +2304,13 @@
       "osMenu": "Add to File Right-Click Menu",
       "osMenuHint": "Right-click a file in Finder (macOS) or File Explorer (Windows) to see ‘Ask Dazzi’ and ‘Show in Dazzi’.",
       "defaultFileManagerSection": "Default File Manager",
-      "defaultFileManager": "Use as Default File Manager",
-      "defaultFileManagerHintMac": "Open folders and ‘Reveal in Finder’ requests from other apps in Dazzi instead of Finder. Turning this off restores Finder.",
-      "defaultFileManagerHintWin": "Open folders and Win+E in Dazzi instead of File Explorer. System virtual folders like Control Panel safely fall back to Explorer.",
-      "defaultFileManagerInterceptReveal": "Also intercept ‘Show in folder’ from other apps",
-      "defaultFileManagerInterceptRevealHint": "Detect File Explorer windows opened by apps like Chrome or VS Code and reveal the selected file in Dazzi instead.",
-      "defaultFileManagerInterceptMac": "Open Desktop folders and new Finder windows in Dazzi",
-      "defaultFileManagerInterceptMacHint": "Detect newly opened Finder windows (such as double-clicking a Desktop folder), close them, and open the folder in Dazzi. Requires macOS Automation permission for Finder.",
+      "defaultFileManager": "Always open folders in Dazzi",
+      "defaultFileManagerHintMac": "Opening a folder or choosing ‘Show in Finder’ in another app opens Dazzi instead of Finder. Turning this off returns to Finder.",
+      "defaultFileManagerHintWin": "Opening a folder or pressing Win+E opens Dazzi instead of File Explorer. System folders such as Control Panel still open in File Explorer.",
+      "defaultFileManagerInterceptReveal": "Also open ‘Open file location’ from other apps in Dazzi",
+      "defaultFileManagerInterceptRevealHint": "Opening a file’s location from Chrome, VS Code and other apps opens Dazzi with that file selected.",
+      "defaultFileManagerInterceptMac": "Also open new Finder windows in Dazzi",
+      "defaultFileManagerInterceptMacHint": "Double-clicking a folder on the Desktop or opening a new Finder window opens Dazzi. Requires Finder automation permission.",
       "defaultFileManagerError": "Could not update the default file manager setting: {{error}}",
       "autoUpdates": "Install Updates Automatically",
       "autoUpdatesHint": "Download new versions in the background and install them when you quit the app.",
@@ -2382,6 +2403,59 @@
       "deviceJustNow": "just now",
       "deviceMinutesAgo": "{{count}} min ago",
       "deviceHoursAgo": "{{count}} hr ago",
+      "relay": {
+        "title": "Dazzi E2EE Relay",
+        "description": "Connect your other computers on the same account with end-to-end encryption, browse them from a remote Finder, and let AI agents search this computer.",
+        "connect": "Connect to relay",
+        "connectHint": "The relay only forwards encrypted data and cannot read it.",
+        "url": "Relay URL",
+        "state": {
+          "off": "Off",
+          "connecting": "Connecting…",
+          "online": "Online",
+          "error": "Error"
+        },
+        "loginRequired": "Sign in to your Dazzi account to connect to the relay.",
+        "fingerprint": "Device fingerprint",
+        "gatewayId": "Gateway ID",
+        "peersTitle": "My other computers",
+        "peersHint": "Computers on the same account that are connected to the relay. Select one to browse its folders and files.",
+        "peersEmpty": "No other computers are connected.",
+        "browse": "Browse",
+        "finderTitle": "Remote Finder: {{name}}",
+        "finderClose": "Close remote Finder",
+        "finderUp": "Parent folder",
+        "finderRoot": "Locations",
+        "finderSearch": "Search files on this computer",
+        "finderSearchButton": "Search",
+        "finderLoading": "Loading…",
+        "finderEmpty": "Nothing here.",
+        "finderNoResults": "No results.",
+        "finderError": "Could not reach the remote computer: {{error}}",
+        "agentTitle": "Outbound agent access (MCP / API)",
+        "agentHint": "An agent holding a token searches this computer's files through the relay. Replies are processed on this computer before they leave it.",
+        "mcpEndpoint": "MCP endpoint",
+        "searchEndpoint": "Search API",
+        "mode": "Access mode",
+        "modePii": "PII redacted",
+        "modeFull": "Full access",
+        "modePiiHint": "Replies hide personal data such as emails, phone numbers, national IDs, card numbers, and API keys.",
+        "modeFullHint": "Replies are returned unmasked. Use only with agents you trust.",
+        "createToken": "Create token",
+        "token": "Token",
+        "tokenOnce": "This token is shown only now. Copy it somewhere safe.",
+        "revoke": "Revoke",
+        "copy": "Copy",
+        "copied": "Copied",
+        "qrTitle": "Phone & browser QR pairing",
+        "qrHint": "Scan the QR code with your phone camera to browse this computer right in the mobile browser. Codes expire in 10 minutes and travel only in the URL fragment, never in relay logs.",
+        "qrMake": "Make QR pairing code",
+        "qrRefresh": "New code",
+        "qrCopyLink": "Copy link",
+        "qrExpires": "Expires at {{time}} (one-time)",
+        "piiRiskConsent": "PII redaction is best-effort and cannot guarantee 100% removal. I understand sensitive information may still reach the external AI agent and accept this risk.",
+        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk."
+      },
       "deviceNever": "never",
       "deviceRename": "Rename {{name}}",
       "deviceNameInput": "Device name",
@@ -2513,19 +2587,19 @@
       "jevSllm": "None",
       "rerankModel": "Search result ordering",
       "rerankHint": "Puts the documents most relevant to the question at the top.",
-      "visualParseModel": "Advanced visual parsing (VLM)",
-      "visualParseHint": "Keeps base mirrors intact; parses pages routed as charts, diagrams, or complex tables with a VLM into a supplementary mirror.",
-      "visualParseOcrModel": "OCR model",
-      "visualParseOcrHint": "Reads scanned pages, handwriting, or text missed by the base parser. Shows local OCR engines plus official provider OCR APIs (Mistral OCR, Nemotron Parse, Upstage Document Parse, GLM-OCR).",
+      "visualParseModel": "Read charts and tables",
+      "visualParseHint": "AI takes a second look at pages with charts, diagrams, or complex tables so their content can be found accurately. The original results stay as they are.",
+      "visualParseOcrModel": "Read text in scans",
+      "visualParseOcrHint": "Recognizes text on pages where it can't be read directly, such as scanned documents, handwriting, or photographed pages.",
       "visualParseOcrAuto": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "Local PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "Local Tesseract",
       "visualParseOcr": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "Run now",
       "visualParseRunningBtn": "Running…",
-      "visualParseRunning": "Running advanced visual parsing (VLM/OCR)…",
-      "visualParseDone": "Advanced visual parsing finished ({{written}} file(s) updated).",
-      "visualParseFailed": "Advanced visual parsing failed.",
+      "visualParseRunning": "Reading charts, tables, and scans…",
+      "visualParseDone": "Finished reading charts, tables, and scans ({{written}} file(s) updated).",
+      "visualParseFailed": "Couldn't read charts, tables, and scans.",
       "subDocUnderstanding": "Document Understanding",
       "selectRole": "Select {{label}}",
       "login": {
@@ -2606,16 +2680,15 @@
     "embedding": {
       "title": "Document Understanding",
       "hint": "Analyzes the meaning of documents. If you pick this computer, documents are not sent anywhere for embedding.",
-      "body": "Choose where the embedding model that analyzes document meaning runs. The model is fixed to Qwen3 Embedding 0.6B, and any choice that sends document text off this computer needs your consent.",
-      "dimension": "{{count}}d",
+      "body": "Choose how document meaning is analyzed and where it is processed.",
+      "change": "Change",
+      "reindexNote": "Changing this reanalyzes all connected documents.",
+      "remoteNote": "Applying this counts as consent to sending document content off this computer. Changing this reanalyzes all connected documents.",
       "applied": "Applied.",
       "notApplied": "Not applied.",
       "written": "config {{count}} entries recorded",
       "rebuild": "{{count}} sources reindexed",
-      "preview": "Review Plan",
       "apply": "Apply",
-      "dimensionFixed": "Model: Qwen3 Embedding 0.6B (1024 dimensions). The model cannot be changed.",
-      "dimensionMultimodal": "Model: EmbeddingGemma 2 (768 dimensions) — embeds documents and images (PNG/JPG/WebP) into one shared semantic space.",
       "serverUrl": "Server address",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "Server type",
@@ -2624,8 +2697,6 @@
       "apiKey": "API key",
       "apiKeyPlaceholder": "Leave empty to use the stored key",
       "apiKeyHint": "The key is stored in this Mac's secure keychain and never written to the config file.",
-      "consentRemote": "I agree that document text is sent to a server off this computer",
-      "signInNote": "The Dazzi cloud needs a Dazzi account sign-in. Sign in from the account settings first.",
       "apiKeyHintPc": "The key is stored in this PC's secure credential store and never written to the config file."
     },
     "language": {
@@ -3146,7 +3217,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "Manage the settings for this connection.",
-      "statusSection": "Connection status",
       "enabledName": "Enabled",
       "enabledHint": "Turn off to temporarily exclude this connection from search.",
       "appRow": "{{name}} desktop app",
@@ -3279,13 +3349,13 @@
     }
   },
   "localSpec": {
-    "blocked": "This computer doesn't meet the minimum spec for local embedding. {{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "The base {{chip}} chip isn't supported. You need a Pro, Max or Ultra chip (for example M2 Pro) with at least {{minMemoryGb}} GB of unified memory.",
-      "appleMemory": "It has {{memoryGb}} GB of unified memory; at least {{minMemoryGb}} GB is required.",
+      "appleMemory": "Requires at least {{minMemoryGb}} GB of unified memory. (Currently {{memoryGb}} GB)",
       "appleSiliconRequired": "You need Apple silicon (a Pro, Max or Ultra chip with at least {{minMemoryGb}} GB of unified memory).",
       "noCudaGpu": "No CUDA-capable NVIDIA GPU with at least {{minVramGb}} GB of VRAM was found.",
-      "gpuVram": "{{gpu}} has {{vramGb}} GB of VRAM; at least {{minVramGb}} GB is required.",
+      "gpuVram": "Needs a computer with at least {{minVramGb}} GB of graphics memory. This one has {{vramGb}} GB.",
       "unsupportedPlatform": "Local embedding isn't supported on this operating system.",
       "hardwareUnreadable": "Couldn't read this computer's hardware."
     }
@@ -3675,22 +3745,26 @@
       "clickHint": "Click it to try",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "Ask about your files",
+        "title": "Ask Dazzi anything",
         "body": "We drafted something to ask from your own documents.\nClick send to try it.",
         "fallbackTitle": "Try a default question",
         "fallbackBody": "There weren't enough files yet to craft a custom question. Try sending this example, or edit it to ask your own."
       },
       "cite": {
         "title": "Answers show their sources",
-        "body": "Click a number to see, in the info pane on the right, which file that sentence came from.",
+        "body": "Click a source number. The info panel on the right shows which file the sentence came from.",
         "waitingTitle": "Finding the answer",
-        "waitingBody": "Reading what's inside your files.",
-        "noCiteTitle": "Here's your answer",
-        "noCiteBody": "Every answer is grounded in your files only."
+        "waitingBody": "Reading what's inside your files. Just a moment.",
+        "noCiteTitle": "Here's what Dazzi found",
+        "noCiteBody": "Dazzi reads the files on this computer to find its answers. When an answer has sources, you can check them in the panel on the right."
       },
       "evidence": {
-        "title": "Jump to the original file",
-        "body": "Click the source title. The folder holding that file opens in a new tab."
+        "title": "Check the sources here",
+        "body": "Dazzi answers only from what's written in your files. This panel shows which sentence in which file each answer came from."
+      },
+      "anything": {
+        "title": "Now ask anything",
+        "body": "Whenever you need to find, summarize, or organize files, just ask Dazzi."
       }
     },
     "signin": {
@@ -3730,80 +3804,33 @@
     "waitingHint": "One moment…",
     "rightClickHint": "Right-click the file",
     "automations": {
-      "askText": "When a new photo lands in {{folder}}, save a black-and-white copy of it in {{gray}}. Leave the original alone. Make it a command rule that uses file conversion (the grayscale preset of filee-cli). Turn on appendFiles so the new file paths arrive as command arguments, and exclude everything inside the black-and-white folder so the copies never trigger the rule again.",
       "intro": {
-        "title": "Automations are made by talking",
-        "body": "There's no settings form. Tell the AI what you want and it builds the rule. Let's ask for: \"when a photo lands in Downloads, make a black-and-white copy in a Black and White folder.\"",
-        "action": "Ask the AI"
+        "title": "Meet one of Dazzi's special features",
+        "body": "Automations let Dazzi take care of file work for you when the moment you set comes."
       },
-      "send": {
-        "title": "Press send",
-        "body": "We wrote the request for you. Edit it if you like, or send it as it is."
+      "add": {
+        "title": "Shall we add one?",
+        "body": "One of the automations that runs when you right-click a file. Click Add."
       },
-      "asking": {
-        "title": "The AI is making the rule",
-        "body": "It's setting up a rule that watches the folder and saves black-and-white copies. If it asks for approval, allow it."
-      },
-      "rule": {
-        "title": "The rule is ready",
-        "body": "A new rule appeared in your automations. One line shows the folder it watches, when it runs, and what it does. It keeps watching in the background even when the app is closed.",
-        "action": "Next"
-      },
-      "panes": {
-        "title": "Now let's see it work",
-        "body": "We'll split the window: Downloads on the left, a practice photos folder on the right. Move the photo to the left and watch.",
-        "action": "Split the window"
-      },
-      "drag": {
-        "title": "Drag the photo into Downloads",
-        "body": "Drag IMG_0001.jpg from the right into the Downloads folder on the left. Hold Option (Alt) while dragging to copy instead of move. The rule notices as soon as it lands."
-      },
-      "result": {
-        "title": "A black-and-white photo appeared!",
-        "body": "A black-and-white copy is now in the Black and White folder inside Downloads. From now on every photo that lands in Downloads gets one. This rule is just for practice, so feel free to delete it."
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "Add your own button to the right-click menu",
-        "body": "Let's make an automation called \"Peek at contents\". Right-click a text file and it shows the size and first lines right away.",
-        "action": "Create the example"
+      "made": {
+        "title": "Automation added",
+        "body": "Click the item to change its settings or see its run history."
       },
       "sample": {
-        "title": "Right-click the practice file",
-        "body": "We opened the Samples folder. Right-click the file and the button you just made shows up in the menu."
+        "title": "Want to see how it works?",
+        "body": "Right-click the practice file."
       },
       "pick": {
-        "title": "There it is",
-        "body": "A right-click automation you make only appears when you right-click a matching file. Click it to run it."
+        "title": "Click the automation",
+        "body": "It's the automation you just added."
       },
       "result": {
-        "title": "The result is right there",
-        "body": "The script read the size and first lines of the selected file. An AI automation that summarizes works the same way."
+        "title": "Ta-da! Summed up in three lines",
+        "body": "You can use it every time you right-click a document."
       },
-      "more": {
-        "title": "Make more of your own",
-        "body": "In Settings › Right-click menu you can create automations by describing them, hide items, and reorder them. This example is for practice, so feel free to delete it.",
-        "action": "Open Settings"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "Want to try Remote Access?",
-        "body": "Open this computer's Dazzi from a browser on your phone or another computer. Nothing is opened until you switch it on yourself.",
-        "action": "Show me"
-      },
-      "toggle": {
-        "title": "Turn it on and it's live",
-        "body": "Turning it on starts a small web server on this computer. Nothing is opened until you switch it on yourself."
-      },
-      "security": {
-        "title": "Trusted networks only",
-        "body": "The connection is unencrypted HTTP. Keep it on only on a network you trust, like home or work, or through an encrypted tunnel."
-      },
-      "connect": {
-        "title": "Devices pair with a code",
-        "body": "Once it's on, connection options appear below. Open the address on the new device and enter the pairing code shown here to register it. Registered devices can be renamed or removed in the list underneath."
+      "chat": {
+        "title": "Now you can make your own automations",
+        "body": "Whenever you want AI to handle file work, set it up as an automation."
       }
     },
     "dragHint": "Drag the photo over"
@@ -3819,6 +3846,13 @@
     "rowName": "Full Disk Access"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "Another program is using this file, so the change couldn't be saved. Close the program that has it open, then try again.",
+      "noPermission": "You don't have permission to change this file, so it couldn't be saved. Check that it isn't read-only.",
+      "notFound": "The file can't be found. Check whether it was moved or deleted.",
+      "diskFull": "There isn't enough disk space to save. Free up some space, then try again.",
+      "unknown": "The change couldn't be applied. Try again in a moment."
+    },
     "unsupportedFile": "{{name}} cannot be edited directly in Dazzi.",
     "loading": "Loading document…",
     "loadFailed": "Couldn't open the document: {{message}}",
@@ -3861,8 +3895,21 @@
     "placeholder": "Start writing…",
     "ai": {
       "title": "Edit with AI",
-      "emptyTitle": "Mark up and ask right here",
-      "emptyDesc": "Draw with pen, box, or underline on the document—or select text—then tell AI what to change.",
+      "welcomeTitle": "How should we edit this document?",
+      "welcomeDesc": "Say what to change and AI edits the document right away. You can undo any edit.",
+      "selectionTitle": "How should we change the selection?",
+      "selectionDesc": "Say what to change and AI edits the selected part right away.",
+      "followUpTitle": "Try asking next",
+      "followUpSelectionTitle": "Try asking about the selection",
+      "suggestions": {
+        "spelling": "Fix the spelling and spacing",
+        "concise": "Make the sentences more concise",
+        "summary": "Add a three-line summary at the top",
+        "natural": "Make awkward phrasing sound natural",
+        "selectionShorter": "Make the selection shorter",
+        "selectionTable": "Turn the selection into a table",
+        "selectionPolite": "Rewrite the selection in a polite tone"
+      },
       "selectionBadge": "Selection attached ({{chars}} chars)",
       "marksBadge": "{{count}} marks",
       "placeholder": "Tell AI what to change… (Enter to apply)",
@@ -3966,8 +4013,8 @@
       "textBoxPlaceholder": "Type text…",
       "textBoxMove": "Drag to move",
       "textBoxResize": "Resize text box width",
-      "redactHint": "Drag to cover sensitive content in solid black.",
-      "whiteoutHint": "Drag to cover an area in solid white.",
+      "redactHint": "Drag to permanently delete the text and images under the box from the file and replace them with a black box and a placeholder (redacted-1).",
+      "whiteoutHint": "Drag to permanently delete the text and images under the box from the file and fill it with white.",
       "drawHint": "Draw freely on the page. Release to save.",
       "shapeHint": "Drag on the page to draw the selected shape.",
       "textColor": "Color",
@@ -4003,6 +4050,7 @@
       "scopeAllPages": "All pages",
       "scopeCurrentPage": "Current page",
       "scopeSelectedPages": "{{count}} selected pages",
+      "watermarkDone": "Done",
       "applyWatermark": "Apply watermark",
       "pageNumbersTitle": "Page numbers & header/footer",
       "pageNumberPosition": "Position",
@@ -4042,8 +4090,15 @@
       "findNoMatch": "No matches",
       "findPrev": "Previous match",
       "findNext": "Next match",
-      "aiEmptyTitle": "Co-edit PDF with AI",
-      "aiEmptyDesc": "Keep editing with the toolbar while AI adds watermarks, page numbers, redactions, rotations, form fills, metadata, splits, or merges in real time—or mark up the page first.",
+      "aiEmptyTitle": "How should we edit this PDF?",
+      "aiEmptyDesc": "Edit it yourself, or hand parts to AI. You can undo any edit.",
+      "suggestions": {
+        "highlight": "Highlight the key sentences",
+        "signHere": "Find where to sign and mark it",
+        "upright": "Turn sideways pages upright",
+        "summaryNote": "Add a summary note on the first page"
+      },
+      "redone": "Redid the PDF edit.",
       "aiPlaceholder": "Describe edits to this PDF…",
       "signatureShort": "Sign",
       "textShort": "Text",
@@ -4070,6 +4125,95 @@
       "words": "{{count}} words",
       "chars": "{{count}} chars",
       "pages": "{{count}} pages"
+    },
+    "image": {
+      "tools": {
+        "select": "Select",
+        "crop": "Crop",
+        "pen": "Pen",
+        "highlighter": "Highlighter",
+        "line": "Line",
+        "arrow": "Arrow",
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "text": "Text",
+        "mosaic": "Mosaic Redact"
+      },
+      "actions": {
+        "rotateLeft": "Rotate Left 90°",
+        "rotateRight": "Rotate Right 90°",
+        "flipH": "Flip Horizontal",
+        "flipV": "Flip Vertical",
+        "resize": "Adjust Size",
+        "adjust": "Adjust Color",
+        "color": "Color & Stroke",
+        "fill": "Fill Shape",
+        "deleteSelected": "Delete Selected",
+        "revert": "Revert to Original",
+        "save": "Save",
+        "saveAs": "Save As…",
+        "zoomIn": "Zoom In",
+        "zoomOut": "Zoom Out",
+        "zoomFit": "Zoom to Fit",
+        "zoomActual": "Actual Size (100%)"
+      },
+      "crop": {
+        "free": "Free",
+        "apply": "Apply Crop",
+        "cancel": "Cancel",
+        "hint": "Drag on the image to select a crop area"
+      },
+      "resize": {
+        "title": "Adjust Size",
+        "width": "Width (px)",
+        "height": "Height (px)",
+        "lockAspect": "Lock aspect ratio",
+        "apply": "Apply"
+      },
+      "adjust": {
+        "title": "Adjust Color",
+        "brightness": "Brightness",
+        "contrast": "Contrast",
+        "saturation": "Saturation",
+        "blur": "Blur",
+        "grayscale": "Grayscale",
+        "sepia": "Sepia",
+        "reset": "Reset"
+      },
+      "saveAs": {
+        "title": "Export Image",
+        "format": "Format",
+        "quality": "Quality",
+        "export": "Export…",
+        "readOnlyHint": "This format cannot be overwritten directly and will be saved as a new copy.",
+        "savedCopy": "Saved copy: {{name}}"
+      },
+      "text": {
+        "placeholder": "Type text and press Enter…",
+        "defaultText": "Text",
+        "font": "Font",
+        "size": "Font size",
+        "fonts": {
+          "sans": "Sans",
+          "serif": "Serif",
+          "mono": "Monospace",
+          "rounded": "Rounded"
+        }
+      },
+      "sidebarTitle": "Image Editor",
+      "sidebarDesc": "Use the toolbar above to crop, rotate, flip, resize, annotate with pen, arrows, shapes, text, or mosaic redaction, adjust colors, and save.",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "How would you like to edit this image?",
+      "aiEmptyDesc": "Ask to rotate, crop, resize, adjust colors, add arrows, shapes, text, or mosaic redaction. Every AI edit can be undone.",
+      "aiPlaceholder": "Tell AI how to edit this image… (Enter to run)",
+      "suggestions": {
+        "enhance": "Enhance brightness and contrast cleanly",
+        "squareCrop": "Crop to a centered 1:1 square",
+        "rotateRight": "Rotate the image 90 degrees clockwise",
+        "mosaic": "Blur out the bottom-right corner with mosaic"
+      }
     }
   },
   "rightClickWhen": {
@@ -4098,5 +4242,18 @@
       "multiple": "When {{kind}} {{event}} {{count}}",
       "any": "When {{kind}} {{event}} {{count}}"
     }
+  },
+  "settingsPrivacy": {
+    "title": "Privacy",
+    "desc": "Hide API keys, passwords and one-time codes so they do not end up in the index or in what an AI model reads.",
+    "redact": {
+      "name": "Mask secrets",
+      "hint": "Replaces API keys, passwords and one-time codes with [REDACTED] in what is indexed and in what goes to an AI model. Off by default because scanning slows indexing and search a little. Turning it on or off reads your documents again once."
+    },
+    "mcp": {
+      "name": "Mask secrets for remote agents (MCP)",
+      "hint": "Hides the same secrets in the answers the MCP server gives a remote AI agent. On by default. Turn it off to send the original text."
+    },
+    "imageNote": "Only text is masked. Text inside images is not, and a page image sent to a vision model for visual parsing leaves as is. Use a local vision model if the images themselves must stay on this Mac."
   }
 }

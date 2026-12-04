@@ -1,18 +1,22 @@
 /**
- * Manual QA: the Inspector action bar follows the file's own type.
+ * Manual QA: the Inspector's file-action row follows the file's own type.
+ *
+ * The row is one line of icon buttons (index, Trash, copy path, then what the type suggests; the ones that do not
+ * fit fold into a "More" menu), so the lane reads actions by id through ./inspector-actions.mjs. "Open" and
+ * "AI Summary" are no longer in the row (a double click opens; the chat composer summarizes).
  *
  * Proves, against the real app (production build, isolated HOME and userData):
- *  1. a text file offers 열기 / 다른 앱으로 열기 / 공유 / AI 요약 — and no
- *     Quick Look, copy-path, or trash button (those live elsewhere)
- *  2. a single file or folder has no 압축; a multi-selection shows only 압축, one menu
- *     button (ZIP으로 압축 / 7z로 압축) whose items write one real zip / 7z of every row
- *  3. a zip offers 압축 해제, which restores the folder
- *  4. a PNG offers 이미지 편집 -> JPEG로 변환, which writes a JPEG (real sips)
+ *  1. a text file offers Open With / Compress / Share (type-specific part of the row) after the always-present
+ *     Trash and copy-path buttons — and no Quick Look, Open or AI Summary button
+ *  2. a single file offers Compress (one menu, ZIP / 7z) but a folder does not; a multi-selection offers
+ *     Compress (+ Share) and its ZIP / 7z items write one real zip / 7z of every row
+ *  3. a zip offers Extract, which restores the folder
+ *  4. a PNG offers Change Format -> JPEG (real sips) and Reduce Resolution -> Max presets
  *  4b. an iPhone-style IMG_0001.HEIC (macOS only: sips writes the fixture)
  *     offers JPEG first plus PNG/AVIF/GIF/TIFF/BMP, never HEIC itself, and
- *     JPEG로 변환 / GIF로 변환 write real JPEG / GIF bytes
- *  5. a MOV offers 동영상 변환 -> MP4로 변환, which writes an MP4 (real ffmpeg)
- *  6. 공유 opens the sheet without erroring (macOS only; button hidden elsewhere)
+ *     Convert to JPEG / GIF write real JPEG / GIF bytes
+ *  5. a MOV offers Convert Video -> MP4, which writes an MP4 (real ffmpeg)
+ *  6. Share opens the sheet without erroring (macOS only; button hidden elsewhere)
  *
  * Fixture: a fixed QA root passed through AUTORAG_QA_ROOT, plus tiny real files
  * (a base64 PNG, a folder, a zip built with the app's own fflate, and — when
@@ -30,6 +34,7 @@ import { fileURLToPath } from "node:url";
 import { unzipSync, zipSync } from "fflate";
 import { finderWindow, launchFinder } from "./launch-finder.mjs";
 import { isMac, rmRetry } from "./platform.mjs";
+import { actionIds, clickAction, typeActionIds, variantLabels, waitForActionRow } from "./inspector-actions.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");
@@ -106,8 +111,8 @@ async function waitFor(predicate, { timeoutMs = 20000, label, stepMs = 100 } = {
 	throw new Error(`timed out waiting for ${label} (last: ${JSON.stringify(last)})`);
 }
 
-/** The action-button labels the Inspector currently shows, in order. */
-const actionLabels = (page) => page.locator(".inspector-actions .inspector-action span").allInnerTexts();
+/** The type-specific action ids the Inspector offers (visible and folded into More), in order. */
+const typeActions = typeActionIds;
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -127,7 +132,9 @@ async function selectFile(page, name) {
 		.first();
 	await row.waitFor({ timeout: 15_000 });
 	await row.click();
-	await page.waitForSelector(".inspector-actions");
+	// The row of the previous selection is still on screen until the inspector shows this file.
+	await page.locator(".inspector .preview-title", { hasText: name }).first().waitFor({ timeout: 15_000 });
+	await waitForActionRow(page);
 }
 
 /** Search "multi-" and select both result rows (click, then shift-click), so the Inspector shows the multi-selection. */
@@ -144,7 +151,9 @@ async function selectBoth(page) {
 	await rowOf("multi-a.txt").waitFor({ timeout: 15_000 });
 	await rowOf("multi-a.txt").click();
 	await rowOf("multi-b.txt").click({ modifiers: ["Shift"] });
-	await page.waitForSelector(".inspector-actions");
+	// Only the multi-selection card stacks papers.
+	await page.locator(".inspector .preview-stack").waitFor({ timeout: 15_000 });
+	await waitForActionRow(page);
 }
 
 fixture();
@@ -165,23 +174,24 @@ try {
 	await page.waitForSelector(".toolbar-title", { timeout: 60_000 });
 	await page.waitForSelector(".sidebar-search input", { timeout: 30_000 });
 
-	// 1. Text file: the base set. 공유 only appears where the OS has a share sheet.
-	//    A single item is never offered 압축 — it is a multi-selection action.
+	// 1. Text file: the base set. Share only appears where the OS has a share sheet.
+	//    Open and AI Summary left the row on purpose; Trash and copy path are always in it.
 	await selectFile(page, "notes.txt");
-	const textActions = await actionLabels(page);
-	const expectedTextActions = canShare ? ["Open", "Open With", "Share", "AI Summary"] : ["Open", "Open With", "AI Summary"];
+	const textActions = await typeActions(page);
+	const expectedTextActions = canShare ? ["openWith", "compress", "share"] : ["openWith", "compress"];
 	check("text actions", JSON.stringify(textActions), JSON.stringify(expectedTextActions));
-	check("no Quick Look button", textActions.includes("Quick Look"), false);
-	check("single file has no Compress", textActions.includes("Compress"), false);
+	const textRow = await actionIds(page);
+	check("row has Trash and copy path", textRow.includes("trash") && textRow.includes("copyPath"), true);
+	check("no Quick Look / Open / AI Summary button", textRow.some((id) => ["quickLook", "open", "askAi"].includes(id)), false);
 	await page.screenshot({ path: join(EVIDENCE, "1-text-actions.png") });
 	await selectFile(page, "docs");
-	check("single folder has no Compress", (await actionLabels(page)).includes("Compress"), false);
+	check("single folder has no Compress", (await typeActions(page)).includes("compress"), false);
 
-	// 2. A multi-selection offers 압축 alone, as one menu button; each item writes one real archive.
+	// 2. A multi-selection offers Compress (and Share) as one menu button; each item writes one real archive.
 	await selectBoth(page);
-	check("multi-selection shows only Compress", JSON.stringify(await actionLabels(page)), JSON.stringify(["Compress"]));
-	await page.getByRole("button", { name: "Compress", exact: true }).click();
-	const compressItems = await page.locator('[role="menu"][aria-label="More actions"] [role="menuitem"] span').allInnerTexts();
+	check("multi-selection offers Compress", JSON.stringify(await typeActions(page)), JSON.stringify(canShare ? ["compress", "share"] : ["compress"]));
+	await clickAction(page, "compress");
+	const compressItems = await variantLabels(page);
 	check("compress menu offers zip and 7z", JSON.stringify(compressItems), JSON.stringify(["Compress as ZIP", "Compress as 7z"]));
 	await sleep(1200);
 	check("compress menu is still open after settling", await page.locator('[role="menu"][aria-label="More actions"]').count(), 1);
@@ -196,7 +206,7 @@ try {
 	await page.screenshot({ path: join(EVIDENCE, "2b-compressed-zip.png") });
 
 	await selectBoth(page);
-	await page.getByRole("button", { name: "Compress", exact: true }).click();
+	await clickAction(page, "compress");
 	await page.getByRole("menuitem", { name: "Compress as 7z", exact: true }).click();
 	const sevenPath = join(QA_ROOT, "Archive.7z");
 	await waitFor(() => existsSync(sevenPath), { label: "Archive.7z to appear" });
@@ -207,19 +217,23 @@ try {
 
 	// 3. A zip extracts in place.
 	await selectFile(page, "bundle.zip");
-	check("zip offers extraction", (await actionLabels(page)).includes("Extract"), true);
-	await page.getByRole("button", { name: "Extract", exact: true }).click();
+	check("zip offers extraction", (await typeActions(page)).includes("extract"), true);
+	await clickAction(page, "extract");
 	await waitFor(() => existsSync(join(QA_ROOT, "bundle", "inside.txt")), { label: "the extracted folder" });
 	check("extract restored the folder", existsSync(join(QA_ROOT, "bundle", "inside.txt")), true);
 
 	// 4. PNG -> image menu -> JPEG (sips on macOS, ffmpeg on Windows).
 	if (expectsImage) {
 		await selectFile(page, "photo.png");
-		check("png offers the image menu", (await actionLabels(page)).includes("Edit Image"), true);
-		await page.getByRole("button", { name: "Edit Image", exact: true }).click();
-		const imageItems = await page.locator('[role="menu"][aria-label="More actions"] [role="menuitem"] span').allInnerTexts();
-		check("image menu has a JPEG target", imageItems.includes("Convert to JPEG"), true);
-		check("image menu resizes", imageItems.some((label) => label.startsWith("Max ")), true);
+		const pngActions = await typeActions(page);
+		check("png offers the format and resolution menus", pngActions.includes("imageConvert") && pngActions.includes("imageResize"), true);
+		await clickAction(page, "imageResize");
+		const resizeItems = await variantLabels(page);
+		check("resolution menu offers Max presets", resizeItems.length > 0 && resizeItems.every((label) => label.startsWith("Max ")), true);
+		await page.keyboard.press("Escape");
+		await clickAction(page, "imageConvert");
+		const imageItems = await variantLabels(page);
+		check("format menu has a JPEG target", imageItems.includes("Convert to JPEG"), true);
 		// The menu rises in over `--dur-menu`; shoot it settled, not mid-animation.
 		await sleep(400);
 		await page.screenshot({ path: join(EVIDENCE, "3-image-menu.png") });
@@ -227,7 +241,7 @@ try {
 		await waitFor(() => existsSync(join(QA_ROOT, "photo.jpg")), { label: "photo.jpg" });
 		check("convert wrote a JPEG", existsSync(join(QA_ROOT, "photo.jpg")), true);
 	} else {
-		check("png hides the image menu without an image engine", (await actionLabels(page)).includes("Edit Image"), false);
+		check("png hides the image menu without an image engine", (await typeActions(page)).includes("imageConvert"), false);
 		console.log("SKIP image convert checks: no sips or ffmpeg image engine");
 	}
 
@@ -235,8 +249,8 @@ try {
 	if (isMac) {
 		const imageMenuItems = async () => {
 			await selectFile(page, "IMG_0001.HEIC");
-			await page.getByRole("button", { name: "Edit Image", exact: true }).click();
-			return page.locator('[role="menu"][aria-label="More actions"] [role="menuitem"] span').allInnerTexts();
+			await clickAction(page, "imageConvert");
+			return variantLabels(page);
 		};
 		const heicItems = await imageMenuItems();
 		console.log(`heic menu: ${heicItems.join(" | ")}`);
@@ -268,9 +282,9 @@ try {
 	// 5. MOV -> MP4 through ffmpeg.
 	if (ffmpeg) {
 		await selectFile(page, "clip.mov");
-		check("mov offers container conversion", (await actionLabels(page)).includes("Convert Video"), true);
-		await page.getByRole("button", { name: "Convert Video", exact: true }).click();
-		const videoItems = await page.locator('[role="menu"][aria-label="More actions"] [role="menuitem"] span').allInnerTexts();
+		check("mov offers container conversion", (await typeActions(page)).includes("videoConvert"), true);
+		await clickAction(page, "videoConvert");
+		const videoItems = await variantLabels(page);
 		check("video menu drops the current container", videoItems.includes("Convert to MP4") && !videoItems.includes("Convert to MOV"), true);
 		await page.getByRole("menuitem", { name: "Convert to MP4", exact: true }).click();
 		await waitFor(() => existsSync(join(QA_ROOT, "clip.mp4")), { label: "clip.mp4", timeoutMs: 60_000 });
@@ -283,13 +297,13 @@ try {
 	// 6. 공유 opens the sheet on macOS; elsewhere the capability hides the button.
 	await selectFile(page, "notes.txt");
 	if (canShare) {
-		await page.locator(".inspector-actions").getByRole("button", { name: "Share", exact: true }).click();
+		await clickAction(page, "share");
 		await sleep(800);
 		const toast = await page.locator(".toast").allInnerTexts();
 		check("share did not error", toast.some((text) => text.includes("does not support") || text.includes("Error")), false);
 		await page.screenshot({ path: join(EVIDENCE, "5-share.png") });
 	} else {
-		check("share button is absent without a share sheet", (await actionLabels(page)).includes("Share"), false);
+		check("share button is absent without a share sheet", (await typeActions(page)).includes("share"), false);
 	}
 
 	// 7. 다른 앱으로 열기 opens an in-app menu of the applications the OS
@@ -297,7 +311,7 @@ try {
 	// native chooser — a native modal, so the assertion is that the renderer
 	// survives it; the sheet goes away with the process when the run ends.
 	await selectFile(page, "photo.png");
-	await page.getByRole("button", { name: "Open With", exact: true }).click();
+	await clickAction(page, "openWith");
 	const menu = page.getByRole("menu", { name: "More actions" });
 	await menu.waitFor({ state: "visible", timeout: 10_000 });
 	const labels = await menu.getByRole("menuitem").allInnerTexts();
@@ -311,7 +325,7 @@ try {
 	await page.screenshot({ path: join(EVIDENCE, "6-open-with-menu.png") });
 	await menu.getByRole("menuitem", { name: "Other…" }).click();
 	await sleep(1500);
-	const responsive = await page.evaluate(() => document.querySelectorAll(".inspector-actions").length === 1);
+	const responsive = await page.evaluate(() => document.querySelectorAll(".inspector-file-actions").length === 1);
 	check("open-with chooser leaves the window responsive", responsive, true);
 	await page.screenshot({ path: join(EVIDENCE, "6-open-with.png") });
 

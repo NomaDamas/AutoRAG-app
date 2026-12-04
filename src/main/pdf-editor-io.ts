@@ -19,6 +19,7 @@ import {
 	StandardFonts,
 } from "pdf-lib";
 import { imageSize } from "./attachment-images";
+import { createRedactionSession, pruneUnreachableObjects, type RedactionSession, redactPageRegion } from "./pdf-redaction";
 import type {
 	DocumentEditorPdfPayload,
 	PdfApplyRequest,
@@ -416,7 +417,7 @@ export function parseSplitRanges(spec: string, totalPages: number): number[][] {
 	return groups;
 }
 
-async function applyOperation(pdfDoc: PDFDocument, op: PdfEditOperation): Promise<void> {
+async function applyOperation(pdfDoc: PDFDocument, op: PdfEditOperation, redaction: RedactionSession): Promise<void> {
 	const count = pdfDoc.getPageCount();
 	switch (op.kind) {
 		case "stampImage": {
@@ -510,14 +511,20 @@ async function applyOperation(pdfDoc: PDFDocument, op: PdfEditOperation): Promis
 			if (op.pageIndex < 0 || op.pageIndex >= count) throw new Error(`Page index ${op.pageIndex} out of range.`);
 			const page = pdfDoc.getPage(op.pageIndex);
 			const coords = visualRectToPdfCoords(page, { x: op.x, y: op.y, width: op.width, height: op.height });
+			const removed = await redactPageRegion(pdfDoc, page, coords);
+			redaction.markUsed();
+			const fill = parseHexRgb(op.color);
 			page.drawRectangle({
 				x: coords.x,
 				y: coords.y,
 				width: coords.width,
 				height: coords.height,
-				color: parseHexRgb(op.color),
+				color: fill,
 				opacity: 1,
 			});
+			if (op.color.replace(/^#/u, "").toUpperCase() !== "FFFFFF") {
+				await redaction.drawPlaceholder(page, coords, redaction.placeholder(op.label ?? "redacted", removed), fill);
+			}
 			return;
 		}
 		case "drawShape": {
@@ -1009,8 +1016,13 @@ export function createPdfEditorIo(backupDir: string): PdfEditorIo {
 				}
 				const originalBytes = await readFile(request.path);
 				const pdfDoc = await PDFDocument.load(originalBytes, { ignoreEncryption: false });
+				const redaction = createRedactionSession(pdfDoc);
 				for (const op of request.operations) {
-					await applyOperation(pdfDoc, op);
+					await applyOperation(pdfDoc, op, redaction);
+				}
+				if (redaction.used) {
+					await pdfDoc.flush();
+					pruneUnreachableObjects(pdfDoc);
 				}
 				const nextBytes = await pdfDoc.save();
 				const snapshotId = await recordSnapshot(request.path, originalBytes);
@@ -1192,6 +1204,8 @@ export function createPdfEditorIo(backupDir: string): PdfEditorIo {
 				const active = snapshots.get(snapshotId);
 				if (active === undefined) return { ok: false };
 				const bytes = await readFile(active.backupPath);
+				// What this restore replaces becomes a snapshot of its own: restoring it puts the file back (redo after undo).
+				const replaced = await recordSnapshot(active.path, await readFile(active.path));
 				await writeAtomic(active.path, bytes);
 				snapshots.delete(snapshotId);
 				await rm(active.backupPath, { force: true }).catch(() => undefined);
@@ -1213,6 +1227,7 @@ export function createPdfEditorIo(backupDir: string): PdfEditorIo {
 					modifiedAt,
 					mtimeMs: saved.mtimeMs,
 					pageCount,
+					snapshotId: replaced,
 				};
 			});
 		},

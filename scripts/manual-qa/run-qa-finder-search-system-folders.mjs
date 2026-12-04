@@ -72,12 +72,12 @@ try {
 
 	const search = page.locator(".side-search input");
 	const rowLabels = () => page.locator('[role="row"] .row__label').allInnerTexts();
-	/** Commit a file-name search and wait until the scope bar and the walk settle. */
+	/** Commit a file-name search and wait until the file-name group tab and the walk settle. */
 	const commit = async (query) => {
 		await search.click();
 		await search.fill(query);
 		await search.press("Enter");
-		await page.waitForSelector(".scope", { timeout: 10000 });
+		await page.waitForSelector('.search-groups [role="tab"][data-group="files"]', { timeout: 10000 });
 		await page.waitForFunction(() => document.querySelectorAll('[role="row"] .row__label').length > 0, null, { timeout: 8000 }).catch(() => undefined);
 		await page.waitForTimeout(1500);
 		return rowLabels();

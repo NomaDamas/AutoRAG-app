@@ -160,6 +160,15 @@ describe("smart indexing profile", () => {
 		expect(prompt).toMatch(/even (when|if) .*(wrote|own)/iu);
 	});
 
+	it("states the goal and the judging question without a step-by-step crawl order", () => {
+		const prompt = profileFor().systemPrompt;
+
+		expect(prompt).toContain("folder_survey");
+		expect(prompt).toContain("propose_exclusions");
+		expect(prompt).not.toMatch(/^\d\. /mu);
+		expect(prompt).not.toMatch(/not only the large ones/iu);
+	});
+
 	it("does not tell the model that folders without indexed files, or small folders, are unimportant", () => {
 		const prompt = profileFor().systemPrompt;
 

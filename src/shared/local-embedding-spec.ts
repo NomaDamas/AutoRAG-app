@@ -1,6 +1,6 @@
 /**
  * The minimum machine that may run the built-in local embedding model
- * (Qwen3 Embedding 0.6B): the "spec guard".
+ * (EmbeddingGemma 2): the "spec guard".
  *
  * - Apple silicon: a Pro, Max or Ultra chip (M2 Pro, M5 Max, ...; the base M1/M5 chips
  *   do not qualify) with at least 32 GB of unified memory.
@@ -25,9 +25,10 @@ export const AUTO_SPLADE_MIN_CPU_CORES = 4;
  * threshold is the 8000 MB the card is sold as, not 8 GiB.
  */
 const MIN_VRAM_MIB = LOCAL_EMBEDDING_MIN_VRAM_GB * 1000;
-const MIN_MEMORY_BYTES = LOCAL_EMBEDDING_MIN_MEMORY_GB * 1024 ** 3;
-const AUTO_DENSE_APPLE_BYTES = AUTO_DENSE_MIN_APPLE_MEMORY_GB * 1024 ** 3;
-const AUTO_SPLADE_BYTES = AUTO_SPLADE_MIN_MEMORY_GB * 1024 ** 3;
+const RAM_FIRMWARE_TOLERANCE_GIB = 0.5;
+const MIN_MEMORY_BYTES = (LOCAL_EMBEDDING_MIN_MEMORY_GB - RAM_FIRMWARE_TOLERANCE_GIB) * 1024 ** 3;
+const AUTO_DENSE_APPLE_BYTES = (AUTO_DENSE_MIN_APPLE_MEMORY_GB - RAM_FIRMWARE_TOLERANCE_GIB) * 1024 ** 3;
+const AUTO_SPLADE_BYTES = (AUTO_SPLADE_MIN_MEMORY_GB - RAM_FIRMWARE_TOLERANCE_GIB) * 1024 ** 3;
 
 export type IndexingTier = "bm25-only" | "sparse+bm25" | "full";
 export type IndexingMode = "auto" | IndexingTier;

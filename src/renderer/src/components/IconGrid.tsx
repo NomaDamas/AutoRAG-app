@@ -17,6 +17,7 @@ import { TagDots } from "./primitives/TagDot";
 import { useTagCatalog } from "../hooks/useTagCatalog";
 import { tagDotsOf } from "../state/tags";
 import { RenameInput } from "./RenameInput";
+import { ListEmpty } from "./ListEmpty";
 import { VersionFamilyBanner } from "./VersionFamilyBanner";
 
 const DEFAULT_COLUMNS = 1;
@@ -243,7 +244,7 @@ export function IconGrid({
 				)}
 			</div>
 			{rows.length === 0 ? (
-				<div className="list__empty py-40 px-12 text-ink-muted text-body text-center">{emptyText}</div>
+				<ListEmpty text={emptyText} />
 			) : null}
 			{marquee.rect === null ? null : (
 				<div

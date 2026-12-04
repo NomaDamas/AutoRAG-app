@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, X } from "lucide-react";
 import type {
 	PdfFormField,
 	PdfMetadata,
@@ -9,6 +9,7 @@ import type {
 	PdfSplitRequest,
 } from "../../../shared/document-editor-contract";
 import { cn } from "../lib/cn";
+import { SelectField } from "./settings/SelectField";
 
 /** Renders arbitrary text (including Korean/CJK/emoji) to a crisp transparent PNG for pdf-lib embedding. */
 export function renderTextStampPng(
@@ -386,12 +387,10 @@ export function WatermarkModal({
 	onClose,
 }: {
 	readonly selectedCount: number;
+	/** Opacity, angle and size are not set here: the editor previews the watermark on the page and adjusts them there. */
 	readonly onApply: (opts: {
 		readonly text: string;
 		readonly color: string;
-		readonly opacity: number;
-		readonly angle: number;
-		readonly scale: number;
 		readonly scope: "all" | "current" | "selected";
 	}) => Promise<void>;
 	readonly onClose: () => void;
@@ -400,9 +399,6 @@ export function WatermarkModal({
 	// The default follows the app language (대외비 / CONFIDENTIAL / 社外秘 / 机密).
 	const [text, setText] = useState(() => t("documentEditor.pdf.stampConfidential"));
 	const [color, setColor] = useState("#64748B");
-	const [opacity, setOpacity] = useState(0.22);
-	const [angle, setAngle] = useState(-35);
-	const [scale, setScale] = useState(0.65);
 	const [scope, setScope] = useState<"all" | "current" | "selected">("all");
 	const [submitting, setSubmitting] = useState(false);
 
@@ -410,15 +406,15 @@ export function WatermarkModal({
 		if (text.trim() === "" || submitting) return;
 		setSubmitting(true);
 		try {
-			await onApply({ text: text.trim(), color, opacity, angle, scale, scope });
+			await onApply({ text: text.trim(), color, scope });
 		} finally {
 			setSubmitting(false);
 		}
 	};
 
 	return (
-		<ModalShell title={t("documentEditor.pdf.watermarkTitle")} onClose={onClose}>
-			<div className="flex flex-col gap-12">
+		<ModalShell title={t("documentEditor.pdf.watermarkTitle")} onClose={onClose} widthClass="w-[320px]">
+			<div className="flex flex-col gap-14">
 				<label className="flex flex-col gap-4 text-meta text-ink-muted">
 					{t("documentEditor.pdf.watermarkText")}
 					<input
@@ -443,7 +439,7 @@ export function WatermarkModal({
 								aria-pressed={text === label}
 								className={cn(
 									"h-24 rounded-full border px-10 text-badge font-medium transition-colors",
-									text === label ? "border-accent bg-accent-soft text-accent" : "border-border bg-window text-ink-body hover:bg-hover",
+									text === label ? "border-border bg-selected-nav text-ink" : "border-border bg-window text-ink-body hover:bg-hover",
 								)}
 								onClick={() => setText(label)}
 							>
@@ -453,79 +449,62 @@ export function WatermarkModal({
 					})}
 				</div>
 
-				<div className="flex items-center gap-8">
+				<div className="flex flex-col gap-6">
 					<span className="text-meta text-ink-muted">{t("documentEditor.pdf.strokeColor")}</span>
-					{["#64748B", "#DC2626", "#2563EB", "#111827", "#16A34A"].map((c) => (
-						<button
-							key={c}
-							type="button"
-							aria-label={c}
-							aria-pressed={color === c}
-							className={cn("size-20 rounded-full border-2", color === c ? "scale-110 border-accent" : "border-border")}
-							style={{ backgroundColor: c }}
-							onClick={() => setColor(c)}
-						/>
-					))}
+					<div className="flex items-center gap-8">
+						{["#64748B", "#DC2626", "#2563EB", "#111827", "#16A34A"].map((c) => (
+							<button
+								key={c}
+								type="button"
+								aria-label={c}
+								aria-pressed={color === c}
+								className={cn("size-20 rounded-full border-2", color === c ? "scale-110 border-accent" : "border-border")}
+								style={{ backgroundColor: c }}
+								onClick={() => setColor(c)}
+							/>
+						))}
+					</div>
 				</div>
 
-				<div className="grid grid-cols-3 gap-10">
-					<label className="flex flex-col gap-4 text-meta text-ink-muted">
-						<span>
-							{t("documentEditor.pdf.watermarkOpacity")} ({Math.round(opacity * 100)}%)
-						</span>
-						<input type="range" min={0.08} max={0.7} step={0.02} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} />
-					</label>
-					<label className="flex flex-col gap-4 text-meta text-ink-muted">
-						<span>
-							{t("documentEditor.pdf.watermarkAngle")} ({angle}°)
-						</span>
-						<input type="range" min={-60} max={60} step={5} value={angle} onChange={(e) => setAngle(Number(e.target.value))} />
-					</label>
-					<label className="flex flex-col gap-4 text-meta text-ink-muted">
-						<span>
-							{t("documentEditor.pdf.watermarkScale")} ({Math.round(scale * 100)}%)
-						</span>
-						<input type="range" min={0.25} max={0.9} step={0.05} value={scale} onChange={(e) => setScale(Number(e.target.value))} />
-					</label>
-				</div>
-
-				<div className="flex flex-wrap items-center gap-6">
-					<span className="text-meta text-ink-muted">{t("documentEditor.pdf.watermarkScope")}:</span>
-					<button
-						type="button"
-						aria-pressed={scope === "all"}
-						className={cn(
-							"h-24 rounded-6 border px-8 text-badge font-medium",
-							scope === "all" ? "border-accent bg-accent-soft text-accent" : "border-border bg-window text-ink",
-						)}
-						onClick={() => setScope("all")}
-					>
-						{t("documentEditor.pdf.scopeAllPages")}
-					</button>
-					<button
-						type="button"
-						aria-pressed={scope === "current"}
-						className={cn(
-							"h-24 rounded-6 border px-8 text-badge font-medium",
-							scope === "current" ? "border-accent bg-accent-soft text-accent" : "border-border bg-window text-ink",
-						)}
-						onClick={() => setScope("current")}
-					>
-						{t("documentEditor.pdf.scopeCurrentPage")}
-					</button>
-					{selectedCount > 0 ? (
+				<div className="flex flex-col gap-6">
+					<span className="text-meta text-ink-muted">{t("documentEditor.pdf.watermarkScope")}</span>
+					<div className="flex flex-wrap items-center gap-6">
 						<button
 							type="button"
-							aria-pressed={scope === "selected"}
+							aria-pressed={scope === "all"}
 							className={cn(
 								"h-24 rounded-6 border px-8 text-badge font-medium",
-								scope === "selected" ? "border-accent bg-accent-soft text-accent" : "border-border bg-window text-ink",
+								scope === "all" ? "border-border bg-selected-nav text-ink" : "border-border bg-window text-ink",
 							)}
-							onClick={() => setScope("selected")}
+							onClick={() => setScope("all")}
 						>
-							{t("documentEditor.pdf.scopeSelectedPages", { count: selectedCount })}
+							{t("documentEditor.pdf.scopeAllPages")}
 						</button>
-					) : null}
+						<button
+							type="button"
+							aria-pressed={scope === "current"}
+							className={cn(
+								"h-24 rounded-6 border px-8 text-badge font-medium",
+								scope === "current" ? "border-border bg-selected-nav text-ink" : "border-border bg-window text-ink",
+							)}
+							onClick={() => setScope("current")}
+						>
+							{t("documentEditor.pdf.scopeCurrentPage")}
+						</button>
+						{selectedCount > 0 ? (
+							<button
+								type="button"
+								aria-pressed={scope === "selected"}
+								className={cn(
+									"h-24 rounded-6 border px-8 text-badge font-medium",
+									scope === "selected" ? "border-border bg-selected-nav text-ink" : "border-border bg-window text-ink",
+								)}
+								onClick={() => setScope("selected")}
+							>
+								{t("documentEditor.pdf.scopeSelectedPages", { count: selectedCount })}
+							</button>
+						) : null}
+					</div>
 				</div>
 
 				<div className="flex justify-end gap-6 pt-4">
@@ -601,7 +580,7 @@ export function PageNumbersModal({
 	};
 
 	return (
-		<ModalShell title={t("documentEditor.pdf.pageNumbersTitle")} onClose={onClose}>
+		<ModalShell title={t("documentEditor.pdf.pageNumbersTitle")} onClose={onClose} widthClass="w-[340px]">
 			<div className="flex flex-col gap-12">
 				<div className="flex flex-col gap-4">
 					<span className="text-meta text-ink-muted">{t("documentEditor.pdf.pageNumberPosition")}</span>
@@ -613,7 +592,7 @@ export function PageNumbersModal({
 								aria-pressed={position === pos.id}
 								className={cn(
 									"h-26 rounded-6 border px-6 text-badge font-medium",
-									position === pos.id ? "border-accent bg-accent-soft text-accent" : "border-border bg-window text-ink hover:bg-hover-row",
+									position === pos.id ? "border-border bg-selected-nav text-ink" : "border-border bg-window text-ink hover:bg-hover-row",
 								)}
 								onClick={() => setPosition(pos.id)}
 							>
@@ -626,15 +605,20 @@ export function PageNumbersModal({
 				<div className="grid grid-cols-2 gap-10">
 					<label className="flex flex-col gap-4 text-meta text-ink-muted">
 						{t("documentEditor.pdf.pageNumberFormat")}
-						<select
-							value={format}
-							onChange={(e) => setFormat(e.target.value as PdfPageNumberFormat)}
-							className="h-28 rounded-6 border border-border bg-window px-8 text-body text-ink"
-						>
-							<option value="number">{t("documentEditor.pdf.fmtNumber")}</option>
-							<option value="ofTotal">{t("documentEditor.pdf.fmtOfTotal")}</option>
-							<option value="dash">{t("documentEditor.pdf.fmtDash")}</option>
-						</select>
+						<span className="relative flex">
+							<SelectField
+								value={format}
+								options={[
+									{ value: "number", label: t("documentEditor.pdf.fmtNumber") },
+									{ value: "ofTotal", label: t("documentEditor.pdf.fmtOfTotal") },
+									{ value: "dash", label: t("documentEditor.pdf.fmtDash") },
+								]}
+								onValueChange={(next) => setFormat(next as PdfPageNumberFormat)}
+								data-testid="pdf-page-number-format"
+								className="h-30 w-full rounded-6 border border-border bg-window pr-28 pl-10 text-body text-ink outline-none focus-visible:border-accent data-popup-open:border-accent"
+							/>
+							<ChevronDown size={14} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 right-9 -translate-y-1/2 text-ink-muted" />
+						</span>
 					</label>
 					<label className="flex flex-col gap-4 text-meta text-ink-muted">
 						{t("documentEditor.pdf.startNumber")}
@@ -644,7 +628,7 @@ export function PageNumbersModal({
 							max={10000}
 							value={startNumber}
 							onChange={(e) => setStartNumber(Math.max(1, Number(e.target.value) || 1))}
-							className="h-28 rounded-6 border border-border bg-window px-8 text-body text-ink"
+							className="h-30 rounded-6 border border-border bg-window px-10 text-body text-ink outline-none focus:border-accent"
 						/>
 					</label>
 				</div>

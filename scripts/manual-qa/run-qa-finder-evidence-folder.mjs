@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,7 +174,8 @@ page.on("pageerror", (error) => log(`[pageerror] ${String(error).slice(0, 300)}`
 await page.waitForSelector(".sidebar__item", { timeout: 30_000 });
 await openAiSearch(page);
 
-const EVIDENCE_HALF = '.inspector-half[aria-label="Evidence"]';
+// The cited-sources view and its folder are labelled "Sources" / "Sources Folder" (inspector.evidence, inspector.evidencePanel.evidenceFolder).
+const EVIDENCE_HALF = '.inspector-half[aria-label="Sources"]';
 const INFO_HALF = '.inspector-half[aria-label="Info"]';
 const EV_FOLDER_BTN = `${EVIDENCE_HALF} button[data-action="evidence-folder"]`;
 
@@ -186,7 +187,7 @@ await page.waitForSelector(`${EVIDENCE_HALF} .evidence-tab`);
 await page.locator(EV_FOLDER_BTN).waitFor({ state: "visible" });
 
 const btnText = (await page.locator(EV_FOLDER_BTN).textContent())?.trim() ?? "";
-check("Evidence Folder button is visible at the top of the Evidence panel", btnText === "Evidence Folder", `text="${btnText}"`);
+check("Sources Folder button is visible at the top of the Sources panel", btnText === "Sources Folder", `text="${btnText}"`);
 await page.screenshot({ path: join(EVIDENCE, "01-evidence-folder-button-en.png") });
 await page.locator(EVIDENCE_HALF).screenshot({ path: join(EVIDENCE, "01b-evidence-panel-header.png") });
 
@@ -215,7 +216,7 @@ await page.locator(EV_FOLDER_BTN).click();
 await page.waitForFunction((count) => document.querySelectorAll(".tabs .tab").length === count + 1, tabsBefore);
 
 const activeTabTitle = (await page.locator(".tabs .tab--active .tab__title").textContent())?.trim() ?? "";
-check("Clicking Evidence Folder opens a new active tab titled 'Evidence Folder'", activeTabTitle === "Evidence Folder", `title="${activeTabTitle}"`);
+check("Clicking Sources Folder opens a new active tab titled 'Sources Folder'", activeTabTitle === "Sources Folder", `title="${activeTabTitle}"`);
 
 // Wait for the 3 rows to render in the Evidence Folder tab.
 await page.waitForFunction(() => document.querySelectorAll('[role="row"]').length === 3);
@@ -291,12 +292,12 @@ await sleep(200);
 
 // 6. Close the Evidence Folder tab -> Confirmation Modal appears.
 await page.locator(".tabs .tab--active .tab__close").click();
-const dialog = page.locator('[role="alertdialog"][aria-label="Close Evidence Folder"]');
+const dialog = page.locator('[role="alertdialog"][aria-label="Close the Sources Folder?"]');
 await dialog.waitFor({ state: "visible" });
 const dialogText = (await dialog.textContent()) ?? "";
 check(
 	"Closing the Evidence Folder tab opens the confirmation modal",
-	dialogText.includes("Close Evidence Folder") && dialogText.includes("temporary Evidence Folder"),
+	dialogText.includes("Close the Sources Folder?") && dialogText.includes("temporary Sources Folder"),
 	dialogText,
 );
 await page.screenshot({ path: join(EVIDENCE, "05-close-confirm-modal-en.png") });
@@ -307,7 +308,7 @@ await dialog.locator("button", { hasText: "Cancel" }).click();
 await dialog.waitFor({ state: "detached" });
 check(
 	"Cancelling the close modal keeps the Evidence Folder tab open and preserves the temp folder on disk",
-	existsSync(firstTempFolder) && ((await page.locator(".tabs .tab--active .tab__title").textContent())?.trim() === "Evidence Folder"),
+	existsSync(firstTempFolder) && ((await page.locator(".tabs .tab--active .tab__title").textContent())?.trim() === "Sources Folder"),
 	`exists=${existsSync(firstTempFolder)}`,
 );
 
@@ -341,7 +342,7 @@ const pastedPath = join(DEST, "yoink-policy.md");
 check(
 	"Pasting a file copied from the Evidence Folder creates a real standalone file with the renamed name even after the Evidence Folder was closed",
 	existsSync(pastedPath) && !lstatSync(pastedPath).isSymbolicLink() && readFileSync(pastedPath, "utf8") === POLICY_BODY,
-	`exists=${existsSync(pastedPath)}`,
+	`exists=${existsSync(pastedPath)} symlink=${existsSync(pastedPath) && lstatSync(pastedPath).isSymbolicLink()} body=${existsSync(pastedPath) ? JSON.stringify(readFileSync(pastedPath, "utf8").slice(0, 120)) : "-"} dest=${JSON.stringify(readdirSync(DEST))}`,
 );
 
 // 8. Return to the AI Chat tab, reload session from Chat History, and click Evidence Folder again -> recreates temp folder.
@@ -351,7 +352,7 @@ await page.locator(".history-item").first().waitFor({ state: "visible" });
 await page.locator(".history-item").first().click();
 await page.locator(EV_FOLDER_BTN).waitFor({ state: "visible" });
 await page.locator(EV_FOLDER_BTN).click();
-await page.waitForFunction(() => document.querySelector(".tabs .tab--active .tab__title")?.textContent?.trim() === "Evidence Folder");
+await page.waitForFunction(() => document.querySelector(".tabs .tab--active .tab__title")?.textContent?.trim() === "Sources Folder");
 await page.waitForFunction(() => document.querySelectorAll('[role="row"]').length === 3);
 
 const secondRowPaths = await page.locator('[role="row"]').evaluateAll((rows) => rows.map((r) => r.getAttribute("data-path") ?? ""));
@@ -380,22 +381,22 @@ await pickSelect(langSelect, "ko");
 // Settings takes over the window (no tab strip); Back returns to the Finder.
 await page.locator(".settings-sidebar-back").click();
 await page.locator('.tabs .tab[data-ai-search="true"]').click();
-const koEvHalf = '.inspector-half[aria-label="근거"]';
+const koEvHalf = '.inspector-half[aria-label="출처"]';
 const koEvBtn = `${koEvHalf} button[data-action="evidence-folder"]`;
 await page.locator(koEvBtn).waitFor({ state: "visible" });
 const koBtnText = (await page.locator(koEvBtn).textContent())?.trim() ?? "";
-check("Korean UI renders '근거 폴더' button in Evidence panel", koBtnText === "근거 폴더", `text="${koBtnText}"`);
+check("Korean UI renders '출처 폴더' button in the Sources panel", koBtnText === "출처 폴더", `text="${koBtnText}"`);
 await page.screenshot({ path: join(EVIDENCE, "07-evidence-folder-button-ko.png") });
 
 await page.locator(koEvBtn).click();
-await page.waitForFunction(() => document.querySelector(".tabs .tab--active .tab__title")?.textContent?.trim() === "근거 폴더");
+await page.waitForFunction(() => document.querySelector(".tabs .tab--active .tab__title")?.textContent?.trim() === "출처 폴더");
 await page.waitForFunction(() => document.querySelectorAll('[role="row"]').length === 3);
 const thirdRowPaths = await page.locator('[role="row"]').evaluateAll((rows) => rows.map((r) => r.getAttribute("data-path") ?? ""));
 const thirdTempFolder = thirdRowPaths[0] ? join(thirdRowPaths[0], "..") : "";
 await page.screenshot({ path: join(EVIDENCE, "08-evidence-folder-tab-ko.png") });
 
 await page.locator(".tabs .tab--active .tab__close").click();
-const koDialog = page.locator('[role="alertdialog"][aria-label="근거 폴더 닫기"]');
+const koDialog = page.locator('[role="alertdialog"][aria-label="출처 폴더를 닫을까요?"]');
 await koDialog.waitFor({ state: "visible" });
 await page.screenshot({ path: join(EVIDENCE, "09-close-confirm-modal-ko.png") });
 await koDialog.locator("button.is-danger", { hasText: "닫기" }).click();

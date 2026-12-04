@@ -5,7 +5,8 @@
  * is built in three folders, and the run is started with a real click on the Indexing page's own refresh button.
  * While it runs, the page is sampled once a second and the lane checks, on the real app:
  *
- *   - the progress card and the map are on the page together, the card above the map;
+ *   - the status banner (the one-line "what indexing is doing" under the Progress heading) and the map are on the page
+ *     together, the banner above the chart;
  *   - the legend gains its "indexing now" entry while the run is on, and loses it when it ends;
  *   - the map rings places (`data-progress="true"` on a sector) while files are moving, those places are real nodes
  *     under the scope, and the ring is not stuck on one spot: it moves as the run does;
@@ -51,7 +52,7 @@ const CONFIG = join(WORK, "config.json");
 const DOCS = join(WORK, "docs");
 const USER_DATA = join(WORK, "user-data");
 for (const dir of [DOCS, join(WORK, "workspace"), join(WORK, "pi-agent"), join(WORK, "home")]) mkdirSync(dir, { recursive: true });
-// The VM runner copies the host's model cache, including the SPLADE weights for this real sparse-only index.
+// The VM runner copies the host's model cache, including the SPLADE weights for this real keyword-only index.
 const MODELS = process.env.INL_CACHE_DIR ?? join(process.env.HOME ?? "", ".cache", "im-not-llm", "models");
 if (!existsSync(MODELS)) {
 	console.log(`SKIP: no on-device sparse model cache at ${MODELS}; real indexing cannot run`);
@@ -78,6 +79,10 @@ writeFileSync(
 			searchPaths: [DOCS],
 			workspacePath: join(WORK, "workspace"),
 			memoryPath: join(WORK, "memory.json"),
+			// Keyword-only is the app's own switch (`appIndexing.semanticSearch`, what the first run writes): the app then
+			// hands MinSync a sparse-only config and never waits for the dense model. The bare `embedder: none` is not enough
+			// any more, the refresh refuses to run until the dense model is downloaded.
+			appIndexing: { semanticSearch: false },
 			minSync: { enabled: true, autoInstall: false, embedder: { id: "none" } },
 			jikji: false,
 			webSearch: { enabled: false },
@@ -122,6 +127,8 @@ page.setDefaultTimeout(30_000);
 page.on("pageerror", (error) => log(`[pageerror] ${String(error).slice(0, 300)}`));
 await page.waitForSelector(".sidebar__item", { timeout: 30_000 });
 const shot = async (name) => {
+	// Pressing the refresh button scrolled the page down to it: show the banner and the map the screenshot is evidence of.
+	await page.locator(".index-map-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
 	await page.waitForTimeout(300);
 	await page.screenshot({ path: join(EVIDENCE, `${name}.png`) });
 };
@@ -139,6 +146,7 @@ const sample = () =>
 	page.evaluate(() => {
 		const summary = document.querySelector(".index-map-summary");
 		const panel = document.querySelector(".index-map-panel");
+		// The status banner (IndexStatusBanner) sits inside the map's panel, between its heading and the legend.
 		const card = document.querySelector('[data-testid="index-status"]');
 		const ringedPaths = [...document.querySelectorAll('.index-map-chart path[data-progress="true"]')];
 		const ringed = ringedPaths.map((path) => path.getAttribute("data-path"));
@@ -157,10 +165,12 @@ const sample = () =>
 			targets: Number(summary?.getAttribute("data-targets") ?? "-1"),
 			ringed,
 			legend: [...document.querySelectorAll(".index-map-legend li")].map((li) => li.getAttribute("data-state")),
-			rowMarks: [...document.querySelectorAll(".index-map-folders > button[data-progress]")].map((row) => row.querySelector("span")?.textContent ?? ""),
+			// The folder list's rows (`.index-map-row`, one per child of the scope in view) carry `data-progress` when a ringed place is inside.
+			rowMarks: [...document.querySelectorAll('.index-map-folders .index-map-row[data-progress="true"]')].map((row) => row.querySelector(".index-map-row-main span")?.textContent ?? ""),
 			cardTone: card?.getAttribute("data-tone") ?? null,
 			stage: document.querySelector(".index-status-title")?.textContent ?? null,
-			cardAbovePanel: card !== null && panel !== null && (card.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+			bannerCount: document.querySelector(".index-status-count")?.textContent ?? null,
+			cardAbovePanel: card !== null && panel !== null && panel.contains(card) && (card.compareDocumentPosition(panel.querySelector(".index-map-body") ?? panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
 			percent: document.querySelector(".index-map-center strong")?.textContent ?? "",
 		};
 	});
@@ -203,7 +213,7 @@ log(`run observed for ${Math.round((Date.now() - startedAt) / 1000)} s, ${sample
 check("the run finished and the map reads every file as indexed", finished, JSON.stringify(samples.at(-1)));
 
 const running = samples.filter((s) => s.cardTone === "run");
-check("the progress card and the map are on the page together while it runs, the card above the map", running.length > 0 && running.every((s) => s.cardAbovePanel), `${running.length} running samples`);
+check("the status banner and the map are on the page together while it runs, the banner above the chart", running.length > 0 && running.every((s) => s.cardAbovePanel), `${running.length} running samples`);
 check("the legend names the ring exactly while a ring is on the map, never an unexplained mark or an explanation of nothing", samples.every((s) => s.legend.includes("progress") === (s.ringed.length > 0)), JSON.stringify(samples.filter((s) => s.legend.includes("progress") !== (s.ringed.length > 0)).slice(0, 2).map((s) => [s.at, s.legend, s.ringed.length])));
 
 const ringedSamples = samples.filter((s) => s.ringed.length > 0);
@@ -225,9 +235,14 @@ check("the ring is a separate arc beside each ringed sector, not a stroke over i
 check("a ringed sector keeps its own state colour, so the red/blue under the ring stays readable", ringedSamples.length > 0 && ringedSamples.every((s) => s.fillKept));
 check("the folder list marks the folders that hold a ringed place", ringedSamples.some((s) => s.rowMarks.length > 0), JSON.stringify(ringedSamples.map((s) => s.rowMarks).slice(0, 3)));
 
+// The banner's second line counts the files read against the whole scope, from the same read the map draws.
+const fmt = new Intl.NumberFormat("en-US");
+const mismatched = samples.filter((s) => s.bannerCount !== null && s.bannerCount !== `${fmt.format(s.indexed)}/${fmt.format(s.targets)} files`);
+check("the banner counts the same files the map does, in every sample", samples.some((s) => s.bannerCount !== null) && mismatched.length === 0, JSON.stringify(mismatched.slice(0, 2).map((s) => [s.bannerCount, s.indexed, s.targets])));
 const last = samples.at(-1);
 await page.waitForTimeout(1500);
 const after = await sample();
+check("when the run ends the banner says Indexing complete with every file counted", after.cardTone === "ok" && after.stage === "Indexing complete" && after.bannerCount === `${fmt.format(TOTAL)}/${fmt.format(TOTAL)} files`, JSON.stringify([after.cardTone, after.stage, after.bannerCount]));
 log(`after: ${JSON.stringify(after)}`);
 check("when the run ends nothing is ringed and the legend is back to four colours", after.ringed.length === 0 && after.legend.join(",") === "indexed,partial,unindexed,excluded", JSON.stringify({ ringed: after.ringed.length, legend: after.legend }));
 check("the map reads 100% at the end", /^100\s*%$/u.test(after.percent.trim()) || last?.percent.trim() === "100%", after.percent);
