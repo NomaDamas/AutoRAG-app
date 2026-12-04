@@ -37,7 +37,7 @@ const writeConfig = (datasources) => writeFileSync(configPath, `${JSON.stringify
 // directories (`~/.cargo/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, ...) to PATH at startup so a
 // Finder-launched build finds user-installed CLIs, and the lane cannot hide absolute directories
 // like those: a host with rclone or telecrawl installed would report them installed. So the two
-// "missing" connections point their executable path (the Settings "Executable path" field) at a file
+// "missing" connections point their executable path (`connector.binaryPath`, which the Settings assistant sets) at a file
 // that does not exist; a configured path is authoritative and never falls back to PATH.
 const NOT_INSTALLED = (name) => join(bin, `${name}-not-installed`);
 writeConfig({

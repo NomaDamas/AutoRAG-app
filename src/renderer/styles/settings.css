@@ -1708,11 +1708,11 @@
 }
 
 /* The Discord channel picker, inline on a page: a search field, 모두 선택, then folded servers in one scrolling list. */
-.settings-view .settings-discord-picker {
+.settings-view .settings-chat-picker {
 	margin-top: var(--space-14);
 }
 
-.settings-view .settings-discord-picker label.settings-list-row {
+.settings-view .settings-chat-picker label.settings-list-row {
 	display: flex;
 	align-items: center;
 	gap: var(--space-10);
@@ -1721,13 +1721,13 @@
 	cursor: pointer;
 }
 
-.settings-view .settings-discord-picker input[type="checkbox"] {
+.settings-view .settings-chat-picker input[type="checkbox"] {
 	flex: none;
 	margin: 0;
 	accent-color: var(--accent);
 }
 
-.settings-view .settings-discord-status {
+.settings-view .settings-chat-status {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
@@ -1737,12 +1737,12 @@
 	font-size: var(--font-size-sm);
 }
 
-.settings-view .settings-discord-loading {
+.settings-view .settings-chat-loading {
 	flex-direction: row;
 	align-items: center;
 }
 
-.settings-view input.settings-discord-search {
+.settings-view input.settings-chat-search {
 	display: block;
 	width: 100%;
 	height: 30px;
@@ -1755,36 +1755,36 @@
 	outline: none;
 }
 
-.settings-view input.settings-discord-search:focus {
+.settings-view input.settings-chat-search:focus {
 	border-color: var(--accent);
 	box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.settings-view .settings-discord-picker label.settings-discord-all {
+.settings-view .settings-chat-picker label.settings-chat-all {
 	margin-top: var(--space-6);
 	padding: var(--space-8) var(--space-10);
 	color: var(--text-muted);
 	font-size: var(--font-size-sm);
 }
 
-.settings-view .settings-discord-list {
+.settings-view .settings-chat-list {
 	max-height: 420px;
 	overflow-y: auto;
 	border: 1px solid var(--border-divider);
 	border-radius: var(--radius-12);
 }
 
-.settings-view .settings-discord-group + .settings-discord-group {
+.settings-view .settings-chat-group + .settings-chat-group {
 	border-top: 1px solid var(--border-divider);
 }
 
-.settings-view .settings-discord-server {
+.settings-view .settings-chat-group-head {
 	display: flex;
 	align-items: center;
 	padding-left: var(--space-6);
 }
 
-.settings-view .settings-discord-server label.settings-list-row {
+.settings-view .settings-chat-group-head label.settings-list-row {
 	flex: 1 1 auto;
 	min-width: 0;
 	padding: var(--space-10) var(--space-12) var(--space-10) var(--space-4);
@@ -1793,7 +1793,7 @@
 	font-weight: var(--weight-semibold);
 }
 
-.settings-view .settings-discord-expand {
+.settings-view .settings-chat-expand {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -1807,25 +1807,30 @@
 	transition: transform var(--dur-disclosure) ease, background var(--dur-color) ease;
 }
 
-.settings-view .settings-discord-expand:hover {
+.settings-view .settings-chat-expand:hover {
 	background: var(--bg-hover);
 }
 
-.settings-view .settings-discord-expand.is-open {
+.settings-view .settings-chat-expand.is-open {
 	transform: rotate(90deg);
 }
 
-.settings-view .settings-discord-picker label.settings-discord-channel {
+.settings-view .settings-chat-picker label.settings-chat-row {
 	padding: var(--space-6) var(--space-12) var(--space-6) 58px;
 	color: var(--text-primary);
 	font-size: var(--font-size-sm);
 }
 
-.settings-view .settings-discord-picker label.settings-discord-channel:hover {
+/* A messenger without servers or workspaces lists its rooms straight in the box, with no group to indent under. */
+.settings-view .settings-chat-picker .settings-chat-list > label.settings-chat-row {
+	padding: var(--space-8) var(--space-12);
+}
+
+.settings-view .settings-chat-picker label.settings-chat-row:hover {
 	background: var(--bg-hover-row);
 }
 
-.settings-view .settings-discord-name {
+.settings-view .settings-chat-name {
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
@@ -1835,12 +1840,12 @@
 	white-space: nowrap;
 }
 
-.settings-view .settings-discord-unnamed {
+.settings-view .settings-chat-unnamed {
 	color: var(--text-muted);
 	font-style: italic;
 }
 
-.settings-view .settings-discord-preview {
+.settings-view .settings-chat-preview {
 	overflow: hidden;
 	color: var(--text-muted);
 	font-size: var(--font-size-meta);
@@ -1848,20 +1853,20 @@
 	white-space: nowrap;
 }
 
-.settings-view .settings-discord-tag {
+.settings-view .settings-chat-tag {
 	flex: none;
 	color: var(--text-muted);
 	font-size: var(--font-size-badge);
 }
 
-.settings-view .settings-discord-picker .settings-list-meta {
+.settings-view .settings-chat-picker .settings-list-meta {
 	flex: none;
 	color: var(--text-muted);
 	font-size: var(--font-size-meta);
 	font-weight: var(--weight-regular);
 }
 
-.settings-view .settings-discord-save {
+.settings-view .settings-chat-save {
 	display: flex;
 	justify-content: flex-end;
 	margin-top: var(--space-12);

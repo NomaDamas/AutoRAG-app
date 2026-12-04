@@ -458,8 +458,8 @@ export function registerSettingsIpcHandlers(service: SettingsBridge): void {
 	ipcMain.handle(SETTINGS_CHANNELS.mcpUpsert, (_event, input: unknown) => service.mcpUpsert(requireMcpServerInput(input)));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpRemove, (_event, name: unknown) => service.mcpRemove(requireNonEmptyString(name, "MCP server name")));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpConnectInfo, () => service.mcpConnectInfo());
-	ipcMain.handle(SETTINGS_CHANNELS.discordProbe, () => service.discordProbe());
-	ipcMain.handle(SETTINGS_CHANNELS.discordChannels, () => service.discordChannels());
+	ipcMain.handle(SETTINGS_CHANNELS.chatProbe, (_event, type: unknown) => service.chatProbe(String(type)));
+	ipcMain.handle(SETTINGS_CHANNELS.chatList, (_event, type: unknown) => service.chatList(String(type)));
 }
 
 /** AutoRAG account: every renderer-supplied sign-in, plan and promo payload is validated here. */

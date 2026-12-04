@@ -1,8 +1,7 @@
-import { execFile } from "node:child_process";
 import { open, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { constants as zlibConstants, inflateRawSync } from "node:zlib";
-import type { DiscordChannelOption, DiscordChannelsResult, DiscordProbe, DiscordServerOption } from "../shared/discord-channels";
+import type { ChatAppProbe, ChatGroup, ChatListResult, ChatOption } from "../shared/chat-channels";
 import { desktopAppInstalled } from "./desktop-apps";
 import { ensureMessengerConfig } from "./messenger-config";
 
@@ -26,12 +25,13 @@ export interface DiscordConnectDeps {
 	/** The Discord app's data folder; defaults to where Discord keeps it on this platform. */
 	readonly discordDir?: string;
 	readonly appInstalled?: () => Promise<boolean | null>;
-	readonly run?: (args: readonly string[], timeoutMs: number) => Promise<DiscordRunResult>;
+	/** Runs `discrawl` with these arguments. */
+	readonly run: (args: readonly string[], timeoutMs: number) => Promise<DiscordRunResult>;
 }
 
 export interface DiscordConnectService {
-	probe(): Promise<DiscordProbe>;
-	channels(): Promise<DiscordChannelsResult>;
+	probe(): Promise<ChatAppProbe>;
+	channels(): Promise<ChatListResult>;
 }
 
 const IMPORT_TIMEOUT_MS = 120_000;
@@ -94,7 +94,7 @@ function readRows(output: unknown): ChannelRow[] | null {
 	});
 }
 
-function optionKind(row: ChannelRow): DiscordChannelOption["kind"] {
+function optionKind(row: ChannelRow): ChatOption["kind"] {
 	if (row.guildId === DM_GUILD_ID || row.kind === "dm" || row.kind === "group_dm") return "dm";
 	return row.kind.startsWith("thread") ? "thread" : "channel";
 }
@@ -110,7 +110,7 @@ function preview(text: string): string {
  * `discrawl --json sql` output → servers (busiest first, DMs last) → channels (busiest first, threads after channels).
  * `names` (from {@link discordCacheNames}) replaces wiretap's placeholder names.
  */
-export function discordServerOptions(output: unknown, names: ReadonlyMap<string, string> = new Map()): DiscordServerOption[] | null {
+export function discordServerOptions(output: unknown, names: ReadonlyMap<string, string> = new Map()): ChatGroup[] | null {
 	const rows = readRows(output);
 	if (rows === null) return null;
 	const ids = new Set(rows.map((row) => row.id));
@@ -119,12 +119,12 @@ export function discordServerOptions(output: unknown, names: ReadonlyMap<string,
 		if (row.threadParentId === null || !ids.has(row.threadParentId)) continue;
 		folded.set(row.threadParentId, [...(folded.get(row.threadParentId) ?? []), row]);
 	}
-	const servers = new Map<string, { name: string | null; options: DiscordChannelOption[] }>();
+	const servers = new Map<string, { name: string | null; options: ChatOption[] }>();
 	for (const row of rows) {
 		if (row.threadParentId !== null && ids.has(row.threadParentId)) continue;
 		const threads = folded.get(row.id) ?? [];
 		const name = PLACEHOLDER_CHANNEL_NAME.test(row.name) ? (names.get(row.id) ?? null) : row.name;
-		const option: DiscordChannelOption = {
+		const option: ChatOption = {
 			id: row.id,
 			name,
 			preview: name === null && row.latest.trim() !== "" ? preview(row.latest) : null,
@@ -137,9 +137,9 @@ export function discordServerOptions(output: unknown, names: ReadonlyMap<string,
 		server.options.push(option);
 		servers.set(row.guildId, server);
 	}
-	const total = (options: readonly DiscordChannelOption[]): number => options.reduce((sum, option) => sum + option.messages, 0);
+	const total = (options: readonly ChatOption[]): number => options.reduce((sum, option) => sum + option.messages, 0);
 	return [...servers.entries()]
-		.map(([id, server]): DiscordServerOption => ({
+		.map(([id, server]): ChatGroup => ({
 			id,
 			name: server.name,
 			dm: id === DM_GUILD_ID,
@@ -211,23 +211,9 @@ export async function discordCacheNames(discordDir: string, wanted?: ReadonlySet
 	return names;
 }
 
-function runDiscrawl(env: NodeJS.ProcessEnv): (args: readonly string[], timeoutMs: number) => Promise<DiscordRunResult> {
-	return (args, timeoutMs) =>
-		new Promise((resolve) => {
-			execFile("discrawl", [...args], { env, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
-				if (error === null) {
-					resolve({ ok: true, stdout });
-					return;
-				}
-				const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
-				resolve({ ok: false, missing, detail: (stderr.trim() || error.message).slice(0, 500) });
-			});
-		});
-}
-
 export function createDiscordConnectService(deps: DiscordConnectDeps): DiscordConnectService {
 	const appInstalled = deps.appInstalled ?? (() => desktopAppInstalled("Discord", { platform: deps.platform, env: deps.env, home: deps.home }));
-	const run = deps.run ?? runDiscrawl(deps.env);
+	const run = deps.run;
 	const discordDir = deps.discordDir ?? defaultDiscordDir(deps.platform, deps.env, deps.home);
 	return {
 		probe: async () => ({ appInstalled: await appInstalled() }),
@@ -246,7 +232,7 @@ export function createDiscordConnectService(deps: DiscordConnectDeps): DiscordCo
 				return { ok: false, reason: "failed", detail: listed.stdout.slice(0, 500) };
 			}
 			const servers = discordServerOptions(parsed, names);
-			return servers === null ? { ok: false, reason: "failed", detail: listed.stdout.slice(0, 500) } : { ok: true, servers };
+			return servers === null ? { ok: false, reason: "failed", detail: listed.stdout.slice(0, 500) } : { ok: true, groups: servers };
 		},
 	};
 }

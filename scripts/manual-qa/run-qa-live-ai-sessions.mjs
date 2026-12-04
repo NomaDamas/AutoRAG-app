@@ -191,7 +191,7 @@ try {
 	await page.locator(".settings-nav-item--source[data-source-alias=\"wombat\"]").click();
 	await page.waitForSelector('.settings-source[data-source-id="wombat"]');
 	const detail = await page.locator('.settings-source[data-source-id="wombat"]').innerText();
-	check("the connection's page offers the AI Sessions fields", /AI Sessions settings/.test(detail) && /Agents/.test(detail) && /Include subagent sessions/.test(detail), detail.replace(/\s+/g, " ").slice(0, 160));
+	check("the connection's page offers which agents to read", /AI Sessions settings/.test(detail) && /Agents/.test(detail), detail.replace(/\s+/g, " ").slice(0, 160));
 	await page.screenshot({ path: join(EVIDENCE, "02b-settings-detail.png") });
 	await page.keyboard.press(chord("w"));
 	await page.waitForFunction(() => document.querySelector(".settings-panel") === null);

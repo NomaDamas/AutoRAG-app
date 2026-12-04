@@ -5,19 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppsPage, SourceDetailPage } from "../src/renderer/src/components/settings/AppsPages";
 import { ConnectAppPage } from "../src/renderer/src/components/settings/ConnectAppPage";
 import type { AutoRagConfigSnapshot } from "../src/shared/settings-contract";
-import type { DiscordChannelsResult, DiscordProbe } from "../src/shared/discord-channels";
+import type { ChatAppProbe, ChatListResult } from "../src/shared/chat-channels";
 
 const bridge = vi.hoisted(() => {
-	const settings = { configSet: vi.fn(), configPatch: vi.fn(), discordProbe: vi.fn(), discordChannels: vi.fn(), sourcesList: vi.fn(), refreshScheduleApply: vi.fn() };
+	const settings = { configSet: vi.fn(), configPatch: vi.fn(), chatProbe: vi.fn(), chatList: vi.fn(), sourcesList: vi.fn(), refreshScheduleApply: vi.fn() };
 	Reflect.set(globalThis, "autorag", { platform: "darwin", settings });
 	return { settings };
 });
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
-const CHANNELS: DiscordChannelsResult = {
+const CHANNELS: ChatListResult = {
 	ok: true,
-	servers: [
+	groups: [
 		{
 			id: "g-1",
 			name: "Sunflower Club",
@@ -39,15 +39,15 @@ let host: HTMLDivElement;
 let root: Root;
 let openUrl: ReturnType<typeof vi.fn>;
 
-function setProbe(probe: DiscordProbe): void {
-	bridge.settings.discordProbe.mockResolvedValue(probe);
+function setProbe(probe: ChatAppProbe): void {
+	bridge.settings.chatProbe.mockResolvedValue(probe);
 }
 
 beforeEach(() => {
 	for (const fn of Object.values(bridge.settings)) fn.mockReset();
 	bridge.settings.configSet.mockResolvedValue(empty);
 	bridge.settings.configPatch.mockResolvedValue(empty);
-	bridge.settings.discordChannels.mockResolvedValue(CHANNELS);
+	bridge.settings.chatList.mockResolvedValue(CHANNELS);
 	bridge.settings.sourcesList.mockResolvedValue({ sources: [], local: { documentCount: null, updatedAt: null } });
 	setProbe({ appInstalled: true });
 	openUrl = vi.fn();
@@ -69,14 +69,14 @@ const card = (name: string): HTMLButtonElement | undefined =>
 const primary = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(".settings-connect-primary");
 
 function channel(label: string): HTMLInputElement | null {
-	const row = [...host.querySelectorAll<HTMLLabelElement>(".settings-discord-picker label.settings-discord-channel")].find((candidate) => candidate.textContent?.includes(label));
+	const row = [...host.querySelectorAll<HTMLLabelElement>(".settings-chat-picker label.settings-chat-row")].find((candidate) => candidate.textContent?.includes(label));
 	return row?.querySelector("input[type=checkbox]") ?? null;
 }
 
-const serverBox = (index: number): HTMLInputElement | null => host.querySelectorAll<HTMLInputElement>(".settings-discord-server input[type=checkbox]")[index] ?? null;
+const serverBox = (index: number): HTMLInputElement | null => host.querySelectorAll<HTMLInputElement>(".settings-chat-group-head input[type=checkbox]")[index] ?? null;
 
 async function expandAll(): Promise<void> {
-	for (const button of [...host.querySelectorAll<HTMLButtonElement>(".settings-discord-expand[aria-expanded='false']")]) await act(async () => button.click());
+	for (const button of [...host.querySelectorAll<HTMLButtonElement>(".settings-chat-expand[aria-expanded='false']")]) await act(async () => button.click());
 }
 
 async function renderApps(snapshot: AutoRagConfigSnapshot = empty, handlers: { onOpenSource?: () => void; onOpenTemplate?: () => void } = {}): Promise<void> {
@@ -120,9 +120,9 @@ describe("the Discord card on 연결된 앱", () => {
 
 describe("Discord's connect page", () => {
 	it("shows a spinner while the channels load", async () => {
-		bridge.settings.discordChannels.mockReturnValue(new Promise(() => undefined));
+		bridge.settings.chatList.mockReturnValue(new Promise(() => undefined));
 		await renderConnect();
-		const status = host.querySelector(".settings-discord-picker [role=status]");
+		const status = host.querySelector(".settings-chat-picker [role=status]");
 		expect(status?.textContent).toContain("불러오는 중");
 		expect(status?.querySelector(".animate-spin")).not.toBeNull();
 	});
@@ -148,21 +148,21 @@ describe("Discord's connect page", () => {
 		await expandAll();
 		await act(async () => channel("general")?.click());
 		expect(serverBox(0)?.indeterminate).toBe(true);
-		const unnamed = [...host.querySelectorAll(".settings-discord-channel")].find((row) => row.textContent?.includes("lunch at noon?"));
+		const unnamed = [...host.querySelectorAll(".settings-chat-row")].find((row) => row.textContent?.includes("lunch at noon?"));
 		expect(unnamed?.textContent).toContain("이름 모를 채널");
 	});
 
 	it("without the Discord app the one action is installing it", async () => {
 		setProbe({ appInstalled: false });
 		await renderConnect();
-		expect(bridge.settings.discordChannels).not.toHaveBeenCalled();
+		expect(bridge.settings.chatList).not.toHaveBeenCalled();
 		expect(primary()?.textContent).toContain("설치");
 		await act(async () => primary()?.click());
 		expect(openUrl).toHaveBeenCalledWith("https://discord.com/download");
 	});
 
 	it("says what to do when Discord has no channels to offer yet", async () => {
-		bridge.settings.discordChannels.mockResolvedValue({ ok: true, servers: [] });
+		bridge.settings.chatList.mockResolvedValue({ ok: true, groups: [] });
 		await renderConnect();
 		expect(host.textContent).toContain("Discord 앱에서");
 	});
@@ -174,7 +174,7 @@ describe("a Discord connection's own page", () => {
 		expect(document.body.querySelector(".settings-modal")).toBeNull();
 		expect(host.textContent).not.toContain("길드");
 		expect(channel("general")?.checked).toBe(true);
-		const save = host.querySelector<HTMLButtonElement>("[data-action='discord-save']");
+		const save = host.querySelector<HTMLButtonElement>("[data-action='chats-save']");
 		expect(save?.disabled).toBe(true);
 		await act(async () => channel("release")?.click());
 		expect(save?.disabled).toBe(false);
