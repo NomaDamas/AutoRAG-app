@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { gunzipSync } from "fflate";
@@ -30,7 +31,7 @@ function read(file: PreviewDocument, bytes: Uint8Array): Listing {
 			if (tar !== null) return { kind: "entries", entries: tar };
 			if (looksLikeText(inflated)) return { kind: "text", text: decodeUtf8(inflated) };
 		} catch (caught) {
-			return { kind: "failed", note: caught instanceof Error ? caught.message : t("quickLook.archive.extractFailed") };
+			return { kind: "failed", note: errorReason(caught, t("quickLook.archive.extractFailed")) };
 		}
 		return { kind: "failed", note: t("quickLook.archive.listFailed") };
 	}
@@ -119,7 +120,7 @@ export function ArchiveListView({ file }: { readonly file: PreviewDocument }): R
 				if (!cancelled) setLoaded({ path: file.path, preview });
 			},
 			(caught: unknown) => {
-				if (!cancelled) setLoaded({ path: file.path, error: caught instanceof Error ? caught.message : t("quickLook.archive.readFailed") });
+				if (!cancelled) setLoaded({ path: file.path, error: errorReason(caught, t("quickLook.archive.readFailed")) });
 			},
 		);
 		return () => {

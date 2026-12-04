@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../shared/error-reason";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppSettings } from "../../../../shared/settings-contract";
@@ -23,20 +24,20 @@ export function RemoteAccessPage({
 		try {
 			onAppSettingsChanged(await window.autorag.settings.set(patch));
 		} catch (cause) {
-			onSettingsError(t("settingsCore.remote.settingsError", { error: cause instanceof Error ? cause.message : String(cause) }));
+			onSettingsError(t("settingsCore.remote.settingsError", { error: errorReason(cause) }));
 		}
 	};
 
 	return (
 		<>
-			<SettingsPageHead title={t("settingsCore.remote.title")} description={t("settingsCore.remote.relay.description")} />
+			<SettingsPageHead title={t("settingsCore.nav.remote")} description={t("settingsCore.remote.relay.description")} />
 			<RemoteRelaySection onError={onSettingsError} />
 			<Section anchor="remote-keep-awake" title={t("settingsCore.remote.keepAwake")} description={t("settingsCore.remote.keepAwakeHint")}>
 				<div className="settings-plain">
 					<PlainRow anchor="remote-keep-awake-toggle" name={t("settingsCore.remote.keepAwake")} hint={t("settingsCore.remote.keepAwakeHint")}>
 						<Switch
 							checked={appSettings.remoteKeepAwake}
-							onChange={(checked) => void setApp({ remoteKeepAwake: checked })}
+							onChange={() => void setApp({ remoteKeepAwake: !appSettings.remoteKeepAwake })}
 							ariaLabel={t("settingsCore.remote.keepAwake")}
 						/>
 					</PlainRow>

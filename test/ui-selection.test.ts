@@ -3,6 +3,8 @@ import {
 	EMPTY_SELECTION,
 	ROW_HEIGHT,
 	applyRowClick,
+	extendSelection,
+	extendSelectionTo,
 	moveInGrid,
 	moveSelection,
 	SCROLL_LEAD,
@@ -77,6 +79,49 @@ describe("moveSelection", () => {
 
 	it("keeps the selection on an empty list", () => {
 		expect(moveSelection([], EMPTY_SELECTION, 1)).toEqual(EMPTY_SELECTION);
+	});
+});
+
+describe("extendSelection", () => {
+	it("grows the range from the clicked row one row at a time", () => {
+		const at = applyRowClick(EMPTY_SELECTION, "b", order, plain);
+		const once = extendSelection(order, at, 1);
+		expect(once).toEqual({ keys: ["b", "c"], anchor: "b", focus: "c" });
+		expect(extendSelection(order, once, 1)).toEqual({ keys: ["b", "c", "d"], anchor: "b", focus: "d" });
+	});
+
+	it("shrinks back toward the anchor and crosses it", () => {
+		const range = { keys: ["b", "c", "d"], anchor: "b", focus: "d" };
+		const back = extendSelection(order, range, -1);
+		expect(back).toEqual({ keys: ["b", "c"], anchor: "b", focus: "c" });
+		const anchorOnly = extendSelection(order, back, -1);
+		expect(anchorOnly).toEqual({ keys: ["b"], anchor: "b", focus: "b" });
+		expect(extendSelection(order, anchorOnly, -1)).toEqual({ keys: ["a", "b"], anchor: "b", focus: "a" });
+	});
+
+	it("stops at both ends", () => {
+		const top = { keys: ["a", "b"], anchor: "b", focus: "a" };
+		expect(extendSelection(order, top, -1)).toEqual(top);
+		const bottom = { keys: ["d", "e"], anchor: "d", focus: "e" };
+		expect(extendSelection(order, bottom, 1)).toEqual(bottom);
+	});
+
+	it("selects the first row when nothing is selected", () => {
+		expect(extendSelection(order, EMPTY_SELECTION, 1)).toEqual({ keys: ["a"], anchor: "a", focus: "a" });
+	});
+
+	it("keeps the selection on an empty list", () => {
+		expect(extendSelection([], EMPTY_SELECTION, 1)).toEqual(EMPTY_SELECTION);
+	});
+
+	it("starts from the focus when the anchor left the list", () => {
+		const stale = { keys: ["c"], anchor: "gone", focus: "c" };
+		expect(extendSelectionTo(order, stale, "d")).toEqual({ keys: ["d"], anchor: "d", focus: "d" });
+	});
+
+	it("extends to any target, as the icon grid's ⇧-arrows do", () => {
+		const at = applyRowClick(EMPTY_SELECTION, "b", order, plain);
+		expect(extendSelectionTo(order, at, "e")).toEqual({ keys: ["b", "c", "d", "e"], anchor: "b", focus: "e" });
 	});
 });
 

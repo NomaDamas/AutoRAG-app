@@ -37,7 +37,7 @@ const APPEARANCES = ["light", "dark"] as const;
 const FIELD_LABELS: Readonly<Record<ReplyLanguage, Readonly<Record<string, string>>>> = {
 	ko: {
 		appearance: "화면 모드",
-		language: "앱 언어",
+		language: "화면 표시 언어",
 		showHiddenFiles: "숨김 파일",
 		launchAtLogin: "로그인 시 실행",
 		osMenuIntegration: "우클릭 메뉴 연동",
@@ -49,7 +49,7 @@ const FIELD_LABELS: Readonly<Record<ReplyLanguage, Readonly<Record<string, strin
 	},
 	en: {
 		appearance: "Appearance",
-		language: "App Language",
+		language: "Display Language",
 		showHiddenFiles: "Hidden Files",
 		launchAtLogin: "Launch at Login",
 		osMenuIntegration: "Right-Click Menu Integration",
@@ -61,7 +61,7 @@ const FIELD_LABELS: Readonly<Record<ReplyLanguage, Readonly<Record<string, strin
 	},
 	ja: {
 		appearance: "画面モード",
-		language: "アプリの言語",
+		language: "表示言語",
 		showHiddenFiles: "隠しファイル",
 		launchAtLogin: "ログイン時に起動",
 		osMenuIntegration: "右クリックメニュー連携",
@@ -73,7 +73,7 @@ const FIELD_LABELS: Readonly<Record<ReplyLanguage, Readonly<Record<string, strin
 	},
 	zh: {
 		appearance: "显示模式",
-		language: "应用语言",
+		language: "显示语言",
 		showHiddenFiles: "隐藏文件",
 		launchAtLogin: "登录时启动",
 		osMenuIntegration: "右键菜单集成",

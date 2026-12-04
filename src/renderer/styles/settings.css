@@ -31,6 +31,16 @@
 
 /* ---------------------------------------------------------------- Sidebar -- */
 
+/* Where Settings' sidebar sits: its width is the sidebar's, or zero while the sidebar is hidden, and a toggle runs it
+ * between the two (SettingsView). The sidebar keeps its own width inside and is clipped, so its rows do not reflow while
+ * it slides. */
+.settings-sidebar-slot {
+	display: flex;
+	flex: none;
+	min-height: 0;
+	overflow: clip;
+}
+
 /* Settings' own sidebar fills the window's left column (the width comes from the window's sidebar width) and wears the
  * Finder sidebar's surface, so entering Settings swaps the column's content without changing the chrome. */
 .settings-sidebar {
@@ -1446,6 +1456,430 @@
 	flex: none;
 	margin: 0;
 	accent-color: var(--accent);
+}
+
+/* 연결된 앱, laid out like an integrations directory: the title with a search field, then groups of two-column cards. */
+.settings-view .settings-apps-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-16);
+}
+
+.settings-view .settings-apps-head .settings-page-head {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.settings-view .settings-apps-search {
+	display: flex;
+	flex: 0 0 200px;
+	align-items: center;
+	gap: var(--space-6);
+	height: 30px;
+	margin-top: var(--space-4);
+	padding: 0 var(--space-10);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-8);
+	background: var(--bg-window);
+	color: var(--text-muted);
+	transition: border-color var(--dur-color) ease, box-shadow var(--dur-color) ease;
+}
+
+.settings-view .settings-apps-search:focus-within {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.settings-view .settings-apps-search input {
+	flex: 1 1 auto;
+	min-width: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-primary);
+	font-size: var(--font-size-sm);
+	outline: none;
+}
+
+.settings-view .settings-apps-section {
+	margin-top: var(--space-40);
+}
+
+.settings-view .settings-apps-section-title,
+.settings-view .settings-connect-section-title {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: var(--font-size-body);
+	font-weight: var(--weight-semibold);
+	line-height: 20px;
+}
+
+.settings-view .settings-apps-section-desc {
+	margin: var(--space-2) 0 0;
+	color: var(--text-muted);
+	font-size: var(--font-size-sm);
+}
+
+.settings-view .settings-app-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-12);
+	margin-top: var(--space-14);
+}
+
+.settings-view .settings-app-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-12);
+	min-width: 0;
+	padding: var(--space-16);
+	border: 1px solid var(--border-divider);
+	border-radius: var(--radius-12);
+	background: var(--bg-window);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background var(--dur-color) ease, border-color var(--dur-color) ease;
+}
+
+.settings-view .settings-app-card:hover:not(:disabled) {
+	border-color: var(--border);
+	background: var(--bg-hover-row);
+}
+
+.settings-view .settings-app-card:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.settings-view .settings-app-card:disabled {
+	cursor: default;
+}
+
+.settings-view .settings-app-card:disabled .settings-app-icon,
+.settings-view .settings-app-card:disabled .settings-app-card-name {
+	opacity: 0.55;
+}
+
+.settings-view .settings-app-card-head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-12);
+	min-width: 0;
+}
+
+/* A brand mark sits on a window-coloured tile with a hairline, so every logo reads on both themes. */
+.settings-view .settings-app-icon.is-lg {
+	width: 40px;
+	height: 40px;
+	border: 1px solid var(--border-divider);
+	border-radius: var(--radius-10);
+	background: var(--bg-window);
+}
+
+.settings-view .settings-app-card-title {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.settings-view .settings-app-card-name {
+	overflow: hidden;
+	color: var(--text-primary);
+	font-size: var(--font-size-body);
+	font-weight: var(--weight-semibold);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.settings-view .settings-app-card-status {
+	display: flex;
+	align-items: center;
+	gap: var(--space-6);
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: var(--font-size-meta);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.settings-view .settings-app-card-summary {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: var(--font-size-sm);
+	line-height: 1.55;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+/* An app's own page (and a connection's): breadcrumb, then the icon, name and summary with the one action beside them. */
+.settings-view .settings-connect-crumb {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	color: var(--text-muted);
+	font-size: var(--font-size-sm);
+}
+
+.settings-view .settings-connect-crumb button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.settings-view .settings-connect-crumb button:hover:not(:disabled) {
+	color: var(--text-primary);
+}
+
+.settings-view .settings-connect-crumb button:disabled {
+	cursor: default;
+}
+
+.settings-view .settings-connect-crumb [aria-current="page"] {
+	color: var(--text-primary);
+}
+
+.settings-view .settings-connect-head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-16);
+	margin-top: var(--space-16);
+	padding-bottom: var(--space-24);
+	border-bottom: 1px solid var(--border-divider);
+}
+
+.settings-view .settings-connect-head .settings-app-icon.is-lg {
+	width: 48px;
+	height: 48px;
+	border-radius: var(--radius-12);
+}
+
+.settings-view .settings-connect-title {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.settings-view .settings-connect-title .linear-title {
+	margin: 0;
+}
+
+.settings-view .settings-connect-title .linear-desc {
+	margin: var(--space-2) 0 0;
+}
+
+.settings-view .settings-connect-primary {
+	flex: none;
+	gap: var(--space-6);
+}
+
+.settings-view .settings-connect-facts {
+	display: grid;
+	gap: var(--space-12);
+	margin: var(--space-24) 0 0;
+}
+
+.settings-view .settings-connect-facts > div {
+	display: grid;
+	grid-template-columns: 120px minmax(0, 1fr);
+	gap: var(--space-16);
+	font-size: var(--font-size-sm);
+	line-height: 1.55;
+}
+
+.settings-view .settings-connect-facts dt {
+	color: var(--text-muted);
+}
+
+.settings-view .settings-connect-facts dd {
+	margin: 0;
+	color: var(--text-primary);
+}
+
+.settings-view .settings-connect-ok {
+	color: var(--ok-text);
+}
+
+.settings-view .settings-connect-warn {
+	color: var(--warn-text);
+}
+
+.settings-view .settings-connect-section {
+	margin-top: var(--space-40);
+}
+
+.settings-view .settings-connect-section .linear-section-desc {
+	margin-top: var(--space-2);
+}
+
+/* The Discord channel picker, inline on a page: a search field, 모두 선택, then folded servers in one scrolling list. */
+.settings-view .settings-chat-picker {
+	margin-top: var(--space-14);
+}
+
+.settings-view .settings-chat-picker label.settings-list-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-10);
+	margin: 0;
+	border: 0;
+	cursor: pointer;
+}
+
+.settings-view .settings-chat-picker input[type="checkbox"] {
+	flex: none;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+.settings-view .settings-chat-status {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-10);
+	padding: var(--space-16) 0;
+	color: var(--text-muted);
+	font-size: var(--font-size-sm);
+}
+
+.settings-view .settings-chat-loading {
+	flex-direction: row;
+	align-items: center;
+}
+
+.settings-view input.settings-chat-search {
+	display: block;
+	width: 100%;
+	height: 30px;
+	padding: 0 var(--space-10);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-8);
+	background: var(--bg-window);
+	color: var(--text-primary);
+	font-size: var(--font-size-sm);
+	outline: none;
+}
+
+.settings-view input.settings-chat-search:focus {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.settings-view .settings-chat-picker label.settings-chat-all {
+	margin-top: var(--space-6);
+	padding: var(--space-8) var(--space-10);
+	color: var(--text-muted);
+	font-size: var(--font-size-sm);
+}
+
+.settings-view .settings-chat-list {
+	max-height: 420px;
+	overflow-y: auto;
+	border: 1px solid var(--border-divider);
+	border-radius: var(--radius-12);
+}
+
+.settings-view .settings-chat-group + .settings-chat-group {
+	border-top: 1px solid var(--border-divider);
+}
+
+.settings-view .settings-chat-group-head {
+	display: flex;
+	align-items: center;
+	padding-left: var(--space-6);
+}
+
+.settings-view .settings-chat-group-head label.settings-list-row {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: var(--space-10) var(--space-12) var(--space-10) var(--space-4);
+	color: var(--text-primary);
+	font-size: var(--font-size-sm);
+	font-weight: var(--weight-semibold);
+}
+
+.settings-view .settings-chat-expand {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border: 0;
+	border-radius: var(--radius-6);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: transform var(--dur-disclosure) ease, background var(--dur-color) ease;
+}
+
+.settings-view .settings-chat-expand:hover {
+	background: var(--bg-hover);
+}
+
+.settings-view .settings-chat-expand.is-open {
+	transform: rotate(90deg);
+}
+
+.settings-view .settings-chat-picker label.settings-chat-row {
+	padding: var(--space-6) var(--space-12) var(--space-6) 58px;
+	color: var(--text-primary);
+	font-size: var(--font-size-sm);
+}
+
+/* A messenger without servers or workspaces lists its rooms straight in the box, with no group to indent under. */
+.settings-view .settings-chat-picker .settings-chat-list > label.settings-chat-row {
+	padding: var(--space-8) var(--space-12);
+}
+
+.settings-view .settings-chat-picker label.settings-chat-row:hover {
+	background: var(--bg-hover-row);
+}
+
+.settings-view .settings-chat-name {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.settings-view .settings-chat-unnamed {
+	color: var(--text-muted);
+	font-style: italic;
+}
+
+.settings-view .settings-chat-preview {
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: var(--font-size-meta);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.settings-view .settings-chat-tag {
+	flex: none;
+	color: var(--text-muted);
+	font-size: var(--font-size-badge);
+}
+
+.settings-view .settings-chat-picker .settings-list-meta {
+	flex: none;
+	color: var(--text-muted);
+	font-size: var(--font-size-meta);
+	font-weight: var(--weight-regular);
+}
+
+.settings-view .settings-chat-save {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: var(--space-12);
 }
 
 /* A datasource detail page is a plain page, not the legacy expandable card. */
@@ -4609,85 +5043,10 @@
 
 /* ------------------------------------------------ 연결된 앱 (Figma 403:6999) -- */
 
-.settings-view .settings-apps .settings-list-title {
-	font-size: 13px;
-	font-weight: var(--weight-medium);
-	line-height: 17px;
-}
-
-.settings-view .settings-apps .settings-list-meta {
-	font-size: var(--font-size-meta);
-	line-height: 16px;
-}
-
-/* Figma 387:4551 (Settings/App Connection): 12px above and below a 32px tile, 16px between tile, text and button, no rules. */
-.settings-view .settings-apps .settings-list-row {
-	gap: 16px;
-	padding: 12px 0;
-	border-bottom: 0;
-}
-
-.settings-view .settings-apps .settings-app-icon {
-	width: 32px;
-	height: 32px;
-	border: 1.14px solid var(--bg-subtle-alt);
-	border-radius: var(--radius-8);
-	background: var(--bg-window);
-	box-shadow: 0 0 4.57px rgba(0, 0, 0, 0.25);
-}
-
-/* The logo fills 20.5px of the 32px tile. */
-.settings-view .settings-apps .settings-app-icon > svg {
-	width: 20.5px;
-	height: 20.5px;
-}
-
-.settings-view .settings-apps-open {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	gap: 16px;
-	min-width: 0;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-}
-
-.settings-view .settings-apps-open:hover .settings-list-title {
-	color: var(--accent-text);
-}
-
-.settings-view .settings-apps-btn {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	gap: 6px;
-	height: 32px;
-	padding: 0 12px;
-	border-radius: var(--radius-6);
-	color: var(--text-body);
-	font-size: var(--font-size-meta);
-	font-weight: var(--weight-medium);
-	line-height: 16px;
-}
-
 .settings-view .settings-apps-empty {
 	margin: 0;
 	padding-bottom: 12px; /* the space a row leaves, so the rule under 내 연결 sits 20px below either. */
 	font-size: var(--font-size-meta);
-	line-height: 16px;
-	color: var(--text-muted);
-}
-
-.settings-view .settings-apps-group {
-	margin-top: 24px;
-	margin-bottom: 8px; /* the frame's 8px from the label to the first row. */
-	font-size: var(--font-size-meta);
-	font-weight: var(--weight-medium);
 	line-height: 16px;
 	color: var(--text-muted);
 }
@@ -4783,14 +5142,6 @@
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 	background-position: calc(100% - 12px) 50%;
 	background-size: 16px 16px;
-}
-
-/* Figma 403:6999: the rule under 내 연결, 20px below its last row. */
-.settings-view .settings-apps-divider {
-	height: 1px;
-	margin: 8px 0 0;
-	border: 0;
-	background: var(--border-divider);
 }
 
 /* ---------------------------------------------- AI 모델 (Figma 403:10518) -- */
@@ -5155,7 +5506,7 @@
 	padding-bottom: 0;
 }
 
-/* A select sits on the row's first line (화면 모드, 앱 언어). */
+/* A select sits on the row's first line (화면 모드, 화면 표시 언어). */
 .settings-view .plain-section-rows.is-top .settings-plain-row {
 	align-items: flex-start;
 }

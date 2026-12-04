@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ExternalLink, FileCode2, FileText, Image as ImageIcon, Loader2, Save } from "lucide-react";
@@ -194,7 +195,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				setImageMeta(null);
 			}
 		} catch (error: unknown) {
-			setLoadError(error instanceof Error ? error.message : String(error));
+			setLoadError(errorReason(error));
 		} finally {
 			setLoading(false);
 		}

@@ -91,7 +91,8 @@ describe("AI Sessions through the MCP server the app ships", () => {
 		expect(tools).toContain("autorag.search_datasource_wombat");
 	});
 
-	it("answers a search with session-labelled hits whose source is an opaque /wombat chunk path", async () => {
+	// The fake `wombat` is a /bin/sh script, which Windows cannot start.
+	it.skipIf(process.platform === "win32")("answers a search with session-labelled hits whose source is an opaque /wombat chunk path", async () => {
 		const { client } = await fixture({ wombat: {} }, { refresh: true });
 		const answer = json(await client.callTool({ name: "autorag.search_datasource_wombat", arguments: { query: "how do we cut a patch release" } }));
 		const results = answer.results as { source: string; content: string; metadata: Record<string, unknown> }[];
@@ -103,7 +104,8 @@ describe("AI Sessions through the MCP server the app ships", () => {
 		expect(JSON.stringify(answer)).not.toContain("/work/app/.claude");
 	});
 
-	it("is selectable by datasourceIds under a connection alias, whose id then roots its sources", async () => {
+	// The fake `wombat` is a /bin/sh script, which Windows cannot start.
+	it.skipIf(process.platform === "win32")("is selectable by datasourceIds under a connection alias, whose id then roots its sources", async () => {
 		const { client } = await fixture({ "ai-sessions": { type: "wombat" } }, { refresh: true });
 		const ids = (json(await client.callTool({ name: "autorag.datasources.list", arguments: {} })).datasources as { datasourceId: string }[]).map((entry) => entry.datasourceId);
 		expect(ids).toEqual(["ai-sessions"]);

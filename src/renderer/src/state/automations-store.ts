@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import {
 	IDLE_AUTOMATIONS,
 	type AutomationBridge,
@@ -110,7 +111,7 @@ export function createAutomationsStore(bridge: AutomationBridge | undefined): Au
 		stopListening = bridge.onChange((state) => publish({ state }));
 		void bridge.get().then(
 			(state) => publish({ state }),
-			(cause: unknown) => publish({ state: { ...view.state, ready: true, error: ipcMessage(cause) } }),
+			(cause: unknown) => publish({ state: { ...view.state, ready: true, error: errorReason(cause) } }),
 		);
 	}
 
@@ -132,7 +133,7 @@ export function createAutomationsStore(bridge: AutomationBridge | undefined): Au
 			try {
 				publish({ state: await bridge.get() });
 			} catch (cause) {
-				publish({ state: { ...view.state, ready: true, error: ipcMessage(cause) } });
+				publish({ state: { ...view.state, ready: true, error: errorReason(cause) } });
 			}
 		},
 		async remove(id) {

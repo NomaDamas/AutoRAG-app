@@ -110,7 +110,10 @@ const LANES = [
 	{ name: "onboarding-failure", script: "run-qa-onboarding-failure.mjs", timeout: 600 },
 	{ name: "onboarding-window-sizes", script: "run-qa-onboarding-window-sizes.mjs", timeout: 900 },
 	{ name: "local-embedding-spec", script: "run-qa-local-embedding-spec.mjs", timeout: 900 },
-	{ name: "analytics", script: "run-qa-analytics.mjs", timeout: 600 }
+	{ name: "analytics", script: "run-qa-analytics.mjs", timeout: 600 },
+	{ name: "gmail-connect", script: "run-qa-settings-gmail-connect.mjs", timeout: 300 },
+	{ name: "send-approval", script: "run-qa-finder-ai-search-send-approval.mjs", timeout: 600 },
+	{ name: "inspector-send-approval", script: "run-qa-finder-inspector-chat-send-approval.mjs", timeout: 420 }
 ];
 
 /**

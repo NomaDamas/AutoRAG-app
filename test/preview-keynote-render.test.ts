@@ -394,7 +394,7 @@ function fakeQuickLook(options: { readonly html?: string | null; readonly pdfs?:
 		if (command.endsWith("qlmanage")) {
 			if (options.fail === "qlmanage") throw new Error("qlmanage failed");
 			const out = args[args.indexOf("-o") + 1]!;
-			const pack = join(out, `${args[1]!.split("/").pop()}.qlpreview`);
+			const pack = join(out, `${basename(args[1]!)}.qlpreview`);
 			await mkdir(pack, { recursive: true });
 			if (html !== null) await writeFile(join(pack, "Preview.html"), html);
 			for (const name of pdfs) await writeFile(join(pack, name), `%PDF ${name}`);
@@ -403,7 +403,7 @@ function fakeQuickLook(options: { readonly html?: string | null; readonly pdfs?:
 		if (options.fail === "sips") throw new Error("sips failed");
 		const out = args[args.indexOf("--out") + 1]!;
 		for (const input of args.slice(args.indexOf("formatOptions") + 2, args.indexOf("--out"))) {
-			const stem = input.split("/").pop()!.replace(/\.pdf$/, "");
+			const stem = basename(input).replace(/\.pdf$/, "");
 			// Like the real sips, the output keeps the input's name with a .jpg extension. The JPEG's tag byte is the attachment number, so the test can see which PDF became which slide.
 			await writeFile(join(out, `${stem}.jpg`), slide(Number(stem.replace("Attachment", ""))));
 		}

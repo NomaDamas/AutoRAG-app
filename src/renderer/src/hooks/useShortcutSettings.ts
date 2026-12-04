@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import { useTranslation } from "react-i18next";
 import {
 	DEFAULT_SHORTCUT_SETTINGS,
 	formatShortcutChord,
@@ -19,4 +20,14 @@ export function useFormattedShortcut(id: ShortcutId, platform: string = hostPlat
 	const shortcuts = useShortcutSettings();
 	const effective = resolveEffectiveShortcuts(shortcuts);
 	return formatShortcutChord(effective[id], platform);
+}
+
+/**
+ * A button's tooltip that names the key doing the same thing, the way the view buttons show theirs: `Hide sidebar (⌥⌘S)`.
+ * The key follows Settings → Shortcuts; without a binding the tooltip is the label alone.
+ */
+export function useShortcutTitle(id: ShortcutId, label: string, platform: string = hostPlatform()): string {
+	const { t } = useTranslation();
+	const shortcut = useFormattedShortcut(id, platform);
+	return shortcut === "" ? label : t("toolbar.withShortcut", { label, shortcut });
 }

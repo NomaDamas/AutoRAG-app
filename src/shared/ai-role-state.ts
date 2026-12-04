@@ -150,7 +150,7 @@ export function roleSelectionFromConfig(role: RoleId, config: JsonObject, connec
 	if (backend === JEV_SLLM_BACKEND) return { kind: "special", value: JEV_SLLM_BACKEND };
 	const modelId = stringOf(record?.model);
 	if (backend.length === 0 || modelId.length === 0) return null;
-	const matched = connected.find((provider) => jevBackendFor(provider.id) === backend);
+	const matched = connected.find((provider) => jevBackendFor(provider) === backend);
 	return matched === undefined ? null : { kind: "model", provider: matched.id, modelId };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mouseNavDirection, resolveKeyAction } from "../src/renderer/src/state/keymap";
+import { DEFAULT_SHORTCUT_SETTINGS } from "../src/shared/shortcuts-contract";
 
 const finder = { zone: "finder" as const, typing: false };
 const key = (k: string, mods: Partial<{ meta: boolean; ctrl: boolean; shift: boolean; alt: boolean }> = {}) => ({
@@ -137,6 +138,36 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("[", { meta: true }), { ...finder, typing: true })).toBeNull();
 		expect(resolveKeyAction(key("]", { meta: true }), { ...finder, typing: true })).toBeNull();
 		expect(resolveKeyAction(key("[", {}), finder)).toBeNull();
+	});
+
+	it("maps ⇧↑ / ⇧↓ to extending the selection in the Finder zone", () => {
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder)).toEqual({ type: "extendSelection", delta: 1 });
+		expect(resolveKeyAction(key("ArrowUp", { shift: true }), finder)).toEqual({ type: "extendSelection", delta: -1 });
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), { zone: "evidence", typing: false })).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true, meta: true }), finder)).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true, alt: true }), finder)).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder, DEFAULT_SHORTCUT_SETTINGS, "win32")).toEqual({
+			type: "extendSelection",
+			delta: 1,
+		});
+	});
+
+	it("maps ⇧← / ⇧→ to extending the selection sideways outside the list view only", () => {
+		expect(resolveKeyAction(key("ArrowRight", { shift: true }), { ...finder, viewMode: "icons" })).toEqual({
+			type: "extendSelectionSideways",
+			delta: 1,
+		});
+		expect(resolveKeyAction(key("ArrowLeft", { shift: true }), { ...finder, viewMode: "icons" })).toEqual({
+			type: "extendSelectionSideways",
+			delta: -1,
+		});
+		expect(resolveKeyAction(key("ArrowRight", { shift: true }), finder)).toBeNull();
+	});
+
+	it("keeps ⇧↓ for the selection: a saved binding on it is reserved and ignored", () => {
+		const rebound = { overrides: { duplicate: "Shift+ArrowDown" } };
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder, rebound)).toEqual({ type: "extendSelection", delta: 1 });
 	});
 
 	it("maps ⌘D to duplicate in the Finder zone only, leaving a text field its own ⌘D", () => {

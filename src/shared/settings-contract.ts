@@ -7,7 +7,8 @@
 
 import { type ApprovalMode, DEFAULT_APPROVAL_MODE } from "./interaction-contract";
 import type { McpLaunch, McpPlatform } from "./mcp-connect";
-import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from "./sidebar-contract";
+import type { ChatAppProbe, ChatListResult } from "./chat-channels";
+import { DEFAULT_MOBILE_BROWSE_SETTINGS, DEFAULT_SIDEBAR_SETTINGS, type MobileBrowseSettings, type SidebarSettings } from "./sidebar-contract";
 import { DEFAULT_CONTEXT_MENU_SETTINGS, type ContextMenuSettings } from "./context-menu-contract";
 import { DEFAULT_SHORTCUT_SETTINGS, type ShortcutSettings } from "./shortcuts-contract";
 import { DEFAULT_QUICK_SEARCH_SETTINGS, type QuickSearchSettings } from "./quick-search-contract";
@@ -45,6 +46,7 @@ export const SETTINGS_CHANNELS = {
 	providersUpsert: "providers:upsert",
 	providersRemove: "providers:remove",
 	providersTest: "providers:test",
+	providersDetectDecision: "providers:detect-decision",
 	embeddingGet: "embedding:get",
 	embeddingPlan: "embedding:plan",
 	embeddingApply: "embedding:apply",
@@ -52,6 +54,8 @@ export const SETTINGS_CHANNELS = {
 	mcpUpsert: "mcp:upsert",
 	mcpRemove: "mcp:remove",
 	mcpConnectInfo: "mcp:connectInfo",
+	chatProbe: "chats:probe",
+	chatList: "chats:list",
 	sourcesSync: "sources:sync",
 	refreshScheduleGet: "refreshSchedule:get",
 	refreshScheduleApply: "refreshSchedule:apply",
@@ -119,6 +123,8 @@ export interface AppSettings {
 	readonly remoteKeepAwake: boolean;
 	/** User customization of sidebar visibility, ordering, and pinned folders (`settings-state.json`). */
 	readonly sidebar: SidebarSettings;
+	/** What the remote phone layout hides from 둘러보기 on top of `sidebar`; the desktop sidebar ignores it. */
+	readonly mobileBrowse: MobileBrowseSettings;
 	/** User customization of the file right-click context menu and custom Magic Actions (`settings-state.json`). */
 	readonly contextMenu: ContextMenuSettings;
 	/** User customization of keyboard shortcuts (`settings-state.json`). */
@@ -164,6 +170,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	remoteTunnelHostname: "",
 	remoteKeepAwake: true,
 	sidebar: DEFAULT_SIDEBAR_SETTINGS,
+	mobileBrowse: DEFAULT_MOBILE_BROWSE_SETTINGS,
 	contextMenu: DEFAULT_CONTEXT_MENU_SETTINGS,
 	shortcuts: DEFAULT_SHORTCUT_SETTINGS,
 	quickSearch: DEFAULT_QUICK_SEARCH_SETTINGS,
@@ -367,6 +374,10 @@ export interface ProviderSummary {
 	readonly authSource: "stored" | "environment" | "none" | "runtime";
 	readonly apiKeyEnv: string | null;
 	readonly models: readonly ModelCatalogEntry[];
+	/** Models of this server that answered a typed question on its `/systemone` endpoint, from the last detection. */
+	readonly decisionModels?: readonly string[];
+	/** Detection can add to this provider's decision models: a custom or local server (asked on `/systemone`) or OpenRouter (its capability filter). */
+	readonly decisionDetectable?: boolean;
 }
 
 /** A local loopback or custom OpenAI-compatible server the renderer adds/edits. */
@@ -393,6 +404,13 @@ export interface ProviderDiscoveryResult {
 	/** Which discovery endpoint answered: OpenAI `/v1/models` or Ollama `/api/tags`. */
 	readonly protocol: "openai" | "ollama" | null;
 	readonly models: readonly DiscoveredModel[];
+}
+
+export interface DecisionDetectionResult {
+	readonly ok: boolean;
+	readonly models: readonly string[];
+	/** How many models were asked. */
+	readonly checked: number;
 }
 
 /** Connection check outcome: the UI shows pass/fail only; the Pi runtime owns the reason. */
@@ -668,6 +686,8 @@ export interface SettingsBridge {
 	providersRemove(id: string): Promise<readonly ProviderSummary[]>;
 	/** Re-probes a saved provider's server for a connection check. */
 	providersTest(id: string): Promise<ProviderConnectionResult>;
+	/** Detects which models of a saved custom server answer on `/systemone` (the decision-model dialect) and remembers them. */
+	providersDetectDecision(id: string): Promise<DecisionDetectionResult>;
 
 	/** Current embedding profile plus how each configured datasource adopts it. */
 	embeddingGet(): Promise<EmbeddingSettingsSnapshot>;
@@ -692,4 +712,9 @@ export interface SettingsBridge {
 	mcpRemove(name: string): Promise<McpSnapshot>;
 	/** What another agent runs to use Dazzi's own MCP server. */
 	mcpConnectInfo(): Promise<McpConnectInfo>;
+
+	/** Whether a messenger's app (`discord`, `slack`, `telegram`, `whatsapp`, `kakao`) is on this computer. */
+	chatProbe(type: string): Promise<ChatAppProbe>;
+	/** Imports what the messenger's app holds on this computer, then lists the chats a connection can read. */
+	chatList(type: string): Promise<ChatListResult>;
  }

@@ -107,7 +107,7 @@ try {
 	// 5. Korean.
 	await page.locator(GEAR).click();
 	await page.locator(".settings-nav-item", { hasText: "General" }).click();
-	await pickSelect(page.locator(selectField("App Language")), "ko");
+	await pickSelect(page.locator(selectField("Display Language")), "ko");
 	await page.waitForFunction((selector) => document.querySelector(selector)?.getAttribute("aria-label") === "설정", GEAR, { timeout: 10_000 });
 	await page.locator(".settings-sidebar-back").click();
 	await page.waitForSelector(GEAR, { state: "visible" });

@@ -123,7 +123,8 @@ describe("document-edit service", () => {
 		expect(events.filter((e) => e.type === "progress").map((e) => (e.type === "progress" ? e.text : ""))).toContain("날짜를 고치는 중");
 		expect(events.at(-1)).toEqual({ type: "done", runId: "run-1", path: notePath, changed: true, reply: "출시일을 11월 20일로 바꿨습니다." });
 		const prompt = seen[0] ?? "";
-		expect(prompt).toContain(notePath);
+		// `seen` holds the request as JSON, so a Windows path shows with its backslashes escaped.
+		expect(prompt).toContain(JSON.stringify(notePath).slice(1, -1));
 		expect(prompt).toContain("밑줄 친 날짜를 11월 20일로 바꿔줘");
 		expect(prompt).toContain('underline under \\"출시일: 11월 15일\\"');
 		expect(prompt).toContain('"type":"image"');

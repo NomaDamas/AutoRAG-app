@@ -53,6 +53,10 @@ export type KeyAction =
 	| { readonly type: "redo" }
 	| { readonly type: "moveSelection"; readonly delta: 1 | -1 }
 	| { readonly type: "moveSelectionSideways"; readonly delta: 1 | -1 }
+	/** ⇧↑ / ⇧↓: move the focus and select every row from the anchor to it. */
+	| { readonly type: "extendSelection"; readonly delta: 1 | -1 }
+	/** ⇧← / ⇧→ in the icon grid. */
+	| { readonly type: "extendSelectionSideways"; readonly delta: 1 | -1 }
 	| { readonly type: "moveEvidence"; readonly delta: 1 | -1 }
 	| { readonly type: "setViewMode"; readonly mode: ViewMode }
 	| { readonly type: "disclose"; readonly direction: "expand" | "collapse" }
@@ -241,6 +245,16 @@ export function resolveKeyAction(
 				return { type: "disclose", direction: event.key === "ArrowRight" ? "expand" : "collapse" };
 			}
 			return { type: "moveSelectionSideways", delta };
+		}
+	}
+	// Shift with an arrow grows or shrinks the selection from its anchor, as in Finder and Explorer. The list view keeps
+	// ⇧← / ⇧→ unused: plain ← / → open and close folders there.
+	if (event.shift && !event.meta && !mod && !event.alt && context.zone === "finder") {
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			return { type: "extendSelection", delta: event.key === "ArrowDown" ? 1 : -1 };
+		}
+		if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && (context.viewMode ?? "list") !== "list") {
+			return { type: "extendSelectionSideways", delta: event.key === "ArrowRight" ? 1 : -1 };
 		}
 	}
 

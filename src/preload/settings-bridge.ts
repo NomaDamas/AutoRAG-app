@@ -57,6 +57,7 @@ export function createSettingsBridge(ipcRenderer: IpcRenderer): SettingsBridge {
 		providersUpsert: (input) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersUpsert, input),
 		providersRemove: (id) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersRemove, id),
 		providersTest: (id) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersTest, id),
+		providersDetectDecision: (id) => ipcRenderer.invoke(SETTINGS_CHANNELS.providersDetectDecision, id),
 		embeddingGet: () => ipcRenderer.invoke(SETTINGS_CHANNELS.embeddingGet),
 		embeddingPlan: (request) => ipcRenderer.invoke(SETTINGS_CHANNELS.embeddingPlan, request),
 		embeddingApply: (request) => ipcRenderer.invoke(SETTINGS_CHANNELS.embeddingApply, request),
@@ -64,5 +65,7 @@ export function createSettingsBridge(ipcRenderer: IpcRenderer): SettingsBridge {
 		mcpUpsert: (input) => ipcRenderer.invoke(SETTINGS_CHANNELS.mcpUpsert, input),
 		mcpRemove: (name) => ipcRenderer.invoke(SETTINGS_CHANNELS.mcpRemove, name),
 		mcpConnectInfo: () => ipcRenderer.invoke(SETTINGS_CHANNELS.mcpConnectInfo),
+		chatProbe: (type: string) => ipcRenderer.invoke(SETTINGS_CHANNELS.chatProbe, type),
+		chatList: (type: string) => ipcRenderer.invoke(SETTINGS_CHANNELS.chatList, type),
 	};
 }

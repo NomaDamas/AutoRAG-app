@@ -14,6 +14,7 @@
  *                      to the Info view (Figma 328:3991, 328:5742).
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { Fragment, useCallback, useContext, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement } from "react";
 import { isAppLanguage } from "../../../shared/language-contract";
 import { appendTranscript, type VoiceBridge } from "../../../shared/voice-contract";
@@ -649,7 +650,7 @@ function TurnView({
 						</span>
 					</div>
 				) : null}
-				{turn.error === null ? null : <p className="block m-0 text-tile text-danger-text">{turn.error}</p>}
+				{turn.error === null ? null : <p className="block m-0 text-tile text-danger-text">{errorReason(turn.error)}</p>}
 				{turn.stopped && turn.error === null ? <p className="block m-0 text-tile text-ink-muted">{t("inspector.chat.stopped")}</p> : null}
 			</div>
 		</>

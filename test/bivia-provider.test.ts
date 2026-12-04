@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import {
 	BIVIA_BASE_URL,
 	BIVIA_DEFAULT_MODEL,
 	BIVIA_PROVIDER_ID,
-} from "../src/main/bivia-provider";
+} from "../src/main/decision-providers";
 import { resolveDecisionBackendsForConfig } from "../src/main/decision-model";
 import { createProviderAuthService, type ProviderAuthService } from "../src/main/provider-auth-service";
 import type { ProviderCredentialService } from "../src/main/provider-credentials";
@@ -239,5 +239,52 @@ describe("Bivia decision model provider in Dazzi app", () => {
 			root,
 		);
 		expect(autoDetected.primary?.name).toBe(BIVIA_PROVIDER_ID);
+	});
+
+	it("asks decision-model on a connected custom server named as the backend, with that server's endpoint and key", async () => {
+		const serverUrl = "https://ws-gw.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+		await mkdir(agentDir, { recursive: true });
+		await writeFile(
+			join(agentDir, "models.json"),
+			JSON.stringify({
+				providers: {
+					"custom-alibaba": { name: "Alibaba", baseUrl: serverUrl, api: "openai-completions", apiKey: "$QA_CUSTOM_ALIBABA_KEY", models: [{ id: "qwen4-max" }, { id: "decision-model" }] },
+				},
+			}),
+		);
+		vi.stubEnv("QA_CUSTOM_ALIBABA_KEY", "server-key");
+		let capturedUrl = "";
+		let capturedAuth = "";
+		let capturedModel: unknown;
+		globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			capturedUrl = String(input);
+			capturedAuth = new Headers(init?.headers).get("authorization") ?? "";
+			capturedModel = (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>).model;
+			return new Response(JSON.stringify({ model: "decision-model", answers: { relevant: { type: "noul", noul: 0.9 } } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
+		}) as typeof fetch;
+
+		const resolved = await resolveDecisionBackendsForConfig(
+			{
+				searchPaths: [root],
+				workspacePath: root,
+				memoryPath: join(root, "memory.json"),
+				jev: { backend: "custom-alibaba", model: "decision-model", fallback: false },
+			} as never,
+			{ HOME: root, PI_CODING_AGENT_DIR: agentDir, QA_CUSTOM_ALIBABA_KEY: "server-key" },
+			root,
+		);
+		expect(resolved.primary?.name).toBe("custom-alibaba");
+		expect(resolved.appOwned).toBe(true);
+		const response = await resolved.primary!.judge({
+			state: "I want my money back.",
+			questions: [{ id: "relevant", type: "noul", question: "Is the user asking for a refund?" }],
+		});
+		expect(capturedUrl).toBe(`${serverUrl}/systemone`);
+		expect(capturedAuth).toBe("Bearer server-key");
+		expect(capturedModel).toBe("decision-model");
+		expect(response.answers[0]?.answer).toBeCloseTo(0.9, 2);
 	});
 });
