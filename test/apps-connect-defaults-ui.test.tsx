@@ -2,10 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppsPage } from "../src/renderer/src/components/settings/AppsPages";
+import { ConnectAppPage } from "../src/renderer/src/components/settings/ConnectAppPage";
 import type { AutoRagConfigSnapshot } from "../src/shared/settings-contract";
 
-// AppsPages reads `window.autorag.settings` while it is being imported; hoisted code runs before the imports,
+// ConnectAppPage reads `window.autorag.settings` while it is being imported; hoisted code runs before the imports,
 // so the one bridge object the module captures is the one the tests spy on.
 const bridge = vi.hoisted(() => {
 	const settings = { configSet: vi.fn(), discordProbe: vi.fn(() => Promise.resolve({ appInstalled: true })) };
@@ -27,7 +27,6 @@ beforeEach(() => {
 	host = document.createElement("div");
 	document.body.append(host);
 	root = createRoot(host);
-	act(() => root.render(<AppsPage snapshot={snapshot} onSaved={vi.fn()} sources={null} sourcesPending={false} onOpenSource={vi.fn()} />));
 });
 
 afterEach(() => {
@@ -37,41 +36,30 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** Connect → type the connection id → press Enter, the way a user adds a connection. */
-async function connect(app: string, alias: string): Promise<void> {
-	const row = [...host.querySelectorAll<HTMLElement>(".settings-list-row")].find((candidate) => candidate.querySelector(".settings-list-title")?.textContent === app);
-	await act(async () => row?.querySelector("button")?.click());
-	const input = document.body.querySelector<HTMLInputElement>("input");
-	expect(input).not.toBeNull();
-	await act(async () => {
-		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, alias);
-		input?.dispatchEvent(new Event("input", { bubbles: true }));
-	});
-	await act(async () => document.body.querySelector<HTMLButtonElement>(".settings-modal .settings-btn-primary")?.click());
+/** An app's own page → its one 연결 button, the way a user adds a connection. Nothing is typed. */
+async function connect(template: string, config: AutoRagConfigSnapshot["config"] = {}): Promise<ReturnType<typeof vi.fn>> {
+	const onConnected = vi.fn();
+	await act(async () => root.render(<ConnectAppPage snapshot={{ ...snapshot, config }} onSaved={vi.fn()} template={template} onConnected={onConnected} onBack={vi.fn()} />));
+	expect(host.querySelector("input")).toBeNull();
+	await act(async () => host.querySelector<HTMLButtonElement>(".settings-connect-primary")?.click());
+	return onConnected;
 }
 
-describe("adding a connection from Settings → 연결된 앱", () => {
+describe("connecting an app from its own page", () => {
 	it("Slack is saved reading Slack Desktop (wiretap), as the onboarding path does; slacrawl's API sync needs a token and exits nonzero (#396)", async () => {
-		await connect("Slack", "slack");
+		const onConnected = await connect("slack");
 		expect(bridge.settings.configSet).toHaveBeenCalledTimes(1);
 		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "slack"], { connector: { syncSource: "wiretap" } });
+		expect(onConnected).toHaveBeenCalledWith("slack");
 	});
 
-	it("a second Slack connection keeps its type and the same preset", async () => {
-		await connect("Slack", "slack-work");
-		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "slack-work"], { type: "slack", connector: { syncSource: "wiretap" } });
+	it("a name already taken by another connection gets a free one and keeps its type", async () => {
+		await connect("slack", { datasources: { slack: { type: "rss" } } });
+		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "slack-2"], { type: "slack", connector: { syncSource: "wiretap" } });
 	});
 
-
-	it("AI Sessions is offered in the gallery by that name and connects as a plain wombat entry", async () => {
-		const titles = [...host.querySelectorAll(".settings-list-title")].map((node) => node.textContent);
-		expect(titles).toContain("AI Sessions");
-		await connect("AI Sessions", "wombat");
+	it("AI Sessions connects as a plain wombat entry", async () => {
+		await connect("wombat");
 		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "wombat"], {});
-	});
-
-	it("a second AI Sessions connection records its type so the librarian builds a wombat skill under that alias", async () => {
-		await connect("AI Sessions", "ai-sessions-work");
-		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "ai-sessions-work"], { type: "wombat" });
 	});
 });

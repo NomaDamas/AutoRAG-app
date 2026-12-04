@@ -1,7 +1,7 @@
 /**
- * The Discord channel picker: Settings → 연결된 앱 → Discord → 연결, and 채널 선택 on a Discord connection's page.
- * It asks the main process for the channels the Discord app on this computer holds, and hands back the allowlist the
- * ticked ones become (`discordAllowlist`). Nothing here talks to Discord.
+ * The Discord channel picker, inline on Discord's connect page and on a Discord connection's page. It asks the main
+ * process for the channels the Discord app on this computer holds, and reports the allowlist the ticked ones become
+ * (`discordAllowlist`) to the page, which owns the one button that saves it. Nothing here talks to Discord.
  *
  * Servers come first, folded: ticking a server takes every channel in it and opens it, so single channels can be
  * left out; its box shows "some" when only part of it is ticked.
@@ -12,9 +12,10 @@ import { useTranslation } from "react-i18next";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { discordAllowlist, discordSelectionFromAllowlist, type DiscordChannelOption, type DiscordChannelsResult, type DiscordServerOption } from "../../../../shared/discord-channels";
 import { t } from "../../../../shared/i18n/core";
-import { ModalActions, ModalShell } from "./SettingsKit";
 
 const settings = window.autorag.settings;
+/** One empty list for every render before the channels arrive, so the report below runs only when they change. */
+const NO_SERVERS: readonly DiscordServerOption[] = [];
 
 function serverTitle(server: DiscordServerOption): string {
 	if (server.dm) return t("settingsSources.discord.directMessages");
@@ -38,25 +39,23 @@ function TriStateBox({ checked, mixed, onChange }: { readonly checked: boolean; 
 	return <input ref={ref} type="checkbox" checked={checked} onChange={onChange} />;
 }
 
-export function DiscordConnectDialog({
+export function DiscordChannelPicker({
 	initialIds,
-	editing,
-	onCancel,
-	onConfirm,
+	onChange,
 }: {
 	/** The connection's current `channels.ids`; empty for a new connection. */
 	readonly initialIds: readonly string[];
-	readonly editing: boolean;
-	readonly onCancel: () => void;
-	readonly onConfirm: (ids: string[]) => Promise<void>;
+	/** The allowlist the ticks make, and how many channels are ticked; called whenever either changes. */
+	readonly onChange: (ids: string[], picked: number) => void;
 }): ReactElement {
 	useTranslation();
 	const [result, setResult] = useState<DiscordChannelsResult | null>(null);
 	const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 	const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 	const [query, setQuery] = useState("");
-	const [saving, setSaving] = useState(false);
 	const [attempt, setAttempt] = useState(0);
+	const report = useRef(onChange);
+	report.current = onChange;
 
 	useEffect(() => {
 		let live = true;
@@ -81,7 +80,10 @@ export function DiscordConnectDialog({
 		// `initialIds` seeds the ticks once per load; a retry reloads.
 	}, [attempt]);
 
-	const servers = result?.ok === true ? result.servers : [];
+	const servers = result?.ok === true ? result.servers : NO_SERVERS;
+	useEffect(() => {
+		report.current(discordAllowlist(servers, selected), selected.size);
+	}, [servers, selected]);
 	const needle = query.trim().toLowerCase();
 	const matches = (server: DiscordServerOption, channel: DiscordChannelOption): boolean =>
 		needle === "" || serverTitle(server).toLowerCase().includes(needle) || [channel.name ?? "", channel.preview ?? ""].some((text) => text.toLowerCase().includes(needle));
@@ -110,20 +112,9 @@ export function DiscordConnectDialog({
 		});
 	}
 
-	async function confirm(): Promise<void> {
-		setSaving(true);
-		try {
-			await onConfirm(discordAllowlist(servers, selected));
-		} finally {
-			setSaving(false);
-		}
-	}
-
 	const allChecked = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
 	return (
-		<ModalShell className="settings-discord-picker" onClose={onCancel} label={t("settingsSources.discord.title")}>
-			<h2>{t("settingsSources.discord.title")}</h2>
-			<p>{t("settingsSources.discord.desc")}</p>
+		<div className="settings-discord-picker">
 			{result === null ? (
 				<div className="settings-discord-status settings-discord-loading" role="status">
 					<Loader2 size={16} className="animate-spin" aria-hidden="true" focusable="false" />
@@ -217,12 +208,6 @@ export function DiscordConnectDialog({
 					</div>
 				</>
 			) : null}
-			<ModalActions>
-				<button type="button" className="linear-btn" onClick={onCancel}>{t("common.cancel")}</button>
-				<button type="button" className="linear-btn settings-btn-primary" disabled={saving || selected.size === 0} onClick={() => void confirm()}>
-					{editing ? t("settingsSources.discord.save") : t("settingsSources.discord.connect", { count: selected.size })}
-				</button>
-			</ModalActions>
-		</ModalShell>
+		</div>
 	);
 }

@@ -798,3 +798,26 @@ function EnvEditor({ value, onChange }: { readonly value: unknown; readonly onCh
 		</div>
 	);
 }
+
+/** Official download pages the app links to when a connector needs a desktop app. */
+const TEMPLATE_APP_URLS: Readonly<Record<string, string>> = {
+	telegram: "https://macos.telegram.org/",
+	whatsapp: "https://www.whatsapp.com/download/mac",
+	slack: "https://slack.com/downloads/mac",
+	discord: "https://discord.com/download",
+	notion: "https://www.notion.com/desktop",
+	lark: "https://www.larksuite.com/download",
+	kakao: "https://apps.apple.com/kr/app/kakaotalk/id869223134",
+	obsidian: "https://obsidian.md/download",
+};
+
+/** The same pages for Windows where the Mac one is a different link (`slack.com/downloads/windows`). */
+const WINDOWS_APP_URLS: Readonly<Record<string, string>> = {
+	telegram: "https://desktop.telegram.org/",
+	whatsapp: "https://www.whatsapp.com/download",
+	slack: "https://slack.com/downloads/windows",
+};
+
+export function appDownloadUrl(type: string, platform: string): string | undefined {
+	return (platform === "win32" ? WINDOWS_APP_URLS[type] : undefined) ?? TEMPLATE_APP_URLS[type];
+}

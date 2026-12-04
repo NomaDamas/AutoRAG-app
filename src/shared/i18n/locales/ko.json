@@ -2910,59 +2910,59 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "telecrawl 보관함에서 Telegram 메시지를 검색합니다."
+        "summary": "Telegram 앱의 대화를 검색합니다."
       },
       "whatsapp": {
-        "summary": "wacrawl 보관함에서 WhatsApp 메시지를 검색합니다."
+        "summary": "WhatsApp 앱의 대화를 검색합니다."
       },
       "slack": {
-        "summary": "slacrawl 보관함에서 Slack 메시지를 검색합니다."
+        "summary": "Slack 앱의 채널과 대화를 검색합니다."
       },
       "discord": {
         "summary": "이 컴퓨터의 Discord 앱에서 고른 채널의 메시지를 검색합니다."
       },
       "clawgallery": {
-        "summary": "clawgallery 이미지 보관함을 검색합니다."
+        "summary": "ClawGallery 이미지 보관함을 검색합니다."
       },
       "notion": {
-        "summary": "notcrawl 보관함에서 Notion 문서를 검색합니다."
+        "summary": "Notion 페이지와 문서를 검색합니다."
       },
       "lark": {
-        "summary": "lark-cli로 Lark 메시지와 문서를 검색합니다."
+        "summary": "Lark 메시지와 문서를 검색합니다."
       },
       "kakao": {
-        "summary": "lazykatok 보관함에서 KakaoTalk 메시지를 검색합니다."
+        "summary": "카카오톡 대화를 검색합니다."
       },
       "github": {
-        "summary": "GitHub 이슈와 PR을 REST API로 인덱싱합니다."
+        "summary": "저장소의 이슈와 PR을 검색합니다."
       },
       "githubGist": {
-        "summary": "인증된 계정의 GitHub Gist를 인덱싱합니다."
+        "summary": "내 GitHub Gist를 검색합니다."
       },
       "cloudDrive": {
-        "summary": "rclone 원격을 증분 미러링해 인덱싱합니다."
+        "summary": "클라우드 드라이브의 파일을 검색합니다."
       },
       "mailcrawl": {
-        "summary": "mailcrawl로 메일과 로컬 .eml / .mbox 보관 파일을 검색합니다."
+        "summary": "메일함과 .eml·.mbox 메일 파일을 검색합니다."
       },
       "obsidian": {
-        "summary": "MinSync로 Obsidian 보관함을 검색합니다."
+        "summary": "Obsidian 보관함의 노트를 검색합니다."
       },
       "rss": {
-        "summary": "RSS 2.0 / Atom 피드를 폴링해 인덱싱합니다."
+        "summary": "구독한 RSS·Atom 피드의 새 글을 검색합니다."
       },
       "nogon": {
         "name": "브라우저 기록",
         "summary": "브라우저에서 방문한 웹페이지를 검색합니다."
       },
       "calendar": {
-        "summary": "EventKit MCP로 macOS 캘린더 일정과 미리알림을 실시간 조회합니다."
+        "summary": "macOS 캘린더 일정과 미리알림을 그때그때 찾아봅니다."
       },
       "spotlight": {
-        "summary": "macOS Spotlight(mdfind)로 로컬 파일을 실시간 조회합니다."
+        "summary": "macOS Spotlight로 이 Mac의 파일을 그때그때 찾습니다."
       },
       "wombat": {
-        "summary": "Claude Code, Codex 등 AI 코딩 에이전트와 나눈 지난 대화를 wombat으로 검색합니다."
+        "summary": "Claude Code, Codex 같은 AI 코딩 에이전트와 나눈 지난 대화를 검색합니다."
       }
     },
     "groups": {
@@ -3193,17 +3193,20 @@
         "cloudDev": "클라우드·개발",
         "newsOther": "뉴스·기타"
       },
-      "empty": "연결된 앱이 없습니다. 아래에서 추가하세요.",
-      "connectApps": "앱 연결하기",
-      "connect": "연결",
-      "promptTitle": "{{name}} 연결",
-      "promptDesc": "연결 id를 입력하세요. 비워 두면 템플릿 이름을 사용합니다.",
-      "promptLabel": "연결 id",
-      "promptConfirm": "연결 추가",
       "macOnlyCalendar": "macOS에서만 사용할 수 있습니다 (EventKit).",
       "macOnlySpotlight": "macOS에서만 사용할 수 있습니다 (Spotlight).",
       "macOnlyWhatsapp": "macOS에서만 사용할 수 있습니다 (WhatsApp).",
-      "disconnect": "연결 해제"
+      "search": "앱 검색",
+      "noMatch": "‘{{query}}’에 맞는 앱이 없어요.",
+      "connected": "연결됨",
+      "groupDescriptions": {
+        "messengers": "대화방과 채널의 메시지를 검색합니다.",
+        "docsNotes": "문서, 노트, 이미지 보관함을 검색합니다.",
+        "aiSessions": "AI 코딩 에이전트와 나눈 대화를 검색합니다.",
+        "mail": "메일함의 메일을 검색합니다.",
+        "cloudDev": "클라우드 드라이브와 개발 도구의 자료를 검색합니다.",
+        "newsOther": "브라우저 기록, 일정, 뉴스처럼 나머지 자료입니다."
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "이 연결의 설정을 관리합니다.",
@@ -3338,14 +3341,10 @@
       }
     },
     "discord": {
-      "detected": "Discord 앱을 찾았어요. 연결을 누르면 읽을 채널을 고를 수 있어요.",
-      "appMissing": "Discord 앱을 설치하면 연결할 수 있어요.",
-      "install": "설치",
-      "chooseChannels": "채널 선택",
+      "detected": "Discord 앱 감지됨",
+      "appMissing": "Discord 앱 설치 필요",
       "connect": "채널 {{count}}개 연결",
       "save": "저장",
-      "title": "읽을 Discord 채널 고르기",
-      "desc": "이 컴퓨터의 Discord 앱에서 가져온 채널이에요. 고른 채널의 메시지만 읽기 전용으로 검색에 쓰고, Discord에는 아무것도 보내거나 바꾸지 않아요.",
       "loading": "Discord 앱에서 채널을 불러오는 중…",
       "empty": "아직 가져올 채널이 없어요. Discord 앱에서 읽고 싶은 채널을 한 번 열어 본 뒤 다시 시도하세요.",
       "errorAppMissing": "이 컴퓨터에서 Discord 앱을 찾지 못했어요. 설치한 뒤 다시 시도하세요.",
@@ -3367,6 +3366,20 @@
       "collapse": "{{name}} 접기",
       "channelCount": "채널 {{count}}개",
       "channelsPicked": "{{count}}개 중 {{picked}}개 선택"
+    },
+    "connect": {
+      "crumbAria": "위치",
+      "connect": "연결",
+      "install": "{{name}} 설치",
+      "needsName": "필요한 것",
+      "needsApp": "이 컴퓨터의 {{name}} 앱",
+      "appInstalled": "설치됨",
+      "appMissing": "설치되지 않음",
+      "readName": "가져오는 방식",
+      "readOnly": "읽기 전용이에요. 검색에 쓸 내용만 읽고, 아무것도 보내거나 바꾸지 않아요.",
+      "availabilityName": "이 컴퓨터",
+      "notHere": "이 컴퓨터에서는 연결할 수 없어요.",
+      "channelsDesc": "고른 채널의 메시지만 검색에 씁니다. 서버를 고르면 그 안의 채널이 모두 선택돼요."
     }
   },
   "localSpec": {

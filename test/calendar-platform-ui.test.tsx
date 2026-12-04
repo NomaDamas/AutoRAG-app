@@ -35,44 +35,43 @@ const snapshot: AutoRagConfigSnapshot = { configPath: "/x/config.json", configEx
 
 function render(platform: string): void {
 	Reflect.set(globalThis, "autorag", { platform, settings: {} });
-	act(() => root.render(<AppsPage snapshot={snapshot} onSaved={vi.fn()} sources={null} sourcesPending={false} onOpenSource={vi.fn()} />));
+	act(() => root.render(<AppsPage snapshot={snapshot} onSaved={vi.fn()} sources={null} sourcesPending={false} onOpenSource={vi.fn()} onOpenTemplate={vi.fn()} />));
 }
 
-const galleryRow = (title: string): HTMLElement | undefined =>
-	[...host.querySelectorAll<HTMLElement>(".settings-list-row")].find((row) => row.querySelector(".settings-list-title")?.textContent === title);
+const galleryCard = (title: string): HTMLButtonElement | undefined =>
+	[...host.querySelectorAll<HTMLButtonElement>(".settings-app-card")].find((card) => card.querySelector(".settings-app-card-name")?.textContent === title);
 
 describe("the Apple Calendar gallery row", () => {
 	it.each(["win32", "linux"])("%s: Connect is disabled and the row says it needs macOS", (platform) => {
 		render(platform);
-		const row = galleryRow("Apple Calendar & Reminders");
-		expect(row).toBeDefined();
-		const connect = row?.querySelector("button");
-		expect(connect?.disabled).toBe(true);
-		expect(row?.querySelector(".settings-list-meta")?.textContent).toContain("macOS");
+		const card = galleryCard("Apple Calendar & Reminders");
+		expect(card).toBeDefined();
+		expect(card?.disabled).toBe(true);
+		expect(card?.querySelector(".settings-app-card-status")?.textContent).toContain("macOS");
 	});
 
 	it("macOS: Connect works", () => {
 		render("darwin");
-		expect(galleryRow("Apple Calendar & Reminders")?.querySelector("button")?.disabled).toBe(false);
+		expect(galleryCard("Apple Calendar & Reminders")?.disabled).toBe(false);
 	});
 
 	it("every other row stays connectable on Windows", () => {
 		render("win32");
-		const history = galleryRow("Browser history");
-		expect(history?.querySelector("button")?.disabled).toBe(false);
+		const history = galleryCard("Browser history");
+		expect(history?.disabled).toBe(false);
 		// Nothing a person reads on this row names the program.
 		expect(history?.textContent).not.toMatch(/nogon|hister/i);
-		expect(galleryRow("Slack")?.querySelector("button")?.disabled).toBe(false);
+		expect(galleryCard("Slack")?.disabled).toBe(false);
 	});
 });
 
 describe("the Spotlight gallery row", () => {
 	it.each(["win32", "linux"])("%s: Connect is disabled and the row names Spotlight, not EventKit", (platform) => {
 		render(platform);
-		const row = galleryRow("Spotlight");
-		expect(row).toBeDefined();
-		expect(row?.querySelector("button")?.disabled).toBe(true);
-		const meta = row?.querySelector(".settings-list-meta")?.textContent ?? "";
+		const card = galleryCard("Spotlight");
+		expect(card).toBeDefined();
+		expect(card?.disabled).toBe(true);
+		const meta = card?.querySelector(".settings-app-card-status")?.textContent ?? "";
 		expect(meta).toContain("macOS");
 		expect(meta).toContain("Spotlight");
 		expect(meta).not.toContain("EventKit");
@@ -80,13 +79,14 @@ describe("the Spotlight gallery row", () => {
 
 	it("Apple Calendar keeps its own EventKit sentence next to it", () => {
 		render("win32");
-		expect(galleryRow("Apple Calendar & Reminders")?.querySelector(".settings-list-meta")?.textContent).toContain("EventKit");
+		expect(galleryCard("Apple Calendar & Reminders")?.querySelector(".settings-app-card-status")?.textContent).toContain("EventKit");
 	});
 
 	it("macOS: Connect works and the row shows the Spotlight summary, not a lock note", () => {
 		render("darwin");
-		const row = galleryRow("Spotlight");
-		expect(row?.querySelector("button")?.disabled).toBe(false);
-		expect(row?.querySelector(".settings-list-meta")?.textContent).toContain("mdfind");
+		const card = galleryCard("Spotlight");
+		expect(card?.disabled).toBe(false);
+		expect(card?.querySelector(".settings-app-card-summary")?.textContent).toContain("Spotlight");
+		expect(card?.querySelector(".settings-app-card-status")).toBeNull();
 	});
 });

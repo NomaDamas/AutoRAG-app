@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppsPage, SourceDetailPage } from "../src/renderer/src/components/settings/AppsPages";
+import { ConnectAppPage } from "../src/renderer/src/components/settings/ConnectAppPage";
 import type { AutoRagConfigSnapshot } from "../src/shared/settings-contract";
 import type { DiscordChannelsResult, DiscordProbe } from "../src/shared/discord-channels";
 
@@ -19,7 +20,7 @@ const CHANNELS: DiscordChannelsResult = {
 	servers: [
 		{
 			id: "g-1",
-			name: null,
+			name: "Sunflower Club",
 			dm: false,
 			channels: [
 				{ id: "c-release", name: "release", kind: "channel", messages: 127, threadIds: ["t-folded"], preview: null },
@@ -32,9 +33,11 @@ const CHANNELS: DiscordChannelsResult = {
 };
 
 const empty: AutoRagConfigSnapshot = { configPath: "/x/config.json", configExists: true, error: null, config: {} };
+const connected: AutoRagConfigSnapshot = { ...empty, config: { datasources: { discord: { channels: { ids: ["c-general"] } } } } };
 
 let host: HTMLDivElement;
 let root: Root;
+let openUrl: ReturnType<typeof vi.fn>;
 
 function setProbe(probe: DiscordProbe): void {
 	bridge.settings.discordProbe.mockResolvedValue(probe);
@@ -47,7 +50,8 @@ beforeEach(() => {
 	bridge.settings.discordChannels.mockResolvedValue(CHANNELS);
 	bridge.settings.sourcesList.mockResolvedValue({ sources: [], local: { documentCount: null, updatedAt: null } });
 	setProbe({ appInstalled: true });
-	Reflect.set(globalThis, "autorag", { platform: "darwin", settings: bridge.settings, fs: { openUrl: vi.fn() } });
+	openUrl = vi.fn();
+	Reflect.set(globalThis, "autorag", { platform: "darwin", settings: bridge.settings, fs: { openUrl } });
 	host = document.createElement("div");
 	document.body.append(host);
 	root = createRoot(host);
@@ -59,121 +63,122 @@ afterEach(() => {
 	Reflect.deleteProperty(globalThis, "autorag");
 });
 
-async function renderApps(snapshot: AutoRagConfigSnapshot = empty, onOpenSource = vi.fn()): Promise<void> {
-	await act(async () => root.render(<AppsPage snapshot={snapshot} onSaved={vi.fn()} sources={null} sourcesPending={false} onOpenSource={onOpenSource} />));
-}
+const card = (name: string): HTMLButtonElement | undefined =>
+	[...host.querySelectorAll<HTMLButtonElement>(".settings-app-card")].find((candidate) => candidate.querySelector(".settings-app-card-name")?.textContent === name);
 
-function discordRow(): HTMLElement | undefined {
-	return [...host.querySelectorAll<HTMLElement>(".settings-list-row")].find((row) => row.querySelector(".settings-list-title")?.textContent === "Discord");
-}
+const primary = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(".settings-connect-primary");
 
-function checkbox(label: string): HTMLInputElement | null {
-	const row = [...document.body.querySelectorAll<HTMLLabelElement>(".settings-discord-picker label.settings-discord-channel")].find((candidate) => candidate.textContent?.includes(label));
+function channel(label: string): HTMLInputElement | null {
+	const row = [...host.querySelectorAll<HTMLLabelElement>(".settings-discord-picker label.settings-discord-channel")].find((candidate) => candidate.textContent?.includes(label));
 	return row?.querySelector("input[type=checkbox]") ?? null;
 }
 
-/** Servers start folded; open each one the way a user clicks its arrow. */
+const serverBox = (index: number): HTMLInputElement | null => host.querySelectorAll<HTMLInputElement>(".settings-discord-server input[type=checkbox]")[index] ?? null;
+
 async function expandAll(): Promise<void> {
-	for (const button of [...document.body.querySelectorAll<HTMLButtonElement>(".settings-discord-expand[aria-expanded='false']")]) {
-		await act(async () => button.click());
-	}
+	for (const button of [...host.querySelectorAll<HTMLButtonElement>(".settings-discord-expand[aria-expanded='false']")]) await act(async () => button.click());
 }
 
-function serverBox(index: number): HTMLInputElement | null {
-	return document.body.querySelectorAll<HTMLInputElement>(".settings-discord-server input[type=checkbox]")[index] ?? null;
+async function renderApps(snapshot: AutoRagConfigSnapshot = empty, handlers: { onOpenSource?: () => void; onOpenTemplate?: () => void } = {}): Promise<void> {
+	await act(async () =>
+		root.render(<AppsPage snapshot={snapshot} onSaved={vi.fn()} sources={null} sourcesPending={false} onOpenSource={handlers.onOpenSource ?? vi.fn()} onOpenTemplate={handlers.onOpenTemplate ?? vi.fn()} />),
+	);
 }
 
-describe("connecting Discord from Settings → 연결된 앱", () => {
-	it("says the Discord app was found and connects without asking for a connection id", async () => {
-		const onOpenSource = vi.fn();
-		await renderApps(empty, onOpenSource);
-		expect(discordRow()?.textContent).toContain("Discord 앱을 찾았어요");
-		await act(async () => discordRow()?.querySelector("button")?.click());
-		expect(document.body.querySelector(".settings-modal input:not([type=checkbox], [type=search])")).toBeNull();
-		expect(bridge.settings.discordChannels).toHaveBeenCalledTimes(1);
+async function renderConnect(onConnected = vi.fn()): Promise<void> {
+	await act(async () => root.render(<ConnectAppPage snapshot={empty} onSaved={vi.fn()} template="discord" onConnected={onConnected} onBack={vi.fn()} />));
+}
 
-		await expandAll();
-		await act(async () => checkbox("release")?.click());
-		await act(async () => checkbox("Alice")?.click());
-		await act(async () => document.body.querySelector<HTMLButtonElement>(".settings-modal .settings-btn-primary")?.click());
-
-		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "discord"], { channels: { ids: ["c-release", "t-folded", "d-1"] } });
-		expect(onOpenSource).toHaveBeenCalledWith("discord");
+describe("the Discord card on 연결된 앱", () => {
+	it("says the Discord app was found and opens Discord's own page, not a prompt", async () => {
+		const onOpenTemplate = vi.fn();
+		await renderApps(empty, { onOpenTemplate });
+		expect(card("Discord")?.querySelector(".settings-app-card-status")?.textContent).toBe("Discord 앱 감지됨");
+		await act(async () => card("Discord")?.click());
+		expect(onOpenTemplate).toHaveBeenCalledWith("discord");
+		expect(document.body.querySelector(".settings-modal")).toBeNull();
 	});
 
+	it("search keeps only the apps that match", async () => {
+		await renderApps();
+		const search = host.querySelector<HTMLInputElement>(".settings-apps-search input");
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "dis");
+			search?.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		expect([...host.querySelectorAll(".settings-app-card-name")].map((name) => name.textContent)).toEqual(["Discord"]);
+	});
+
+	it("once connected it says so and opens the connection", async () => {
+		const onOpenSource = vi.fn();
+		await renderApps(connected, { onOpenSource });
+		expect(card("Discord")?.querySelector(".settings-app-card-status")?.textContent).toContain("연결됨");
+		await act(async () => card("Discord")?.click());
+		expect(onOpenSource).toHaveBeenCalledWith("discord");
+	});
+});
+
+describe("Discord's connect page", () => {
 	it("shows a spinner while the channels load", async () => {
 		bridge.settings.discordChannels.mockReturnValue(new Promise(() => undefined));
-		await renderApps();
-		await act(async () => discordRow()?.querySelector("button")?.click());
-		const status = document.body.querySelector(".settings-discord-picker [role=status]");
+		await renderConnect();
+		const status = host.querySelector(".settings-discord-picker [role=status]");
 		expect(status?.textContent).toContain("불러오는 중");
 		expect(status?.querySelector(".animate-spin")).not.toBeNull();
 	});
 
-	it("servers come first, folded; ticking a server takes all its channels and opens it to untick some", async () => {
-		await renderApps();
-		await act(async () => discordRow()?.querySelector("button")?.click());
-		expect(checkbox("release")).toBeNull();
+	it("asks for nothing to type: tick a server, then one button connects its channels", async () => {
+		const onConnected = vi.fn();
+		await renderConnect(onConnected);
+		expect(host.querySelector(".settings-connect-crumb")?.textContent).toContain("Discord");
+		expect(host.querySelector("input:not([type=checkbox], [type=search])")).toBeNull();
+		expect(channel("release")).toBeNull();
+		expect(primary()?.disabled).toBe(true);
+		expect(primary()?.textContent).toBe("연결");
 		await act(async () => serverBox(0)?.click());
-		expect(checkbox("release")?.checked).toBe(true);
-		expect(checkbox("general")?.checked).toBe(true);
-		expect(checkbox("Alice")).toBeNull();
-		await act(async () => checkbox("general")?.click());
-		expect(serverBox(0)?.checked).toBe(false);
-		expect(serverBox(0)?.indeterminate).toBe(true);
+		expect(channel("release")?.checked).toBe(true);
+		expect(primary()?.textContent).toContain("채널 3개 연결");
+		await act(async () => primary()?.click());
+		expect(bridge.settings.configSet).toHaveBeenCalledWith(["datasources", "discord"], { channels: { ids: ["c-release", "t-folded", "c-general", "c-777"] } });
+		expect(onConnected).toHaveBeenCalledWith("discord");
 	});
 
-	it("a channel Discord never named is shown by its latest message", async () => {
-		await renderApps();
-		await act(async () => discordRow()?.querySelector("button")?.click());
+	it("a partly ticked server shows the mixed state, and an unnamed channel shows its latest message", async () => {
+		await renderConnect();
 		await expandAll();
-		const unnamed = [...document.body.querySelectorAll(".settings-discord-channel")].find((row) => row.textContent?.includes("lunch at noon?"));
+		await act(async () => channel("general")?.click());
+		expect(serverBox(0)?.indeterminate).toBe(true);
+		const unnamed = [...host.querySelectorAll(".settings-discord-channel")].find((row) => row.textContent?.includes("lunch at noon?"));
 		expect(unnamed?.textContent).toContain("이름 모를 채널");
 	});
 
-	it("nothing is saved until a channel is chosen", async () => {
-		await renderApps();
-		await act(async () => discordRow()?.querySelector("button")?.click());
-		expect(document.body.querySelector<HTMLButtonElement>(".settings-modal .settings-btn-primary")?.disabled).toBe(true);
-	});
-
-	it("without the Discord app the row offers the download instead of a connection", async () => {
+	it("without the Discord app the one action is installing it", async () => {
 		setProbe({ appInstalled: false });
-		await renderApps();
-		expect(discordRow()?.textContent).toContain("Discord 앱을 설치하면");
-		await act(async () => discordRow()?.querySelector("button")?.click());
+		await renderConnect();
 		expect(bridge.settings.discordChannels).not.toHaveBeenCalled();
-		expect((globalThis as unknown as { autorag: { fs: { openUrl: ReturnType<typeof vi.fn> } } }).autorag.fs.openUrl).toHaveBeenCalledWith("https://discord.com/download");
-	});
-
-	it("an existing Discord connection reopens the picker with its channels ticked and saves only the list", async () => {
-		const connected: AutoRagConfigSnapshot = { ...empty, config: { datasources: { discord: { channels: { ids: ["c-general"] } } } } };
-		await renderApps(connected);
-		await act(async () => discordRow()?.querySelector("button")?.click());
-		expect(checkbox("general")?.checked).toBe(true);
-		await act(async () => checkbox("release")?.click());
-		await act(async () => document.body.querySelector<HTMLButtonElement>(".settings-modal .settings-btn-primary")?.click());
-		expect(bridge.settings.configPatch).toHaveBeenCalledWith([{ path: ["datasources", "discord", "channels", "ids"], value: ["c-release", "t-folded", "c-general"] }]);
-		expect(bridge.settings.configSet).not.toHaveBeenCalled();
+		expect(primary()?.textContent).toContain("설치");
+		await act(async () => primary()?.click());
+		expect(openUrl).toHaveBeenCalledWith("https://discord.com/download");
 	});
 
 	it("says what to do when Discord has no channels to offer yet", async () => {
 		bridge.settings.discordChannels.mockResolvedValue({ ok: true, servers: [] });
-		await renderApps();
-		await act(async () => discordRow()?.querySelector("button")?.click());
-		expect(document.body.querySelector(".settings-modal")?.textContent).toContain("Discord 앱에서");
+		await renderConnect();
+		expect(host.textContent).toContain("Discord 앱에서");
 	});
 });
 
 describe("a Discord connection's own page", () => {
-	const connected: AutoRagConfigSnapshot = { ...empty, config: { datasources: { discord: { channels: { ids: ["c-release", "t-folded"] } } } } };
-
-	it("shows the channels it reads, with a way to change them, and no server id or runtime fields", async () => {
+	it("edits the channels in place and saves only the list", async () => {
 		await act(async () => root.render(<SourceDetailPage snapshot={connected} onSaved={vi.fn()} alias="discord" sources={null} sourcesPending={false} setSources={vi.fn()} />));
-		const row = host.querySelector<HTMLElement>("[data-settings-row='discord-channels']");
-		expect(row?.textContent).toContain("고른 채널만");
+		expect(document.body.querySelector(".settings-modal")).toBeNull();
 		expect(host.textContent).not.toContain("길드");
-		await act(async () => row?.querySelector("button")?.click());
-		expect(checkbox("release")?.checked).toBe(true);
+		expect(channel("general")?.checked).toBe(true);
+		const save = host.querySelector<HTMLButtonElement>("[data-action='discord-save']");
+		expect(save?.disabled).toBe(true);
+		await act(async () => channel("release")?.click());
+		expect(save?.disabled).toBe(false);
+		await act(async () => save?.click());
+		expect(bridge.settings.configPatch).toHaveBeenCalledWith([{ path: ["datasources", "discord", "channels", "ids"], value: ["c-release", "t-folded", "c-general"] }]);
 	});
 });

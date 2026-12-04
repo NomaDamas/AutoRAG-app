@@ -248,25 +248,30 @@ second datasource or model configuration. The sidebar is searchable and grouped:
   growing total would move the bar backwards); once parsing ends the bar moves on to MinSync's stage. A sync that fails leaves one
   `minsync-sync-failed` warning per file it covered; `index-refresh.ts` folds them into one `minsync-batch-skipped` diagnostic with
   `count`, which the banner counts as files left out (`skippedFileCount`) and the next refresh retries.
-- **연결된 앱** — all connections plus a gallery of the datasource templates
-  (librarian v2.11.0 added browser history, which Nogon renamed from
-  Hister, and Apple Calendar & Reminders); each configured connection gets its own page with enable,
-  desktop-app requirement and download link, per-source AI access, sync,
-  polling interval, description, and the template's connector fields.
-  - *Discord* asks for nothing but the Discord app. The gallery row says whether the app is on this computer
-    (`settings.discordProbe`, `desktopAppInstalled`) and offers its download page when it is not. 연결 asks for no
-    connection id: it opens `DiscordConnectDialog`, for which `src/main/discord-connect.ts` runs `discrawl wiretap`
-    (imports the app's cache, no token) and then a read-only `discrawl sql` that lists every server, channel, thread
-    and DM holding messages. The ticked ones become `datasources.discord.channels.ids`, the allowlist the librarian
-    applies to both Discord search paths; a ticked channel also writes the threads known to belong to it, because the
-    librarian matches each message's own channel id. wiretap stores a server it saw as `Discord Desktop Guild <id>` and a
-    channel it never saw an object for as `channel-<digits>`; while wiretap runs, `discordCacheNames` reads the real
-    names out of the Discord app's own HTTP cache (gzip API answers: guild profiles, invites, the OAuth server list),
-    read-only. A server still unnamed is labelled by its busiest channels, a channel still unnamed by its latest
-    message. Servers come first, folded, with a three-state box; ticking one takes all its channels and opens it.
-    There is one Discord connection (one archive): 연결 on a connected Discord, and
-    채널 선택 on its page, reopen the picker and rewrite only the list. The template shows no connector fields (server id,
-    search mode, embedding, binary paths).
+- **연결된 앱** — laid out like an integrations directory (after linear.app/integrations): the title with a search
+  field, 내 연결 (each connection's card with its sync state), then every datasource template by group, each group with
+  a one-line description, as two-column cards (40px icon, name, one status line, a two-line summary). A card opens the
+  app's own page, `connect:<template>` (`ConnectAppPage`), or its connection once connected; a template this computer
+  cannot run is a disabled card that says why. Nothing asks for a connection id: 연결 takes the template's own name, or
+  `<name>-2` when that is taken. The connect page and each connection's page share one header: a breadcrumb back to
+  연결된 앱, the 48px icon, name and summary, and one primary action. A connection's page then has enable,
+  desktop-app requirement and download link, per-source AI access, sync, polling interval, description, and the
+  template's connector fields (librarian v2.11.0 added browser history, which Nogon renamed from Hister, and Apple
+  Calendar & Reminders).
+  - *Discord* asks for nothing but the Discord app. Its card says whether the app is on this computer
+    (`settings.discordProbe`, `desktopAppInstalled`); without it the connect page's one action is the download page.
+    With it, the connect page holds `DiscordChannelPicker` inline, for which `src/main/discord-connect.ts` runs
+    `discrawl wiretap` (imports the app's cache, no token) and then a read-only `discrawl sql` that lists every
+    server, channel, thread and DM holding messages; the one action is "채널 N개 연결". The ticked ones become
+    `datasources.discord.channels.ids`, the allowlist the librarian applies to both Discord search paths; a ticked
+    channel also writes the threads known to belong to it, because the librarian matches each message's own channel
+    id. wiretap stores a server it saw as `Discord Desktop Guild <id>` and a channel it never saw an object for as
+    `channel-<digits>`; while wiretap runs, `discordCacheNames` reads the real names out of the Discord app's own HTTP
+    cache (gzip API answers: guild profiles, invites, the OAuth server list), read-only. A server still unnamed is
+    labelled by its busiest channels, a channel still unnamed by its latest message. Servers come first, folded, with
+    a three-state box; ticking one takes all its channels and opens it. There is one Discord connection (one
+    archive): its page shows the same picker under 읽을 채널, and 저장 rewrites only the list. The template shows no
+    connector fields (server id, search mode, embedding, binary paths).
   - *Browser history* (template `nogon`, `datasources.<id>` with `type: "nogon"`) is what a person sees: the name,
     the summary, the settings group and the status lines are translated (`settingsSources.templates.nogon.*`,
     `main.datasourceStatus.browserHistory.*`), and neither Hister nor Nogon appears in the interface. A connection id
