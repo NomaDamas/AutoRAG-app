@@ -1,11 +1,13 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { hostname, platform as osPlatform, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { isJsonObject } from "../../shared/settings-contract";
-import type { RemoteCall } from "../../shared/remote-contract";
+import type { DirListing, FsBatchResult, FsEntry, FsOpError } from "../../shared/fs-contract";
+import { parsePeerRef } from "../../shared/peer-path";
+import { REMOTE_CSRF_HEADER, type RemoteCall } from "../../shared/remote-contract";
 import {
 	DEFAULT_RELAY_URL,
 	type RelayAgentAccessMode,
@@ -105,6 +107,11 @@ export interface E2eeRelayDeps {
 	 * ships (the 11.8 MB HWP engine among them); those are answered from here instead of crossing the relay.
 	 */
 	readonly localRendererRoot?: string;
+	/**
+	 * This machine's own Finder copy or move (conflict names, undo history). Files pasted from another machine are
+	 * pulled into a staging folder first and then go through it, as a local copy would.
+	 */
+	readonly transferLocal?: (paths: readonly string[], destDir: string, op: "copy" | "move") => Promise<FsBatchResult>;
 	/** Mints a real RemoteHost pairing code backed by DeviceStore. */
 	readonly mintUiPairing?: () => Promise<{ readonly code: string; readonly expiresAt: string }>;
 	/** Reads this machine's local automations snapshot for remote peer inspection. */
@@ -163,6 +170,11 @@ export interface E2eeRelayService {
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	openPeerUi(peerDeviceId: string): Promise<string>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
+	/**
+	 * Pastes into `destDir` on this machine. Each item is a peer reference (`dazzi-peer://`) or a plain path of this
+	 * machine; a referenced file or folder is pulled from its machine, and a move puts the original in that machine's Trash.
+	 */
+	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -967,17 +979,132 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return snapshot();
 	}
 
-	/** Downloads a remote file as bounded ranges: one whole-file reply could exceed the relay's frame limit. */
-	async function fetchPeerFileInChunks(peerId: string, previewPath: string, totalBytes: number): Promise<Buffer> {
-		const parts: Buffer[] = [];
+	/** A remote file as bounded ranges, in order: one whole-file reply could exceed the relay's frame limit. */
+	async function* peerFileChunks(peerId: string, previewPath: string, totalBytes: number): AsyncGenerator<Buffer> {
 		for (let start = 0; start < totalBytes; start += REMOTE_RANGE_CHUNK_BYTES) {
 			const end = Math.min(totalBytes, start + REMOTE_RANGE_CHUNK_BYTES) - 1;
 			const raw = await callPeer(peerId, "ui", "http", [{ method: "GET", path: previewPath, headers: { range: `bytes=${start}-${end}` }, bodyBase64: "" }]);
 			const reply = isJsonObject(raw) ? raw : {};
 			if (reply.status !== 206) throw new Error(`Remote file fetch failed (HTTP ${typeof reply.status === "number" ? reply.status : 502})`);
-			parts.push(Buffer.from(asString(reply.bodyBase64), "base64"));
+			yield Buffer.from(asString(reply.bodyBase64), "base64");
 		}
+	}
+
+	async function fetchPeerFileInChunks(peerId: string, previewPath: string, totalBytes: number): Promise<Buffer> {
+		const parts: Buffer[] = [];
+		for await (const part of peerFileChunks(peerId, previewPath, totalBytes)) parts.push(part);
 		return Buffer.concat(parts);
+	}
+
+	/** Streams a remote file to `localPath` chunk by chunk, so a large file is never held in memory whole. */
+	async function downloadPeerFile(peerId: string, remotePath: string, totalBytes: number, localPath: string): Promise<void> {
+		const file = await open(localPath, "w");
+		try {
+			for await (const part of peerFileChunks(peerId, `/remote/preview?path=${encodeURIComponent(remotePath)}`, totalBytes)) await file.write(part);
+		} finally {
+			await file.close();
+		}
+	}
+
+	/** A name another machine reported for one entry; anything that could leave the folder it is written into is refused. */
+	function peerEntryName(entry: FsEntry): string {
+		const name = asString(entry.name);
+		if (name === "" || name === "." || name === ".." || /[\\/\0]/.test(name)) throw new Error(`unsafe file name from the other machine: ${JSON.stringify(name)}`);
+		return name;
+	}
+
+	/** Recreates one remote file or folder at `localPath`. */
+	async function pullPeerEntry(peerId: string, entry: FsEntry, localPath: string): Promise<void> {
+		if (entry.kind === "folder") {
+			await mkdir(localPath, { recursive: true });
+			const listing = (await callPeer(peerId, "fs", "listDir", [entry.path])) as DirListing;
+			for (const child of listing.entries) await pullPeerEntry(peerId, child, join(localPath, peerEntryName(child)));
+			return;
+		}
+		await downloadPeerFile(peerId, entry.path, entry.size ?? 0, localPath);
+	}
+
+	/** Moves paths on another machine to its Trash, through that machine's own Finder service. */
+	async function trashOnPeer(peerId: string, paths: readonly string[]): Promise<void> {
+		const body = Buffer.from(JSON.stringify({ target: "fs", method: "trash", args: [paths] }));
+		const raw = await callPeer(peerId, "ui", "http", [
+			{
+				method: "POST",
+				path: "/remote/call",
+				headers: { "content-type": "application/json", "x-remote-session": `relay-paste-${randomUUID()}`, [REMOTE_CSRF_HEADER]: "1" },
+				bodyBase64: body.toString("base64"),
+			},
+		]);
+		const reply = isJsonObject(raw) ? raw : {};
+		const result: unknown = JSON.parse(Buffer.from(asString(reply.bodyBase64), "base64").toString("utf8") || "{}");
+		if (reply.status !== 200 || !isJsonObject(result) || result.ok !== true) {
+			throw new Error(isJsonObject(result) && typeof result.error === "string" ? result.error : `the other machine refused to move the original to the Trash (HTTP ${String(reply.status)})`);
+		}
+		const value = isJsonObject(result.value) ? result.value : {};
+		const refused = Array.isArray(value.failed) ? value.failed.filter(isJsonObject) : [];
+		if (refused.length > 0) throw new Error(refused.map((item) => asString(item.message)).join("; "));
+	}
+
+	async function pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult> {
+		if (deps.transferLocal === undefined) throw new Error("local file transfer unavailable");
+		const transferLocal = deps.transferLocal;
+		const current = await load();
+		const ok: string[] = [];
+		const failed: FsOpError[] = [];
+		const own: { readonly ref: string; readonly path: string }[] = [];
+		const byPeer = new Map<string, { readonly ref: string; readonly path: string }[]>();
+		for (const ref of refs) {
+			const parsed = parsePeerRef(ref);
+			if (parsed === null || parsed.deviceId === current.deviceId) {
+				own.push({ ref, path: parsed?.path ?? ref });
+				continue;
+			}
+			byPeer.set(parsed.deviceId, [...(byPeer.get(parsed.deviceId) ?? []), { ref, path: parsed.path }]);
+		}
+		const settle = (result: FsBatchResult, refOf: (path: string) => string | undefined): readonly string[] => {
+			failed.push(...result.failed.map((item) => ({ path: refOf(item.path) ?? item.path, message: item.message })));
+			return result.ok.map((path) => refOf(path) ?? path);
+		};
+		if (own.length > 0) {
+			const refOf = new Map(own.map((item) => [item.path, item.ref]));
+			ok.push(...settle(await transferLocal(own.map((item) => item.path), destDir, op), (path) => refOf.get(path)));
+		}
+		for (const [peerId, items] of byPeer) {
+			const staging = await mkdtemp(join(tmpdir(), "dazzi-peer-paste-"));
+			try {
+				const staged = new Map<string, { readonly ref: string; readonly path: string }>();
+				for (const [index, item] of items.entries()) {
+					try {
+						const entry = (await callPeer(peerId, "fs", "stat", [item.path])) as FsEntry;
+						// One folder per item: two items with the same name from different folders must not overwrite each other.
+						const localPath = join(staging, String(index), peerEntryName(entry));
+						await mkdir(dirname(localPath), { recursive: true });
+						await pullPeerEntry(peerId, entry, localPath);
+						staged.set(localPath, item);
+					} catch (error) {
+						failed.push({ path: item.ref, message: describe(error) });
+					}
+				}
+				if (staged.size === 0) continue;
+				const arrived = settle(await transferLocal([...staged.keys()], destDir, "copy"), (path) => staged.get(path)?.ref);
+				if (op === "copy") {
+					ok.push(...arrived);
+					continue;
+				}
+				const originals = items.filter((item) => arrived.includes(item.ref));
+				try {
+					await trashOnPeer(peerId, originals.map((item) => item.path));
+					ok.push(...arrived);
+				} catch (error) {
+					failed.push(...arrived.map((ref) => ({ path: ref, message: describe(error) })));
+				}
+			} finally {
+				await rm(staging, { recursive: true, force: true });
+			}
+		}
+		const order = new Map(refs.map((ref, index) => [ref, index]));
+		const byRequest = (a: string, b: string): number => (order.get(a) ?? 0) - (order.get(b) ?? 0);
+		return { ok: ok.sort(byRequest), failed: failed.sort((a, b) => byRequest(a.path, b.path)) };
 	}
 
 	async function ensurePeerUiServer(): Promise<number> {
@@ -1221,6 +1348,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				strategy: decision.strategy === "native-cache-large" ? "native-cache-large" : "native-cache",
 			};
 		},
+		pullPeerFiles,
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();

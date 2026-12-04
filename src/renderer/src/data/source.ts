@@ -12,6 +12,8 @@ import { NO_SERVICES, type ServicesBridge } from "../../../shared/services-contr
 import { NO_CONVERSION, type ConversionBridge } from "../../../shared/conversion-contract";
 import { RECENTS_PATH, type FsBatchResult, type FsBridge, type FsClipboard, type FsEnrichmentTarget, type FsEntryEnrichment, type FsFinderEnrichment, type FsHistoryOperation, type FsLocation, type FsLocationIcon, type FsOpError, type FsRecordedOperation, type FsSearchOptions, type FsTagCatalog, type FsTagChange, type FsUndoOutcome, type FsVersionFamiliesResult, type FsVersionHistoryMemberInput, type FsVersionHistoryResult } from "../../../shared/fs-contract";
 import { newFileFormat, type NewFileFormatId } from "../../../shared/new-file-contract";
+import { isPeerRef } from "../../../shared/peer-path";
+import type { RemoteRelayBridge } from "../../../shared/remote-relay-contract";
 import { t } from "../../../shared/i18n/core";
 import type { IndexStatus } from "../../../shared/index-contract";
 import {
@@ -190,7 +192,11 @@ export function createBridgeSource(
 	actions: ActionsBridge = UNAVAILABLE_ACTIONS,
 	services: ServicesBridge = NO_SERVICES,
 	conversion: ConversionBridge = NO_CONVERSION,
+	peers?: Pick<RemoteRelayBridge, "pullPeerFiles">,
 ): FinderSource {
+	// A paste holding another machine's files is pulled through the relay; the rest is this machine's own Finder.
+	const transfer = (paths: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult> =>
+		peers !== undefined && paths.some(isPeerRef) ? peers.pullPeerFiles(paths, destDir, op) : op === "copy" ? fs.copy(paths, destDir) : fs.move(paths, destDir);
 	const mapVersionFamiliesResult = (result: FsVersionFamiliesResult): VersionFamiliesResult => ({
 		families: result.families.map((family) => ({
 			head: family.head,
@@ -273,8 +279,8 @@ export function createBridgeSource(
 		createEvidenceFolder: (paths, folderName) => fs.createEvidenceFolder(paths, folderName),
 		removeEvidenceFolder: (folderPath) => fs.removeEvidenceFolder(folderPath),
 		duplicate: (paths) => fs.duplicate(paths),
-		copyInto: (paths, destDir) => fs.copy(paths, destDir),
-		moveInto: (paths, destDir) => fs.move(paths, destDir),
+		copyInto: (paths, destDir) => transfer(paths, destDir, "copy"),
+		moveInto: (paths, destDir) => transfer(paths, destDir, "move"),
 		undo: () => fs.undo(),
 		redo: () => fs.redo(),
 		recordCreated: (path, operation) => fs.recordCreated(path, operation),

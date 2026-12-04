@@ -1200,6 +1200,7 @@
       "emptyTrashFailed": "ゴミ箱を空にできませんでした: {{message}}",
       "emptyTrashPartial": "{{count}}個の項目を削除しました · {{name}} — 削除できませんでした: {{message}}",
       "batchDoneCount": "{{count}}個の項目を{{action}}",
+      "peerTransferring": "別のコンピュータから{{count}}個の項目を取得しています…",
       "batchFailedSingle": "{{name}} — {{reason}}: {{message}}",
       "batchFailedCount": "{{count}}個の項目を{{reason}} ({{name}}: {{message}})",
       "batchCombined": "{{done}} · {{failure}}",

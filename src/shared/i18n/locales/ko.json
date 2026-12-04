@@ -1200,6 +1200,7 @@
       "emptyTrashFailed": "휴지통 비우기 실패: {{message}}",
       "emptyTrashPartial": "{{count}}개 항목을 삭제했습니다 · {{name}} — 삭제하지 못했습니다: {{message}}",
       "batchDoneCount": "{{count}}개 항목을 {{action}}",
+      "peerTransferring": "다른 컴퓨터에서 {{count}}개 항목을 가져오는 중…",
       "batchFailedSingle": "{{name}} — {{reason}}: {{message}}",
       "batchFailedCount": "{{count}}개 항목을 {{reason}} ({{name}}: {{message}})",
       "batchCombined": "{{done}} · {{failure}}",

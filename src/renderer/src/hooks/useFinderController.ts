@@ -44,6 +44,7 @@ import {
 } from "../state/context-menu";
 import type { NewFileFormatId } from "../../../shared/new-file-contract";
 import { planTransfer } from "../state/file-transfer";
+import { isPeerRef } from "../../../shared/peer-path";
 import { fileExtension, type FileActionTarget } from "../state/file-actions";
 import { conversionErrorMessage, type ConvertRenameState } from "../state/convert-rename";
 import type { ReductionLevel } from "../../../shared/size-reduction";
@@ -1764,6 +1765,8 @@ export function useFinderController(
 			if (plan === null) {
 				return;
 			}
+			// Pulling from another machine can take a while; say so before its result toast.
+			if (plan.paths.some(isPeerRef)) showToast(t("finderState.toast.peerTransferring", { count: plan.paths.length }));
 			const run =
 				plan.op === "copy"
 					? source.copyInto(plan.paths, plan.destDir)

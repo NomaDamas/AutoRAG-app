@@ -1200,6 +1200,7 @@
       "emptyTrashFailed": "Couldn't empty Trash: {{message}}",
       "emptyTrashPartial": "Deleted {{count}} items · {{name}} — couldn't delete: {{message}}",
       "batchDoneCount": "{{count}} items {{action}}",
+      "peerTransferring": "Bringing {{count}} items from another computer…",
       "batchFailedSingle": "{{name}} — {{reason}}: {{message}}",
       "batchFailedCount": "{{count}} items {{reason}} ({{name}}: {{message}})",
       "batchCombined": "{{done}} · {{failure}}",

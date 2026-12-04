@@ -1200,6 +1200,7 @@
       "emptyTrashFailed": "无法清空废纸篓：{{message}}",
       "emptyTrashPartial": "已删除 {{count}} 个项目 · {{name}} — 无法删除：{{message}}",
       "batchDoneCount": "{{count}} 个项目{{action}}",
+      "peerTransferring": "正在从另一台电脑获取 {{count}} 个项目…",
       "batchFailedSingle": "{{name}} — {{reason}}：{{message}}",
       "batchFailedCount": "{{count}} 个项目{{reason}}（{{name}}：{{message}}）",
       "batchCombined": "{{done}} · {{failure}}",

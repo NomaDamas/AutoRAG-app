@@ -1714,6 +1714,17 @@ describe("Windows Recycle Bin listing", () => {
 });
 
 describe("shell and clipboard side effects", () => {
+	it("keeps files of another machine off the OS clipboard: other apps cannot paste a dazzi-peer reference", async () => {
+		const stubs = makeDeps(root);
+		const service = createFsService(stubs.deps);
+
+		await service.clipboardSet({ op: "copy", paths: ["/a/one.png", "dazzi-peer://mac-2/Users/m/two.png"] });
+		await service.clipboardSet({ op: "copy", paths: ["dazzi-peer://mac-2/Users/m/three.png"] });
+
+		expect(stubs.clipboardFiles).toEqual([["/a/one.png"]]);
+		expect(await service.clipboardGet()).toEqual({ op: "copy", paths: ["dazzi-peer://mac-2/Users/m/three.png"] });
+	});
+
 	it("clipboardSet puts the copied files themselves on the OS clipboard and keeps the in-app clipboard", async () => {
 		// Given a stubbed OS clipboard
 		const stubs = makeDeps(root);

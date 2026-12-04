@@ -109,6 +109,7 @@ function createRemoteRelayBridge(ipcRenderer: IpcRenderer): RemoteRelayBridge {
 		openPeerUi: (peerDeviceId) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.openPeerUi, peerDeviceId),
 		preparePeerQuickLook: (peerDeviceId, remotePath, options) =>
 			ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.preparePeerQuickLook, peerDeviceId, remotePath, options),
+		pullPeerFiles: (refs, destDir, op) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.pullPeerFiles, refs, destDir, op),
 		createAgentToken: (mode, label) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.createAgentToken, mode, label),
 		revokeAgentToken: (id) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.revokeAgentToken, id),
 		onChange: (listener) => {

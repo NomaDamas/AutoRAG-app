@@ -205,9 +205,35 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 	// Session clipboard: the desktop's clipboard is the user's own machine, so a
 	// browser session keeps its own cut/copy list and pastes through it.
 	let clipboard = null;
+	// Inside a desktop machine frame, the clipboard is the one of the machine the person sits at: a copy here can be
+	// pasted in its own Finder or in another machine's frame, and a paste here sees what was copied there.
+	const inMachineFrame = window.parent !== window;
+	const clipboardAnswers = new Map();
+	if (inMachineFrame) {
+		window.addEventListener("message", (event) => {
+			if (event.source !== window.parent || event.data?.type !== "dazzi:clipboard") return;
+			const answer = clipboardAnswers.get(event.data.id);
+			if (answer === undefined) return;
+			clipboardAnswers.delete(event.data.id);
+			answer(event.data.clipboard ?? null);
+		});
+	}
 	const localClipboard = {
-		clipboardSet: async (value) => { clipboard = value; },
-		clipboardGet: async () => clipboard,
+		clipboardSet: async (value) => {
+			clipboard = value;
+			if (inMachineFrame) window.parent.postMessage({ type: "dazzi:clipboard-set", clipboard: value }, "*");
+		},
+		clipboardGet: async () => {
+			if (!inMachineFrame) return clipboard;
+			const id = crypto.randomUUID();
+			return new Promise((resolve) => {
+				clipboardAnswers.set(id, resolve);
+				setTimeout(() => {
+					if (clipboardAnswers.delete(id)) resolve(clipboard);
+				}, 1500);
+				window.parent.postMessage({ type: "dazzi:clipboard-get", id }, "*");
+			});
+		},
 		copyPathsToClipboard: async (paths) => {
 			clipboard = { op: "copy", paths };
 			try { await navigator.clipboard.writeText([...paths].join("\\n")); } catch (error) { console.warn("clipboard text unavailable", error); }
@@ -395,6 +421,8 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 	};
 	for (const target of targets) autorag[target] = bridgeFor(target);
 	autorag.fs = Object.assign(bridgeFor("fs"), localClipboard);
+	// Pasting another machine's files pulls them to this one; the relay's own controls stay with this machine's desktop.
+	autorag.remoteRelay = { pullPeerFiles: (refs, destDir, op) => call("remoteRelay", "pullPeerFiles", [refs, destDir, op]) };
 	// Value-shaped members the renderer reads without calling (the desktop preload's).
 	autorag.onboarding = bridgeFor("onboarding", { pending: false });
 	// Analytics belongs to the desktop install; a browser session reports nothing.

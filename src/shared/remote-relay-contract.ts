@@ -4,6 +4,8 @@
  * outbound HTTP tunnel requests from agents (MCP / REST) to this machine, authenticated by a scoped local token.
  */
 
+import type { FsBatchResult } from "./fs-contract";
+
 export const REMOTE_RELAY_CHANNELS = {
 	status: "remoteRelay:status",
 	connect: "remoteRelay:connect",
@@ -15,6 +17,7 @@ export const REMOTE_RELAY_CHANNELS = {
 	automationsPeer: "remoteRelay:automationsPeer",
 	openPeerUi: "remoteRelay:openPeerUi",
 	preparePeerQuickLook: "remoteRelay:preparePeerQuickLook",
+	pullPeerFiles: "remoteRelay:pullPeerFiles",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
 	changed: "remoteRelay:changed",
@@ -126,6 +129,8 @@ export interface RemoteRelayBridge {
 	/** Returns a loopback URL proxying the peer's full native Dazzi UI over E2EE. */
 	openPeerUi(peerDeviceId: string): Promise<string>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
+	/** Pastes into `destDir` on this machine; `dazzi-peer://` items are pulled from their machine, a move trashes them there. */
+	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	onChange(listener: (status: RemoteRelayStatus) => void): () => void;

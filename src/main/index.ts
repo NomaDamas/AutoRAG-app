@@ -1165,6 +1165,8 @@ app.whenReady().then(async () => {
 		conversion: CONVERSION_CHANNELS,
 		actions: ACTIONS_CHANNELS,
 		analytics: ANALYTICS_CHANNELS,
+		// A remote machine's Finder pastes files of a third machine (or of the viewer) by pulling them here; nothing else of the relay.
+		remoteRelay: { pullPeerFiles: REMOTE_RELAY_CHANNELS.pullPeerFiles },
 	} as const;
 	const ensureRemoteHost = (): RemoteHost => {
 		remoteHost ??= createRemoteHost({
@@ -1299,6 +1301,7 @@ app.whenReady().then(async () => {
 		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
 		proxyToLocalUi,
 		localRendererRoot: join(import.meta.dirname, "../renderer"),
+		transferLocal: (paths, destDir, op) => workerHost.client.call<FsBatchResult>(op, [paths, destDir]),
 		mintUiPairing: async () => {
 			await ensureLoopbackRemoteInfo();
 			return ensureRemoteHost().startPairing();
@@ -1325,6 +1328,7 @@ app.whenReady().then(async () => {
 		(_event, peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }) =>
 			remoteRelay.preparePeerQuickLook(peerDeviceId, remotePath, options),
 	);
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.pullPeerFiles, (_event, refs: readonly string[], destDir: string, op: "copy" | "move") => remoteRelay.pullPeerFiles(refs, destDir, op));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
 	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
