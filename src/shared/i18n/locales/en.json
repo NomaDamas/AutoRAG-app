@@ -581,7 +581,15 @@
     "notePlaceholder": "What should it do instead? (e.g. work on a copy)",
     "sendNote": "Send",
     "prevQuestion": "Previous question",
-    "nextQuestion": "Next question"
+    "nextQuestion": "Next question",
+    "send": {
+      "headline": "Send this message?",
+      "channel": "Channel",
+      "to": "To",
+      "subject": "Subject",
+      "dontSend": "Don't send",
+      "send": "Send"
+    }
   },
   "automations": {
     "list": "Automation rules",
@@ -3292,6 +3300,13 @@
       "readOnly": "Read-only. Dazzi reads what search needs and never sends or changes anything.",
       "availabilityName": "This computer",
       "notHere": "This app can't be connected on this computer."
+    },
+    "gmail": {
+      "title": "Send mail with Gmail",
+      "connect": "Connect",
+      "disconnect": "Disconnect",
+      "waiting": "Waiting for Google…",
+      "noClient": "This build has no Google sign-in set up."
     }
   },
   "localSpec": {

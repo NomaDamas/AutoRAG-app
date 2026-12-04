@@ -170,6 +170,7 @@
 		"test/ui-toolbar-compact.test.tsx",
 		"test/bivia-settings-ui.test.tsx",
 		"test/list-empty.test.tsx",
-		"test/tutorial-blocker.test.ts"
+		"test/tutorial-blocker.test.ts",
+		"test/ui-gmail-send-section.test.tsx"
 	]
 }

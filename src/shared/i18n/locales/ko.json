@@ -581,7 +581,15 @@
     "notePlaceholder": "대신 어떻게 할까요? (예: 복사본에서 작업)",
     "sendNote": "보내기",
     "prevQuestion": "이전 질문",
-    "nextQuestion": "다음 질문"
+    "nextQuestion": "다음 질문",
+    "send": {
+      "headline": "이 메시지를 보낼까요?",
+      "channel": "채널",
+      "to": "받는 사람",
+      "subject": "제목",
+      "dontSend": "보내지 않기",
+      "send": "보내기"
+    }
   },
   "automations": {
     "list": "자동화 규칙",
@@ -3292,6 +3300,13 @@
       "readOnly": "읽기 전용이에요. 검색에 쓸 내용만 읽고, 아무것도 보내거나 바꾸지 않아요.",
       "availabilityName": "이 컴퓨터",
       "notHere": "이 컴퓨터에서는 연결할 수 없어요."
+    },
+    "gmail": {
+      "title": "Gmail로 메일 보내기",
+      "connect": "연결",
+      "disconnect": "연결 해제",
+      "waiting": "Google 응답을 기다리는 중…",
+      "noClient": "이 빌드에는 Google 로그인이 설정되어 있지 않습니다."
     }
   },
   "localSpec": {

@@ -8,6 +8,8 @@ import {
 } from "../shared/actions-contract";
 import { FS_CHANNELS } from "../shared/fs-contract";
 import { isSearchRouteOverride, SEARCH_CHANNELS, type SearchBridge } from "../shared/search-contract";
+import { GMAIL_CHANNELS } from "../shared/gmail-contract";
+import type { GmailConnectService } from "./gmail-connect";
 import { INTERACTION_CHANNELS, isApprovalMode, type ApprovalMode } from "../shared/interaction-contract";
 import type { InteractionHub } from "./interaction-hub";
 import { ERROR_FIX_CHANNELS, isErrorFixRequest } from "../shared/error-fix-contract";
@@ -210,6 +212,14 @@ export function registerInteractionIpcHandlers(deps: InteractionIpcDeps): void {
 	ipcMain.handle(INTERACTION_CHANNELS.answer, (_event, id: unknown, answer: unknown) =>
 		typeof id === "string" ? deps.hub.answer(id, answer) : false,
 	);
+}
+
+/** Settings → Apps → Send mail with Gmail: the Google login, its status, and its removal. No argument is read from the page. */
+export function registerGmailIpcHandlers(service: GmailConnectService): void {
+	ipcMain.handle(GMAIL_CHANNELS.status, () => service.status());
+	ipcMain.handle(GMAIL_CHANNELS.connect, () => service.connect());
+	ipcMain.handle(GMAIL_CHANNELS.cancel, () => service.cancel());
+	ipcMain.handle(GMAIL_CHANNELS.disconnect, () => service.disconnect());
 }
 
 export function registerErrorFixIpcHandlers(service: ErrorFixService): void {

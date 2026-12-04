@@ -581,7 +581,15 @@
     "notePlaceholder": "代わりにどうしますか？（例：コピーで作業）",
     "sendNote": "送信",
     "prevQuestion": "前の質問",
-    "nextQuestion": "次の質問"
+    "nextQuestion": "次の質問",
+    "send": {
+      "headline": "このメッセージを送信しますか?",
+      "channel": "チャンネル",
+      "to": "宛先",
+      "subject": "件名",
+      "dontSend": "送信しない",
+      "send": "送信"
+    }
   },
   "automations": {
     "list": "自動化ルール",
@@ -3292,6 +3300,13 @@
       "readOnly": "読み取り専用です。検索に必要な内容だけを読み、何も送信・変更しません。",
       "availabilityName": "このコンピュータ",
       "notHere": "このコンピュータでは接続できません。"
+    },
+    "gmail": {
+      "title": "Gmail でメールを送信",
+      "connect": "接続",
+      "disconnect": "接続を解除",
+      "waiting": "Google の応答を待っています…",
+      "noClient": "このビルドには Google ログインが設定されていません。"
     }
   },
   "localSpec": {

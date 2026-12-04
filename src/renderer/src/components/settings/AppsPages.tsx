@@ -35,6 +35,7 @@ import { readScheduleSettings, scheduleUpdates, type ScheduleSettings } from "..
 import { hostPlatform } from "../../lib/shortcuts";
 import { appDownloadUrl, ConnectorFieldInput, sourceTitle, TEMPLATE_BY_ID, templateLabel, templateMeta, type FieldSpec } from "./datasourceTemplates";
 import { ModalShell, ModalActions, Note, PlainRow, Row, Section, SettingsPageHead, StatusDot } from "./SettingsKit";
+import { GmailSendSection } from "./GmailSendSection";
 import { SelectField } from "./SelectField";
 import { SourceIcon } from "./SourceIcon";
 import { asRecord, getAt, listOf, listUpdate, stringOf, useConfigWriter } from "./configSupport";
@@ -665,6 +666,7 @@ export function AppsPage({
 					</div>
 				</section>
 			))}
+			<GmailSendSection />
 			{needle !== "" && groups.length === 0 && mine.length === 0 ? <p className="settings-apps-empty">{t("settingsSources.apps.noMatch", { query: query.trim() })}</p> : null}
 		</div>
 	);

@@ -117,6 +117,9 @@ export class InteractiveSearchAgent extends AttachmentContextAgent {
 		super({
 			...options,
 			tools: [...(options.tools ?? []), interaction.askUserTool],
+			// A message the agent wants to send is shown to the person as a card with the whole draft; nothing leaves
+			// before they say so. This is the card, not the terminal dialog the librarian would otherwise fall back to.
+			approveSend: interaction.approveSend,
 			// The app's own `ask_user` (a question card) stands in for the librarian's terminal one, which it would
 			// otherwise load into the conversation as well.
 			piExtensionPaths: options.piExtensionPaths ?? [],

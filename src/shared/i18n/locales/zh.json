@@ -581,7 +581,15 @@
     "notePlaceholder": "应该改做什么？（例如：在副本上操作）",
     "sendNote": "发送",
     "prevQuestion": "上一个问题",
-    "nextQuestion": "下一个问题"
+    "nextQuestion": "下一个问题",
+    "send": {
+      "headline": "要发送这条消息吗?",
+      "channel": "渠道",
+      "to": "收件人",
+      "subject": "主题",
+      "dontSend": "不发送",
+      "send": "发送"
+    }
   },
   "automations": {
     "list": "自动化规则",
@@ -3292,6 +3300,13 @@
       "readOnly": "只读。只读取搜索所需的内容，不会发送或更改任何内容。",
       "availabilityName": "这台电脑",
       "notHere": "无法在这台电脑上连接此应用。"
+    },
+    "gmail": {
+      "title": "通过 Gmail 发送邮件",
+      "connect": "连接",
+      "disconnect": "断开连接",
+      "waiting": "正在等待 Google…",
+      "noClient": "此版本未配置 Google 登录。"
     }
   },
   "localSpec": {

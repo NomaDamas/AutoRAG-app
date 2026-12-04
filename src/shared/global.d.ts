@@ -11,6 +11,7 @@ import type { DocumentEditorBridge } from "./document-editor-contract";
 import type { MagicActionBridge } from "./magic-actions-contract";
 import type { FsBridge } from "./fs-contract";
 import type { IndexActivityBridge } from "./index-activity-contract";
+import type { GmailBridge } from "./gmail-contract";
 import type { InteractionBridge } from "./interaction-contract";
 import type { IndexProblemBridge } from "./index-problem-contract";
 import type { LiveBridge } from "./live-contract";
@@ -48,6 +49,7 @@ declare global {
 			readonly errorFix: ErrorFixBridge;
 			readonly documentEditor: DocumentEditorBridge;
 			readonly magicAction: MagicActionBridge;
+			readonly gmail: GmailBridge;
 			readonly indexActivity: IndexActivityBridge;
 			readonly interaction: InteractionBridge;
 			readonly indexProblem: IndexProblemBridge;

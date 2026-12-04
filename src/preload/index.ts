@@ -24,6 +24,7 @@ import { createDocumentEditorBridge } from "./document-editor-bridge";
 import { createMagicActionBridge } from "./magic-action-bridge";
 import { createFsBridge } from "./fs-bridge";
 import { createIndexActivityBridge } from "./index-activity-bridge";
+import { createGmailBridge } from "./gmail-bridge";
 import { createInteractionBridge } from "./interaction-bridge";
 import { createIndexProblemBridge } from "./index-problem-bridge";
 import { createLiveBridge } from "./live-bridge";
@@ -72,6 +73,7 @@ contextBridge.exposeInMainWorld("autorag", {
 	conversion: createConversionBridge(ipcRenderer),
 	defaultFileManager: createDefaultFileManagerBridge(ipcRenderer),
 	indexActivity: createIndexActivityBridge(ipcRenderer),
+	gmail: createGmailBridge(ipcRenderer),
 	interaction: createInteractionBridge(ipcRenderer),
 	indexProblem: createIndexProblemBridge(ipcRenderer),
 	errorFix: createErrorFixBridge(ipcRenderer),
