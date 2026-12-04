@@ -410,10 +410,19 @@ html[data-first-run="rise"] .desk {
 	padding-bottom: 63px;
 }
 
+/* The 16×16 board takes what the window leaves around its bar and progress, in both directions: down to 16px cells
+ * (the classic minesweeper size), so the progress stays on screen in a 640×420 window. */
 .fr-setup[data-mode="game"] {
-	--cell: clamp(20px, calc((100vh - 250px) / 16), 34px);
+	--cell: clamp(16px, min(calc((100vh - 180px) / 16), calc((100vw - 110px) / 16)), 34px);
 	width: fit-content;
 	max-width: calc(100vw - 64px);
+}
+
+/* The board alone sets the column's width; the bar and the progress stretch to it rather than widening it past the
+ * board (which left an empty strip at the board's right in a short window). */
+.fr-setup[data-mode="game"] :is(.fr-game-bar, .fr-progress, .fr-progress-meta) {
+	width: 0;
+	min-width: 100%;
 }
 
 .fr-setup[data-mode="game"] .fr-progress {
@@ -494,6 +503,19 @@ html[data-first-run="rise"] .desk {
 	color: var(--fr-muted);
 }
 
+/* A board too narrow for the counters, the hint and ✕ side by side (a short or narrow window): the hint goes, and the
+ * middle takes what is left, so "다시하기" still fits between the counters and ✕. */
+@media (max-height: 640px), (max-width: 600px) {
+	.fr-game-bar {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: 8px;
+	}
+
+	.fr-game-hint {
+		display: none;
+	}
+}
+
 /* Figma 162:2507: once the board is over the hint gives way to an underlined "다시하기". */
 .fr-game-again {
 	padding: 0;
@@ -563,7 +585,7 @@ html[data-first-run="rise"] .desk {
 	width: var(--cell);
 	height: var(--cell);
 	border-radius: 7px;
-	font-size: calc(var(--cell) * 0.5);
+	font-size: max(10px, calc(var(--cell) * 0.5));
 	font-weight: 700;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;

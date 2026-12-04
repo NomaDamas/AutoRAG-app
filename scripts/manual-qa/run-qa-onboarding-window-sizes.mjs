@@ -109,6 +109,24 @@ try {
 					await page.waitForTimeout(500);
 					const close = await reachable(page, ".fr-game-close");
 					check(`03-setup-game @ ${size.join("×")}: the game's close button is reachable`, close.found && close.inside && close.onTop, JSON.stringify(close));
+					const fit = await page.evaluate(() => {
+						const board = document.querySelector(".fr-board")?.getBoundingClientRect();
+						const cells = [...document.querySelectorAll(".fr-board .fr-cell")].map((cell) => cell.getBoundingClientRect());
+						const progress = document.querySelector(".fr-setup .fr-progress")?.getBoundingClientRect();
+						const bar = document.querySelector(".fr-game-bar")?.getBoundingClientRect();
+						if (board === undefined || cells.length === 0) return null;
+						return {
+							cell: Math.round(cells[0].width),
+							leftGap: Math.round(Math.min(...cells.map((c) => c.left)) - board.left),
+							rightGap: Math.round(board.right - Math.max(...cells.map((c) => c.right))),
+							progressBottom: progress === undefined ? null : Math.round(progress.bottom),
+							progressMatchesBoard: progress === undefined ? null : Math.abs(progress.width - board.width) <= 1,
+							barMatchesBoard: bar === undefined ? null : Math.abs(bar.width - board.width) <= 1,
+							viewport: [window.innerWidth, window.innerHeight],
+						};
+					});
+					check(`03-setup-game @ ${size.join("×")}: the cells fill the board (no empty strip at its side)`, fit !== null && Math.abs(fit.rightGap - fit.leftGap) <= 2, JSON.stringify(fit));
+					check(`03-setup-game @ ${size.join("×")}: the progress bar stays on screen under the board, as wide as it`, fit !== null && fit.progressBottom !== null && fit.progressBottom <= fit.viewport[1] && fit.progressMatchesBoard && fit.barMatchesBoard, JSON.stringify(fit));
 				}
 				await page.locator(".fr-game-close").click().catch(() => undefined);
 			} else info("the setup screen offered no game board");
@@ -155,11 +173,22 @@ try {
 		}
 		if (id === "ask" || id === "cite") {
 			await page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout: 60_000 });
-			const aim = await page.evaluate((step) => {
-				const cursor = document.querySelector(`.fr-cursor[data-target-step="${step}"]`);
-				return cursor instanceof HTMLElement ? { x: Number.parseFloat(cursor.style.left), y: Number.parseFloat(cursor.style.top) } : null;
-			}, id);
-			check(`06-tour-${id} @ 820×560: the cursor's target is inside the window`, aim !== null && aim.x <= 820 && aim.y <= 560, JSON.stringify(aim));
+			// The answer streams in while the cursor already rides on the chat; click once the control it points at
+			// (the send button, a citation chip) is the one under it, as a person would.
+			const want = id === "ask" ? /\bsend\b/u : /\bcite\b/u;
+			let aim = null;
+			for (let attempt = 0; attempt < 60; attempt += 1) {
+				aim = await page.evaluate((step) => {
+					const cursor = document.querySelector(`.fr-cursor[data-target-step="${step}"]`);
+					if (!(cursor instanceof HTMLElement)) return null;
+					const x = Number.parseFloat(cursor.style.left);
+					const y = Number.parseFloat(cursor.style.top);
+					return { x, y, under: document.elementFromPoint(x, y)?.closest("button.send, .cite")?.className ?? null };
+				}, id);
+				if (aim !== null && want.test(aim.under ?? "")) break;
+				await page.waitForTimeout(500);
+			}
+			check(`06-tour-${id} @ 820×560: the cursor stands on ${id === "ask" ? "the send button" : "a citation chip"} inside the window`, aim !== null && want.test(aim.under ?? "") && aim.x <= 820 && aim.y <= 560, JSON.stringify(aim));
 			if (aim !== null) await page.mouse.click(aim.x, aim.y);
 		} else {
 			await page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).click();
