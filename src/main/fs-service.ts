@@ -727,7 +727,15 @@ export function createFsService(deps: FsServiceDeps): FsService {
 		if (backend !== undefined) {
 			try {
 				const paths = await backend.search(query, scope);
-				if (paths !== null) return indexedHits(paths, scope);
+				if (paths !== null) {
+					const hits = await indexedHits(paths, scope);
+					const covers = backend.covers;
+					if (scope !== undefined || covers === undefined) return hits;
+					// A place the index leaves out (on Windows, a connection's folder inside another place's .autorag) is walked.
+					const walked = await walkSearch(needle, undefined, signal, (path) => !covers(path));
+					const seen = new Set(hits.map((hit) => hit.entry.path));
+					return [...hits, ...walked.filter((hit) => !seen.has(hit.entry.path))].slice(0, SEARCH_MAX_RESULTS);
+				}
 			} catch (error) {
 				console.warn(`fs:search index failed, walking instead: ${errorMessage(error)}`);
 			}
@@ -769,7 +777,13 @@ export function createFsService(deps: FsServiceDeps): FsService {
 		return match?.name ?? dirname(path);
 	}
 
-	async function walkSearch(needle: string, scope: string | undefined, signal: AbortSignal | undefined): Promise<readonly FsSearchResult[]> {
+	async function walkSearch(
+		needle: string,
+		scope: string | undefined,
+		signal: AbortSignal | undefined,
+		/** Without a scope, which scanned places to walk (all by default). */
+		includes: (path: string) => boolean = () => true,
+	): Promise<readonly FsSearchResult[]> {
 		const searchRoots: { readonly path: string; readonly location: string }[] = [];
 		if (scope !== undefined) {
 			// The "파일 이름" chip scopes to the folder in view, which may sit
@@ -779,7 +793,7 @@ export function createFsService(deps: FsServiceDeps): FsService {
 		} else {
 			for (const location of await locations()) {
 				// Recents is virtual and whole disks are too large to walk; only scanned places count.
-				if (!location.available || !location.scanned) continue;
+				if (!location.available || !location.scanned || !includes(location.path)) continue;
 				searchRoots.push({ path: location.path, location: location.name });
 			}
 		}
