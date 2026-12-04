@@ -116,6 +116,7 @@ import {
 } from "./model";
 import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type MenuAnchor } from "./overlays";
 import { Cell, GlassButton, GlassText, NavTitle, ProgressRing, Section, Segment } from "./parts";
+import { PhoneSettingsPage, isPhoneSettingsPage } from "./settings";
 import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
 import { ActivitySheet, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
 import { MagicResult } from "./magic";
@@ -831,8 +832,23 @@ export function MobileApp(): ReactElement {
 		);
 		body = <BrowseSettingsBody groups={desktopGroups} hidden={mobileBrowse} groupLabel={(label) => placeGroupLabel(t, label)} itemLabel={(item) => placeItemLabel(t, item)} machine={machine} onChange={setMobileBrowse} />;
 	} else if (route.kind === "settingsPage") {
-		hosted = "settings";
-		const page = PAGES.find((meta) => meta.id === normalizeCategory(route.category as SettingsCategory));
+		const category = normalizeCategory(route.category as SettingsCategory);
+		const page = PAGES.find((meta) => meta.id === category);
+		// The pages the phone lists are its own rows; a page only a link names (a datasource, 원격 접속) is the desktop's.
+		if (isPhoneSettingsPage(category)) {
+			body = (
+				<PhoneSettingsPage
+					key={category}
+					page={category}
+					account={account}
+					machine={machine}
+					onError={showError}
+					onSignOut={() => void window.autorag.account?.signOut().then(setAccount, (error: unknown) => showError(error instanceof Error ? error.message : String(error)))}
+				/>
+			);
+		} else {
+			hosted = "settings";
+		}
 		nav = (
 			<>
 				{backButton}
@@ -1285,8 +1301,6 @@ function HostedSettings({ category, onNavigate }: { readonly category: SettingsC
 						{data.error !== null ? <div className="settings-error" role="alert">{data.error}</div> : null}
 						<PhoneSettingsContext.Provider value={true}>
 							<SettingsPageContent data={data} category={category} onNavigate={onNavigate} />
-							{/* 웹 검색 has no row of its own on a phone: it is the end of the AI page. */}
-							{normalizeCategory(category) === "ai" ? <SettingsPageContent data={data} category="web" onNavigate={onNavigate} /> : null}
 						</PhoneSettingsContext.Provider>
 					</div>
 				</main>

@@ -277,7 +277,7 @@ export const MOBILE_BAR_TABS: readonly MobileTab[] = ["browse", "ai", "settings"
 /**
  * The settings pages the phone's 설정 lists: the ones a person opens away from the desk. The rest (단축키, 우클릭 메뉴,
  * 원격 접속, 검색 순위 학습, 중복 파일, MCP, 앱 연결) stay on the desktop; a link that names one still opens it.
- * 웹 검색 has no row: it is the end of the AI page.
+ * 웹 검색 has no row: it is a switch on the AI page.
  */
 export const MOBILE_SETTINGS_PAGES: readonly string[] = ["account", "plan", "general", "ai", "indexing", "sidebar"];
 
