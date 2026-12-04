@@ -320,6 +320,14 @@ log("app ready (en)");
 const refresh = await page.evaluate(() => window.autorag.settings.configRefresh());
 log(`refresh: ${JSON.stringify({ ok: refresh.ok, error: refresh.error, written: refresh.written, diagnostics: refresh.diagnostics?.slice(0, 4) })}`);
 check("the real MinSync refresh completed successfully", refresh.ok === true, JSON.stringify(refresh));
+{
+	const lib = await import("@autorag/librarian");
+	const ws = join(WORK, "workspace");
+	const index = lib.loadMirrorIndex(ws);
+	const sample = Object.values(index.entries).slice(0, 3).map((entry) => ({ source: entry.sourcePath, virtual: entry.virtualPath, staged: existsSync(lib.minSyncDocumentPath(lib.minSyncWorkspaceRoot(ws), entry.virtualPath)) }));
+	console.log(`DIAG docs=${DOCS} entries=${Object.keys(index.entries).length} skipped=${Object.keys(index.skipped ?? {}).length} sample=${JSON.stringify(sample)}`);
+	console.log(`DIAG refresh=${JSON.stringify(refresh).slice(0, 1500)}`);
+}
 const indexed = (await page.evaluate(() => window.autorag.settings.sourcesList())).local.documentCount;
 check("Settings' refresh indexed every eligible file", indexed === INDEXABLE, `local.documentCount=${indexed}`);
 put("projects/alpha/spec-1.md", "# Alpha spec 1\n\nThe alpha milestone moved: it now ships in week nine, after the review.\n");
