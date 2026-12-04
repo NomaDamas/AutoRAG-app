@@ -218,26 +218,31 @@ export function FolderPicker({ source, roots, start, verb, count, onClose, onPic
 
 /* -------------------------------------------------------------- Evidence -- */
 
-export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowInFolder, imageActions, onClose }: {
+interface EvidenceBodyProps {
 	readonly evidence: readonly CitationEvidence[];
 	readonly selected: number;
 	readonly onSelect: (number: number) => void;
 	/** A local file opens in Quick Look at the cited excerpts; a web page in a new tab. */
 	readonly onReveal: (path: string, excerpts?: readonly string[]) => void;
-	/** Show the source's folder in 둘러보기. */
-	readonly onShowInFolder: (path: string) => void;
+	/** Show the source's folder in 둘러보기. Left out where leaving the screen would lose the chat (the chat sheet). */
+	readonly onShowInFolder?: (path: string) => void;
 	readonly imageActions: ImageActions;
-	readonly onClose: () => void;
-}): ReactElement {
+}
+
+export function EvidenceSheet({ onClose, ...body }: EvidenceBodyProps & { readonly onClose: () => void }): ReactElement {
+	const { t } = useTranslation();
+	return (
+		<Sheet title={t("inspector.evidence")} subtitle={body.evidence.length === 0 ? undefined : t("mobile.ai.sources", { count: body.evidence.length })} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-evidence">
+			<EvidenceBody {...body} />
+		</Sheet>
+	);
+}
+
+/** The sources of an answer: one tab each, the cited passage, and the way to the file. Drawn in the 근거 sheet and inside the chat sheet. */
+export function EvidenceBody({ evidence, selected, onSelect, onReveal, onShowInFolder, imageActions }: EvidenceBodyProps): ReactElement {
 	const { t } = useTranslation();
 	const item = evidence.find((entry) => entry.number === selected) ?? evidence[0];
-	if (item === undefined) {
-		return (
-			<Sheet title={t("inspector.evidence")} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-evidence">
-				<div className="phone-empty">{t("inspector.evidencePanel.emptyTitle")}</div>
-			</Sheet>
-		);
-	}
+	if (item === undefined) return <div className="phone-empty">{t("inspector.evidencePanel.emptyTitle")}</div>;
 	const source = item.source;
 	const local = isLocalEvidenceSource(source);
 	const url = source === null ? null : evidenceSourceUrl(source);
@@ -245,7 +250,7 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 	const images = { folder: local ? dirname(source) : null, actions: imageActions };
 	const excerpts = [...item.excerpts, ...(item.summary.length > 0 ? [item.summary] : [])];
 	return (
-		<Sheet title={t("inspector.evidence")} subtitle={t("mobile.ai.sources", { count: evidence.length })} closeLabel={t("common.close")} onClose={onClose} medium testId="phone-evidence">
+		<>
 			<div className="phone-ev-tabs" role="tablist" aria-label={t("inspector.evidence")}>
 				{evidence.map((entry) => (
 					<button key={entry.number} type="button" role="tab" aria-selected={entry.number === item.number} onClick={() => onSelect(entry.number)}>{entry.number}</button>
@@ -272,14 +277,14 @@ export function EvidenceSheet({ evidence, selected, onSelect, onReveal, onShowIn
 			</div>
 			{source === null || (!local && url === null) ? null : (
 				<div className="phone-btn-row">
-					{local ? <button type="button" onClick={() => onShowInFolder(source)}><FolderOpen size={18} strokeWidth={1.6} />{t("mobile.evidence.showInFolder")}</button> : null}
+					{local && onShowInFolder !== undefined ? <button type="button" onClick={() => onShowInFolder(source)}><FolderOpen size={18} strokeWidth={1.6} />{t("mobile.evidence.showInFolder")}</button> : null}
 					<button type="button" className="is-primary" onClick={() => onReveal(source, local ? excerpts : undefined)}>
 						{url === null ? <Eye size={18} strokeWidth={1.6} /> : <Globe size={18} strokeWidth={1.6} />}
 						{url === null ? t("mobile.evidence.preview") : t("inspector.evidencePanel.openInBrowser")}
 					</button>
 				</div>
 			)}
-		</Sheet>
+		</>
 	);
 }
 

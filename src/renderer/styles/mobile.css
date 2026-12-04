@@ -547,6 +547,23 @@ button.phone-cell:active { background: var(--phone-cell-press); }
 .phone-ai-sheet-ctx svg { flex: none; }
 .phone-ai-sheet-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-ai-sheet-head .phone-gbtn { flex: none; height: 36px; margin-left: auto; color: var(--phone-label-2); }
+/* At full size nothing is left to pull, so the handle and its room go. */
+.phone-ai-sheet-head.is-full { height: 50px; padding-top: 8px; }
+/* A source opened from the chat: a screen inside the same sheet, under the same head, with the way back on the left. */
+.phone-ai-sheet-head .phone-gbtn.is-back { margin-left: -11px; color: var(--phone-label); }
+.phone-ai-sheet-title { font-size: 17px; line-height: 24px; font-weight: 700; color: var(--phone-label); }
+.phone-ai-sheet-source {
+	position: absolute; z-index: 3; inset: 70px 0 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 calc(var(--phone-sa-bottom) + 16px);
+	background: var(--phone-sheet); scrollbar-width: none; animation: phone-ai-source 0.32s var(--phone-ease);
+}
+.phone-ai-sheet-source::-webkit-scrollbar { display: none; }
+.phone-hosted.is-full > .phone-ai-sheet-source { top: calc(var(--phone-sa-top) + 50px); }
+@keyframes phone-ai-source { from { transform: translateX(100%); } }
+/* A preview opened from the chat sheet stands over it; its own ask bar would ask under the open chat, so it is not drawn. */
+.phone-app.has-ai-sheet .phone-ql { z-index: 90; }
+.phone-app.has-ai-sheet .phone-over-ql .phone-scrim { z-index: 91; }
+.phone-app.has-ai-sheet .phone-over-ql .phone-sheet { z-index: 92; }
+.phone-app.has-ai-sheet .phone-ql-bottom .phone-askbar { display: none; }
 
 .phone-hub-conn { display: flex; align-items: center; gap: 12px; margin: 8px 16px 14px; padding: 12px; border: 1px solid var(--phone-sep); border-radius: 16px; background: var(--phone-cell); }
 .phone-hub-conn b { display: block; font-size: 17px; line-height: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

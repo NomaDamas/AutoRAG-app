@@ -119,7 +119,7 @@ import { Alert, MenuItem, MenuLabel, MenuLayer, MenuSeparator, QuickLook, type M
 import { Cell, GlassButton, GlassText, NavTitle, ProgressRing, Section, Segment } from "./parts";
 import { PhoneSettingsPage, isPhoneSettingsPage } from "./settings";
 import { BrowseSettingsBody, EntryList, PlacesBody, RecentsBody, SearchButton, SearchHead, tagCss, type RowActions, type RowContext } from "./screens";
-import { ActivitySheet, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
+import { ActivitySheet, EvidenceBody, EvidenceSheet, FolderPicker, InfoSheet, type PickerRoot } from "./sheets";
 import { MagicResult } from "./magic";
 import { RulesBody } from "./rules";
 import { useMobileFiles } from "./useMobileFiles";
@@ -341,6 +341,9 @@ export function MobileApp(): ReactElement {
 	// Full screen is the same sheet grown to the top: the screen it was asked from is still under it, so closing it
 	// returns to that folder or preview at the same depth.
 	const [aiSheetFull, setAiSheetFull] = useState(false);
+	// A source opened from the sheet is a second screen inside it, not a sheet over a sheet: same sheet, same height,
+	// and a back button to the chat.
+	const [aiSheetSource, setAiSheetSource] = useState(false);
 	const aiSheetIds = useRef<readonly string[] | null>(null);
 	aiSheetIds.current = aiSheet;
 	const openAiSheet = useCallback((attachments: readonly ChatAttachment[]) => {
@@ -350,41 +353,49 @@ export function MobileApp(): ReactElement {
 		const only = attachments.length === 1 ? attachments[0] : undefined;
 		setAiSheetTarget(only === undefined ? { kind: "selection", name: "", count: attachments.length } : { kind: only.kind === "folder" ? "folder" : "file", name: only.name, count: 1 });
 		setAiSheetFull(false);
+		setAiSheetSource(false);
 		setAiSheet(attachments.map((attachment) => attachment.id));
 	}, []);
 	const closeAiSheet = useCallback(() => {
 		if (aiSheetIds.current !== null) aiRef.current?.detach(aiSheetIds.current);
+		setAiSheetSource(false);
 		setAiSheet(null);
 	}, []);
-	/**
-	 * The sheet becomes the AI 에이전트 tab: same chat, same draft. Only for what has to stand over the chat (a source, a
-	 * picture from an answer); the sheet's own full-screen button grows the sheet in place instead.
-	 */
-	const moveAiSheetToTab = useCallback(() => {
-		setAiSheet(null);
-		setTab("ai");
-		setMotion(null);
-		setOverlay(null);
-		setSearchOpen(false);
-		leaveSelection();
-	}, [leaveSelection]);
 	useEffect(() => {
 		if (aiSheet === null) return;
 		const onKey = (event: KeyboardEvent): void => {
-			if (event.key === "Escape") closeAiSheet();
+			if (event.key !== "Escape") return;
+			// One step back at a time: the source screen first, then the sheet.
+			if (aiSheetSource) setAiSheetSource(false);
+			else closeAiSheet();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [aiSheet, closeAiSheet]);
+	}, [aiSheet, aiSheetSource, closeAiSheet]);
 	const imageActions = useMemo(() => ({
 		onOpenImage: (target: { readonly path: string; readonly name: string }) => {
-			// A preview or a sheet opened from the chat stands under the chat sheet, so the chat goes full first.
-			if (aiSheetIds.current !== null) moveAiSheetToTab();
+			// Over the chat sheet the preview stands above it, so closing the preview is back on the chat.
 			const entry = { name: target.name, path: target.path, kind: "file" as const, ext: target.name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
 			setOverlay({ type: "ql", list: [entry], index: 0 });
 		},
 		onOpenUrl: (target: string) => void window.open(target, "_blank", "noopener"),
-	}), [moveAiSheetToTab]);
+	}), []);
+	/** Open a source: a web page in a new tab, a file in the preview with the cited lines marked. */
+	const revealEvidence = (path: string, excerpts?: readonly string[]): void => {
+		if (/^https?:/u.test(path)) {
+			window.open(path, "_blank", "noopener");
+			return;
+		}
+		const name = basename(path);
+		const entry: FinderEntry = { name, path, kind: "file", ext: name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
+		// A phone browser frames a PDF as its first page only; its own viewer in a new tab scrolls, zooms and searches.
+		if (previewKind(entry) === "pdf") {
+			window.open(previewUrlFor(entry) ?? "", "_blank", "noopener");
+			return;
+		}
+		// Every other file previews here, the cited lines marked in text; a type no browser draws gets the download card, not a jump to its folder.
+		setOverlay({ type: "ql", list: [entry], index: 0, ...(excerpts === undefined ? {} : { anchor: excerpts }) });
+	};
 	const evidenceNumber = evidence.find((item) => item.number === selectedEvidence)?.number ?? evidence[0]?.number ?? 1;
 
 	// Questions and file-change approvals the agent is waiting on: the AI 검색 tab carries a red badge while another tab is shown.
@@ -1100,21 +1111,7 @@ export function MobileApp(): ReactElement {
 						evidence={evidence}
 						selected={evidenceNumber}
 						onSelect={setSelectedEvidence}
-						onReveal={(path, excerpts) => {
-							if (/^https?:/u.test(path)) {
-								window.open(path, "_blank", "noopener");
-								return;
-							}
-							const name = basename(path);
-							const entry: FinderEntry = { name, path, kind: "file", ext: name.split(".").pop()?.toLowerCase() ?? "", size: null, mtimeMs: 0, birthtimeMs: 0 };
-							// A phone browser frames a PDF as its first page only; its own viewer in a new tab scrolls, zooms and searches.
-							if (previewKind(entry) === "pdf") {
-								window.open(previewUrlFor(entry) ?? "", "_blank", "noopener");
-								return;
-							}
-							// Every other file previews here, the cited lines marked in text; a type no browser draws gets the download card, not a jump to its folder.
-							setOverlay({ type: "ql", list: [entry], index: 0, ...(excerpts === undefined ? {} : { anchor: excerpts }) });
-						}}
+						onReveal={revealEvidence}
 						onShowInFolder={(path) => revealIn(dirname(path), path)}
 						imageActions={imageActions}
 						onClose={close}
@@ -1214,7 +1211,7 @@ export function MobileApp(): ReactElement {
 	);
 
 	return (
-		<div ref={frameRef} className={cn("phone-app", scrolled && "is-scrolled", segmented && "has-segment", selecting && "is-selecting", searchOpen && "is-search", askTarget !== null && "has-askbar")} data-testid="mobile-app">
+		<div ref={frameRef} className={cn("phone-app", scrolled && "is-scrolled", segmented && "has-segment", selecting && "is-selecting", searchOpen && "is-search", askTarget !== null && "has-askbar", aiSheet !== null && "has-ai-sheet")} data-testid="mobile-app">
 			{hosted === null || searchOpen ? (
 				<div
 					ref={pageRef}
@@ -1244,8 +1241,14 @@ export function MobileApp(): ReactElement {
 						onExpand={() => setAiSheetFull(true)}
 						onCollapse={() => setAiSheetFull(false)}
 						onClose={closeAiSheet}
+						source={aiSheetSource ? { title: t("inspector.evidence"), backLabel: t("mobile.back"), onBack: () => setAiSheetSource(false) } : null}
 					/>
 				)}
+				{aiSheet !== null && aiSheetSource ? (
+					<div className="phone-ai-sheet-source" data-testid="phone-ai-sheet-source">
+						<EvidenceBody evidence={evidence} selected={evidenceNumber} onSelect={setSelectedEvidence} onReveal={revealEvidence} imageActions={imageActions} />
+					</div>
+				) : null}
 				<AiSearchPanel
 					ref={aiRef}
 					active={tab === "ai" || aiSheet !== null}
@@ -1257,9 +1260,10 @@ export function MobileApp(): ReactElement {
 					selectedEvidence={evidence.length === 0 ? null : evidenceNumber}
 					onSelectEvidence={setSelectedEvidence}
 					onCitation={(number) => {
-						if (aiSheetIds.current !== null) moveAiSheetToTab();
 						setSelectedEvidence(number);
-						setOverlay({ type: "evidence" });
+						// From the chat sheet the source is a screen inside the sheet; on the AI 에이전트 tab it rises as its own sheet.
+						if (aiSheetIds.current !== null) setAiSheetSource(true);
+						else setOverlay({ type: "evidence" });
 					}}
 					phone
 					onTitle={setChatTitle}
@@ -1290,9 +1294,11 @@ export function MobileApp(): ReactElement {
 /**
  * The chat sheet's head: the handle, what is asked about, and the button that grows the sheet to full screen or
  * brings it back to half. A tap or an upward pull on the handle grows it; a downward pull takes it one step smaller
- * (full to half, half to closed). There is no ✕: the dimmed screen behind the half sheet closes it.
+ * (full to half, half to closed). There is no ✕: the dimmed screen behind the half sheet closes it. While a source is
+ * open the left side is the way back to the chat and the handle is gone at full size, where nothing is left to pull.
  */
-function AiSheetHead({ target, folder, full, expandLabel, collapseLabel, onExpand, onCollapse, onClose }: {
+function AiSheetHead({ target, folder, full, expandLabel, collapseLabel, onExpand, onCollapse, onClose, source }: {
+	readonly source: { readonly title: string; readonly backLabel: string; readonly onBack: () => void } | null;
 	readonly target: string;
 	readonly folder: boolean;
 	readonly full: boolean;
@@ -1321,8 +1327,13 @@ function AiSheetHead({ target, folder, full, expandLabel, collapseLabel, onExpan
 			}}
 			onPointerCancel={() => { start.current = null; }}
 		>
-			<span className="phone-grabber" aria-hidden="true" />
-			{target.length === 0 ? null : (
+			{full ? null : <span className="phone-grabber" aria-hidden="true" />}
+			{source !== null ? (
+				<>
+					<button type="button" className="phone-gbtn is-back" aria-label={source.backLabel} onClick={source.onBack} data-testid="phone-ai-sheet-back"><ChevronLeft size={22} strokeWidth={1.6} /></button>
+					<b className="phone-ai-sheet-title">{source.title}</b>
+				</>
+			) : target.length === 0 ? null : (
 				<span className="phone-ai-sheet-ctx" data-testid="phone-ai-sheet-ctx">
 					{folder ? <FolderOpen size={16} strokeWidth={1.6} aria-hidden="true" /> : <Files size={16} strokeWidth={1.6} aria-hidden="true" />}
 					<span>{target}</span>

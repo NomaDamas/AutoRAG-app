@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApprovalModeMenu } from "../src/renderer/src/components/ApprovalModeMenu";
 import { PhoneSettingsContext, SelectField } from "../src/renderer/src/components/settings/SelectField";
 import { RulesBody } from "../src/renderer/src/mobile/rules";
+import { EvidenceBody } from "../src/renderer/src/mobile/sheets";
 import type { AutomationRule, AutomationsSnapshot } from "../src/shared/automation-contract";
 import { setAppLanguage } from "../src/shared/i18n";
 
@@ -79,6 +80,37 @@ describe("the phone's bottom sheets for hosted desktop controls", () => {
 		click(sheet("phone-select-sheet")?.querySelector('[data-value="dark"]') ?? null);
 		expect(onValueChange).toHaveBeenCalledWith("dark");
 		expect(sheet("phone-select-sheet")).toBeNull();
+	});
+});
+
+describe("an answer's sources on a phone", () => {
+	const evidence = [
+		{ number: 1, title: "plan.txt", summary: "", source: "/home/me/Documents/plan.txt", excerpts: ["The show opens in February."] },
+		{ number: 2, title: "quote.txt", summary: "", source: "/home/me/Documents/quote.txt", excerpts: ["Two hundred posters."] },
+	];
+	const imageActions = { onOpenImage: vi.fn(), onOpenUrl: vi.fn() };
+
+	it("opens the cited file from inside the chat sheet without a way to leave for its folder", () => {
+		const onReveal = vi.fn();
+		const onSelect = vi.fn();
+		render(<EvidenceBody evidence={evidence} selected={2} onSelect={onSelect} onReveal={onReveal} imageActions={imageActions} />);
+		const tabs = [...frame.querySelectorAll('.phone-ev-tabs [role="tab"]')];
+		expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+		click(tabs[0] ?? null);
+		expect(onSelect).toHaveBeenCalledWith(1);
+		const buttons = [...frame.querySelectorAll(".phone-btn-row button")];
+		expect(buttons).toHaveLength(1);
+		click(buttons[0] ?? null);
+		expect(onReveal).toHaveBeenCalledWith("/home/me/Documents/quote.txt", ["Two hundred posters."]);
+	});
+
+	it("keeps the folder button where the source rises as its own sheet", () => {
+		const onShowInFolder = vi.fn();
+		render(<EvidenceBody evidence={evidence} selected={1} onSelect={vi.fn()} onReveal={vi.fn()} onShowInFolder={onShowInFolder} imageActions={imageActions} />);
+		const buttons = [...frame.querySelectorAll(".phone-btn-row button")];
+		expect(buttons).toHaveLength(2);
+		click(buttons[0] ?? null);
+		expect(onShowInFolder).toHaveBeenCalledWith("/home/me/Documents/plan.txt");
 	});
 });
 
