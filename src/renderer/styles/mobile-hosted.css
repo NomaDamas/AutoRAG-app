@@ -59,7 +59,7 @@
 .phone-app .phone-hosted .ai .compose-box { gap: 4px; padding: 12px 8px 8px 14px; border: 1px solid var(--phone-sep); border-radius: 16px; background: var(--phone-plain); box-shadow: none; }
 .phone-app .phone-hosted .ai .compose-box textarea { font-size: 14px; }
 /* The microphone and the send arrow trade places as the field fills: one size, so nothing jumps. */
-.phone-app .phone-hosted .ai .composer .send, .phone-app .phone-hosted .ai .composer .voice-button { width: 38px; height: 38px; }
+.phone-app .phone-hosted .ai .composer .send, .phone-app .phone-hosted .ai .composer .voice-button { width: 32px; height: 32px; }
 .phone-app .phone-hosted .ai .composer-attach-pill { height: 32px; border-radius: 8px; font-size: 13px; }
 .phone-app .phone-hosted .ai .composer > div > p { margin-top: 6px; font-size: 12px; color: var(--phone-label-3); }
 .phone-app .phone-hosted .ai .steer-hint { display: none; }
