@@ -448,7 +448,7 @@ describe("datasource-connections-customizer profile & toolkit", () => {
 		expect(text).toContain(".obsidian");
 
 		// Full read/write: a write outside the config file is no longer refused (v2.15 permission simplification).
-		await bash.execute("call-2", { command: `echo ok > ${join(root, "setup-note.txt")}` } as never, undefined, undefined, undefined as never);
+		await bash.execute("call-2", { command: `echo ok > ${join(root, "setup-note.txt").replaceAll("\\", "/")}` } as never, undefined, undefined, undefined as never);
 		expect(await readFile(join(root, "setup-note.txt"), "utf8")).toBe("ok\n");
 	});
 

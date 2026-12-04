@@ -139,7 +139,7 @@ describe("readonly / full permission gate through InteractiveSearchAgent", () =>
 
 		expect(t.requests).toHaveLength(0);
 		const bashRes = t.results.find((result) => result.toolName === "bash");
-		expect(bashRes?.isError).toBe(false);
+		expect(bashRes?.isError, bashRes?.text).toBe(false);
 		expect(bashRes?.text).toContain("hello-readonly");
 	});
 

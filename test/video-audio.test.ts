@@ -178,9 +178,12 @@ describe.skipIf(!hasFfmpeg)("sidecar over the preview protocol", () => {
 		execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=3", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", clip("silent.mp4")]);
 	});
 	afterAll(async () => {
-		// Windows keeps a file locked briefly after ffmpeg exits.
-		await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-	});
+		// Windows keeps a file locked for a while after ffmpeg exits; a temp folder left behind there is not a failure.
+		await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error: NodeJS.ErrnoException) => {
+			if (process.platform !== "win32" || (error.code !== "EBUSY" && error.code !== "EPERM")) throw error;
+			console.warn(`video-audio: ${dir} stayed behind (${error.code})`);
+		});
+	}, 60_000);
 
 	async function pcmOf(response: Response): Promise<Uint8Array> {
 		return new Uint8Array(await response.arrayBuffer());

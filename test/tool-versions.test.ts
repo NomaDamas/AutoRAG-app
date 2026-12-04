@@ -54,13 +54,13 @@ describe("findBinaryOnPath", () => {
 		await chmod(join(bundledBin, "minsync"), 0o755);
 
 		const envOnlyBundled = { PATH: bundledBin };
-		expect(findBinaryOnPath("minsync", envOnlyBundled, bundledBin, "darwin")).toBeNull();
+		expect(findBinaryOnPath("minsync", envOnlyBundled, bundledBin, process.platform)).toBeNull();
 
 		await writeFile(join(userBin, "minsync"), "#!/bin/sh\necho minsync 0.7.3\n");
 		await chmod(join(userBin, "minsync"), 0o755);
-		// The host's own separator: a Windows path has a drive colon in it.
+		// The host's own separator and platform: a Windows path has a drive colon in it.
 		const envBoth = { PATH: `${bundledBin}${delimiter}${userBin}` };
-		expect(findBinaryOnPath("minsync", envBoth, bundledBin, "darwin")).toBe(join(userBin, "minsync"));
+		expect(findBinaryOnPath("minsync", envBoth, bundledBin, process.platform)).toBe(join(userBin, "minsync"));
 	});
 });
 
