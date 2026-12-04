@@ -62,6 +62,7 @@
     "group": "分组",
     "showInspector": "显示检查器",
     "hideInspector": "隐藏检查器",
+    "withShortcut": "{{label}} ({{shortcut}})",
     "share": "共享",
     "putBack": "放回原处",
     "emptyTrash": "清倒废纸篓"

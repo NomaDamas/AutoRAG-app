@@ -62,6 +62,7 @@
     "group": "グループ",
     "showInspector": "情報パネルを表示",
     "hideInspector": "情報パネルを非表示",
+    "withShortcut": "{{label}} ({{shortcut}})",
     "share": "共有",
     "putBack": "元に戻す",
     "emptyTrash": "ゴミ箱を空にする"
