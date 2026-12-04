@@ -456,4 +456,11 @@ describe("everything backend", () => {
 		expect(await backend.search("status", "C:\\Users\\me\\AppData\\Roaming\\discrawl\\attachments")).toBeNull();
 		expect(requests).toHaveLength(0);
 	});
+
+	// The instance skips each indexed folder's .autorag (connections' attachments live there): not its to answer either.
+	it("leaves a folder under an indexed folder's .autorag to the disk walk", async () => {
+		const { backend, requests } = everythingBackend();
+		expect(await backend.search("status", "C:\\Users\\me\\Documents\\.autorag\\attachments\\discord\\team")).toBeNull();
+		expect(requests).toHaveLength(0);
+	});
 });
