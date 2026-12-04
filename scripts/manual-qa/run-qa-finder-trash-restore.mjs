@@ -156,7 +156,16 @@ check("⌘Z after restore re-trashed the file", existsSync(FILE_PATH), false);
 
 // 5. The toolbar button puts it back, leaving the real Trash clean of this run's item.
 // The Windows bin gives the re-trashed payload a new `$R` name, so find it again by what is new.
-await sameName.first().waitFor({ timeout: 30_000 });
+await sameName.first().waitFor({ timeout: 30_000 }).catch(async (error) => {
+	const rows = await page.locator('[role="row"]').evaluateAll((all) => all.map((row) => `${row.textContent?.slice(0, 40)} @ ${row.getAttribute("data-path")}`));
+	const listed = await page.evaluate(async () => {
+		const trash = (await window.autorag.fs.locations()).find((location) => location.icon === "trash");
+		return trash === undefined ? "no trash location" : { path: trash.path, names: (await window.autorag.fs.listDir(trash.path)).entries.map((entry) => `${entry.name} @ ${entry.path}`) };
+	});
+	console.log(`DIAG title=${await page.locator(".toolbar-title").textContent()} rows=${JSON.stringify(rows)}`);
+	console.log(`DIAG listDir=${JSON.stringify(listed)}`);
+	throw error;
+});
 const secondPayloadPath = await newTrashPayload(page, knownBefore);
 const secondRow = secondPayloadPath === null ? sameName : page.locator(`[role="row"][data-path="${cssAttr(secondPayloadPath)}"]`);
 await secondRow.first().waitFor({ timeout: 30_000 });
