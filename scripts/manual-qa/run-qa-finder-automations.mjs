@@ -20,11 +20,12 @@
  * No model key is needed. Run `bun run build` first; `bun run qa script …` runs this in a throwaway macOS VM.
  * Evidence lands in the ignored `.omo/` tree.
  */
+import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
-import { cssAttr } from "./platform.mjs";
+import { cssAttr, rmRetry } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ? join(process.env.QA_OUT, "automations") : join(ROOT, ".omo/evidence/ai-finder-app/qa-automations");
 rmSync(EVIDENCE, { recursive: true, force: true });
@@ -543,7 +544,19 @@ try {
 } catch (error) {
 	check("run completed", false, String(error).slice(0, 600));
 } finally {
-	rmSync(WORK, { recursive: true, force: true });
+	// The window turns the background service on at launch. A VM is thrown away afterwards, but on a real machine (the
+	// Windows runner) the login task would outlive the lane and start a daemon on this run's deleted home.
+	try {
+		execFileSync("node", [join(ROOT, "node_modules", "@autorag", "librarian", "dist", "cli", "index.js"), "automate", "uninstall", "--json"], {
+			env: { ...process.env, AUTORAG_HOME: HOME, AUTORAG_CONFIG: CONFIG },
+			stdio: "ignore",
+			timeout: 60_000,
+			windowsHide: true,
+		});
+	} catch (error) {
+		console.log(`cleanup: automate uninstall failed (${String(error).slice(0, 200)})`);
+	}
+	rmRetry(WORK);
 }
 
 if (failures.length > 0) {
