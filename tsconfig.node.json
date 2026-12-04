@@ -30,6 +30,7 @@
 		"test/first-run-reveal.test.ts",
 		"test/first-run-reveal-component.test.tsx",
 		"test/first-run-setup-failure.test.tsx",
+		"test/first-run-marketing-consent.test.tsx",
 		"test/ui-notification-center.test.tsx",
 		"test/ui-reading-duplicates-pages.test.tsx",
 		"test/ui-select-field.test.tsx",

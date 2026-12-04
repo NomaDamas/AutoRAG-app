@@ -2529,7 +2529,11 @@
       "resetInMinutes": "{{minutes}}분",
       "planManage": "요금제 관리",
       "resetIn": "{{time}} 후 초기화",
-      "usedPercent": "{{percent}}% 사용"
+      "usedPercent": "{{percent}}% 사용",
+      "marketingName": "소식·혜택 이메일 수신",
+      "marketingHint": "선택 사항이에요. 로그인 코드와 결제 메일은 그대로 발송됩니다.",
+      "marketingRecordedOn": "{{date}}에 NomaDamas가 광고성 정보 수신동의를 처리했습니다. Dazzi 소식과 혜택을 이메일로 보내드려요.",
+      "marketingRecordedOff": "{{date}}에 NomaDamas가 수신거부를 처리했습니다. 앞으로 광고성 메일을 보내지 않아요."
     },
     "ai": {
       "kind": {
@@ -3830,7 +3834,9 @@
       "google": "Google로 계속",
       "github": "GitHub로 계속",
       "later": "나중에 할게요",
-      "continue": "시작하기"
+      "continue": "시작하기",
+      "marketingOptIn": "Dazzi 소식과 혜택을 이메일로 받기 (선택)",
+      "marketingOptInHint": "언제든 수신을 거부할 수 있어요. 로그인 코드와 결제 메일은 동의와 관계없이 발송됩니다."
     }
   },
   "tutorials": {
