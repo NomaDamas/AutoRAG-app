@@ -887,11 +887,11 @@ export function App(): ReactElement {
 						return {};
 				}
 			} catch (error) {
-				setToast(errorReason(error));
+				showErrorToast(errorReason(error));
 				return null;
 			}
 		},
-		[finder, openAiDraft],
+		[finder, openAiDraft, showErrorToast],
 	);
 	const automations = useAutomationsShell({
 		store: automationsStore,

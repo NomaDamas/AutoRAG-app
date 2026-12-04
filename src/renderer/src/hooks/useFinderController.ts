@@ -610,13 +610,14 @@ export function useFinderController(
 	}, [source]);
 
 	const showToast = useLatestCallback((message: string) => toastRef.current?.(message));
+	/** Something failed: the toast with the red badge, never the green one a finished task gets. */
+	const showFailure = useLatestCallback((message: string) => (errorToastRef.current ?? toastRef.current)?.(message));
+	/** A batch's toast: red as soon as any item in it failed. */
+	const showBatch = useLatestCallback((message: string, failedCount: number) => (failedCount > 0 ? showFailure : showToast)(message));
 	const sidebarPins = useSidebarPins(locations, showToast);
 
-	/** Failures surface verbatim — the operator sees the real message. */
-	const reportError = useCallback(
-		(error: unknown) => (errorToastRef.current ?? toastRef.current)?.(errorReason(error)),
-		[],
-	);
+	/** A failure's reason in words (see `errorReason`), in the red toast. */
+	const reportError = useLatestCallback((error: unknown) => showFailure(errorReason(error)));
 
 	/** The folder in view is gone from disk: move the tab to its nearest existing ancestor. */
 	const navigateToExistingAncestor = useLatestCallback((missingPath: string) => {
@@ -1080,14 +1081,14 @@ export function useFinderController(
 		const home = locations.find((location) => location.icon === "home")?.path ?? null;
 		const target = resolvePathInput(input, { current: path, home });
 		if (target === null) {
-			showToast(t("finder.pathBar.invalid"));
+			showFailure(t("finder.pathBar.invalid"));
 			return false;
 		}
 		let entry: FinderEntry;
 		try {
 			entry = await source.stat(target);
 		} catch {
-			showToast(t("finder.pathBar.notFound", { path: target }));
+			showFailure(t("finder.pathBar.notFound", { path: target }));
 			return false;
 		}
 		// The bridge answers with the on-disk spelling ("autorag" typed, "AutoRAG" shown).
@@ -1104,7 +1105,7 @@ export function useFinderController(
 	const navigateNav = useLatestCallback(
 		(item: NavItem) => {
 			if (!item.available) {
-				showToast(t("finderComponents.locationOpenFailed", { name: item.label }));
+				showFailure(t("finderComponents.locationOpenFailed", { name: item.label }));
 				return;
 			}
 			navigate(item.path);
@@ -1225,7 +1226,7 @@ export function useFinderController(
 				.trash(paths)
 				.then((result) => {
 					dropRemoved(result.ok);
-					showToast(batchToast("trash", result));
+					showBatch(batchToast("trash", result), result.failed.length);
 					refresh();
 				})
 				.catch(reportError);
@@ -1238,7 +1239,7 @@ export function useFinderController(
 			source
 				.duplicate(paths)
 				.then((result) => {
-					if (result.failed.length > 0) showToast(batchToast("duplicate", result));
+					if (result.failed.length > 0) showFailure(batchToast("duplicate", result));
 					refresh();
 				})
 				.catch(reportError);
@@ -1264,7 +1265,7 @@ export function useFinderController(
 				.restoreFromTrash(paths)
 				.then((result) => {
 					dropRemoved(result.ok);
-					showToast(batchToast("putBack", result));
+					showBatch(batchToast("putBack", result), result.failed.length);
 					refresh();
 				})
 				.catch(reportError);
@@ -1280,7 +1281,7 @@ export function useFinderController(
 			.emptyTrash()
 			.then((result) => {
 				dropRemoved(result.ok);
-				showToast(emptyTrashToast(result));
+				showBatch(emptyTrashToast(result), result.failed.length);
 				refresh();
 			})
 			.catch(reportError);
@@ -1529,7 +1530,7 @@ export function useFinderController(
 					return;
 				case "share":
 					if (anchor === null) {
-						showToast(t("finderComponents.shareAnchorMissing"));
+						showFailure(t("finderComponents.shareAnchorMissing"));
 						return;
 					}
 					source.actions.share([entry.path], anchor).catch(reportError);
@@ -1571,7 +1572,7 @@ export function useFinderController(
 	const runSelectionAction = useLatestCallback((target: FileActionTarget, anchor: ActionAnchor | null = null) => {
 		if (target.kind === "share") {
 			if (anchor === null) {
-				showToast(t("finderComponents.shareAnchorMissing"));
+				showFailure(t("finderComponents.shareAnchorMissing"));
 				return;
 			}
 			source.actions.share(selectedEntries.map((entry) => entry.path), anchor).catch(reportError);
@@ -1775,7 +1776,7 @@ export function useFinderController(
 						dropRemoved(result.ok);
 						if (result.failed.length === 0) setClipboardCount(0);
 					}
-					showToast(batchToast(plan.op, result));
+					showBatch(batchToast(plan.op, result), result.failed.length);
 					refresh();
 				})
 				.catch(reportError);
@@ -1833,7 +1834,7 @@ export function useFinderController(
 			.then((outcome) => {
 				const message = historyToast(direction, outcome);
 				if (message === null) return;
-				showToast(message);
+				showBatch(message, outcome.failed.length);
 				refresh();
 			})
 			.catch(reportError);
@@ -1891,7 +1892,7 @@ export function useFinderController(
 				.setTags(targets, change)
 				.then((result) => {
 					const first = result.failed[0];
-					if (first !== undefined) showToast(t("finderComponents.tagChangeFailed", { name: basename(first.path), message: errorReason(first.message) }));
+					if (first !== undefined) showFailure(t("finderComponents.tagChangeFailed", { name: basename(first.path), message: errorReason(first.message) }));
 					const changed = viewEntries.filter((row) => result.ok.includes(row.path));
 					if (changed.length > 0) {
 						source
@@ -2069,7 +2070,7 @@ export function useFinderController(
 		const check = validateName(editing.draft, siblings, current);
 		setRename(null);
 		if (!check.ok) {
-			showToast(check.message);
+			showFailure(check.message);
 			return;
 		}
 		const next = editing.draft.trim();
@@ -2099,7 +2100,7 @@ export function useFinderController(
 						renameOnly();
 						return;
 					case "unsupported":
-						showToast(t("finder.convert.unsupported", { from: plan.from, to: plan.to }));
+						showFailure(t("finder.convert.unsupported", { from: plan.from, to: plan.to }));
 						return;
 					case "convert":
 						setConvertRename({ id: crypto.randomUUID(), path: editing.path, name: current, newName: next, from: plan.from, to: plan.to, working: false });
@@ -2139,12 +2140,12 @@ export function useFinderController(
 				}
 				const trashed = await source.trash([pending.path]);
 				dropRemoved(trashed.ok);
-				showToast(trashed.failed.length === 0 ? t("finder.convert.replaced", { name: basename(outcome.output) }) : batchToast("trash", trashed));
+				showBatch(trashed.failed.length === 0 ? t("finder.convert.replaced", { name: basename(outcome.output) }) : batchToast("trash", trashed), trashed.failed.length);
 			},
 		})
 			.catch((error: unknown) => {
 				if (error instanceof Error && error.message === "Task cancelled") return;
-				showToast(errorReason(error));
+				showFailure(errorReason(error));
 			})
 			.finally(() => {
 				backgroundConvertRef.current.delete(pending.id);
@@ -2494,7 +2495,7 @@ export function useFinderController(
 	const openDocumentEditor = useLatestCallback((filePath: string) => {
 		const ext = fileExtension(filePath);
 		if (documentEditorSurface(ext) === null) {
-			showToast(t("documentEditor.unsupportedFile", { name: basename(filePath) }));
+			showFailure(t("documentEditor.unsupportedFile", { name: basename(filePath) }));
 			return;
 		}
 		updateWorkspace((workspace) => openOrSelectDocumentEditorInWorkspace(workspace, filePath));
