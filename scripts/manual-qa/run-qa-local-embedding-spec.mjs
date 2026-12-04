@@ -12,13 +12,14 @@
 // Dazzi cloud, own server), the two local ones marked available or unavailable,
 // the reason on the text one, and that choosing it does not select it. Screenshots go to
 // .omo/evidence/local-embedding-spec/.
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
 import { rmRetry } from "./platform.mjs";
 
 const EVIDENCE = join(ROOT, ".omo/evidence/local-embedding-spec");
+const EN = JSON.parse(readFileSync(join(ROOT, "src/shared/i18n/locales/en.json"), "utf8"));
 mkdirSync(EVIDENCE, { recursive: true });
 const GIB = 1024 ** 3;
 const failures = [];
@@ -35,10 +36,10 @@ const MACHINES = [
 	{ name: "M4 Max 64 GB", hardware: mac("Apple M4 Max", 64), reason: null },
 	{ name: "M2 Pro 32 GB (the minimum)", hardware: mac("Apple M2 Pro", 32), reason: null },
 	{ name: "M5 base 32 GB", hardware: mac("Apple M5", 32), reason: "base Apple M5 chip" },
-	{ name: "M3 Pro 18 GB", hardware: mac("Apple M3 Pro", 18), reason: "18 GB of unified memory" },
+	{ name: "M3 Pro 18 GB", hardware: mac("Apple M3 Pro", 18), reason: "(Currently 18 GB)" },
 	{ name: "Intel Mac", hardware: { ...mac("Intel(R) Core(TM) i9", 64), arch: "x64" }, reason: "You need Apple silicon" },
 	{ name: "Windows RTX 4060 8 GB", hardware: pc("win32", [{ name: "NVIDIA GeForce RTX 4060", vramMiB: 8188 }]), reason: null },
-	{ name: "Linux RTX 3050 6 GB", hardware: pc("linux", [{ name: "NVIDIA GeForce RTX 3050", vramMiB: 6144 }]), reason: "has 6 GB of VRAM" },
+	{ name: "Linux RTX 3050 6 GB", hardware: pc("linux", [{ name: "NVIDIA GeForce RTX 3050", vramMiB: 6144 }]), reason: "This one has 6 GB" },
 	{ name: "Windows without a GPU", hardware: pc("win32", []), reason: "No CUDA-capable NVIDIA GPU" },
 ];
 
@@ -91,12 +92,12 @@ if (only !== "real") {
 			const pass = machine.reason === null;
 			check(`${machine.name}: Settings lists the five profiles`, rows.length === 5, String(rows.length));
 			check(`${machine.name}: Settings marks the local model ${pass ? "available" : "unavailable"}`, local?.disabled === !pass, JSON.stringify(local));
-			check(`${machine.name}: the multimodal local model follows the same spec guard`, multimodal?.disabled === !pass && /Multimodal/u.test(multimodal?.text ?? ""), JSON.stringify(multimodal));
+			check(`${machine.name}: the multimodal local model follows the same spec guard`, multimodal?.disabled === !pass && (multimodal?.text ?? "").includes(EN.main.embedding.profiles.localMultimodal.label), JSON.stringify(multimodal));
 			if (!pass) check(`${machine.name}: Settings shows the reason`, local?.text.includes(machine.reason) === true, local?.text ?? "");
 			if (!pass) {
 				await page.locator('input[name="embedding-profile"]').nth(1).click({ force: true });
 				const error = await page.locator(".settings-modal-error").innerText().catch(() => "");
-				check(`${machine.name}: choosing it in Settings explains and does not select it`, error.includes("minimum spec") && !(await page.locator('input[name="embedding-profile"]').nth(1).isChecked()), error);
+				check(`${machine.name}: choosing it in Settings explains and does not select it`, error.includes(machine.reason) && !(await page.locator('input[name="embedding-profile"]').nth(1).isChecked()), error);
 			}
 			await page.locator(".settings-modal, [role='dialog']").first().screenshot({ path: join(EVIDENCE, `settings-${slug}.png`) }).catch(() => undefined);
 		});
