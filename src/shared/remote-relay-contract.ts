@@ -16,6 +16,7 @@ export const REMOTE_RELAY_CHANNELS = {
 	previewPeer: "remoteRelay:previewPeer",
 	automationsPeer: "remoteRelay:automationsPeer",
 	openPeerUi: "remoteRelay:openPeerUi",
+	closePeerUi: "remoteRelay:closePeerUi",
 	preparePeerQuickLook: "remoteRelay:preparePeerQuickLook",
 	pullPeerFiles: "remoteRelay:pullPeerFiles",
 	renamePeer: "remoteRelay:renamePeer",
@@ -132,6 +133,8 @@ export interface RemoteRelayBridge {
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	/** Returns a loopback URL proxying the peer's full native Dazzi UI over E2EE. */
 	openPeerUi(peerDeviceId: string): Promise<string>;
+	/** Tears down the loopback UI proxy and live SSE stream for a peer (LRU eviction / disconnect). */
+	closePeerUi(peerDeviceId: string): Promise<void>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	/** Pastes into `destDir` on this machine; `dazzi-peer://` items are pulled from their machine, a move trashes them there. */
 	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;

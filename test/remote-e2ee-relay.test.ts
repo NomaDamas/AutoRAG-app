@@ -185,6 +185,8 @@ async function startHub(): Promise<Hub> {
 interface Machine {
 	readonly service: E2eeRelayService;
 	readonly calls: RemoteCall[];
+	readonly emitUiPush: (channel: string, payload: unknown) => void;
+	readonly uiSubCount: () => number;
 	waitFor(predicate: (status: RemoteRelayStatus) => boolean): Promise<RemoteRelayStatus>;
 }
 
@@ -193,11 +195,18 @@ const SECRET_NAME = "report-kim@corp.kr.txt";
 function machine(stateDir: string, name: string): Machine {
 	const calls: RemoteCall[] = [];
 	const listeners = new Set<(status: RemoteRelayStatus) => void>();
+	const uiPushListeners = new Set<(push: { readonly channel: string; readonly payload: unknown }) => void>();
 	const service = createE2eeRelayService({
 		stateDir,
 		deviceName: name,
 		platform: "darwin",
 		readAccountToken: async () => null,
+		subscribeUiEvents: (_sessionId, listener) => {
+			uiPushListeners.add(listener);
+			return () => {
+				uiPushListeners.delete(listener);
+			};
+		},
 		onStatusChanged: (status) => {
 			for (const listener of [...listeners]) listener(status);
 		},
@@ -212,6 +221,10 @@ function machine(stateDir: string, name: string): Machine {
 	return {
 		service,
 		calls,
+		emitUiPush: (channel, payload) => {
+			for (const fn of [...uiPushListeners]) fn({ channel, payload });
+		},
+		uiSubCount: () => uiPushListeners.size,
 		waitFor: (predicate) =>
 			new Promise((resolve, reject) => {
 				const timer = setTimeout(() => {
@@ -311,5 +324,48 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect(await two.service.revokeAgentToken(redacted.id)).toBe(true);
 		expect((await hub.tunnel(gatewayId, { path: "/api/status", token: redacted.token })).status).toBe(401);
 		expect((await two.service.status()).agentTokens.every((token) => !JSON.stringify(token).includes(full.token))).toBe(true);
+	});
+
+	it("streams live AI agent and right-sidebar inspector events over E2EE SSE and tears down on closePeerUi", async () => {
+		const { one, two } = await setup();
+		const twoId = (await two.service.status()).deviceId;
+		const uiUrl = await one.service.openPeerUi(twoId);
+		const eventsUrl = new URL("/remote/events?session=s-ai-1", uiUrl).toString();
+
+		const controller = new AbortController();
+		const res = await fetch(eventsUrl, { signal: controller.signal });
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toContain("text/event-stream");
+		const reader = res.body?.getReader();
+		expect(reader).toBeDefined();
+		const decoder = new TextDecoder();
+
+		const deadline = Date.now() + 5_000;
+		while (two.uiSubCount() === 0 && Date.now() < deadline) {
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		expect(two.uiSubCount()).toBe(1);
+
+		two.emitUiPush("ai:search:event", { requestId: "r1", type: "delta", text: "Hello " });
+		two.emitUiPush("ai:inspector:event", { requestId: "r2", type: "thinking", status: "Reading..." });
+
+		let buffer = "";
+		while ((!buffer.includes("ai:search:event") || !buffer.includes("ai:inspector:event")) && Date.now() < deadline) {
+			const chunk = await reader!.read();
+			if (chunk.done) break;
+			buffer += decoder.decode(chunk.value, { stream: true });
+		}
+		expect(buffer).toContain(`"channel":"ai:search:event"`);
+		expect(buffer).toContain(`"text":"Hello "`);
+		expect(buffer).toContain(`"channel":"ai:inspector:event"`);
+		expect(buffer).toContain(`"status":"Reading..."`);
+
+		controller.abort();
+		await one.service.closePeerUi(twoId);
+		const unsubDeadline = Date.now() + 5_000;
+		while (two.uiSubCount() > 0 && Date.now() < unsubDeadline) {
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		expect(two.uiSubCount()).toBe(0);
 	});
 });

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createServer, type Server as HttpServer } from "node:http";
+import { createServer, type Server as HttpServer, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { hostname, platform as osPlatform, tmpdir } from "node:os";
@@ -107,6 +107,8 @@ export interface E2eeRelayDeps {
 	 * ships (the 11.8 MB HWP engine among them); those are answered from here instead of crossing the relay.
 	 */
 	readonly localRendererRoot?: string;
+	/** Subscribes to live desktop & worker push events for a peer's remote UI session (SSE over E2EE). */
+	readonly subscribeUiEvents?: (sessionId: string, listener: (push: { readonly channel: string; readonly payload: unknown }) => void) => () => void;
 	/**
 	 * This machine's own Finder copy or move (conflict names, undo history). Files pasted from another machine are
 	 * pulled into a staging folder first and then go through it, as a local copy would.
@@ -171,6 +173,7 @@ export interface E2eeRelayService {
 	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	openPeerUi(peerDeviceId: string): Promise<string>;
+	closePeerUi(peerDeviceId: string): Promise<void>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	/**
 	 * Pastes into `destDir` on this machine. Each item is a peer reference (`dazzi-peer://`) or a plain path of this
@@ -212,9 +215,9 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let reconnectDelay = RECONNECT_BASE_MS;
 	let generation = 0;
 	let activePairing: { code: string; url: string; expiresAtMs: number; attempts: number } | null = null;
-	let peerUiServer: HttpServer | null = null;
-	let peerUiPort = 0;
-	let activeUiPeerId: string | null = null;
+	const peerUiServers = new Map<string, { readonly server: HttpServer; readonly port: number }>();
+	const peerSseClients = new Map<string, Set<ServerResponse>>();
+	const hostUiEventUnsubs = new Map<string, () => void>();
 	const quickLookCache = createRemoteQuickLookCache({
 		rootDir: join(tmpdir(), `dazzi-remote-ql-${process.pid}`),
 	});
@@ -322,9 +325,64 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		socket.send(JSON.stringify(message));
 	}
 
+	function closePeerSse(peerId: string): void {
+		const prefix = `${peerId}:`;
+		for (const [key, clients] of [...peerSseClients.entries()]) {
+			if (!key.startsWith(prefix)) continue;
+			const sessionId = key.slice(prefix.length);
+			for (const res of clients) {
+				try {
+					res.end();
+				} catch {
+					// already closed
+				}
+			}
+			peerSseClients.delete(key);
+			if (sessions.has(peerId)) {
+				try {
+					sendCipher(peerId, { kind: "ui_events_unsub", sessionId });
+				} catch {
+					// peer already gone
+				}
+			}
+		}
+	}
+
+	function dropHostUiEventSubs(peerId: string): void {
+		for (const [key, unsub] of [...hostUiEventUnsubs.entries()]) {
+			if (!key.startsWith(`${peerId}:`)) continue;
+			hostUiEventUnsubs.delete(key);
+			unsub();
+		}
+	}
+
+	function closePeerUiServer(peerId: string): void {
+		closePeerSse(peerId);
+		const entry = peerUiServers.get(peerId);
+		if (entry !== undefined) {
+			peerUiServers.delete(peerId);
+			entry.server.close();
+		}
+	}
+
+	function resubscribePeerSse(peerId: string): void {
+		if (!sessions.has(peerId)) return;
+		const prefix = `${peerId}:`;
+		for (const [key, clients] of peerSseClients) {
+			if (!key.startsWith(prefix) || clients.size === 0) continue;
+			const sessionId = key.slice(prefix.length);
+			try {
+				sendCipher(peerId, { kind: "ui_events_sub", sessionId });
+			} catch {
+				// session closed concurrently
+			}
+		}
+	}
+
 	function dropSession(peerId: string, reason: string): void {
 		sessions.delete(peerId);
 		dropFragments(peerId);
+		dropHostUiEventSubs(peerId);
 		handshakes.delete(peerId);
 		for (const waiter of sessionWaiters.get(peerId) ?? []) {
 			clearTimeout(waiter.timer);
@@ -450,6 +508,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			sig: signMessage(current.idPriv, ackSigMessage(sessionId, current.deviceId, from, ephPub, eph.publicKey, nonce, ackNonce)),
 		});
 		resolveWaiters(from);
+		resubscribePeerSse(from);
 		emit();
 	}
 
@@ -477,6 +536,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		sessions.set(from, new E2eeSession(pending.sessionId, current.deviceId, from, keys, true));
 		handshakes.delete(from);
 		resolveWaiters(from);
+		resubscribePeerSse(from);
 		emit();
 	}
 
@@ -606,6 +666,47 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		if (!isJsonObject(payload)) return;
+		if (payload.kind === "ui_push") {
+			const sessionId = asString(payload.sessionId) || "default";
+			const clients = peerSseClients.get(`${from}:${sessionId}`);
+			if (clients !== undefined && clients.size > 0 && payload.push !== undefined) {
+				const frame = `data: ${JSON.stringify(payload.push)}\n\n`;
+				for (const res of [...clients]) {
+					try {
+						res.write(frame);
+					} catch {
+						clients.delete(res);
+					}
+				}
+			}
+			return;
+		}
+		if (payload.kind === "ui_events_sub") {
+			const sessionId = asString(payload.sessionId) || "default";
+			const key = `${from}:${sessionId}`;
+			if (!hostUiEventUnsubs.has(key) && deps.subscribeUiEvents !== undefined) {
+				const unsub = deps.subscribeUiEvents(sessionId, (push) => {
+					if (!sessions.has(from)) return;
+					try {
+						sendCipher(from, { kind: "ui_push", sessionId, push });
+					} catch {
+						// peer disconnected; dropSession will clean up
+					}
+				});
+				hostUiEventUnsubs.set(key, unsub);
+			}
+			return;
+		}
+		if (payload.kind === "ui_events_unsub") {
+			const sessionId = asString(payload.sessionId) || "default";
+			const key = `${from}:${sessionId}`;
+			const unsub = hostUiEventUnsubs.get(key);
+			if (unsub !== undefined) {
+				hostUiEventUnsubs.delete(key);
+				unsub();
+			}
+			return;
+		}
 		const reqId = asString(payload.reqId);
 		if (payload.kind === "rpc_res") {
 			const pending = rpcs.get(reqId);
@@ -1125,19 +1226,61 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return { ok: ok.sort(byRequest), failed: failed.sort((a, b) => byRequest(a.path, b.path)) };
 	}
 
-	async function ensurePeerUiServer(): Promise<number> {
-		if (peerUiServer !== null && peerUiPort > 0) return peerUiPort;
+	async function ensurePeerUiServer(peerId: string): Promise<number> {
+		const existing = peerUiServers.get(peerId);
+		if (existing !== undefined) return existing.port;
+		let boundPort = 0;
 		const server = createServer((req, res) => {
-			const targetPeer = activeUiPeerId;
-			if (targetPeer === null) {
-				res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-				res.end("No remote machine selected");
-				return;
-			}
-			const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${peerUiPort || 80}`);
+			const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${boundPort || 80}`);
 			if (reqUrl.pathname === "/remote/events") {
-				res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" });
-				res.end("retry: 5000\n: connected\n\n");
+				const sessionId = reqUrl.searchParams.get("session") ?? "default";
+				const sseKey = `${peerId}:${sessionId}`;
+				res.writeHead(200, {
+					"content-type": "text/event-stream; charset=utf-8",
+					"cache-control": "no-store",
+					connection: "keep-alive",
+				});
+				res.write("retry: 2000\n: connected\n\n");
+				let clients = peerSseClients.get(sseKey);
+				const firstForSession = clients === undefined || clients.size === 0;
+				if (clients === undefined) {
+					clients = new Set();
+					peerSseClients.set(sseKey, clients);
+				}
+				clients.add(res);
+				if (firstForSession) {
+					void ensureSession(peerId)
+						.then(() => {
+							if (peerSseClients.has(sseKey) && sessions.has(peerId)) {
+								sendCipher(peerId, { kind: "ui_events_sub", sessionId });
+							}
+						})
+						.catch(() => undefined);
+				}
+				const keepAlive = setInterval(() => {
+					try {
+						res.write(": ping\n\n");
+					} catch {
+						clearInterval(keepAlive);
+					}
+				}, 20_000);
+				req.on("close", () => {
+					clearInterval(keepAlive);
+					const set = peerSseClients.get(sseKey);
+					if (set !== undefined) {
+						set.delete(res);
+						if (set.size === 0) {
+							peerSseClients.delete(sseKey);
+							if (sessions.has(peerId)) {
+								try {
+									sendCipher(peerId, { kind: "ui_events_unsub", sessionId });
+								} catch {
+									// peer already gone
+								}
+							}
+						}
+					}
+				});
 				return;
 			}
 			const forwardToPeer = (): void => {
@@ -1152,9 +1295,9 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 						headers[lower] = Array.isArray(v) ? v.join(", ") : v;
 					}
 					if (headers.range !== undefined) headers.range = clampRangeHeader(headers.range);
-					headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${peerUiPort}`;
+					headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${boundPort}`;
 					headers["x-forwarded-proto"] = "http";
-					void callPeer(targetPeer, "ui", "http", [
+					void callPeer(peerId, "ui", "http", [
 						{
 							method: req.method ?? "GET",
 							path: req.url ?? "/",
@@ -1187,7 +1330,6 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				forwardToPeer();
 				return;
 			}
-			// The peer runs the same app: a hashed asset this build has is the same file, so it does not cross the relay.
 			void readRemoteStatic(localRoot, reqUrl.pathname)
 				.then((file) => {
 					if (file === null) {
@@ -1203,12 +1345,12 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			server.once("error", reject);
 			server.listen(0, "127.0.0.1", () => {
 				const addr = server.address();
-				peerUiPort = typeof addr === "object" && addr !== null ? addr.port : 0;
-				peerUiServer = server;
+				boundPort = typeof addr === "object" && addr !== null ? addr.port : 0;
+				peerUiServers.set(peerId, { server, port: boundPort });
 				resolve();
 			});
 		});
-		return peerUiPort;
+		return boundPort;
 	}
 
 	return {
@@ -1253,9 +1395,11 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		previewPeer: (peerId, path) => callPeer(peerId, "preview", "read", [path]) as Promise<RemoteFilePreview>,
 		automationsPeer: (peerId) => callPeer(peerId, "automations", "get", []),
 		async openPeerUi(peerId) {
-			activeUiPeerId = peerId;
-			const port = await ensurePeerUiServer();
+			const port = await ensurePeerUiServer(peerId);
 			return `http://127.0.0.1:${port}/?_peer=${encodeURIComponent(peerId)}`;
+		},
+		async closePeerUi(peerId) {
+			closePeerUiServer(peerId);
 		},
 		async preparePeerQuickLook(peerId, remotePath, options) {
 			const previewPath = `/remote/preview?path=${encodeURIComponent(remotePath)}`;
@@ -1301,8 +1445,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			});
 
 			if (decision.strategy === "stream-range" && options?.forceDownload !== true) {
-				activeUiPeerId = peerId;
-				const port = await ensurePeerUiServer();
+				const port = await ensurePeerUiServer(peerId);
 				const streamUrl = `http://127.0.0.1:${port}${previewPath}&_peer=${encodeURIComponent(peerId)}`;
 				return {
 					kind: "stream",
@@ -1384,6 +1527,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			const nextAliases: Record<string, string> = { ...(current.peerAliases ?? {}) };
 			delete nextAliases[peerDeviceId];
 			dropSession(peerDeviceId, "peer removed");
+			closePeerUiServer(peerDeviceId);
 			peers.delete(peerDeviceId);
 			await persist({ ...current, peerAliases: nextAliases, removedPeers: [...removed] });
 			emit();
@@ -1403,12 +1547,9 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			generation += 1;
 			clearConnection();
 			connectionState = "off";
-			activeUiPeerId = null;
-			if (peerUiServer !== null) {
-				peerUiServer.close();
-				peerUiServer = null;
-				peerUiPort = 0;
-			}
+			for (const peerId of [...peerUiServers.keys()]) closePeerUiServer(peerId);
+			for (const unsub of hostUiEventUnsubs.values()) unsub();
+			hostUiEventUnsubs.clear();
 			await quickLookCache.clear();
 		},
 	};

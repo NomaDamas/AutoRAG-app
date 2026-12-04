@@ -1301,6 +1301,7 @@ app.whenReady().then(async () => {
 		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
 		proxyToLocalUi,
 		localRendererRoot: join(import.meta.dirname, "../renderer"),
+		subscribeUiEvents: (sessionId, listener) => ensureRemoteHost().subscribeUiEvents(sessionId, listener),
 		transferLocal: (paths, destDir, op) => workerHost.client.call<FsBatchResult>(op, [paths, destDir]),
 		mintUiPairing: async () => {
 			await ensureLoopbackRemoteInfo();
@@ -1323,6 +1324,7 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.previewPeer, (_event, peerDeviceId: string, path: string) => remoteRelay.previewPeer(peerDeviceId, path));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.automationsPeer, (_event, peerDeviceId: string) => remoteRelay.automationsPeer(peerDeviceId));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.openPeerUi, (_event, peerDeviceId: string) => remoteRelay.openPeerUi(peerDeviceId));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.closePeerUi, (_event, peerDeviceId: string) => remoteRelay.closePeerUi(peerDeviceId));
 	ipcMain.handle(
 		REMOTE_RELAY_CHANNELS.preparePeerQuickLook,
 		(_event, peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }) =>

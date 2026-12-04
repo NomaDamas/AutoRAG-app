@@ -29,7 +29,15 @@ import { ErrorFixDialog } from "./components/ErrorFixDialog";
 import { MagicActionDialog } from "./components/MagicActionDialog";
 import { ReduceSizeDialog } from "./components/primitives/ReduceSizeDialog";
 import { SidebarMachineDropdown } from "./components/SidebarMachineSwitcher";
-import { buildMachineSpaces, LOCAL_MACHINE_ID, type MachineSpace, withReconnectingMachine } from "./state/machine-spaces";
+import {
+	buildMachineSpaces,
+	LOCAL_MACHINE_ID,
+	removeMountedFrame,
+	touchMountedFrame,
+	withReconnectingMachine,
+	type MachineSpace,
+	type MountedPeerFrame,
+} from "./state/machine-spaces";
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
 import { hostPlatform } from "./lib/shortcuts";
 import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
@@ -230,6 +238,7 @@ export function App(): ReactElement {
 	/** Icon of the file the preview closes on: captured before React drops `preview`. */
 	const closingRef = useRef<Bounds | null>(null);
 	const remoteFrameRef = useRef<HTMLIFrameElement | null>(null);
+	const remoteFrameRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
 	const openQuickLook = useCallback((target: QuickLookTarget) => {
 		const open = previewRef.current;
 		if (open?.path === target.path && target.anchor === undefined) closingRef.current = iconRect(open.path);
@@ -980,7 +989,8 @@ export function App(): ReactElement {
 	/** A pinned Favorites row's right-click menu (사이드바에서 제거). */
 	const [relayStatus, setRelayStatus] = useState<RemoteRelayStatus | null>(null);
 	const [activeMachineId, setActiveMachineId] = useState<string>(LOCAL_MACHINE_ID);
-	const [peerUiUrl, setPeerUiUrl] = useState<string | null>(null);
+	const [mountedFrames, setMountedFrames] = useState<readonly MountedPeerFrame[]>([]);
+	const [loadedFrameIds, setLoadedFrameIds] = useState<ReadonlySet<string>>(() => new Set());
 	const [remoteStreamPreview, setRemoteStreamPreview] = useState<{
 		readonly peerId: string;
 		readonly remotePath: string;
@@ -1165,26 +1175,53 @@ export function App(): ReactElement {
 		};
 	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, relayStatus?.deviceId, shortcutSettings]);
 
-	// Keyed on the id, not the machine object: a status update or a reconnect must not reload the remote screen.
 	const remoteMachineId = isRemoteMachineActive ? activeMachine?.id : undefined;
+	const activeRemoteFrame = remoteMachineId !== undefined ? mountedFrames.find((entry) => entry.id === remoteMachineId) : undefined;
 	useEffect(() => {
-		if (remoteMachineId === undefined) {
-			setPeerUiUrl(null);
+		remoteFrameRef.current = remoteMachineId !== undefined ? (remoteFrameRefs.current.get(remoteMachineId) ?? null) : null;
+	}, [remoteMachineId, mountedFrames]);
+
+	useEffect(() => {
+		if (remoteMachineId === undefined) return;
+		const existing = mountedFrames.find((entry) => entry.id === remoteMachineId);
+		if (existing !== undefined) {
+			setMountedFrames((prev) => touchMountedFrame(prev, existing.id, existing.url).next);
 			return;
 		}
 		let alive = true;
 		void window.autorag.remoteRelay
 			.openPeerUi(remoteMachineId)
 			.then((url) => {
-				if (alive) setPeerUiUrl(url);
+				if (!alive) return;
+				setMountedFrames((prev) => {
+					const { next, evicted } = touchMountedFrame(prev, remoteMachineId, url);
+					for (const dropped of evicted) {
+						remoteFrameRefs.current.delete(dropped.id);
+						void window.autorag.remoteRelay.closePeerUi(dropped.id).catch(() => undefined);
+					}
+					return next;
+				});
 			})
-			.catch(() => {
-				if (alive) setPeerUiUrl(null);
-			});
+			.catch(() => undefined);
 		return () => {
 			alive = false;
 		};
 	}, [remoteMachineId]);
+
+	useEffect(() => {
+		const validRemoteIds = new Set(machines.filter((m) => m.kind === "remote").map((m) => m.id));
+		setMountedFrames((prev) => {
+			let next = prev;
+			for (const frame of prev) {
+				if (!validRemoteIds.has(frame.id) && frame.id !== activeMachineId) {
+					next = removeMountedFrame(next, frame.id);
+					remoteFrameRefs.current.delete(frame.id);
+					void window.autorag.remoteRelay.closePeerUi(frame.id).catch(() => undefined);
+				}
+			}
+			return next;
+		});
+	}, [machines, activeMachineId]);
 
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */
@@ -1201,18 +1238,25 @@ export function App(): ReactElement {
 		<SettingsAssistantContext value={settingsAssistant}>
 		<DocumentEditorSidebarProvider onOpenRightSidebar={() => setInspectorVisible(true)}>
 		<div className="desk relative flex h-full bg-window">
-			{isRemoteMachineActive && peerUiUrl !== null ? (
-				<div className="relative h-full w-full flex-1" data-testid="remote-machine-host-frame">
-					<div className="absolute left-0 top-toolbar z-40" style={{ width: sidebarWidth }}>
-						<SidebarMachineDropdown
-							machines={machines}
-							activeId={activeMachine?.id ?? LOCAL_MACHINE_ID}
-							onSelect={(id) => {
-								setRemoteStreamPreview(null);
-								setActiveMachineId(id);
-							}}
-						/>
-					</div>
+			{mountedFrames.length > 0 || isRemoteMachineActive ? (
+				<div
+					className="relative h-full w-full flex-1"
+					data-testid="remote-machine-host-frame"
+					style={isRemoteMachineActive ? undefined : HIDDEN_STYLE}
+					inert={!isRemoteMachineActive}
+				>
+					{isRemoteMachineActive ? (
+						<div className="absolute left-0 top-toolbar z-40" style={{ width: sidebarWidth }}>
+							<SidebarMachineDropdown
+								machines={machines}
+								activeId={activeMachine?.id ?? LOCAL_MACHINE_ID}
+								onSelect={(id) => {
+									setRemoteStreamPreview(null);
+									setActiveMachineId(id);
+								}}
+							/>
+						</div>
+					) : null}
 					{remoteStreamPreview !== null ? (
 						<div
 							className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-8 backdrop-blur-md"
@@ -1286,20 +1330,56 @@ export function App(): ReactElement {
 							</div>
 						</div>
 					) : null}
-					<iframe
-						key={peerUiUrl}
-						ref={remoteFrameRef}
-						data-testid="remote-machine-iframe"
-						title={activeMachine?.name ?? "Remote Dazzi"}
-						src={peerUiUrl}
-						className="h-full w-full border-0 bg-window"
-					/>
+					{mountedFrames.map((frame) => {
+						const isActiveFrame = isRemoteMachineActive && frame.id === remoteMachineId;
+						const machineName = machines.find((m) => m.id === frame.id)?.name ?? "Remote Dazzi";
+						return (
+							<iframe
+								key={frame.id}
+								ref={(node) => {
+									if (node !== null) {
+										remoteFrameRefs.current.set(frame.id, node);
+										if (isActiveFrame) remoteFrameRef.current = node;
+									} else {
+										remoteFrameRefs.current.delete(frame.id);
+										if (remoteFrameRef.current === node) remoteFrameRef.current = null;
+									}
+								}}
+								data-testid="remote-machine-iframe"
+								data-peer-id={frame.id}
+								title={machineName}
+								src={frame.url}
+								onLoad={() => {
+									setLoadedFrameIds((prev) => {
+										if (prev.has(frame.id)) return prev;
+										const next = new Set(prev);
+										next.add(frame.id);
+										return next;
+									});
+								}}
+								className="h-full w-full border-0 bg-window"
+								style={isActiveFrame ? undefined : HIDDEN_STYLE}
+								inert={!isActiveFrame}
+							/>
+						);
+					})}
+					{isRemoteMachineActive && (activeRemoteFrame === undefined || !loadedFrameIds.has(activeRemoteFrame.id)) ? (
+						<div
+							className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-window/85 backdrop-blur-xs"
+							data-testid="remote-machine-loading"
+						>
+							<div className="flex items-center gap-2.5 rounded-full border border-border bg-sidebar px-4 py-2 text-[13px] text-ink-soft shadow-sm">
+								<span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+								<span>{activeMachine?.name ?? "Remote"}</span>
+							</div>
+						</div>
+					) : null}
 				</div>
 			) : null}
 			<div
 				className="window relative grid flex-1 min-w-0 bg-window overflow-hidden"
-				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)", ...(isRemoteMachineActive && peerUiUrl !== null ? HIDDEN_STYLE : {}) }}
-				inert={firstRunCovered || (isRemoteMachineActive && peerUiUrl !== null)}
+				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)", ...(isRemoteMachineActive ? HIDDEN_STYLE : {}) }}
+				inert={firstRunCovered || isRemoteMachineActive}
 			>
 				<div className="min-w-0 min-h-0 overflow-hidden" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
 						groups={finder?.navGroups ?? []}
