@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AI_PANEL, finderWindow, launchFinder } from "./launch-finder.mjs";
+import { chordToAccelerator, normalizeQuickSearchSettings } from "../../src/shared/quick-search-contract.ts";
 import { chord, homeDir, homeEnv, isMac, sh, sleep } from "./platform.mjs";
 
 /**
@@ -143,8 +144,21 @@ try {
 
 	log("content search answered");
 	// ── 2. The real global shortcut over another app ──
-	const registered = await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Space"));
-	check("⌥Space is registered system-wide at launch", registered === true);
+	// Windows gives a hotkey to one app only: on a shared machine another app (another Dazzi) may already hold
+	// Alt+Space. The app must then say the chord is taken; the lane goes on with a chord nobody holds.
+	let accelerator = "Alt+Space";
+	let sendKeys = "% ";
+	if (!isMac && !(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Space")))) {
+		const status = await finder.evaluate(() => window.autorag.quickSearch.status());
+		check("another app holds Alt+Space: the app reports it taken", status.registered === false && status.error === "taken", JSON.stringify(status));
+		const fallback = normalizeQuickSearchSettings({ enabled: true, chord: "Ctrl+Alt+Shift+Q" });
+		await finder.evaluate((quickSearch) => window.autorag.settings.set({ quickSearch }), fallback);
+		accelerator = chordToAccelerator(fallback.chord);
+		sendKeys = "^%+q";
+		log(`Alt+Space is held by another app; continuing with ${accelerator}`);
+	}
+	const registered = await waitFor(() => app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), accelerator), 5000);
+	check("the launcher chord is registered system-wide at launch", Boolean(registered), accelerator);
 	const preExistingWindow = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.getTitle() === "Quick Search"));
 	check("no quick-search window exists before the shortcut", (await launcherPage()) === null && !preExistingWindow);
 	let outsider = "";
@@ -155,7 +169,7 @@ try {
 		// Key code 49 is Space; the OS routes the chord to the app that registered it.
 		sh(`osascript -e 'tell application "System Events" to key code 49 using {option down}'`);
 	} else {
-		sh(`powershell -NoProfile -Command "(New-Object -ComObject WScript.Shell).SendKeys('% ')"`);
+		sh(`powershell -NoProfile -Command "(New-Object -ComObject WScript.Shell).SendKeys('${sendKeys}')"`);
 	}
 	check("the OS-level press summoned the launcher", Boolean(await waitFor(launcherVisible, 8000)), `frontmost before: ${outsider}`);
 	const page = await waitFor(launcherPage, 10_000);
@@ -336,9 +350,9 @@ try {
 	await quickSwitch.scrollIntoViewIfNeeded();
 	await finder.screenshot({ path: join(OUT, "06-settings.png") });
 	await quickSwitch.click();
-	check("turning the switch off releases ⌥Space", Boolean(await waitFor(async () => (await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Space"))) === false, 5000)));
+	check("turning the switch off releases the chord", Boolean(await waitFor(async () => (await app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), accelerator)) === false, 5000)));
 	await quickSwitch.click();
-	check("turning it back on registers it again", Boolean(await waitFor(() => app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Space")), 5000)));
+	check("turning it back on registers it again", Boolean(await waitFor(() => app.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), accelerator), 5000)));
 } catch (error) {
 	check("the lane ran to the end", false, error instanceof Error ? error.message : String(error));
 } finally {
