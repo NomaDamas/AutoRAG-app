@@ -539,6 +539,7 @@ app.on("open-file", (event, filePath) => {
 	void routeDefaultOpenPath(filePath);
 });
 
+app.setMaxListeners(24);
 app.whenReady().then(async () => {
 	// Windows virtual shell targets (`::{CLSID}`, Control Panel, Network, GodMode .{GUID}, etc.) must hand back to explorer.exe.
 	if (process.platform === "win32" && externalLaunch?.kind === "fallback-explorer") {
