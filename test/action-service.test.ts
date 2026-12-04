@@ -254,7 +254,8 @@ describe("archive round-trip", () => {
 
 	// V8 throws "Maximum call stack size exceeded" once a call receives about 125k spread arguments;
 	// a checkout with node_modules easily lists more entries than that.
-	it("compresses a folder with more entries than a call can take as arguments", { timeout: 180_000 }, async () => {
+	// 130k files take minutes to create and remove on NTFS; the call-size limit is the same JavaScript on every OS.
+	it.skipIf(process.platform === "win32")("compresses a folder with more entries than a call can take as arguments", { timeout: 180_000 }, async () => {
 		const { service } = makeService();
 		const source = join(root, "big");
 		const dirs = 130;

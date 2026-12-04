@@ -57,7 +57,8 @@ export function fileUrlToMacPath(rawUrl: string): string | null {
 	const trimmed = rawUrl.trim();
 	if (trimmed === "" || !trimmed.startsWith("file://")) return null;
 	try {
-		const path = fileURLToPath(trimmed);
+		// A Finder URL is always a POSIX path, whatever machine decodes it.
+		const path = fileURLToPath(trimmed, { windows: false });
 		if (path.length > 1 && path.endsWith("/")) {
 			return path.slice(0, -1);
 		}

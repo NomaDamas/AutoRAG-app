@@ -1,6 +1,6 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, delimiter } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import toolPins from "../src/shared/tool-pins.json";
 import { createToolVersionsService, findBinaryOnPath, findManifestDrift } from "../src/main/tool-versions";
@@ -58,7 +58,8 @@ describe("findBinaryOnPath", () => {
 
 		await writeFile(join(userBin, "minsync"), "#!/bin/sh\necho minsync 0.7.3\n");
 		await chmod(join(userBin, "minsync"), 0o755);
-		const envBoth = { PATH: `${bundledBin}:${userBin}` };
+		// The host's own separator: a Windows path has a drive colon in it.
+		const envBoth = { PATH: `${bundledBin}${delimiter}${userBin}` };
 		expect(findBinaryOnPath("minsync", envBoth, bundledBin, "darwin")).toBe(join(userBin, "minsync"));
 	});
 });

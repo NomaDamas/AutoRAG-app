@@ -443,7 +443,7 @@ describe("datasource-connections-customizer profile & toolkit", () => {
 		expect(profile.systemPrompt).not.toMatch(/[가-힯぀-ヿ一-鿿]/u);
 
 		const bash = kit.tools.find((t) => t.name === "bash")!;
-		const res = await bash.execute("call-1", { command: `ls -a ${vault}` } as never, undefined, undefined, undefined as never);
+		const res = await bash.execute("call-1", { command: `ls -a ${vault.replaceAll("\\", "/")}` } as never, undefined, undefined, undefined as never);
 		const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 		expect(text).toContain(".obsidian");
 

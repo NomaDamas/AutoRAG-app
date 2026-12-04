@@ -178,7 +178,8 @@ describe.skipIf(!hasFfmpeg)("sidecar over the preview protocol", () => {
 		execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=3", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", clip("silent.mp4")]);
 	});
 	afterAll(async () => {
-		await rm(dir, { recursive: true, force: true });
+		// Windows keeps a file locked briefly after ffmpeg exits.
+		await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 	});
 
 	async function pcmOf(response: Response): Promise<Uint8Array> {
