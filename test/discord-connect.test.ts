@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { createDiscordConnectService, discordCacheNames, discordServerOptions, type DiscordRunResult } from "../src/main/discord-connect";
-import { discordAllowlist, discordSelectionFromAllowlist } from "../src/shared/discord-channels";
+import { chatAllowlist as discordAllowlist, chatSelectionFromAllowlist as discordSelectionFromAllowlist } from "../src/shared/chat-channels";
 
 /** `discrawl --json sql` prints `{ columns, rows }` with every cell as a string. */
 function sqlOutput(rows: readonly (readonly string[])[]): string {
@@ -108,7 +108,7 @@ describe("createDiscordConnectService", () => {
 		const result = await service(true, run).channels();
 		expect(run.mock.calls.map(([args]) => args.slice(0, 2))).toEqual([["--json", "wiretap"], ["--json", "sql"]]);
 		expect(run.mock.calls.flat().flat().some((arg) => /--unsafe|token/i.test(String(arg)))).toBe(false);
-		expect(result.ok && result.servers.map((server) => server.id)).toEqual(["g-1", "g-2", "@me"]);
+		expect(result.ok && result.groups.map((server) => server.id)).toEqual(["g-1", "g-2", "@me"]);
 	});
 
 	it("names the placeholder servers and channels from the Discord app's cache", async () => {
@@ -116,7 +116,7 @@ describe("createDiscordConnectService", () => {
 		cacheEntry(dir, "aa_0", "https://discord.com/api/v9/guilds/g-1/profile", { id: "g-1", name: "Sunflower Club" });
 		const run = vi.fn(async (args: readonly string[]): Promise<DiscordRunResult> => ({ ok: true, stdout: args.includes("sql") ? ARCHIVE : "{}" }));
 		const result = await createDiscordConnectService({ platform: "darwin", env: {}, home: "/Users/me", discordDir: dir, appInstalled: async () => true, run }).channels();
-		expect(result.ok && result.servers[0]?.name).toBe("Sunflower Club");
+		expect(result.ok && result.groups[0]?.name).toBe("Sunflower Club");
 	});
 
 	it("does not run discrawl when the Discord app is missing", async () => {
