@@ -47,6 +47,7 @@ function stubServices(calls: Calls, host: { locations(): Promise<readonly FsLoca
 			search: async () => ({ state: "ok", hits: [], error: null }),
 		},
 		fileNameSearch: {
+			covers: async (folder) => folder !== "/outside",
 			search: async (query, scope) => {
 				calls.search.push([query, scope]);
 				calls.locationsSeen.push(await host.locations());
@@ -163,6 +164,15 @@ describe("createLibrarianClient", () => {
 		expect(await h.client.fileNameSearch.search("report", "/d")).toEqual(["/d/report.txt"]);
 		expect(await h.client.fileNameSearch.search("none")).toBeNull();
 		expect(h.calls.search).toEqual([["report", "/d"], ["none", undefined]]);
+	});
+
+	// The worker walks the places the index does not cover (Windows: a connection's folder inside a skipped .autorag);
+	// it can only ask through the thread.
+	it("asks the thread whether the file-name index covers a place", async () => {
+		const h = harness();
+
+		expect(await h.client.fileNameSearch.covers?.("/d")).toBe(true);
+		expect(await h.client.fileNameSearch.covers?.("/outside")).toBe(false);
 	});
 
 	it("searches the local document index through the thread, and cancels a superseded search there", async () => {
