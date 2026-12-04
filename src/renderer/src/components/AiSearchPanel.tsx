@@ -1087,7 +1087,27 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	const showEmpty = submittedQuery === null && error === null && !quickReady && !deepReady && starters.length === 0;
 	// A fresh conversation puts the composer in the middle with the hints under it;
 	// the first question sends it back to the bottom.
-	const centered = showEmpty && !phone && pastTurns.length === 0 && interactionRequest === null && queued.length === 0;
+	const fresh = showEmpty && pastTurns.length === 0 && interactionRequest === null && queued.length === 0;
+	const centered = fresh && !phone;
+	// The phone starts the same way (Figma 785:1553): the mark and the heading over the composer, a little above the
+	// middle, and the first question sends the composer down to the bottom.
+	const phoneStart = fresh && phone;
+	const composerRef = useRef<HTMLFormElement>(null);
+	const composerStartTop = useRef<number | null>(null);
+	useLayoutEffect(() => {
+		const form = composerRef.current;
+		if (form === null) return;
+		const top = form.getBoundingClientRect().top;
+		if (phoneStart) {
+			composerStartTop.current = top;
+			return;
+		}
+		const from = composerStartTop.current;
+		composerStartTop.current = null;
+		if (from === null || from === top || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		// It was in the middle on the last paint: slide it from there to where it now sits.
+		form.animate([{ transform: `translateY(${from - top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+	});
 	// One row (Figma 672:3638, 672:3658): the mode, the field, the button; thumbnails and a dictation note need the taller box.
 	const hintsHidden = capability === null && query.trim().length > 0;
 	const pickedCapability = CAPABILITIES.find((item) => item.id === capability) ?? null;
@@ -1316,7 +1336,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			<div ref={bodyRef} className="ai-body min-h-0 flex-1 overflow-auto overscroll-none [overflow-anchor:none] px-20 py-16" onScroll={onBodyScroll}>
 				<div className={cn(MESSAGES, "flex flex-col space-y-16")}>
 					{showEmpty ? (
-						phone ? (
+						phoneStart ? null : phone ? (
 							<div className="ai-empty ai-empty-phone">
 								<img className="ai-empty-logo" src={dazziMark} alt="" />
 								<strong>{t("aiSearch.emptyPromptTitle")}</strong>
@@ -1489,7 +1509,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 			{awayFromBottom ? <ScrollToBottomButton answering={searching} onClick={scrollToBottom} /> : null}
 			</div>
 
-			<form className="composer flex-none px-20 pt-8 pb-14" onSubmit={submit}>
+			<form ref={composerRef} className={cn("composer flex-none px-20 pt-8 pb-14", phoneStart && "is-start")} onSubmit={submit}>
 				{interactionRequest !== null ? (
 					<div className={CENTERED}>
 						<InteractionDock key={interactionRequest.id} request={interactionRequest} onStop={() => void stop()} />
@@ -1497,6 +1517,12 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				) : (
 				<div className={CENTERED}>
 					{centered ? <h2 className="m-0 mb-20 text-center text-[24px] font-bold leading-[32px] text-ink" data-chat-start-heading>{t("aiSearch.startHeading")}</h2> : null}
+					{phoneStart ? (
+						<div className="ai-start-phone" data-chat-start-heading>
+							<img src={dazziMark} alt="" />
+							<h2>{t("aiSearch.startHeading")}</h2>
+						</div>
+					) : null}
 					{attachments.some((att) => !isThumbnailAttachment(att)) ? (
 						<div className="composer-attach-tray flex flex-wrap items-center gap-6 pb-6">
 							{attachments.map((att, index) => (isThumbnailAttachment(att) ? null : <DraftPill key={`${att.id}:${att.name}`} att={att} onRemove={() => removeAttachment(index)} />))}
@@ -1644,6 +1670,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 				)}
 			</form>
 			{centered ? <div className="flex-[1.2]" aria-hidden="true" /> : null}
+			{phoneStart ? <div className="ai-start-rest" aria-hidden="true" /> : null}
 
 			{/* One drop screen, over the panel or over the field alike (Figma 603:6785): the words and the file's name. */}
 			{dragActive ? (

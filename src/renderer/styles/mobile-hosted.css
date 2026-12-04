@@ -44,6 +44,13 @@
 .phone-app .phone-hosted .ai .ai-suggest button:active { background: var(--phone-cell-press); }
 .phone-app .phone-hosted .ai .ai-suggest button svg { flex: none; color: var(--phone-accent); }
 
+/* A fresh chat (Figma 785:1553): the mark and the heading sit on the composer, a little above the middle of the screen. */
+.phone-app .phone-hosted .ai .ai-start-phone { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 30px; }
+.phone-app .phone-hosted .ai .ai-start-phone img { width: 54px; height: 54px; object-fit: contain; }
+.phone-app .phone-hosted .ai .ai-start-phone h2 { margin: 0; font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--phone-label); }
+.phone-app .phone-hosted .ai .ai-start-rest { flex: 1.8; }
+.phone-app .phone-hosted .ai .composer.is-start > div > p { margin-top: 22px; }
+
 /* Composer: a white card with a hairline, the send button inside it; the mode menu stays on its left. */
 .phone-app .phone-hosted .ai .composer { padding: 6px 12px 6px; background: transparent; }
 .phone-app .phone-hosted .ai .composer > div { max-width: none; }
