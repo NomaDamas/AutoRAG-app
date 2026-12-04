@@ -178,7 +178,8 @@ describe("dazzi-native-core Finder metadata, tags, and Windows kind", () => {
 		if (process.platform !== "win32") {
 			expect(native.lookupWindowsFileKindsNative([".pdf", ".txt"])).toBeNull();
 		} else {
-			const kinds = native.lookupWindowsFileKindsNative([".txt", ".nonexistent_ext_xyz99"]);
+			// .exe always has a registered name ("Application"); .txt may not (Windows 11 maps it to txtfilelegacy).
+			const kinds = native.lookupWindowsFileKindsNative([".exe", ".nonexistent_ext_xyz99"]);
 			expect(kinds).not.toBeNull();
 			expect(kinds).toHaveLength(2);
 			expect(typeof kinds?.[0]).toBe("string");

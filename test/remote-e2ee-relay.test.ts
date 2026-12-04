@@ -263,7 +263,8 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect(first.state).toBe("online");
 		expect(first.peers.map((peer) => peer.deviceId)).toEqual([second.deviceId]);
 		expect(first.peers[0]?.fingerprint).toBe(second.fingerprint);
-		expect((await stat(join(dirs[0], "e2ee-relay.json"))).mode & 0o777).toBe(0o600);
+		// Windows has no POSIX modes (a file reads back 0o666).
+		if (process.platform !== "win32") expect((await stat(join(dirs[0], "e2ee-relay.json"))).mode & 0o777).toBe(0o600);
 		expect(first.mcpEndpoint).toBe(`${first.relayUrl}/agent/${first.gatewayId}/mcp`);
 	});
 

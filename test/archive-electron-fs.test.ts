@@ -73,7 +73,8 @@ describe("compressing a folder that holds an .asar file", () => {
 			env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
 			encoding: "utf8",
 		});
-		const output = `${result.stdout}\n${result.stderr}`;
+		// Color codes sit between the words when the runner forces color (GitHub's Windows runner does).
+		const output = `${result.stdout}\n${result.stderr}`.replace(/\x1b\[[0-9;]*m/g, "");
 		expect(output, output).toMatch(/Tests\s+1 passed/);
 		expect(result.status, output).toBe(0);
 	});
