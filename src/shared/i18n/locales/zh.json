@@ -2648,6 +2648,10 @@
         "discover": "重新搜索模型"
       },
       "searchModels": "搜索模型",
+      "detectDecision": "检测判定模型",
+      "detectingDecision": "检测中…",
+      "detectFound": "找到 {{count}} 个判定模型",
+      "detectNone": "在已连接的服务器上未找到判定模型",
       "emptySearchModels": "没有匹配的模型。",
       "emptyRoleModels": "没有可用于该角色的受支持模型。请先连接相应服务。",
       "emptyModels": "已连接的服务中没有可用的模型。",

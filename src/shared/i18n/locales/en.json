@@ -2648,6 +2648,10 @@
         "discover": "Refresh Models"
       },
       "searchModels": "Search models",
+      "detectDecision": "Detect decision models",
+      "detectingDecision": "Detecting…",
+      "detectFound": "Found {{count}} decision model(s)",
+      "detectNone": "No decision models found on your servers",
       "emptySearchModels": "No matching models.",
       "emptyRoleModels": "No supported models are available for this role. Connect the service first.",
       "emptyModels": "No models are available from connected services.",

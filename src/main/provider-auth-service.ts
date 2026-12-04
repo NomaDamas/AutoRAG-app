@@ -30,7 +30,9 @@ import {
 	UPSTAGE_PROVIDER_ID,
 } from "@autorag/librarian";
 import { AUTORAG_PROVIDER_ID, autoragFirst } from "../shared/account-contract";
+import { decisionModelsField, decisionProbeTargets, detectSystemOneModels, forgetDetectedDecisionModels, readDetectedDecisionModels, saveDetectedDecisionModels } from "./decision-detect";
 import { registerDecisionProviders, SYSTEM_ONE_DECISION_PROVIDERS, systemOneDecisionProvider } from "./decision-providers";
+import type { DecisionDetectionResult } from "../shared/settings-contract";
 import { type DazziCatalogRefreshOptions, refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { t } from "../shared/i18n/core";
 
@@ -62,6 +64,8 @@ export interface ProviderAuthService {
 	remove(id: string): Promise<readonly ProviderSummary[]>;
 	/** Re-probes a saved provider's server for a connection check. */
 	test(id: string): Promise<ProviderConnectionResult>;
+	/** Asks a saved server's decision-looking models a typed question on `/systemone` and remembers which answer. */
+	detectDecision(id: string): Promise<DecisionDetectionResult>;
 	/** Bridge auth.json-stored OpenRouter/Vercel keys into the process env Jev/rerank read. */
 	warmEnv(): Promise<void>;
 	/** Fetch the signed-in account's model catalog into the runtime (no-op when signed out or offline). */
@@ -397,6 +401,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);
 		const available = new Set(runtime.getAvailableSnapshot().map((model) => `${model.provider}/${model.id}`));
+		const detected = await readDetectedDecisionModels(agentDir);
 		const runtimeProviders = runtime.getProviders().map((provider): ProviderSummary => {
 			const status = runtime.getProviderAuthStatus(provider.id);
 			const rawCustom = customProviders[provider.id];
@@ -426,6 +431,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 				authConfigured: status.configured,
 				authSource: mapAuthSource(status.source),
 				apiKeyEnv,
+				...decisionModelsField(detected, provider.id, baseUrl),
 				models: runtime.getModels(provider.id).map((model) => ({
 					provider: model.provider,
 					id: model.id,
@@ -692,6 +698,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		} catch (error) {
 			console.warn(`[providers] could not clear stored key ${removal}: ${error instanceof Error ? error.message : String(error)}`);
 		}
+		await forgetDetectedDecisionModels(agentDir, id);
 		await (await runtimePromise).refresh({ allowNetwork: false });
 		return list();
 	}
@@ -750,6 +757,21 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		}
 	}
 
+	async function detectDecision(id: string): Promise<DecisionDetectionResult> {
+		const summary = (await list()).find((provider) => provider.id === id);
+		if (summary === undefined || summary.kind === "runtime" || summary.baseUrl === null) return { ok: false, models: [], checked: 0 };
+		const stored = summary.apiKeyEnv === null ? undefined : deps.env[summary.apiKeyEnv];
+		const modelIds = summary.models.map((model) => model.id);
+		const models = await detectSystemOneModels({
+			baseUrl: summary.baseUrl,
+			...(stored === undefined || stored.length === 0 ? {} : { apiKey: stored }),
+			modelIds,
+			...(deps.fetch === undefined ? {} : { fetchImpl: deps.fetch }),
+		});
+		await saveDetectedDecisionModels(agentDir, id, summary.baseUrl, models);
+		return { ok: true, models, checked: decisionProbeTargets(modelIds).length };
+	}
+
 	return {
 		list,
 		start,
@@ -757,6 +779,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		cancel,
 		logout,
 		discover,
+		detectDecision,
 		upsert,
 		importCustom,
 		remove,

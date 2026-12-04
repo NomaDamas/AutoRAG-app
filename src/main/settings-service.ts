@@ -248,6 +248,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 		providersUpsert: (input: ProviderServerInput) => requireProviders().upsert(input),
 		providersRemove: (id: string) => requireProviders().remove(id),
 		providersTest: (id: string) => requireProviders().test(id),
+		providersDetectDecision: (id: string) => requireProviders().detectDecision(id),
 		embeddingGet: () => requireEmbedding().get(),
 		embeddingPlan: (request: EmbeddingChangeRequest) => requireEmbedding().plan(request),
 		embeddingApply: (request: EmbeddingChangeRequest) => requireEmbedding().apply(request),

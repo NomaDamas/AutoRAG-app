@@ -8,6 +8,7 @@ import type { AutoRagConfigSnapshot, ModelCatalogEntry, ProviderSummary } from "
 const bridge = vi.hoisted(() => {
 	const settings = {
 		providersList: vi.fn(),
+		providersDetectDecision: vi.fn(),
 		embeddingGet: vi.fn(),
 		configPatch: vi.fn(),
 		configSet: vi.fn(),
@@ -88,6 +89,7 @@ async function render(providers: readonly ProviderSummary[], config: AutoRagConf
 beforeEach(async () => {
 	await setAppLanguage("en");
 	bridge.providersList.mockReset();
+	bridge.providersDetectDecision.mockReset();
 	bridge.embeddingGet.mockReset();
 	bridge.configPatch.mockReset();
 	bridge.embeddingGet.mockRejectedValue(new Error("no embedding in this test"));
@@ -358,43 +360,71 @@ describe("visual parse settings integration (unified Jev decision model)", () =>
 	});
 });
 
-describe("decision model on a connected custom Alibaba server", () => {
+describe("decision model on a connected custom server", () => {
 	const workspace = "https://ws-abc123.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
-	const alibaba = provider("custom-alibaba", "Alibaba", {
-		kind: "custom",
-		baseUrl: workspace,
-		apiKeyEnv: "AUTORAG_PROVIDER_CUSTOM_ALIBABA_API_KEY",
-		models: [model("custom-alibaba", "qwen4-max", { baseUrl: workspace })],
-	});
-	const saved = { jev: { backend: "alibaba-decision", model: "decision-model" } };
+	const server = (decisionModels: readonly string[]) =>
+		provider("custom-alibaba", "Alibaba", {
+			kind: "custom",
+			baseUrl: workspace,
+			apiKeyEnv: "AUTORAG_PROVIDER_CUSTOM_ALIBABA_API_KEY",
+			models: [model("custom-alibaba", "qwen4-max", { baseUrl: workspace })],
+			decisionModels,
+		});
+	const saved = { jev: { backend: "custom-alibaba", model: "decision-model" } };
 
-	it("offers decision-model for the server and writes the alibaba-decision backend when picked", () => {
-		const options = jevOptionsFor([alibaba]);
-		expect(options.map((option) => [option.provider.id, option.model.id])).toEqual([["custom-alibaba", "decision-model"]]);
-		expect(jevConfigUpdates(options[0]!.model)).toEqual([{ path: ["jev"], value: { model: "decision-model", backend: "alibaba-decision" } }]);
-	});
-
-	it("reads the saved decision model back as selected on that server and frees it on disconnect", () => {
-		expect(roleSelectionFor("jev", saved, [alibaba])).toEqual({ kind: "model", provider: "custom-alibaba", modelId: "decision-model" });
-		expect(providerRoleCleanup(saved, alibaba)).toEqual([{ path: ["jev"], remove: true }]);
-	});
-
-	it("lets the user pick decision-model from the Settings decision-model picker", async () => {
-		bridge.configPatch.mockResolvedValue(snapshot(saved));
-		await render([alibaba]);
+	const openJevPicker = async (): Promise<void> => {
 		await act(async () => {
 			(host.querySelector('.settings-trigger[data-role="jev"]') as HTMLButtonElement).click();
 		});
+	};
+
+	it("offers the detected models and writes the server's id as the backend when picked", () => {
+		const options = jevOptionsFor([server(["decision-model"])]);
+		expect(options.map((option) => [option.provider.id, option.model.id])).toEqual([["custom-alibaba", "decision-model"]]);
+		expect(jevConfigUpdates(options[0]!.model, options[0]!.provider)).toEqual([{ path: ["jev"], value: { model: "decision-model", backend: "custom-alibaba" } }]);
+		expect(jevOptionsFor([server([])])).toEqual([]);
+	});
+
+	it("reads the saved decision model back as selected on that server and frees it on disconnect", () => {
+		expect(roleSelectionFor("jev", saved, [server(["decision-model"])])).toEqual({ kind: "model", provider: "custom-alibaba", modelId: "decision-model" });
+		expect(providerRoleCleanup(saved, server(["decision-model"]))).toEqual([{ path: ["jev"], remove: true }]);
+	});
+
+	it("keeps a Detect control inside the decision-model dropdown only", async () => {
+		await render([server([])]);
+		await openJevPicker();
+		expect(document.querySelector('button[data-action="detect-decision"]')).not.toBeNull();
+		await act(async () => {
+			document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+		await act(async () => {
+			(host.querySelector('.settings-trigger[data-role="answer"]') as HTMLButtonElement).click();
+		});
+		expect(document.querySelector('button[data-action="detect-decision"]')).toBeNull();
+	});
+
+	it("detects from the dropdown, then lists the detected model so it can be picked", async () => {
+		bridge.providersList.mockResolvedValueOnce([server([])]).mockResolvedValue([server(["decision-model"])]);
+		bridge.providersDetectDecision.mockResolvedValue({ ok: true, models: ["decision-model"], checked: 1 });
+		bridge.configPatch.mockResolvedValue(snapshot(saved));
+		await act(async () => {
+			root.render(<AiPage snapshot={snapshot({})} onSaved={vi.fn()} />);
+		});
+		await openJevPicker();
+		await act(async () => {
+			(document.querySelector('button[data-action="detect-decision"]') as HTMLButtonElement).click();
+		});
+		expect(bridge.providersDetectDecision).toHaveBeenCalledWith("custom-alibaba");
 		const serverRow = [...document.querySelectorAll("button.settings-menu-item")].find((button) => button.textContent?.includes("Alibaba")) as HTMLButtonElement | undefined;
 		expect(serverRow).toBeDefined();
 		await act(async () => {
 			serverRow!.click();
 		});
-		const option = [...(document.querySelector('[data-provider-submenu="custom-alibaba"]')?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.includes("Alibaba Decision Model")) as HTMLButtonElement | undefined;
+		const option = [...(document.querySelector('[data-provider-submenu="custom-alibaba"]')?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.includes("decision-model")) as HTMLButtonElement | undefined;
 		expect(option).toBeDefined();
 		await act(async () => {
 			option!.click();
 		});
-		expect(bridge.configPatch).toHaveBeenCalledWith([{ path: ["jev"], value: { model: "decision-model", backend: "alibaba-decision" } }]);
+		expect(bridge.configPatch).toHaveBeenCalledWith([{ path: ["jev"], value: { model: "decision-model", backend: "custom-alibaba" } }]);
 	});
 });

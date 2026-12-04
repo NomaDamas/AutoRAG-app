@@ -30,7 +30,7 @@ import { buildMessengerToolsPrompt, createMessengerTools, isMessengerRelayQuery 
 import type { MessengerService } from "./messenger-service";
 import { ensureEmbeddingForConfig } from "./embedding-daemon";
 import { OPENROUTER_DEFAULT_DECOMPOSITION_MODEL, resolveDecisionBackendsForConfig, resolveSllmDecisionModel } from "./decision-model";
-import { systemOneDecisionProvider } from "./decision-providers";
+import { JEV_SLLM_BACKEND } from "../shared/ai-roles";
 import { agentOptionsForSemantic, applySemanticPolicyToAgent } from "./semantic-policy";
 import { withoutAgentAutoTrain } from "./ltr-service";
 import { syncCalendarMcpConfig } from "./calendar-mcp";
@@ -1059,9 +1059,9 @@ export function createDefaultAgentFactory(options: DefaultAgentFactoryOptions): 
 		// The pinned librarian registers only the System One providers it shipped with; the app's own table is the
 		// authority for these, so the agent gets the app's backend instead of looking the provider id up itself.
 		const appDecisionBackend =
-			systemOneDecisionProvider(effective.jev?.backend ?? "") === undefined
+			effective.jev?.backend === undefined || effective.jev.backend === "dazzi" || effective.jev.backend === JEV_SLLM_BACKEND
 				? undefined
-				: (await resolveDecisionBackendsForConfig(effective, input.env, input.cwd)).primary;
+				: await resolveDecisionBackendsForConfig(effective, input.env, input.cwd).then((resolved) => (resolved.appOwned === true ? resolved.primary : undefined));
 		// The decomposition model's thinking is upstream-fixed off; only the
 		// two-phase answer model takes config thinking.fast/final.
 		const thinking = readThinking(raw);
