@@ -503,6 +503,8 @@ describe("a message the agent wants to send is put to the person as a card", () 
 				text: "Attached the numbers.",
 			});
 			expect((cards[0] as { destination?: string }).destination).toBe("your own Gmail (me@gmail.com)");
+			// Where it goes, as data: the card words it in the interface language.
+			expect((cards[0] as { where?: unknown }).where).toEqual({ kind: "gmail", account: "me@gmail.com", mode: "send" });
 			expect(gmail.sends()).toEqual([{ to: "minji@example.com", text: "Attached the numbers." }]);
 		});
 

@@ -589,6 +589,8 @@
     "send": {
       "headline": "Send this message?",
       "channel": "Channel",
+      "whereGmail": "Your Gmail ({{account}})",
+      "whereGmailDraft": "A draft in your Gmail ({{account}}), not sent",
       "to": "To",
       "subject": "Subject",
       "dontSend": "Don't send",

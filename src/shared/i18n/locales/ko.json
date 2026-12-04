@@ -589,6 +589,8 @@
     "send": {
       "headline": "이 메시지를 보낼까요?",
       "channel": "채널",
+      "whereGmail": "내 Gmail ({{account}})",
+      "whereGmailDraft": "내 Gmail 임시보관함 ({{account}}), 보내지 않음",
       "to": "받는 사람",
       "subject": "제목",
       "dontSend": "보내지 않기",
