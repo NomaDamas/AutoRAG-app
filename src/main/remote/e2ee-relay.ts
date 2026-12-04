@@ -1006,9 +1006,13 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		}
 	}
 
-	/** A name another machine reported for one entry; anything that could leave the folder it is written into is refused. */
+	/**
+	 * A name another machine reported for one entry, as it is written here: composed (NFC), since a Mac reports Korean
+	 * names decomposed and Windows would show them as loose jamo. The entry's path stays byte-exact for addressing it there.
+	 * Anything that could leave the folder it is written into is refused.
+	 */
 	function peerEntryName(entry: FsEntry): string {
-		const name = asString(entry.name);
+		const name = asString(entry.name).normalize("NFC");
 		if (name === "" || name === "." || name === ".." || /[\\/\0]/.test(name)) throw new Error(`unsafe file name from the other machine: ${JSON.stringify(name)}`);
 		return name;
 	}
