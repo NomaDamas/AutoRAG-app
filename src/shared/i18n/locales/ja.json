@@ -2076,8 +2076,7 @@
       "presetCustomEmpty": "設定を変更すると、その構成がここに保存されます",
       "favoritesTitle": "お気に入り",
       "favoritesDesc": "お気に入りフォルダの表示と並び順を設定します。AI エージェントと自動化は非表示にできません。",
-      "lockedBadge": "常時表示",
-      "lockedHint": "AI エージェントと自動化は非表示にできません。",
+      "lockedHint": "AI エージェントは非表示にできません。お気に入りをオフにしても、サイドバーのいちばん上に残ります。",
       "customBadge": "カスタムフォルダ",
       "removeCustom": "{{name}} を削除",
       "addCustomFolder": "フォルダを追加",
@@ -2086,7 +2085,6 @@
       "addCustomPathLabel": "フォルダパス",
       "addCustomPathPlaceholder": "~/Projects または /Users/me/Work",
       "addCustomConfirm": "追加",
-      "sectionAlwaysShown": "お気に入りセクションは常に表示されます",
       "sectionCount": "{{visible}}/{{total}} 表示",
       "emptyCloud": "接続されたクラウドドライブはありません。",
       "emptyConnections": "接続済みアプリの添付フォルダはありません。",
@@ -2295,8 +2293,7 @@
       "appearanceHint": "ライトテーマとダークテーマのどちらかを選びます。",
       "appearanceLight": "ライト",
       "appearanceDark": "ダーク",
-      "appLanguage": "アプリの言語",
-      "appLanguageHint": "メニューと設定に表示する言語を選びます。",
+      "appLanguage": "表示言語",
       "finderTitle": "ファイル",
       "showHiddenFiles": "隠しファイルを表示",
       "showHiddenFilesHint": "名前がピリオド（.）で始まるファイルとフォルダをファイル一覧に表示します。",
@@ -2650,6 +2647,10 @@
         "discover": "モデルを再検索"
       },
       "searchModels": "モデルを検索",
+      "detectDecision": "判定モデルを検出",
+      "detectingDecision": "検出中…",
+      "detectFound": "判定モデルを{{count}}件見つけました",
+      "detectNone": "接続したサーバーで判定モデルは見つかりませんでした",
       "emptySearchModels": "一致するモデルがありません。",
       "emptyRoleModels": "この役割で使える対応モデルがありません。先に該当のサービスを接続してください。",
       "emptyModels": "接続済みサービスから利用できるモデルがありません。",
@@ -3425,7 +3426,6 @@
     "connectedTo": "{{name}} に接続中",
     "back": "戻る",
     "more": "その他",
-    "moreFor": "{{name}} のメニュー",
     "add": "追加",
     "settings": "設定",
     "collapse": "{{name}} を折りたたむ",
@@ -3441,7 +3441,24 @@
       "name": "名前",
       "date": "変更日",
       "size": "サイズ",
-      "kind": "種類"
+      "kind": "種類",
+      "ascending": "昇順 ↑",
+      "descending": "降順 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "このフォルダを要約して",
+      "folderLatest": "いちばん新しい書類はどれ？",
+      "fileSummary": "このファイルを要約して",
+      "fileKeyPoints": "要点を3行でまとめて",
+      "selectionCommon": "共通点をまとめて",
+      "selectionDiff": "違いを見つけて"
+    },
+    "askBar": {
+      "folder": "このフォルダについて聞く",
+      "file": "このファイルについて聞く",
+      "selection": "選択した {{count}} 件について聞く",
+      "expand": "全画面で表示",
+      "collapse": "小さく表示"
     },
     "view": {
       "options": "表示オプション",
@@ -3449,8 +3466,6 @@
       "list": "リスト",
       "select": "選択"
     },
-    "folderInfo": "フォルダ情報",
-    "askFolder": "このフォルダについて聞く",
     "pathMenu": "上のフォルダへ移動",
     "select": {
       "all": "すべて選択",
@@ -3460,9 +3475,12 @@
       "count": "{{count}} 件選択",
       "move": "移動",
       "copy": "コピー",
-      "ask": "AI に聞く",
       "trash": "ゴミ箱",
       "restore": "戻す"
+    },
+    "index": {
+      "ready": "AI検索可能",
+      "reading": "読み込み中"
     },
     "swipe": {
       "trash": "ゴミ箱",
@@ -3472,17 +3490,10 @@
       "copy": "コピー",
       "move": "移動",
       "download": "ダウンロード",
-      "quickLook": "クイックルック",
       "info": "情報を見る",
       "reveal": "内包フォルダで表示",
-      "askOne": "AI 要約",
-      "askFolder": "このフォルダについて聞く",
-      "askMany": "{{count}} 項目について AI に聞く",
-      "magic": "自動化",
       "tools": "クイックアクション",
-      "toolsHint": "圧縮 · インデックス · 複製",
-      "agent": "AI エージェント",
-      "script": "スクリプト"
+      "toolsHint": "インデックス · 複製 · パスをコピー"
     },
     "picker": {
       "move": "{{count}} 項目を移動",
@@ -3518,16 +3529,10 @@
       "uploaded": "‘{{name}}’ をアップロードしました",
       "uploadFailed": "‘{{name}}’ をアップロードできませんでした。",
       "uploadedMany": "{{count}} 件のファイルをアップロードしました",
-      "magicStarted": "‘{{name}}’ を実行中",
       "failed": "失敗: {{message}}"
     },
     "info": {
       "title": "情報",
-      "quickLook": "クイックルック",
-      "download": "ダウンロード",
-      "ask": "AI 要約",
-      "askFolder": "聞く",
-      "move": "移動",
       "indexed": "AI エージェントに含める",
       "indexedOn": "内容まで検索できます",
       "indexedOff": "名前だけで検索できます",
@@ -3575,9 +3580,9 @@
       "open": "進行中と待機中の作業"
     },
     "rules": {
-      "add": "AI エージェントでルールを作成",
-      "section": "ルール",
-      "foot": "ファイルが追加・変更されたときに Dazzi が行うことを決めておきます。ルールは AI エージェントで設定できます。",
+      "section": "自動化（{{count}}）",
+      "foot": "自動化の作成や変更は、{{machine}} の Dazzi で行ってください。",
+      "daemonHint": "コンピュータの電源が入っている間に実行します",
       "daemonToggle": "バックグラウンドで実行"
     },
     "ai": {
@@ -3589,15 +3594,44 @@
       "suggest2": "ダウンロードフォルダを整理して",
       "suggest3": "最近の議事録を要約して"
     },
+    "set": {
+      "loading": "設定を読み込み中…",
+      "email": "メールアドレス",
+      "machine": "接続中の{{machine}}",
+      "currentPlan": "現在のプラン",
+      "usage": "今週の使用量",
+      "renewsOn": "次回のお支払い日",
+      "endsOn": "利用終了日",
+      "language": "言語",
+      "hiddenFiles": "隠しファイルを表示",
+      "answerModel": "回答モデル",
+      "webSearch": "ウェブ検索",
+      "webSearchHint": "回答するときにウェブも検索します",
+      "acOnly": "電源に接続しているときのみ",
+      "indexTime": "インデックス作成の時間",
+      "timeAlways": "常に",
+      "timeNight": "午前0時〜午前6時",
+      "timeOffHours": "業務時間外",
+      "exclude": "除外するパス",
+      "excludeNone": "なし",
+      "excludeHint": "インデックスから除外するパスをカンマで区切って入力します。",
+      "signOutTitle": "ログアウトしますか？",
+      "signOutBody": "{{machine}}のDazziからもログアウトされます。"
+    },
     "settingsHub": {
       "title": "設定",
-      "connection": "リモートアクセス · {{address}} · Dazzi {{version}}",
+      "plan": "プラン",
+      "ai": "AI",
       "signedOut": "サインインしていません"
+    },
+    "browseSettings": {
+      "hint": "「ブラウズ」タブに表示する項目を選びます。ここで隠しても{{machine}}のサイドバーは変わりません。",
+      "sections": "セクション",
+      "showAll": "隠した{{count}}件を再表示",
+      "note": "{{machine}}のサイドバーにフォルダを追加すると、ここにも表示されます。順序は{{machine}}のサイドバーに従います。"
     },
     "create": {
       "newFolder": "新規フォルダ",
-      "newText": "新規テキスト書類",
-      "newMarkdown": "新規 Markdown 書類",
       "upload": "このデバイスからアップロード",
       "uploadHint": "写真 · ファイル"
     },
@@ -3640,9 +3674,39 @@
     "defaultFileManagerOpenSettings": "設定を開く"
   },
   "firstRun": {
+    "back": "戻る",
+    "ai": {
+      "title": "AIをどこで使いますか？",
+      "lead": "回答をどこで作るかを決めます。あとから設定で変更できます。",
+      "recommended": "おすすめ",
+      "continue": "続ける",
+      "cloud": {
+        "title": "{{app}} クラウド",
+        "body": "回答に必要な部分だけを {{app}} のサーバーで処理します。読んだファイルは収集しません。"
+      },
+      "local": {
+        "title": "このコンピュータ",
+        "body": "Ollama や LM Studio などのローカル AI を接続します。すべての処理がこのコンピュータ内で行われます。"
+      }
+    },
+    "server": {
+      "title": "サーバーを接続してください",
+      "lead": "Ollama や LM Studio のように、このコンピュータで実行中のサーバーだけを接続できます。",
+      "connect": "接続",
+      "connecting": "接続しています…",
+      "later": "あとで接続"
+    },
+    "model": {
+      "title": "モデルを選択してください",
+      "connected": "✓ {{name}} に接続しました。",
+      "search": "モデルを検索",
+      "none": "モデルが見つかりません。",
+      "hint": "あとから設定で変更できます。",
+      "done": "完了"
+    },
     "folders": {
       "title": "{{app}}がこのフォルダを読み込みます",
-      "lead": "ここにあるファイルはすぐに検索できます。外したいフォルダはクリックしてオフにしてください。",
+      "lead": "読み終わると、ファイルを内容で探せます。不要なフォルダはクリックして外せます。",
       "groupLabel": "読み込むフォルダ",
       "kind": {
         "desktop": "デスクトップ",
@@ -3696,6 +3760,12 @@
       "counts": "バックグラウンドで読み込み中 · {{processed}} / {{total}}個",
       "reading": "バックグラウンドで読み込み中"
     },
+    "indexDone": {
+      "title": "ファイルをすべて読み込みました",
+      "body": "{{files}}個のファイルを読み込みました。ファイルについて何でも質問できます。",
+      "bodyNoCount": "ファイルについて何でも質問できます。",
+      "ask": "質問する"
+    },
     "cinema": {
       "title": "{{name}}へようこそ",
       "subtitleMac": "あなたのAIファインダー",
@@ -3732,8 +3802,6 @@
     },
     "signin": {
       "title": "{{app}}をはじめる",
-      "lead": "プランと使用量はアカウントに紐づきます。ファイルと検索インデックスはこのMacに保存されます。",
-      "leadPc": "プランと使用量はアカウントに紐づきます。ファイルと検索インデックスはこのPCに保存されます。",
       "busy": "ブラウザでログイン中…",
       "busyNote": "認証が完了すると自動的に戻ります。",
       "cancel": "キャンセル",
@@ -3748,17 +3816,17 @@
       "verifyingCode": "確認中…",
       "resendCode": "コードを再送",
       "resendIn": "{{seconds}}秒後に再送",
-      "useDifferentEmail": "別のメールを使う",
+      "useDifferentEmail": "別のメールアドレスでログイン",
       "signedIn": "ログインが完了しました",
       "otherAccount": "別のアカウントでログイン",
-      "offline": "サーバーに接続できないため、最後に確認した情報を表示しています。",
-      "agreeLead": "続行すると、Dazziの以下に同意したものとみなされます:",
+      "offline": "サーバーに接続できないため、\n最後に確認した情報を表示しています。",
+      "agreeLead": "続行すると、Dazziの以下に同意したものとみなされます",
       "agreeTerms": "利用規約",
       "agreePrivacy": "プライバシーポリシー",
       "agreeUse": "受け入れ可能な利用ポリシー",
       "google": "Googleで続ける",
       "github": "GitHubで続ける",
-      "later": "あとで",
+      "later": "ゲストとして続行",
       "continue": "はじめる",
       "marketingOptIn": "Dazziのお知らせや特典をメールで受け取る(任意)",
       "marketingOptInHint": "配信はいつでも停止できます。ログインコードと請求に関するメールは同意の有無にかかわらず送信されます。"

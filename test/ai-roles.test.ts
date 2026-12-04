@@ -115,3 +115,30 @@ describe("managed Jev and rerank defaults", () => {
 		expect(managedRoleUpdates({ jev: true, rerank: true }, [], [])).toEqual({});
 	});
 });
+
+describe("decision models detected on a custom server", () => {
+	it("offers the detected models under the server's own id as the backend", () => {
+		const server = { id: "custom-alibaba", decisionModels: ["decision-model"] };
+		expect(jevBackendFor(server)).toBe("custom-alibaba");
+		expect(jevModelsFor(server).map((model) => model.id)).toEqual(["decision-model"]);
+	});
+
+	it("offers nothing for a server with no detected models, a bare id, or a known provider's own table", () => {
+		expect(jevBackendFor({ id: "custom-alibaba", decisionModels: [] })).toBeUndefined();
+		expect(jevBackendFor({ id: "custom-alibaba" })).toBeUndefined();
+		expect(jevBackendFor("custom-alibaba")).toBeUndefined();
+		expect(jevBackendFor({ id: "openrouter", decisionModels: [] })).toBe("openrouter");
+		expect(jevModelsFor({ id: "bivia", decisionModels: [] }).map((model) => model.id)).toEqual(["dec-1"]);
+	});
+});
+
+describe("layered decision model list", () => {
+	it("keeps the curated models first and appends the rest without duplicates", () => {
+		const curated = jevModelsFor("openrouter").map((model) => model.id);
+		expect(curated[0]).toBe("typesafe/jev-1.13");
+		const merged = jevModelsFor({ id: "openrouter", decisionModels: ["typesafe/jev-1.13", "liquid/d1.3-ultra", "perplexity/pplx-decider-v1.3:free"] }).map((model) => model.id);
+		expect(merged.slice(0, curated.length)).toEqual(curated);
+		expect(merged.slice(curated.length)).toEqual(["liquid/d1.3-ultra", "perplexity/pplx-decider-v1.3:free"]);
+		expect(jevModelsFor({ id: "openrouter" }).map((model) => model.id)).toEqual(curated);
+	});
+});

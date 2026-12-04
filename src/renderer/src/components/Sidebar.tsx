@@ -186,11 +186,13 @@ export function Sidebar({
 					<div
 						key={group.label}
 						className="side-group flex flex-col gap-1"
-						{...(group.label === "Favorites" ? favoritesDrop.groupProps : {})}
+						{...(group.label === "Favorites" && group.headless !== true ? favoritesDrop.groupProps : {})}
 					>
-						<div className="side-label px-8 pt-4 pb-4 text-ink-muted text-badge font-semibold tracking-label">
-							{localizedGroupLabel(group.label)}
-						</div>
+						{group.headless === true ? null : (
+							<div className="side-label px-8 pt-4 pb-4 text-ink-muted text-badge font-semibold tracking-label">
+								{localizedGroupLabel(group.label)}
+							</div>
+						)}
 						{group.items.map((item) => {
 							const active = item.path === activePath && !settingsActive;
 							const status = item.kind === undefined ? undefined : sourceStatus?.[item.kind];

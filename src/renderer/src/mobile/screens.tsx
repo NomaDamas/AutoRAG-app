@@ -1,23 +1,25 @@
 /**
  * The phone shell's file screens: the places root (둘러보기), one folder
  * listing, Recents, and filename search. Each is a full-width page under the
- * transparent bar; rows open on tap, lift on long-press, and swipe left for
+ * top bar; rows open on tap, long-press opens their menu, and a left swipe shows
  * 휴지통 · 더보기. The shell owns navigation, selection and overlays, and
  * passes the callbacks in.
  */
 
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Ellipsis, HardDrive, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Ellipsis, HardDrive, Search, Trash2, X } from "lucide-react";
 import type { FsTagColor } from "../../../shared/fs-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
+import type { HideableSidebarSectionId, MobileBrowseSettings } from "../../../shared/sidebar-contract";
+import { SeedLoader } from "../components/SeedLoader";
 import type { FinderEntry } from "../data/entries";
 import type { NavGroup, NavItem } from "../data/places";
 import { cn } from "../lib/cn";
 import { formatModified, formatSize } from "../state/format";
 import { TAG_COLOR_TOKEN, tagDotsOf, type TagColors } from "../state/tags";
 import type { RecentsGroup } from "./model";
-import { Cell, Check, EntryName, Section, Thumb } from "./parts";
+import { Cell, Check, EntryName, Section, Switch, Thumb } from "./parts";
 
 /** A tag colour as a CSS value; colour 0 (none) draws the neutral grey. */
 export function tagCss(color: FsTagColor): string {
@@ -63,13 +65,14 @@ export function RowMeta({ entry, ctx }: { readonly entry: FinderEntry; readonly 
 					{dots.map((dot) => <i key={dot.name} style={{ background: tagCss(dot.color) }} />)}
 				</span>
 			)}
-			{status?.kind === "included" ? <span className="phone-ix" aria-label={t("mobile.info.indexed")}><Sparkles size={11} strokeWidth={2.4} /></span> : null}
+			{status?.kind === "included" ? <span className="phone-ix is-ready">{t("mobile.index.ready")}</span> : null}
+			{status?.kind === "pending" && !status.excluded ? <span className="phone-ix"><SeedLoader size={10} />{t("mobile.index.reading")}</span> : null}
 			<span className="phone-meta-text">{parts.join(" · ")}</span>
 		</div>
 	);
 }
 
-/** One list row: tap opens, long-press lifts it into the menu, a left swipe reveals 휴지통 · 더보기. */
+/** One list row: tap opens, long-press (or a right-click) opens its menu beside it, a left swipe reveals 휴지통 · 더보기. */
 export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry; readonly ctx: RowContext; readonly actions: RowActions }): ReactElement {
 	const { t } = useTranslation();
 	const rowRef = useRef<HTMLDivElement>(null);
@@ -139,11 +142,11 @@ export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry;
 		>
 			<div className="phone-swipe" style={{ width: SWIPE_OPEN }}>
 				<button type="button" className="is-more" onClick={(event) => { setOffset(0); actions.onMore(entry, event.currentTarget); }}>
-					<Ellipsis size={20} strokeWidth={2.2} />
+					<Ellipsis size={20} strokeWidth={1.6} />
 					{t("mobile.swipe.more")}
 				</button>
 				<button type="button" className="is-trash" onClick={() => { setOffset(0); actions.onTrash(entry); }}>
-					<Trash2 size={20} strokeWidth={2.2} />
+					<Trash2 size={20} strokeWidth={1.6} />
 					{ctx.inTrash ? t("mobile.select.restore") : t("mobile.swipe.trash")}
 				</button>
 			</div>
@@ -171,27 +174,6 @@ export function EntryRow({ entry, ctx, actions }: { readonly entry: FinderEntry;
 					<EntryName entry={entry} />
 					<RowMeta entry={entry} ctx={ctx} />
 				</span>
-				{ctx.selecting ? null : (
-					<span
-						role="button"
-						tabIndex={0}
-						className="phone-row-more"
-						aria-label={t("mobile.moreFor", { name: entry.name })}
-						onClick={(event) => {
-							event.stopPropagation();
-							actions.onMore(entry, event.currentTarget);
-						}}
-						onKeyDown={(event) => {
-							if (event.key === "Enter" || event.key === " ") {
-								event.preventDefault();
-								event.stopPropagation();
-								actions.onMore(entry, event.currentTarget);
-							}
-						}}
-					>
-						<Ellipsis size={20} strokeWidth={2.2} />
-					</span>
-				)}
 			</button>
 		</div>
 	);
@@ -260,6 +242,51 @@ export function EntryList({ entries, ctx, actions, grid }: { readonly entries: r
 
 /* ---------------------------------------------------------------- Places -- */
 
+const HIDEABLE_GROUPS: Readonly<Record<string, HideableSidebarSectionId>> = { Cloud: "cloud", Connections: "connections", Locations: "locations", Tags: "tags" };
+
+/**
+ * 설정 → 둘러보기: what the phone's 둘러보기 leaves out. It lists what the desktop sidebar shows (`groups` is the
+ * desktop's own layout), and a switch only adds to or removes from the phone's hidden list.
+ */
+export function BrowseSettingsBody({ groups, hidden, groupLabel, itemLabel, machine, onChange }: {
+	readonly groups: readonly NavGroup[];
+	readonly hidden: MobileBrowseSettings;
+	readonly groupLabel: (label: string) => string;
+	readonly itemLabel: (item: NavItem) => string;
+	readonly machine: string;
+	readonly onChange: (next: MobileBrowseSettings) => void;
+}): ReactElement {
+	const { t } = useTranslation();
+	const favorites = groups.find((group) => group.label === "Favorites")?.items.flatMap((item) => (item.sidebarId === undefined ? [] : [{ id: item.sidebarId, item }])) ?? [];
+	const sections = groups.flatMap((group) => {
+		const id = HIDEABLE_GROUPS[group.label];
+		return id === undefined ? [] : [{ id, label: groupLabel(group.label) }];
+	});
+	const hiddenCount = hidden.hiddenItems.length + hidden.hiddenSections.length;
+	const toggled = <T extends string>(list: readonly T[], id: T, show: boolean): readonly T[] => (show ? list.filter((value) => value !== id) : [...list.filter((value) => value !== id), id]);
+	return (
+		<>
+			<p className="phone-set-hint">{t("mobile.browseSettings.hint", { machine })}</p>
+			<Section title={groupLabel("Favorites")}>
+				{favorites.map(({ id, item }) => {
+					const Icon = item.kind === "home" ? HardDrive : item.icon;
+					const label = itemLabel(item);
+					return <Cell key={id} icon={<Icon size={22} strokeWidth={1.6} />} title={label} chevron={false} tail={<Switch checked={!hidden.hiddenItems.includes(id)} label={label} onChange={(show) => onChange({ ...hidden, hiddenItems: toggled(hidden.hiddenItems, id, show) })} />} testId="phone-browse-item" />;
+				})}
+			</Section>
+			{sections.length === 0 ? null : (
+				<Section title={t("mobile.browseSettings.sections")}>
+					{sections.map(({ id, label }) => (
+						<Cell key={id} title={label} chevron={false} tail={<Switch checked={!hidden.hiddenSections.includes(id)} label={label} onChange={(show) => onChange({ ...hidden, hiddenSections: toggled(hidden.hiddenSections, id, show) })} />} testId="phone-browse-section" />
+					))}
+				</Section>
+			)}
+			{hiddenCount === 0 ? null : <button type="button" className="phone-set-reset" data-testid="phone-browse-reset" onClick={() => onChange({ hiddenItems: [], hiddenSections: [] })}>{t("mobile.browseSettings.showAll", { count: hiddenCount })}</button>}
+			<p className="phone-set-note">{t("mobile.browseSettings.note", { machine })}</p>
+		</>
+	);
+}
+
 export function PlacesBody({ groups, groupLabel, itemLabel, onOpen, collapsed, onToggle, free }: {
 	readonly groups: readonly NavGroup[];
 	readonly groupLabel: (label: string) => string;
@@ -284,7 +311,7 @@ export function PlacesBody({ groups, groupLabel, itemLabel, onOpen, collapsed, o
 							return (
 								<Cell
 									key={item.path}
-									icon={item.tag === undefined ? <Icon size={22} strokeWidth={2} /> : <span className="phone-tagdot" style={{ background: tagCss(item.tag.color) }} />}
+									icon={item.tag === undefined ? <Icon size={22} strokeWidth={1.4} /> : <span className="phone-tagdot" style={{ background: tagCss(item.tag.color) }} />}
 									title={itemLabel(item)}
 									subtitle={free?.(item)}
 									onClick={item.available ? () => onOpen(item) : undefined}
@@ -324,12 +351,24 @@ export function RecentsBody({ groups, ctx, actions, grid, bucketLabel }: {
 
 /* ---------------------------------------------------------------- Search -- */
 
-export function SearchField({ value, onChange, onClose, inputRef }: { readonly value: string; readonly onChange: (value: string) => void; readonly onClose: () => void; readonly inputRef: React.RefObject<HTMLInputElement | null> }): ReactElement {
+/** The search field that heads 둘러보기 and each folder; tapping it opens filename search. */
+export function SearchButton({ onClick }: { readonly onClick: () => void }): ReactElement {
 	const { t } = useTranslation();
 	return (
-		<div className="phone-bar-row is-search">
-			<label className="phone-search-field phone-glass">
-				<Search size={18} strokeWidth={2.2} aria-hidden="true" />
+		<button type="button" className="phone-search-field is-button" onClick={onClick} data-testid="phone-tab-search">
+			<Search size={18} strokeWidth={1.6} aria-hidden="true" />
+			<span>{t("mobile.search.placeholder")}</span>
+		</button>
+	);
+}
+
+/** Search mode's top bar: the field and 취소, in place of the nav bar. */
+export function SearchHead({ value, onChange, onClose, inputRef }: { readonly value: string; readonly onChange: (value: string) => void; readonly onClose: () => void; readonly inputRef: React.RefObject<HTMLInputElement | null> }): ReactElement {
+	const { t } = useTranslation();
+	return (
+		<div className="phone-search-head">
+			<label className="phone-search-field">
+				<Search size={18} strokeWidth={1.6} aria-hidden="true" />
 				<input
 					ref={inputRef}
 					type="search"
@@ -346,12 +385,12 @@ export function SearchField({ value, onChange, onClose, inputRef }: { readonly v
 				/>
 				{value.length === 0 ? null : (
 					<button type="button" className="phone-acc-x" aria-label={t("mobile.search.clear")} onClick={() => onChange("")}>
-						<X size={16} strokeWidth={2.4} />
+						<X size={16} strokeWidth={1.6} />
 					</button>
 				)}
 			</label>
-			<button type="button" className="phone-gbtn phone-glass" aria-label={t("mobile.search.exit")} onClick={onClose}>
-				<X size={20} strokeWidth={2.2} />
+			<button type="button" className="phone-gtext is-prominent" aria-label={t("mobile.search.exit")} onClick={onClose}>
+				{t("common.cancel")}
 			</button>
 		</div>
 	);

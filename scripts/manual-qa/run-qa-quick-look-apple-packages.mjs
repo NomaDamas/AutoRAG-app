@@ -503,10 +503,10 @@ try {
 	// 8. The Interface language reaches the viewers, switched through Settings.
 	// -----------------------------------------------------------------------
 	await main.locator(".sidebar__item--settings").click();
-	const languageSelect = main.locator(selectField("App Language"));
+	const languageSelect = main.locator(selectField("Display Language"));
 	await languageSelect.waitFor({ timeout: 20_000 });
 	await pickSelect(languageSelect, "ko");
-	const korean = await poll(() => main.locator(selectField("앱 언어")).count(), (value) => value === 1, 15_000);
+	const korean = await poll(() => main.locator(selectField("화면 표시 언어")).count(), (value) => value === 1, 15_000);
 	check("the real Settings UI switches the app to 한국어", korean === 1, String(korean));
 	if (korean !== 1) info("korean settings", "the Settings UI never re-rendered in Korean; the panel checks below will report whatever came back");
 	await main.keyboard.press(chord("w"));

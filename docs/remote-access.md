@@ -203,9 +203,16 @@ desktop Finder. It runs the same host services; only the layout changes:
   Tapping a citation number or a source card opens that source's evidence
   sheet. A red badge on the tab counts questions and approvals waiting for an
   answer.
-- Automations lists the rules with the background switch on top; each rule
-  opens its own page (when it runs, what it does, its last run) with
-  **AI 채팅에서 편집 / Edit in AI Chat** and delete.
+- Automations lists the rules with the background switch on top and one
+  switch per rule. A phone only turns them on and off: making, changing, and
+  reading the runs of a rule is done in the desktop app.
+- An automation that fits a file is a row of the item menu under its own name.
+  Its run and result show in an alert over the list, with **결과 복사 / Copy
+  result** and **채팅 기록에 저장 / Save to chat history**; a running one can be
+  stopped or sent to the background.
+- Lists to choose from rise as sheets from the bottom edge: view and sort, the
+  chat's file permission (the shield in the composer), **대화 기록 / Chat
+  history**, and a Settings dropdown.
 - Settings lists the desktop's settings pages and opens them one at a time.
 - Background work (indexing, magic actions, fixes) shows above the tab bar; tap
   it for the full queue.

@@ -10,12 +10,16 @@ import { allTabs, focusPane, moveTab, updatePaneTabs, type Workspace } from "../
 /** The visible AI Search panel (one AI host per tab; hidden ones carry `.hidden`). */
 export const AI_HOST = "[data-ai-tab]:not(.hidden)";
 
-export type FirstRunScreen = "folders" | "setup" | "ready" | "tour" | "signin";
+/**
+ * `ai` asks where answers are made (Figma 762:138); choosing this computer adds `server` (762:181) and `model`
+ * (762:224) before the folders.
+ */
+export type FirstRunScreen = "ai" | "server" | "model" | "folders" | "setup" | "ready" | "tour" | "signin";
 
-/** The folder screen before a run starts; the setup run once one is under way (it may already have finished before a relaunch). */
+/** The AI choice before a run starts; the setup run once one is under way (it may already have finished before a relaunch). */
 export function initialScreen(status: SetupStatus): FirstRunScreen {
 	if (status.stage === "ready") return "ready";
-	return status.stage === "idle" ? "folders" : "setup";
+	return status.stage === "idle" ? "ai" : "setup";
 }
 
 /**

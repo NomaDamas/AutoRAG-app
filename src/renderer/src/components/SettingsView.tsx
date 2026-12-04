@@ -305,7 +305,7 @@ export function SettingsPageContent({
 }): ReactElement {
 	const { t } = useTranslation();
 	const { appSettings, snapshot, sources, sourcesReady, saveSnapshot, setSources, setError, changeAppSettings } = data;
-	if (data.loading || appSettings === null || snapshot === null) return <p className="linear-section-desc">{t("common.loading")}</p>;
+	if (data.loading || appSettings === null || snapshot === null) return <p className="linear-section-desc settings-loading">{t("common.loading")}</p>;
 	const page = normalizeCategory(category);
 	const sourceAlias = sourceAliasOf(page);
 	if (sourceAlias !== null) return <SourceDetailPage key={sourceAlias} snapshot={snapshot} onSaved={saveSnapshot} alias={sourceAlias} sources={sources} sourcesPending={!sourcesReady} setSources={setSources} onOpenApps={() => onNavigate("apps")} />;

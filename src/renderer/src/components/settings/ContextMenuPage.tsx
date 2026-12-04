@@ -738,18 +738,18 @@ export function ContextMenuPage({
 										</span>
 									) : null}
 									<span className="sidebar-row-spacer" />
-									{counts !== null && sectionVisible ? (
+									{counts !== null && sectionVisible && !isTags ? (
 										<span className="sidebar-section-count">{t("settingsCore.contextMenu.sectionCount", counts)}</span>
 									) : null}
-									<Switch
-										checked={sectionVisible}
-										disabled={isTags}
-										dataSwitchId={`cmenu-section:${sectionId}`}
-										ariaLabel={label}
-										onChange={() => {
-											if (!isTags) toggleSection(sectionId);
-										}}
-									/>
+									{/* 태그 is always shown, so its section has no switch, only the badge. */}
+									{isTags ? null : (
+										<Switch
+											checked={sectionVisible}
+											dataSwitchId={`cmenu-section:${sectionId}`}
+											ariaLabel={label}
+											onChange={() => toggleSection(sectionId)}
+										/>
+									)}
 								</div>
 
 								{sectionVisible ? (
@@ -780,13 +780,15 @@ export function ContextMenuPage({
 														{locked ? <Lock size={14} strokeWidth={1.5} className="cmenu-row-lock" aria-label={t("settingsCore.contextMenu.lockedBadge")} /> : null}
 														{keycap !== undefined ? <span className="sidebar-row-path">{keycap}</span> : null}
 														<span className="sidebar-row-spacer" />
-														<Switch
-															checked={visible}
-															disabled={locked}
-															dataSwitchId={spec.id}
-															ariaLabel={itemLabel}
-															onChange={() => toggleBuiltinItem(spec.id)}
-														/>
+														{/* A locked item (태그) cannot be hidden, so it has no switch: the lock says so. */}
+														{locked ? null : (
+															<Switch
+																checked={visible}
+																dataSwitchId={spec.id}
+																ariaLabel={itemLabel}
+																onChange={() => toggleBuiltinItem(spec.id)}
+															/>
+														)}
 													</div>
 												);
 											})

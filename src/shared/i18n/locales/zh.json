@@ -2076,8 +2076,7 @@
       "presetCustomEmpty": "更改任何设置后，你的配置会保存在这里",
       "favoritesTitle": "个人收藏项目",
       "favoritesDesc": "设置常用文件夹的显示与排列顺序。AI 智能体与自动化无法隐藏。",
-      "lockedBadge": "始终显示",
-      "lockedHint": "AI 智能体与自动化无法隐藏。",
+      "lockedHint": "AI 智能体无法隐藏。即使关闭个人收藏，它仍会留在侧边栏顶部。",
       "customBadge": "自定义文件夹",
       "removeCustom": "移除 {{name}}",
       "addCustomFolder": "添加文件夹",
@@ -2086,7 +2085,6 @@
       "addCustomPathLabel": "文件夹路径",
       "addCustomPathPlaceholder": "~/Projects 或 /Users/me/Work",
       "addCustomConfirm": "添加",
-      "sectionAlwaysShown": "个人收藏分区始终保持显示",
       "sectionCount": "显示 {{visible}}/{{total}}",
       "emptyCloud": "未连接任何云盘驱动器。",
       "emptyConnections": "没有已连接应用的附件文件夹。",
@@ -2295,8 +2293,7 @@
       "appearanceHint": "选择浅色或深色主题。",
       "appearanceLight": "浅色",
       "appearanceDark": "深色",
-      "appLanguage": "应用语言",
-      "appLanguageHint": "选择菜单和设置中显示的语言。",
+      "appLanguage": "显示语言",
       "finderTitle": "文件",
       "showHiddenFiles": "显示隐藏文件",
       "showHiddenFilesHint": "在文件列表中显示名称以句点（.）开头的文件和文件夹。",
@@ -2650,6 +2647,10 @@
         "discover": "重新搜索模型"
       },
       "searchModels": "搜索模型",
+      "detectDecision": "检测判定模型",
+      "detectingDecision": "检测中…",
+      "detectFound": "找到 {{count}} 个判定模型",
+      "detectNone": "在已连接的服务器上未找到判定模型",
       "emptySearchModels": "没有匹配的模型。",
       "emptyRoleModels": "没有可用于该角色的受支持模型。请先连接相应服务。",
       "emptyModels": "已连接的服务中没有可用的模型。",
@@ -3425,7 +3426,6 @@
     "connectedTo": "已连接到 {{name}}",
     "back": "返回",
     "more": "更多",
-    "moreFor": "{{name}} 的菜单",
     "add": "添加",
     "settings": "设置",
     "collapse": "折叠 {{name}}",
@@ -3441,7 +3441,24 @@
       "name": "名称",
       "date": "修改日期",
       "size": "大小",
-      "kind": "种类"
+      "kind": "种类",
+      "ascending": "升序 ↑",
+      "descending": "降序 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "总结这个文件夹",
+      "folderLatest": "最新的文档是哪个？",
+      "fileSummary": "总结这个文件",
+      "fileKeyPoints": "用三行整理要点",
+      "selectionCommon": "整理共同点",
+      "selectionDiff": "找出不同之处"
+    },
+    "askBar": {
+      "folder": "询问此文件夹",
+      "file": "询问此文件",
+      "selection": "询问所选的 {{count}} 项",
+      "expand": "全屏显示",
+      "collapse": "缩小显示"
     },
     "view": {
       "options": "显示选项",
@@ -3449,8 +3466,6 @@
       "list": "列表",
       "select": "选择"
     },
-    "folderInfo": "文件夹信息",
-    "askFolder": "询问此文件夹",
     "pathMenu": "转到上级文件夹",
     "select": {
       "all": "全选",
@@ -3460,9 +3475,12 @@
       "count": "已选择 {{count}} 项",
       "move": "移动",
       "copy": "拷贝",
-      "ask": "问 AI",
       "trash": "废纸篓",
       "restore": "还原"
+    },
+    "index": {
+      "ready": "可用 AI 搜索",
+      "reading": "读取中"
     },
     "swipe": {
       "trash": "废纸篓",
@@ -3472,17 +3490,10 @@
       "copy": "拷贝",
       "move": "移动",
       "download": "下载",
-      "quickLook": "快速查看",
       "info": "显示简介",
       "reveal": "在所在文件夹中显示",
-      "askOne": "AI 摘要",
-      "askFolder": "询问此文件夹",
-      "askMany": "询问 AI 关于 {{count}} 项",
-      "magic": "自动化",
       "tools": "快速操作",
-      "toolsHint": "压缩 · 索引 · 复制",
-      "agent": "AI 智能体",
-      "script": "脚本"
+      "toolsHint": "索引 · 复制 · 拷贝路径"
     },
     "picker": {
       "move": "移动 {{count}} 项",
@@ -3518,16 +3529,10 @@
       "uploaded": "已上传“{{name}}”",
       "uploadFailed": "无法上传“{{name}}”。",
       "uploadedMany": "已上传 {{count}} 个文件",
-      "magicStarted": "正在运行“{{name}}”",
       "failed": "失败：{{message}}"
     },
     "info": {
       "title": "简介",
-      "quickLook": "快速查看",
-      "download": "下载",
-      "ask": "AI 摘要",
-      "askFolder": "询问",
-      "move": "移动",
       "indexed": "纳入 AI 智能体",
       "indexedOn": "可以按内容查找",
       "indexedOff": "只能按名称查找",
@@ -3575,9 +3580,9 @@
       "open": "进行中和排队的任务"
     },
     "rules": {
-      "add": "用 AI 智能体创建规则",
-      "section": "规则",
-      "foot": "设定文件新建或变更时 Dazzi 要执行的操作。规则可以通过 AI 智能体设置。",
+      "section": "自动化（{{count}}）",
+      "foot": "要创建或修改自动化，请在 {{machine}} 上的 Dazzi 中操作。",
+      "daemonHint": "电脑开机期间运行",
       "daemonToggle": "在后台运行"
     },
     "ai": {
@@ -3589,15 +3594,44 @@
       "suggest2": "整理一下下载文件夹",
       "suggest3": "总结一下最近的会议纪要"
     },
+    "set": {
+      "loading": "正在加载设置…",
+      "email": "邮箱",
+      "machine": "已连接的 {{machine}}",
+      "currentPlan": "当前套餐",
+      "usage": "本周用量",
+      "renewsOn": "下次付款日",
+      "endsOn": "到期日",
+      "language": "语言",
+      "hiddenFiles": "显示隐藏文件",
+      "answerModel": "回答模型",
+      "webSearch": "网页搜索",
+      "webSearchHint": "回答时同时搜索网页",
+      "acOnly": "仅在接通电源时",
+      "indexTime": "索引时间",
+      "timeAlways": "始终",
+      "timeNight": "凌晨 0 点至 6 点",
+      "timeOffHours": "工作时间以外",
+      "exclude": "排除的路径",
+      "excludeNone": "无",
+      "excludeHint": "输入不建立索引的路径，用逗号分隔。",
+      "signOutTitle": "要退出登录吗？",
+      "signOutBody": "{{machine}} 上的 Dazzi 也会退出登录。"
+    },
     "settingsHub": {
       "title": "设置",
-      "connection": "远程访问 · {{address}} · Dazzi {{version}}",
+      "plan": "套餐",
+      "ai": "AI",
       "signedOut": "未登录"
+    },
+    "browseSettings": {
+      "hint": "选择“浏览”标签页中显示的项目。在这里隐藏不会改变 {{machine}} 的边栏。",
+      "sections": "分区",
+      "showAll": "重新显示已隐藏的 {{count}} 项",
+      "note": "在 {{machine}} 的边栏中添加文件夹后，这里也会显示。顺序与 {{machine}} 的边栏一致。"
     },
     "create": {
       "newFolder": "新建文件夹",
-      "newText": "新建文本文稿",
-      "newMarkdown": "新建 Markdown 文稿",
       "upload": "从此设备上传",
       "uploadHint": "照片 · 文件"
     },
@@ -3640,9 +3674,39 @@
     "defaultFileManagerOpenSettings": "查看设置"
   },
   "firstRun": {
+    "back": "返回",
+    "ai": {
+      "title": "要在哪里使用 AI？",
+      "lead": "选择在哪里生成回答。之后可以在设置中更改。",
+      "recommended": "推荐",
+      "continue": "继续",
+      "cloud": {
+        "title": "{{app}} 云",
+        "body": "只有生成回答所需的部分会在 {{app}} 服务器上处理。不会收集读取的文件。"
+      },
+      "local": {
+        "title": "本机",
+        "body": "连接 Ollama、LM Studio 等本地 AI。所有处理都在这台电脑上进行。"
+      }
+    },
+    "server": {
+      "title": "请连接服务器",
+      "lead": "只能连接在这台电脑上运行的服务器，例如 Ollama、LM Studio。",
+      "connect": "连接",
+      "connecting": "正在连接…",
+      "later": "稍后连接"
+    },
+    "model": {
+      "title": "请选择模型",
+      "connected": "✓ 已连接到 {{name}}。",
+      "search": "搜索模型",
+      "none": "未找到模型。",
+      "hint": "之后可以在设置中更改。",
+      "done": "完成"
+    },
     "folders": {
       "title": "{{app}} 将读取这些文件夹",
-      "lead": "这里的文件马上就能搜索。不想包含的文件夹，点一下即可关闭。",
+      "lead": "读取完成后，就能按内容查找文件。不需要的文件夹点一下即可移除。",
       "groupLabel": "要读取的文件夹",
       "kind": {
         "desktop": "桌面",
@@ -3696,6 +3760,12 @@
       "counts": "正在后台读取文件 · {{processed}} / {{total}} 个",
       "reading": "正在后台读取文件"
     },
+    "indexDone": {
+      "title": "已读取全部文件",
+      "body": "已读取 {{files}} 个文件。现在可以就你的文件提出任何问题。",
+      "bodyNoCount": "现在可以就你的文件提出任何问题。",
+      "ask": "提问"
+    },
     "cinema": {
       "title": "欢迎来到 {{name}}",
       "subtitleMac": "你的 AI 访达",
@@ -3732,8 +3802,6 @@
     },
     "signin": {
       "title": "开始使用 {{app}}",
-      "lead": "套餐和用量与账户关联。文件和搜索索引保存在这台 Mac 上。",
-      "leadPc": "套餐和用量与账户关联。文件和搜索索引保存在这台电脑上。",
       "busy": "正在浏览器中登录…",
       "busyNote": "认证完成后会自动返回。",
       "cancel": "取消",
@@ -3748,17 +3816,17 @@
       "verifyingCode": "正在验证…",
       "resendCode": "重新发送验证码",
       "resendIn": "{{seconds}} 秒后重发",
-      "useDifferentEmail": "使用其他邮箱",
+      "useDifferentEmail": "使用其他邮箱登录",
       "signedIn": "登录完成",
       "otherAccount": "使用其他账户登录",
-      "offline": "无法连接服务器，显示的是上次确认的信息。",
-      "agreeLead": "继续即表示您同意 Dazzi 的以下条款:",
+      "offline": "无法连接服务器，\n显示的是上次确认的信息。",
+      "agreeLead": "继续即表示您同意 Dazzi 的以下条款",
       "agreeTerms": "服务条款",
       "agreePrivacy": "隐私政策",
       "agreeUse": "可接受使用政策",
       "google": "使用 Google 继续",
       "github": "使用 GitHub 继续",
-      "later": "以后再说",
+      "later": "以访客身份继续",
       "continue": "开始使用",
       "marketingOptIn": "通过电子邮件接收 Dazzi 产品资讯和优惠(可选)",
       "marketingOptInHint": "您可以随时退订。登录验证码和账单邮件无论是否同意都会发送。"

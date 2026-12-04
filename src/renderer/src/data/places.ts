@@ -78,6 +78,11 @@ export interface NavItem {
 export interface NavGroup {
 	readonly label: string;
 	readonly items: readonly NavItem[];
+	/**
+	 * Drawn without its heading and without the pin drop target: Favorites when
+	 * the user turned the section off, which leaves only the AI Agent row.
+	 */
+	readonly headless?: boolean;
 }
 
 const ICONS: Readonly<Record<FsLocationIcon, LucideIcon>> = {
@@ -123,8 +128,9 @@ export const TAGS_GROUP_LABEL = "Tags";
 
 /**
  * The sidebar groups for `locations`, each section ordered and filtered by
- * `sidebar` (`DEFAULT_SIDEBAR_SETTINGS` when omitted). `AI Search` and
- * `Automations` ALWAYS head Favorites and cannot be hidden.
+ * `sidebar` (`DEFAULT_SIDEBAR_SETTINGS` when omitted). `AI Search` ALWAYS heads
+ * Favorites and cannot be hidden: with the Favorites section turned off it stays
+ * on its own, in a headless group.
  */
 export function navGroups(
 	locations: readonly FsLocation[],
@@ -136,7 +142,10 @@ export function navGroups(
 	const hiddenSections = new Set<string>(cfg.hiddenSections);
 
 	const buildSection = (sectionId: SidebarSectionId): NavGroup | null => {
-		if (sectionId !== "favorites" && hiddenSections.has(sectionId)) return null;
+		if (sectionId === "favorites" && hiddenSections.has(sectionId)) {
+			return { label: "Favorites", items: [AI_SEARCH_ITEM], headless: true };
+		}
+		if (hiddenSections.has(sectionId)) return null;
 
 		if (sectionId === "favorites") {
 			interface CustomizableFavorite {
