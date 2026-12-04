@@ -34,7 +34,7 @@
  *   bun run qa script scripts/manual-qa/run-qa-finder-index-map.mjs
  */
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
 import { homeEnv, rmRetry } from "./platform.mjs";
@@ -62,7 +62,8 @@ const DOCS = join(WORK, "docs");
 const USER_DATA = join(WORK, "user-data");
 for (const dir of [DOCS, join(WORK, "workspace"), join(WORK, "pi-agent"), join(WORK, "home")]) mkdirSync(dir, { recursive: true });
 // The VM runner copies the host's model cache, including the SPLADE weights for this real keyword-only index.
-const MODELS = process.env.INL_CACHE_DIR ?? join(process.env.HOME ?? "", ".cache", "im-not-llm", "models");
+// homedir(), not HOME: Windows has no HOME, and the cache then resolved to a path relative to the checkout.
+const MODELS = process.env.INL_CACHE_DIR ?? join(homedir(), ".cache", "im-not-llm", "models");
 if (!existsSync(MODELS)) {
 	console.log(`SKIP: no on-device sparse model cache at ${MODELS}; real indexing cannot run`);
 	rmSync(WORK, { recursive: true, force: true });
