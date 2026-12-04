@@ -18,6 +18,7 @@ const bridge = vi.hoisted(() => {
 		configGet: vi.fn(),
 		configPatch: vi.fn(),
 		sourcesList: vi.fn(),
+		discordProbe: vi.fn(() => Promise.resolve({ appInstalled: null })),
 		refreshScheduleGet: vi.fn(),
 		providersList: vi.fn(),
 		mcpGet: vi.fn(),

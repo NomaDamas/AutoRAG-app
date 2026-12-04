@@ -2537,7 +2537,11 @@
       "resetInMinutes": "{{minutes}}分",
       "planManage": "プランの管理",
       "resetIn": "{{time}}後にリセット",
-      "usedPercent": "{{percent}}% 使用済み"
+      "usedPercent": "{{percent}}% 使用済み",
+      "marketingName": "お知らせ・特典メールの受信",
+      "marketingHint": "任意です。ログインコードと請求メールは引き続き送信されます。",
+      "marketingRecordedOn": "{{date}}にNomaDamasが受信への同意を記録しました。Dazziのお知らせや特典をメールでお送りします。",
+      "marketingRecordedOff": "{{date}}にNomaDamasが配信停止を記録しました。今後、広告メールはお送りしません。"
     },
     "ai": {
       "kind": {
@@ -2918,59 +2922,59 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "telecrawl アーカイブから Telegram メッセージを検索します。"
+        "summary": "Telegram のチャットを検索します。"
       },
       "whatsapp": {
-        "summary": "wacrawl アーカイブから WhatsApp メッセージを検索します。"
+        "summary": "WhatsApp のチャットを検索します。"
       },
       "slack": {
-        "summary": "slacrawl アーカイブから Slack メッセージを検索します。"
+        "summary": "Slack アプリのチャンネルと会話を検索します。"
       },
       "discord": {
-        "summary": "discrawl アーカイブから Discord メッセージを検索します。"
+        "summary": "このコンピュータの Discord アプリから、選んだチャンネルのメッセージを検索します。"
       },
       "clawgallery": {
-        "summary": "clawgallery 画像アーカイブを検索します。"
+        "summary": "ClawGallery の画像ライブラリを検索します。"
       },
       "notion": {
-        "summary": "notcrawl アーカイブから Notion ドキュメントを検索します。"
+        "summary": "Notion のページとドキュメントを検索します。"
       },
       "lark": {
-        "summary": "lark-cli で Lark のメッセージとドキュメントを検索します。"
+        "summary": "Lark のメッセージとドキュメントを検索します。"
       },
       "kakao": {
-        "summary": "lazykatok アーカイブから KakaoTalk メッセージを検索します。"
+        "summary": "カカオトークのチャットを検索します。"
       },
       "github": {
-        "summary": "GitHub の issue と PR を REST API でインデックスします。"
+        "summary": "リポジトリの Issue と PR を検索します。"
       },
       "githubGist": {
-        "summary": "認証済みアカウントの GitHub Gist をインデックスします。"
+        "summary": "自分の GitHub Gist を検索します。"
       },
       "cloudDrive": {
-        "summary": "rclone リモートを増分ミラーリングしてインデックスします。"
+        "summary": "クラウドドライブのファイルを検索します。"
       },
       "mailcrawl": {
-        "summary": "mailcrawl でメールとローカルの .eml / .mbox アーカイブを検索します。"
+        "summary": "メールボックスと .eml / .mbox メールファイルを検索します。"
       },
       "obsidian": {
-        "summary": "MinSync で Obsidian の保管庫を検索します。"
+        "summary": "Obsidian Vault のノートを検索します。"
       },
       "rss": {
-        "summary": "RSS 2.0 / Atom フィードをポーリングしてインデックスします。"
+        "summary": "購読している RSS・Atom フィードの新しい記事を検索します。"
       },
       "nogon": {
         "name": "ブラウザ履歴",
         "summary": "ブラウザで閲覧したウェブページを検索します。"
       },
       "calendar": {
-        "summary": "EventKit MCP 経由で macOS のカレンダー予定とリマインダーをライブ照会します。"
+        "summary": "macOS のカレンダーの予定とリマインダーをその都度調べます。"
       },
       "spotlight": {
-        "summary": "macOS Spotlight (mdfind) でローカルファイルをライブ照会します。"
+        "summary": "macOS Spotlight でこの Mac のファイルをその都度探します。"
       },
       "wombat": {
-        "summary": "Claude Code や Codex などの AI コーディングエージェントとの過去の会話を wombat で検索します。"
+        "summary": "Claude Code や Codex などの AI コーディングエージェントとの過去の会話を検索します。"
       }
     },
     "groups": {
@@ -2981,7 +2985,6 @@
       "telegram": "Telegram (telecrawl)",
       "whatsapp": "WhatsApp (wacrawl)",
       "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
       "clawGallery": "ClawGallery",
       "notion": "Notion (notcrawl)",
       "lark": "Lark (lark-cli)",
@@ -3008,7 +3011,6 @@
       "maxBufferBytes": "最大バッファ (bytes)",
       "env": "環境変数",
       "workspaceId": "ワークスペース id",
-      "guildId": "ギルド id",
       "defaultMode": "デフォルトの検索モード",
       "embeddingProvider": "埋め込みプロバイダー",
       "embeddingModel": "埋め込みモデル",
@@ -3203,17 +3205,20 @@
         "cloudDev": "クラウド・開発",
         "newsOther": "ニュース・その他"
       },
-      "empty": "接続済みのアプリがありません。下から追加してください。",
-      "connectApps": "アプリを接続",
-      "connect": "接続",
-      "promptTitle": "{{name}} を接続",
-      "promptDesc": "接続 ID を入力してください。空欄にするとテンプレート名を使います。",
-      "promptLabel": "接続 ID",
-      "promptConfirm": "接続を追加",
       "macOnlyCalendar": "macOS（EventKit）でのみ利用できます。",
       "macOnlySpotlight": "macOS（Spotlight）でのみ利用できます。",
       "macOnlyWhatsapp": "macOS（WhatsApp）でのみ利用できます。",
-      "disconnect": "接続を解除"
+      "search": "アプリを検索",
+      "noMatch": "「{{query}}」に一致するアプリはありません。",
+      "connected": "接続済み",
+      "groupDescriptions": {
+        "messengers": "チャットやチャンネルのメッセージを検索します。",
+        "docsNotes": "文書、ノート、画像ライブラリを検索します。",
+        "aiSessions": "AI コーディングエージェントとの会話を検索します。",
+        "mail": "メールボックスのメールを検索します。",
+        "cloudDev": "クラウドドライブと開発ツールの資料を検索します。",
+        "newsOther": "ブラウザ履歴、予定、ニュースなどその他の資料です。"
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "この接続の設定を管理します。",
@@ -3346,6 +3351,47 @@
         "hour12": "12時間ごと",
         "day1": "1日ごと"
       }
+    },
+    "discord": {
+      "detected": "Discord アプリを検出",
+      "appMissing": "Discord アプリが必要",
+      "connect": "{{count}} 件のチャンネルを接続",
+      "save": "保存",
+      "loading": "Discord アプリからチャンネルを読み込んでいます…",
+      "empty": "まだ取り込めるチャンネルがありません。読みたいチャンネルを Discord アプリで一度開いてから、もう一度お試しください。",
+      "errorAppMissing": "このコンピュータに Discord アプリが見つかりません。インストールしてからもう一度お試しください。",
+      "errorToolMissing": "Discord を読むツール (discrawl) が見つかりません。Dazzi を再インストールしてください。",
+      "errorFailed": "チャンネルを読み込めませんでした: {{detail}}",
+      "retry": "再試行",
+      "search": "チャンネルを検索",
+      "selectAll": "すべて選択",
+      "unnamedServer": "サーバー · {{channels}}",
+      "directMessages": "ダイレクトメッセージ",
+      "thread": "スレッド",
+      "messages": "メッセージ {{count}} 件",
+      "channelsRow": "読むチャンネル",
+      "channelsSome": "選んだチャンネルだけを読みます。読み取り専用です。",
+      "channelsAll": "すべてのチャンネルを読みます。読み取り専用です。",
+      "unnamedChannel": "名前のないチャンネル",
+      "unnamedServerEmpty": "名前のないサーバー",
+      "expand": "{{name}} を開く",
+      "collapse": "{{name}} を閉じる",
+      "channelCount": "チャンネル {{count}} 件",
+      "channelsPicked": "{{count}} 件中 {{picked}} 件を選択"
+    },
+    "connect": {
+      "crumbAria": "現在地",
+      "connect": "接続",
+      "install": "{{name}} をインストール",
+      "needsName": "必要なもの",
+      "needsApp": "このコンピュータの {{name}} アプリ",
+      "appInstalled": "インストール済み",
+      "appMissing": "未インストール",
+      "readName": "アクセス",
+      "readOnly": "読み取り専用です。検索に必要な内容だけを読み、何も送信・変更しません。",
+      "availabilityName": "このコンピュータ",
+      "notHere": "このコンピュータでは接続できません。",
+      "channelsDesc": "選んだチャンネルのメッセージだけを検索します。サーバーを選ぶと、その中のチャンネルがすべて選ばれます。"
     },
     "gmail": {
       "title": "Gmail でメールを送信",
@@ -3803,7 +3849,9 @@
       "google": "Googleで続ける",
       "github": "GitHubで続ける",
       "later": "あとで",
-      "continue": "はじめる"
+      "continue": "はじめる",
+      "marketingOptIn": "Dazziのお知らせや特典をメールで受け取る(任意)",
+      "marketingOptInHint": "配信はいつでも停止できます。ログインコードと請求に関するメールは同意の有無にかかわらず送信されます。"
     }
   },
   "tutorials": {

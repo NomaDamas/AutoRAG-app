@@ -108,30 +108,8 @@ export const TEMPLATES: readonly TemplateMeta[] = [
 		summary: "settingsSources.templates.discord.summary",
 		channels: "both",
 		polling: true,
-		groups: [
-			{
-				title: "settingsSources.groups.discord",
-				fields: [
-					{ key: "guildId", label: "settingsSources.fields.guildId", kind: "text" },
-					{ key: "defaultMode", label: "settingsSources.fields.defaultMode", kind: "select", options: ["hybrid", "fts", "semantic"] },
-					{ key: "embeddingProvider", label: "settingsSources.fields.embeddingProvider", kind: "text", hint: "settingsSources.fields.hint.embeddingProvider" },
-					{ key: "embeddingModel", label: "settingsSources.fields.embeddingModel", kind: "text", hint: "settingsSources.fields.hint.embeddingModel" },
-					{ key: "embedLimit", label: "settingsSources.fields.embedLimit", kind: "number" },
-				],
-			},
-			{
-				title: "settingsSources.groups.advancedRuntime",
-				fields: [
-					{ key: "binaryPath", label: "settingsSources.fields.binaryPath", kind: "text" },
-					{ key: "configPath", label: "settingsSources.fields.configPath", kind: "text" },
-					{ key: "root", label: "settingsSources.fields.root", kind: "text" },
-					{ key: "workspacePath", label: "settingsSources.fields.workspacePath", kind: "text" },
-					{ key: "timeoutMs", label: "settingsSources.fields.timeoutMs", kind: "number" },
-					{ key: "maxBufferBytes", label: "settingsSources.fields.maxBufferBytes", kind: "number" },
-					{ key: "env", label: "settingsSources.fields.env", kind: "env", hint: "settingsSources.fields.hint.envSimple" },
-				],
-			},
-		],
+		// The Discord app is the whole setup; which channels to read is chosen in its own picker (DiscordConnectDialog).
+		groups: [],
 	},
 	{
 		id: "clawgallery",
@@ -819,4 +797,27 @@ function EnvEditor({ value, onChange }: { readonly value: unknown; readonly onCh
 			) : null}
 		</div>
 	);
+}
+
+/** Official download pages the app links to when a connector needs a desktop app. */
+const TEMPLATE_APP_URLS: Readonly<Record<string, string>> = {
+	telegram: "https://macos.telegram.org/",
+	whatsapp: "https://www.whatsapp.com/download/mac",
+	slack: "https://slack.com/downloads/mac",
+	discord: "https://discord.com/download",
+	notion: "https://www.notion.com/desktop",
+	lark: "https://www.larksuite.com/download",
+	kakao: "https://apps.apple.com/kr/app/kakaotalk/id869223134",
+	obsidian: "https://obsidian.md/download",
+};
+
+/** The same pages for Windows where the Mac one is a different link (`slack.com/downloads/windows`). */
+const WINDOWS_APP_URLS: Readonly<Record<string, string>> = {
+	telegram: "https://desktop.telegram.org/",
+	whatsapp: "https://www.whatsapp.com/download",
+	slack: "https://slack.com/downloads/windows",
+};
+
+export function appDownloadUrl(type: string, platform: string): string | undefined {
+	return (platform === "win32" ? WINDOWS_APP_URLS[type] : undefined) ?? TEMPLATE_APP_URLS[type];
 }

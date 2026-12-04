@@ -25,7 +25,7 @@ import type { ChatStore } from "./chat-store";
 import { saveMagicActionToHistory } from "./magic-action-history";
 import { OS_REQUEST_CHANNELS } from "../shared/os-request-contract";
 import { SETTINGS_CHANNELS, type EmbeddingChangeRequest, type JsonValue, type McpServerInput, type ProviderAuthKind, type ProviderServerInput, type SettingsBridge } from "../shared/settings-contract";
-import { ACCOUNT_CHANNELS, isAccountSignInOptions, isPaidPlanId } from "../shared/account-contract";
+import { ACCOUNT_CHANNELS, isAccountSignInOptions, isMarketingConsentSource, isPaidPlanId } from "../shared/account-contract";
 import { isPickPathKind, ONBOARDING_CHANNELS } from "../shared/onboarding-contract";
 import { isRevealLightFrame, type RevealLightFrame } from "../shared/reveal-light";
 import { isServiceRunRequest, SERVICES_CHANNELS } from "../shared/services-contract";
@@ -468,6 +468,8 @@ export function registerSettingsIpcHandlers(service: SettingsBridge): void {
 	ipcMain.handle(SETTINGS_CHANNELS.mcpUpsert, (_event, input: unknown) => service.mcpUpsert(requireMcpServerInput(input)));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpRemove, (_event, name: unknown) => service.mcpRemove(requireNonEmptyString(name, "MCP server name")));
 	ipcMain.handle(SETTINGS_CHANNELS.mcpConnectInfo, () => service.mcpConnectInfo());
+	ipcMain.handle(SETTINGS_CHANNELS.discordProbe, () => service.discordProbe());
+	ipcMain.handle(SETTINGS_CHANNELS.discordChannels, () => service.discordChannels());
 }
 
 /** AutoRAG account: every renderer-supplied sign-in, plan and promo payload is validated here. */
@@ -486,6 +488,12 @@ export function registerAccountIpcHandlers(service: AccountService): void {
 		if (typeof email !== "string" || email.trim().length === 0) throw new TypeError("account:verifyEmailOtp expects a non-empty email string");
 		if (typeof code !== "string" || !/^\d{6}$/u.test(code.trim())) throw new TypeError("account:verifyEmailOtp expects a 6-digit code");
 		return service.verifyEmailOtp(email, code);
+	});
+	ipcMain.handle(ACCOUNT_CHANNELS.marketingConsent, () => service.marketingConsent());
+	ipcMain.handle(ACCOUNT_CHANNELS.setMarketingConsent, (_event, subscribed: unknown, source: unknown) => {
+		if (typeof subscribed !== "boolean") throw new TypeError("account:setMarketingConsent expects subscribed as a boolean");
+		if (!isMarketingConsentSource(source)) throw new TypeError("account:setMarketingConsent expects \"app-signup\" or \"app-settings\"");
+		return service.setMarketingConsent(subscribed, source);
 	});
 	ipcMain.handle(ACCOUNT_CHANNELS.cancelSignIn, () => service.cancelSignIn());
 	ipcMain.handle(ACCOUNT_CHANNELS.signOut, () => service.signOut());

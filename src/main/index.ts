@@ -138,6 +138,7 @@ import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
 import { createEmbeddingSettingsService } from "./embedding-settings-service";
 import { createMcpSettingsService } from "./mcp-settings-service";
+import { createDiscordConnectService } from "./discord-connect";
 import { resolveMcpConnectInfo } from "./mcp-connect-info";
 import { answerQuestion, createDefaultAgentFactory, createSearchService } from "./search-service";
 import { createInteractionHub } from "./interaction-hub";
@@ -1109,6 +1110,7 @@ app.whenReady().then(async () => {
 		providers: providerAuth,
 		embedding: embeddingService,
 		mcp: createMcpSettingsService({ agentDir: () => getAgentDir() }),
+		discord: createDiscordConnectService({ platform: process.platform, env: process.env, home: homedir() }),
 		mcpConnect: () => resolveMcpConnectInfo({ resourcesPath: process.resourcesPath, entryPath: join(import.meta.dirname, "mcp-server.js"), env: process.env, platform: process.platform }),
 		applyOsMenu: async (next, previous) => {
 			if (next.osMenuIntegration) {

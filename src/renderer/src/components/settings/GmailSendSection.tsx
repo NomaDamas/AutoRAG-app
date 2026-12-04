@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import type { GmailStatus } from "../../../../shared/gmail-contract";
 import { cn } from "../../lib/cn";
 import { buttonClass } from "../primitives/button";
-import { Section } from "./SettingsKit";
 
 const BUTTON = cn("linear-btn settings-apps-btn", buttonClass({ size: "md" }));
 
@@ -61,7 +60,8 @@ export function GmailSendSection(): ReactElement {
 	const meta = waiting ? t("settingsSources.gmail.waiting") : connected ? status?.email : status?.canConnect === false ? t("settingsSources.gmail.noClient") : null;
 
 	return (
-		<Section title={t("settingsSources.gmail.title")}>
+		<section className="settings-apps-section" data-apps-section="gmail-send">
+			<h2 className="settings-apps-section-title">{t("settingsSources.gmail.title")}</h2>
 			{error !== null ? <div className="settings-error" role="alert">{error}</div> : null}
 			{status === null ? null : (
 				<div className="settings-list">
@@ -80,6 +80,6 @@ export function GmailSendSection(): ReactElement {
 					</div>
 				</div>
 			)}
-		</Section>
+		</section>
 	);
 }
