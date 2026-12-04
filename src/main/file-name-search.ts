@@ -411,9 +411,10 @@ function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: strin
 	return {
 		async search(query, scope) {
 			const everything = await getClient();
-			// Everything answers an empty list for a folder it does not index (a connection's own folder): that is
-			// "not mine to answer", so the caller walks the disk, not "nothing there".
-			if (scope !== undefined && !indexed.some((folder) => withinWindowsFolder(scope, folder))) return null;
+			// Everything answers an empty list for a folder it does not index: one outside its folders, or the .autorag inside
+			// each that the instance skips (a connection's attachments live there). That is "not mine to answer", so the caller
+			// walks the disk, not "nothing there".
+			if (scope !== undefined && (!indexed.some((folder) => withinWindowsFolder(scope, folder)) || indexed.some((folder) => withinWindowsFolder(scope, `${folder}\\.autorag`)))) return null;
 			const request: EverythingSearchRequest = {
 				query: everythingRegexQuery(query),
 				maxResults: SEARCH_MAX_RESULTS,
