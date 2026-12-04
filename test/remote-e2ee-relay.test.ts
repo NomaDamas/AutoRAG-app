@@ -192,7 +192,7 @@ interface Machine {
 
 const SECRET_NAME = "report-kim@corp.kr.txt";
 
-function machine(stateDir: string, name: string): Machine {
+function machine(stateDir: string, name: string, extra: Partial<Parameters<typeof createE2eeRelayService>[0]> = {}): Machine {
 	const calls: RemoteCall[] = [];
 	const listeners = new Set<(status: RemoteRelayStatus) => void>();
 	const uiPushListeners = new Set<(push: { readonly channel: string; readonly payload: unknown }) => void>();
@@ -217,6 +217,7 @@ function machine(stateDir: string, name: string): Machine {
 			if (call.method === "locations") return [{ name: "Home", path: "/home", section: "favorites", available: true }];
 			throw new Error(`unexpected ${call.method}`);
 		},
+		...extra,
 	});
 	return {
 		service,
@@ -367,5 +368,28 @@ describe("createE2eeRelayService over a local relay hub", () => {
 			await new Promise((r) => setTimeout(r, 20));
 		}
 		expect(two.uiSubCount()).toBe(0);
+	});
+
+	it("upgrades an E2EE peer session to direct LAN TCP transport when reachable and runs encrypted RPCs over LAN", async () => {
+		const hub = await startHub();
+		cleanup.push(() => hub.close());
+		const dirs: [string, string] = [await mkdtemp(join(tmpdir(), "relay-lan-a-")), await mkdtemp(join(tmpdir(), "relay-lan-b-"))];
+		cleanup.push(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))).then(() => undefined));
+		const one = machine(dirs[0], "MacLAN", { lanCandidateIps: ["127.0.0.1"] });
+		const two = machine(dirs[1], "WinLAN", { lanCandidateIps: ["127.0.0.1"] });
+		cleanup.push(() => one.service.stop(), () => two.service.stop());
+
+		await one.service.connect({ relayUrl: hub.url, accountToken: ACCOUNT_TOKEN });
+		await two.service.connect({ relayUrl: hub.url, accountToken: ACCOUNT_TOKEN });
+		const twoId = (await two.service.status()).deviceId;
+
+		await one.waitFor((s) => s.peers.some((p) => p.deviceId === twoId));
+		await one.service.browsePeer(twoId, "/home");
+
+		const upgraded = await one.waitFor((s) => s.peers.some((p) => p.deviceId === twoId && p.transport === "lan"));
+		expect(upgraded.peers.find((p) => p.deviceId === twoId)?.transport).toBe("lan");
+
+		const listing = (await one.service.browsePeer(twoId, "/home")) as { entries: Array<{ name: string }> };
+		expect(listing.entries[0]?.name).toBe(SECRET_NAME);
 	});
 });

@@ -42,6 +42,8 @@ export interface RelayPeerInfo {
 	readonly fingerprint: string;
 	/** True once an E2EE session is established with this peer. */
 	readonly secure: boolean;
+	/** Active data transport for this peer: direct E2EE LAN socket or E2EE cloud relay. */
+	readonly transport?: "lan" | "relay";
 }
 
 /** `pii-redacted` strips personal data on this machine before a reply leaves it; `full-access` does not. */

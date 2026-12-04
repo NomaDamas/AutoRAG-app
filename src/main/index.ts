@@ -1,4 +1,4 @@
-import { request as httpRequest } from "node:http";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { homedir } from "node:os";
 import { access, open, stat } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
@@ -1235,6 +1235,7 @@ app.whenReady().then(async () => {
 		}
 		return { port: st.port, token };
 	};
+	const loopbackProxyAgent = new HttpAgent({ keepAlive: true, maxSockets: 16 });
 	const proxyToLocalUi = async (req: {
 		readonly method: string;
 		readonly path: string;
@@ -1254,7 +1255,7 @@ app.whenReady().then(async () => {
 		if (req.body.length > 0) fwdHeaders["content-length"] = String(req.body.length);
 		return new Promise((resolve, reject) => {
 			const upstream = httpRequest(
-				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders },
+				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders, agent: loopbackProxyAgent },
 				(res) => {
 					const chunks: Buffer[] = [];
 					res.on("data", (chunk: Buffer) => chunks.push(chunk));

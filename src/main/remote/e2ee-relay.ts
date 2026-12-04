@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer, type ServerResponse } from "node:http";
+import { createConnection, createServer as createTcpServer, type Server as TcpServer, type Socket as TcpSocket } from "node:net";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { hostname, platform as osPlatform, tmpdir } from "node:os";
+import { hostname, networkInterfaces, platform as osPlatform, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { isJsonObject } from "../../shared/settings-contract";
 import type { DirListing, FsBatchResult, FsEntry, FsOpError } from "../../shared/fs-contract";
@@ -109,6 +110,10 @@ export interface E2eeRelayDeps {
 	readonly localRendererRoot?: string;
 	/** Subscribes to live desktop & worker push events for a peer's remote UI session (SSE over E2EE). */
 	readonly subscribeUiEvents?: (sessionId: string, listener: (push: { readonly channel: string; readonly payload: unknown }) => void) => () => void;
+	/** Optional override for LAN candidate IPv4 addresses advertised over E2EE (primarily for deterministic tests). */
+	readonly lanCandidateIps?: readonly string[];
+	/** Disable LAN direct TCP listener/probing when explicitly false. Defaults to true. */
+	readonly enableLanDirect?: boolean;
 	/**
 	 * This machine's own Finder copy or move (conflict names, undo history). Files pasted from another machine are
 	 * pulled into a staging folder first and then go through it, as a local copy would.
@@ -218,6 +223,11 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	const peerUiServers = new Map<string, { readonly server: HttpServer; readonly port: number }>();
 	const peerSseClients = new Map<string, Set<ServerResponse>>();
 	const hostUiEventUnsubs = new Map<string, () => void>();
+	const lanSockets = new Map<string, TcpSocket>();
+	const lanProbing = new Set<string>();
+	let lanServer: TcpServer | null = null;
+	let lanPort = 0;
+	const lanEnabled = deps.enableLanDirect !== false;
 	const quickLookCache = createRemoteQuickLookCache({
 		rootDir: join(tmpdir(), `dazzi-remote-ql-${process.pid}`),
 	});
@@ -304,6 +314,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 						...(alias ? { alias } : {}),
 						fingerprint: fingerprint(peer.idPub),
 						secure: sessions.has(peer.deviceId),
+						transport: lanSockets.has(peer.deviceId) ? "lan" : "relay",
 					};
 				}),
 			agentTokens: state.agentTokens.map(({ hash: _hash, ...info }): RelayAgentTokenInfo => info),
@@ -379,8 +390,211 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		}
 	}
 
+	function collectLanIps(): string[] {
+		if (deps.lanCandidateIps !== undefined) return [...deps.lanCandidateIps];
+		const out: string[] = [];
+		const ifaces = networkInterfaces();
+		for (const entries of Object.values(ifaces)) {
+			if (entries === undefined) continue;
+			for (const entry of entries) {
+				if (entry.family !== "IPv4" || entry.internal) continue;
+				const ip = entry.address;
+				if (
+					ip.startsWith("10.") ||
+					ip.startsWith("192.168.") ||
+					/^172\.(1[6-9]|2\d|3[0-1])\./.test(ip)
+				) {
+					out.push(ip);
+				}
+			}
+		}
+		return out;
+	}
+
+	function writeLanFrame(sock: TcpSocket, message: Record<string, unknown>): void {
+		const body = Buffer.from(JSON.stringify(message), "utf8");
+		const header = Buffer.allocUnsafe(4);
+		header.writeUInt32BE(body.length, 0);
+		sock.write(Buffer.concat([header, body]));
+	}
+
+	function attachLanFrameReader(sock: TcpSocket, onFrame: (message: Record<string, unknown>) => void): void {
+		let buf: Buffer = Buffer.alloc(0);
+		sock.on("data", (chunk: Buffer) => {
+			buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
+			while (buf.length >= 4) {
+				const len = buf.readUInt32BE(0);
+				if (len > 32 * 1024 * 1024) {
+					sock.destroy();
+					return;
+				}
+				if (buf.length < 4 + len) return;
+				const slice = buf.subarray(4, 4 + len);
+				buf = buf.subarray(4 + len);
+				try {
+					const parsed: unknown = JSON.parse(slice.toString("utf8"));
+					if (isJsonObject(parsed)) onFrame(parsed);
+				} catch {
+					sock.destroy();
+					return;
+				}
+			}
+		});
+	}
+
+	function closeLanSocket(peerId: string): void {
+		const sock = lanSockets.get(peerId);
+		if (sock === undefined) return;
+		lanSockets.delete(peerId);
+		try {
+			sock.destroy();
+		} catch {
+			// already closed
+		}
+	}
+
+	function ensureLanServer(): Promise<number> {
+		if (!lanEnabled) return Promise.resolve(0);
+		if (lanServer !== null && lanPort > 0) return Promise.resolve(lanPort);
+		return new Promise((resolve) => {
+			const server = createTcpServer((sock) => {
+				sock.setNoDelay(true);
+				let authedPeer: string | null = null;
+				const authTimer = setTimeout(() => {
+					if (authedPeer === null) sock.destroy();
+				}, 3_000);
+				attachLanFrameReader(sock, (msg) => {
+					if (authedPeer === null) {
+						if (msg.type !== "lan_hello") {
+							sock.destroy();
+							return;
+						}
+						const from = asString(msg.from);
+						const sessionId = asString(msg.sessionId);
+						const session = sessions.get(from);
+						if (session === undefined || session.sessionId !== sessionId) {
+							sock.destroy();
+							return;
+						}
+						clearTimeout(authTimer);
+						authedPeer = from;
+						closeLanSocket(from);
+						lanSockets.set(from, sock);
+						sock.once("close", () => {
+							if (lanSockets.get(from) === sock) {
+								lanSockets.delete(from);
+								emit();
+							}
+						});
+						sock.on("error", () => {
+							if (lanSockets.get(from) === sock) {
+								lanSockets.delete(from);
+								emit();
+							}
+						});
+						writeLanFrame(sock, { type: "lan_ready" });
+						emit();
+						return;
+					}
+					if (msg.type === "cipher") {
+						void onCipher({ ...msg, from: authedPeer });
+					}
+				});
+			});
+			server.once("error", () => {
+				resolve(0);
+			});
+			server.listen(0, "0.0.0.0", () => {
+				const addr = server.address();
+				lanPort = typeof addr === "object" && addr !== null ? addr.port : 0;
+				lanServer = server;
+				resolve(lanPort);
+			});
+		});
+	}
+
+	function sendLanOffer(peerId: string): void {
+		if (!lanEnabled) return;
+		const session = sessions.get(peerId);
+		if (session === undefined) return;
+		const ips = collectLanIps();
+		if (ips.length === 0) return;
+		void ensureLanServer().then((port) => {
+			if (port <= 0 || !sessions.has(peerId)) return;
+			try {
+				sendCipher(peerId, { kind: "lan_offer", port, ips, sessionId: session.sessionId });
+			} catch {
+				// peer disconnected
+			}
+		});
+	}
+
+	function probeLanPeer(peerId: string, port: number, ips: readonly string[], sessionId: string): void {
+		if (!lanEnabled || port <= 0 || ips.length === 0) return;
+		if (lanSockets.has(peerId) || lanProbing.has(peerId)) return;
+		const current = state;
+		const session = sessions.get(peerId);
+		if (current === null || session === undefined || session.sessionId !== sessionId) return;
+		lanProbing.add(peerId);
+		const tryNext = (index: number): void => {
+			if (index >= ips.length || lanSockets.has(peerId) || sessions.get(peerId)?.sessionId !== sessionId) {
+				lanProbing.delete(peerId);
+				return;
+			}
+			const ip = ips[index];
+			const sock = createConnection({ host: ip, port });
+			let settled = false;
+			const timer = setTimeout(() => {
+				if (settled) return;
+				settled = true;
+				sock.destroy();
+				tryNext(index + 1);
+			}, 1_500);
+			sock.once("error", () => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				sock.destroy();
+				tryNext(index + 1);
+			});
+			sock.once("connect", () => {
+				sock.setNoDelay(true);
+				writeLanFrame(sock, { type: "lan_hello", from: current.deviceId, sessionId });
+			});
+			attachLanFrameReader(sock, (msg) => {
+				if (!settled && msg.type === "lan_ready") {
+					settled = true;
+					clearTimeout(timer);
+					lanProbing.delete(peerId);
+					closeLanSocket(peerId);
+					lanSockets.set(peerId, sock);
+					sock.once("close", () => {
+						if (lanSockets.get(peerId) === sock) {
+							lanSockets.delete(peerId);
+							emit();
+						}
+					});
+					sock.on("error", () => {
+						if (lanSockets.get(peerId) === sock) {
+							lanSockets.delete(peerId);
+							emit();
+						}
+					});
+					emit();
+					return;
+				}
+				if (msg.type === "cipher") {
+					void onCipher({ ...msg, from: peerId });
+				}
+			});
+		};
+		tryNext(0);
+	}
+
 	function dropSession(peerId: string, reason: string): void {
 		sessions.delete(peerId);
+		closeLanSocket(peerId);
+		lanProbing.delete(peerId);
 		dropFragments(peerId);
 		dropHostUiEventSubs(peerId);
 		handshakes.delete(peerId);
@@ -509,6 +723,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		});
 		resolveWaiters(from);
 		resubscribePeerSse(from);
+		sendLanOffer(from);
 		emit();
 	}
 
@@ -548,7 +763,17 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		if (session === undefined || current === null) throw new Error("no secure session");
 		const text = JSON.stringify(payload);
 		const sendText = (plain: string): void => {
-			send({ type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...session.encrypt(plain) });
+			const envelope = { type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...session.encrypt(plain) };
+			const lan = lanSockets.get(peerId);
+			if (lan !== undefined && !lan.destroyed && lan.writable) {
+				try {
+					writeLanFrame(lan, envelope);
+					return;
+				} catch {
+					closeLanSocket(peerId);
+				}
+			}
+			send(envelope);
 		};
 		if (text.length <= CIPHER_FRAGMENT_CHARS) {
 			sendText(text);
@@ -666,6 +891,13 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		if (!isJsonObject(payload)) return;
+		if (payload.kind === "lan_offer") {
+			const offerPort = Number(payload.port);
+			const offerSessionId = asString(payload.sessionId);
+			const offerIps = Array.isArray(payload.ips) ? payload.ips.filter((x): x is string => typeof x === "string") : [];
+			probeLanPeer(from, offerPort, offerIps, offerSessionId);
+			return;
+		}
 		if (payload.kind === "ui_push") {
 			const sessionId = asString(payload.sessionId) || "default";
 			const clients = peerSseClients.get(`${from}:${sessionId}`);
@@ -1549,6 +1781,12 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			clearConnection();
 			connectionState = "off";
 			for (const peerId of [...peerUiServers.keys()]) closePeerUiServer(peerId);
+			for (const peerId of [...lanSockets.keys()]) closeLanSocket(peerId);
+			if (lanServer !== null) {
+				lanServer.close();
+				lanServer = null;
+				lanPort = 0;
+			}
 			for (const unsub of hostUiEventUnsubs.values()) unsub();
 			hostUiEventUnsubs.clear();
 			await quickLookCache.clear();
