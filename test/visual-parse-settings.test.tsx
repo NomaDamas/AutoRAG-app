@@ -474,4 +474,17 @@ describe("decision model on a connected custom server", () => {
 		await openJevPicker();
 		expect(document.querySelector('button[data-action="detect-decision"]')).toBeNull();
 	});
+
+	it("shows no broken marker while the provider list is still loading, and still marks a role whose provider is not connected once it has loaded", async () => {
+		let release: (providers: readonly ProviderSummary[]) => void = () => undefined;
+		bridge.providersList.mockReturnValue(new Promise<readonly ProviderSummary[]>((resolve) => { release = resolve; }));
+		await act(async () => {
+			root.render(<AiPage snapshot={snapshot({ model: { provider: "custom-alibaba", id: "qwen4-max" } })} onSaved={vi.fn()} />);
+		});
+		expect(host.querySelector(".ai-role-alert")).toBeNull();
+		await act(async () => {
+			release([provider("anthropic", "Anthropic")]);
+		});
+		expect(host.querySelector(".ai-role-alert")).not.toBeNull();
+	});
 });

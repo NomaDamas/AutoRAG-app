@@ -241,43 +241,6 @@ describe("Bivia decision model provider in Dazzi app", () => {
 		expect(autoDetected.primary?.name).toBe(BIVIA_PROVIDER_ID);
 	});
 
-	it("calls Alibaba's decision-model on the workspace gateway named by ALIBABA_BASE_URL", async () => {
-		const workspaceUrl = "https://ws-test.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
-		let capturedUrl = "";
-		let capturedAuth = "";
-		let capturedModel: unknown;
-		globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-			capturedUrl = String(input);
-			capturedAuth = new Headers(init?.headers).get("authorization") ?? "";
-			capturedModel = (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>).model;
-			return new Response(
-				JSON.stringify({ model: "decision-model", answers: { relevant: { type: "noul", noul: 0.96 } } }),
-				{ status: 200, headers: { "content-type": "application/json" } },
-			);
-		}) as typeof fetch;
-
-		const resolved = await resolveDecisionBackendsForConfig(
-			{
-				searchPaths: [root],
-				workspacePath: root,
-				memoryPath: join(root, "memory.json"),
-				jev: { backend: "alibaba-decision", fallback: false },
-			} as never,
-			{ HOME: root, PI_CODING_AGENT_DIR: agentDir, ALIBABA_API_KEY: "ali-key", ALIBABA_BASE_URL: workspaceUrl },
-			root,
-		);
-		expect(resolved.primary?.name).toBe("alibaba-decision");
-		const response = await resolved.primary!.judge({
-			state: "I want my money back.",
-			questions: [{ id: "relevant", type: "noul", question: "Is the user asking for a refund?" }],
-		});
-		expect(capturedUrl).toBe(`${workspaceUrl}/systemone`);
-		expect(capturedAuth).toBe("Bearer ali-key");
-		expect(capturedModel).toBe("decision-model");
-		expect(response.answers[0]?.answer).toBeCloseTo(0.96, 2);
-	});
-
-
 	it("asks decision-model on a connected custom server named as the backend, with that server's endpoint and key", async () => {
 		const serverUrl = "https://ws-gw.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
 		await mkdir(agentDir, { recursive: true });
@@ -290,9 +253,6 @@ describe("Bivia decision model provider in Dazzi app", () => {
 			}),
 		);
 		vi.stubEnv("QA_CUSTOM_ALIBABA_KEY", "server-key");
-		vi.stubEnv("ALIBABA_API_KEY", "");
-		vi.stubEnv("DASHSCOPE_API_KEY", "");
-		vi.stubEnv("ALIBABA_BASE_URL", "");
 		let capturedUrl = "";
 		let capturedAuth = "";
 		let capturedModel: unknown;

@@ -157,6 +157,9 @@ export function rankConnectionProbeModels<T extends { readonly cost: { readonly 
 	return [...paid, ...models.filter((model) => price(model) === 0)];
 }
 
+/** How long a provider list waits for OpenRouter's catalog download before drawing from the last catalog. */
+export const OPENROUTER_REFRESH_BUDGET_MS = 250;
+
 /** Hosts that mean "this device" for local-server validation. */
 const LOOPBACK_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "::1": true, "[::1]": true };
 
@@ -283,7 +286,7 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		await registerDazziProvider(created, deps.env);
 		await registerOpenRouterDynamicCatalog(created);
 		await registerUpstageProvider(created, deps.env);
-		registerDecisionProviders(created, deps.env);
+		registerDecisionProviders(created);
 		return created;
 	});
 	/** Process env values this service injected, keyed by env name. */
@@ -387,6 +390,8 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 		}
 	}
 
+	let openRouterDownload: Promise<void> | undefined;
+
 	async function list(): Promise<readonly ProviderSummary[]> {
 		const runtime = await runtimePromise;
 		// The plan's list is the server's: read it again (bounded and throttled) before the picker draws it,
@@ -396,7 +401,15 @@ export function createProviderAuthService(deps: ProviderAuthServiceDeps): Provid
 			runtime.getProviderAuthStatus(OPENROUTER_PROVIDER_ID).source === "stored" ||
 			Boolean(deps.env.OPENROUTER_API_KEY)
 		) {
-			await refreshOpenRouterCatalog(runtime);
+			// Waited for only briefly, and only by the list that starts it: a slow download is left to finish on its own, the
+			// list is drawn from the last catalog, and the next list has the new one.
+			if (openRouterDownload === undefined) {
+				const download = refreshOpenRouterCatalog(runtime).finally(() => {
+					openRouterDownload = undefined;
+				});
+				openRouterDownload = download;
+				await Promise.race([download, new Promise<void>((resolve) => setTimeout(resolve, OPENROUTER_REFRESH_BUDGET_MS))]);
+			}
 		}
 		const raw = await readModelsJson(modelsPath);
 		const customProviders = modelsJsonProviders(raw);

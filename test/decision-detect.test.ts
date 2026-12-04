@@ -1,10 +1,19 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { detectSystemOneModels, isDecisionModelCandidate, listOpenRouterDecisionModels } from "../src/main/decision-detect";
-import { createProviderAuthService, type ProviderAuthService } from "../src/main/provider-auth-service";
+import { createProviderAuthService, OPENROUTER_REFRESH_BUDGET_MS, type ProviderAuthService } from "../src/main/provider-auth-service";
 import type { ProviderCredentialService } from "../src/main/provider-credentials";
+
+const { refreshOpenRouterCatalog } = vi.hoisted(() => {
+	const slowDownload = new Promise<void>(() => undefined);
+	return { refreshOpenRouterCatalog: vi.fn((): Promise<void> => slowDownload) };
+});
+vi.mock("@autorag/librarian", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@autorag/librarian")>()),
+	refreshOpenRouterCatalog,
+}));
 
 const BASE = "https://ws-test.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
 const SYSTEM_ONE_OK = { model: "x", answers: { q: { type: "noul", noul: 0.9 } } };
@@ -128,6 +137,48 @@ describe("provider service decision detection", () => {
 
 		await service.remove(id);
 		expect(await readFile(join(agentDir, "decision-models.json"), "utf8")).not.toContain(id);
+	});
+
+
+	it("lists providers without waiting for OpenRouter's catalog download", async () => {
+		const agentDir = await mkdtemp(join(tmpdir(), "autorag-decision-fast-list-"));
+		directories.push(agentDir);
+		const env: NodeJS.ProcessEnv = { OPENROUTER_API_KEY: "or-key" };
+		refreshOpenRouterCatalog.mockClear();
+		const service = createProviderAuthService({ send: () => undefined, env, credentials: credentials(env), agentDir });
+		services.push(service);
+		const providers = await service.list();
+		expect(providers.some((provider) => provider.id === "openrouter")).toBe(true);
+		expect(refreshOpenRouterCatalog).toHaveBeenCalledTimes(1);
+	}, 10_000);
+
+	it("waits for a slow OpenRouter download once, not on every list while it is still running", async () => {
+		const agentDir = await mkdtemp(join(tmpdir(), "autorag-decision-slow-once-"));
+		directories.push(agentDir);
+		const env: NodeJS.ProcessEnv = { OPENROUTER_API_KEY: "or-key" };
+		refreshOpenRouterCatalog.mockClear();
+		const timers = vi.spyOn(globalThis, "setTimeout");
+		const budgetTimers = (): number => timers.mock.calls.filter(([, delay]) => delay === OPENROUTER_REFRESH_BUDGET_MS).length;
+		try {
+			const service = createProviderAuthService({ send: () => undefined, env, credentials: credentials(env), agentDir });
+			services.push(service);
+			await service.list();
+			expect(budgetTimers()).toBe(1);
+			expect((await service.list()).some((provider) => provider.id === "openrouter")).toBe(true);
+			expect(budgetTimers()).toBe(1);
+			expect(refreshOpenRouterCatalog).toHaveBeenCalledTimes(1);
+		} finally {
+			timers.mockRestore();
+		}
+	}, 10_000);
+
+	it("does not offer a key-only Alibaba decision provider, whose workspace address it could not know", async () => {
+		const agentDir = await mkdtemp(join(tmpdir(), "autorag-decision-no-alibaba-"));
+		directories.push(agentDir);
+		const env: NodeJS.ProcessEnv = { ALIBABA_API_KEY: "ali-key" };
+		const service = createProviderAuthService({ send: () => undefined, env, credentials: credentials(env), agentDir });
+		services.push(service);
+		expect((await service.list()).find((provider) => provider.id === "alibaba-decision")).toBeUndefined();
 	});
 
 	it("lists OpenRouter's decision models from its own capability filter and shows pi's built-in ones before any detection", async () => {

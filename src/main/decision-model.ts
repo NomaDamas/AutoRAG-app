@@ -447,7 +447,7 @@ export async function resolveDecisionBackendsForConfig(
 ): Promise<ResolvedDecisionBackends> {
 	const agentDir = env.PI_CODING_AGENT_DIR ?? getAgentDir();
 	const runtime = await openPlanRuntime(agentDir, env).catch(() => undefined);
-	if (runtime !== undefined) registerDecisionProviders(runtime, env);
+	if (runtime !== undefined) registerDecisionProviders(runtime);
 	const sllmTarget = await resolveSllmDecisionModel(
 		config,
 		env,
