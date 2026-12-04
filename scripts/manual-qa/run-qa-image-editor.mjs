@@ -237,6 +237,26 @@ try {
 	});
 	await win.screenshot({ path: join(EVIDENCE, "06-dark-mode.png") });
 
+	await win.evaluate(() => {
+		document.documentElement.dataset.appearance = "light";
+	});
+	await win.locator(".tabs .tab").first().click();
+	const headRow = rowFor("photo-edited.png");
+	await headRow.waitFor({ state: "visible", timeout: 15_000 });
+	const headVtag = headRow.locator(".vtag").first();
+	await headVtag.waitFor({ state: "visible", timeout: 15_000 });
+	check("finder-version-family-head-grouped-immediately", true, await headVtag.textContent());
+
+	const stackToggle = headRow.locator('button[aria-expanded]').first();
+	if ((await stackToggle.count()) > 0) {
+		await stackToggle.click();
+		await rowFor("photo.png").waitFor({ state: "visible", timeout: 10_000 });
+		const memberVtag = rowFor("photo.png").locator(".vtag").first();
+		await memberVtag.waitFor({ state: "visible", timeout: 10_000 });
+		check("finder-version-family-member-visible-on-expand", true, await memberVtag.textContent());
+	}
+	await win.screenshot({ path: join(EVIDENCE, "07-version-family-grouped.png") });
+
 	console.log(`QA_SUMMARY passed=${failures.length === 0} failures=${JSON.stringify(failures)}`);
 } finally {
 	await app.close().catch(() => {});

@@ -1516,6 +1516,8 @@ app.whenReady().then(async () => {
 		},
 		createImageAssetBridge(),
 		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.imageChanged, event),
+		(sourcePath, savedPath) =>
+			workerHost.client.call("linkDerivedVersion", [sourcePath, savedPath]).then(() => undefined),
 	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;

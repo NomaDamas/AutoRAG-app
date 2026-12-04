@@ -44,6 +44,49 @@ function clampRelation(value: string | undefined): FsVersionRelation {
 	return value === "exact" || value === "contains" ? value : "near";
 }
 
+export function linkVersionFamily(
+	families: readonly FsVersionFamily[],
+	sourceEntry: FsEntry,
+	derivedEntry: FsEntry,
+): readonly FsVersionFamily[] {
+	if (sourceEntry.path === derivedEntry.path) return families;
+	const stripped = pruneVersionFamilies(families, new Set([derivedEntry.path]));
+	let matched = false;
+	const out: FsVersionFamily[] = [];
+	for (const family of stripped) {
+		const hasSource =
+			family.head === sourceEntry.path || family.members.some((member) => member.path === sourceEntry.path);
+		if (!hasSource) {
+			out.push(family);
+			continue;
+		}
+		matched = true;
+		const nextMembers: FsVersionMember[] = [
+			{ path: family.head, relation: "near" },
+			...family.members.filter((member) => member.path !== derivedEntry.path && member.path !== family.head),
+		];
+		const entryMap = new Map<string, FsEntry>();
+		entryMap.set(derivedEntry.path, derivedEntry);
+		for (const entry of family.entries) {
+			if (!entryMap.has(entry.path)) entryMap.set(entry.path, entry);
+		}
+		if (!entryMap.has(sourceEntry.path)) entryMap.set(sourceEntry.path, sourceEntry);
+		out.push({
+			head: derivedEntry.path,
+			members: nextMembers,
+			entries: [...entryMap.values()],
+		});
+	}
+	if (!matched) {
+		out.push({
+			head: derivedEntry.path,
+			members: [{ path: sourceEntry.path, relation: "near" }],
+			entries: [derivedEntry, sourceEntry],
+		});
+	}
+	return out;
+}
+
 /**
  * Drops trashed paths from a snapshot without re-scanning. A family that lost
  * its head re-heads to its newest remaining member (dupey's own pick rule); a
@@ -153,6 +196,8 @@ export interface VersionFamilyService {
 	 * never touches the dupey CLI: a deletion must land in the UI immediately.
 	 */
 	removePaths(paths: readonly string[]): Promise<FsVersionFamiliesResult>;
+	/** Links a newly saved derived copy to its source file immediately without running a dupey scan. */
+	linkDerivedVersion(sourcePath: string, derivedPath: string): Promise<FsVersionFamiliesResult>;
 	/** Re-verifies the published families against current filesystem metadata. */
 	reverify(): Promise<boolean>;
 	/** Applies ordered filesystem changes without running a dupey scan. */
@@ -485,6 +530,7 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 		if (scanned.length > 0 || errors.length === 0) {
 			await serialize(async () => {
 				lastError = scanError;
+				const prev = await load();
 				const honored = new Set(trashedPaths);
 				const fencedPaths = new Set(
 					scanned.flatMap((family) =>
@@ -492,20 +538,47 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 					),
 				);
 				for (const path of fencedPaths) scannedStamps[path] = DIRTY_STAMP;
+
+				const prevDerivedSet = new Set(prev?.derivedPaths ?? []);
+				const scannedPathSet = new Set(scanned.flatMap((family) => familyPaths(family)));
+				const preservedDerived: FsVersionFamily[] = [];
+				const mergedStamps: Record<string, FileStamp> = { ...scannedStamps };
+				if (prev !== null && prevDerivedSet.size > 0) {
+					for (const family of prev.families) {
+						const paths = familyPaths(family);
+						if (!paths.some((p) => prevDerivedSet.has(p))) continue;
+						if (paths.some((p) => scannedPathSet.has(p))) continue;
+						preservedDerived.push(family);
+						for (const p of paths) {
+							const st = prev.stamps?.[p];
+							if (st !== undefined && mergedStamps[p] === undefined) mergedStamps[p] = st;
+						}
+					}
+				}
+
+				const combinedFamilies = pruneVersionFamilies([...scanned, ...preservedDerived], honored);
+				const survivingDerived = preservedDerived
+					.flatMap((family) => familyPaths(family))
+					.filter((p) => prevDerivedSet.has(p) && !honored.has(p));
+
 				const stored: StoredVersionFamilies = {
 					version: VERSION_FAMILY_STORE_VERSION,
 					scannedAt: now().toISOString(),
 					locations,
-					families: pruneVersionFamilies(scanned, honored),
-					stamps: scannedStamps,
+					families: combinedFamilies,
+					stamps: mergedStamps,
+					...(survivingDerived.length > 0 ? { derivedPaths: [...new Set(survivingDerived)] } : {}),
 				};
 				const verified = await verifyStored(stored);
+				const vanishedSet = new Set(verified.vanished);
+				const persistedDerived = (stored.derivedPaths ?? []).filter((p) => !vanishedSet.has(p));
 				const persisted: StoredVersionFamilies = {
 					...stored,
-					families: pruneVersionFamilies(stored.families, new Set(verified.vanished)),
+					families: pruneVersionFamilies(stored.families, vanishedSet),
 					stamps: Object.fromEntries(
-						Object.entries(stored.stamps ?? {}).filter(([path]) => !verified.vanished.includes(path)),
+						Object.entries(stored.stamps ?? {}).filter(([path]) => !vanishedSet.has(path)),
 					),
+					...(persistedDerived.length > 0 ? { derivedPaths: persistedDerived } : {}),
 				};
 				await persist(persisted);
 				snapshot = persisted;
@@ -591,12 +664,64 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 				stamps: Object.fromEntries(
 					Object.entries(stored.stamps ?? {}).filter(([path]) => !removed.has(path)),
 				),
+				...(stored.derivedPaths !== undefined
+					? { derivedPaths: stored.derivedPaths.filter((p) => !removed.has(p)) }
+					: {}),
 			};
 			await persist(pruned);
 			snapshot = pruned;
 			const current: FsVersionFamiliesResult = {
 				...envelope(pruned),
 				families: pruneVersionFamilies(published?.families ?? [], removed),
+			};
+			emit(current);
+			deps.onChanged?.();
+			return current;
+		});
+	}
+
+	async function linkDerivedVersion(sourcePath: string, derivedPath: string): Promise<FsVersionFamiliesResult> {
+		if (sourcePath === derivedPath) return result();
+		const sequence = ++mutationSeq;
+		touchedAt.set(sourcePath, sequence);
+		touchedAt.set(derivedPath, sequence);
+		trashedPaths.delete(sourcePath);
+		trashedPaths.delete(derivedPath);
+		return serialize(async () => {
+			const [sourceEntry, derivedEntry, sourceStamp, derivedStamp] = await Promise.all([
+				deps.buildEntry(sourcePath),
+				deps.buildEntry(derivedPath),
+				probe(sourcePath),
+				probe(derivedPath),
+			]);
+			const stored = await load();
+			const base: StoredVersionFamilies =
+				stored ?? {
+					version: VERSION_FAMILY_STORE_VERSION,
+					scannedAt: now().toISOString(),
+					locations: (await deps.locations()).map((loc) => loc.path),
+					families: [],
+					stamps: {},
+				};
+			if (published === undefined) {
+				published = stored !== null ? (await verifyStored(stored)).result : envelope(base);
+			}
+			const nextStoredFamilies = linkVersionFamily(base.families, sourceEntry, derivedEntry);
+			const nextStamps: Record<string, FileStamp> = { ...(base.stamps ?? {}) };
+			if (sourceStamp !== null) nextStamps[sourcePath] = sourceStamp;
+			if (derivedStamp !== null) nextStamps[derivedPath] = derivedStamp;
+			const nextDerivedPaths = [...new Set([...(base.derivedPaths ?? []), sourcePath, derivedPath])];
+			const nextStored: StoredVersionFamilies = {
+				...base,
+				families: nextStoredFamilies,
+				stamps: nextStamps,
+				derivedPaths: nextDerivedPaths,
+			};
+			await persist(nextStored);
+			snapshot = nextStored;
+			const current: FsVersionFamiliesResult = {
+				...envelope(nextStored),
+				families: linkVersionFamily(published?.families ?? [], sourceEntry, derivedEntry),
 			};
 			emit(current);
 			deps.onChanged?.();
@@ -706,6 +831,7 @@ export function createVersionFamilyService(deps: VersionFamilyServiceDeps): Vers
 		result,
 		refresh,
 		removePaths,
+		linkDerivedVersion,
 		reverify,
 		applyDirChanges,
 		async start(): Promise<FsVersionFamiliesResult> {
