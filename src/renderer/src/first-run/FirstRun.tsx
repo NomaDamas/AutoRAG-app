@@ -74,6 +74,9 @@ function isTextTarget(target: EventTarget | null): boolean {
 	return target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.tagName === "SELECT";
 }
 
+/** How long the ready panel takes to arrive (`fr-panel-in`, 700ms) before a reveal started for the person may measure it. */
+const READY_SETTLE_MS = 760;
+
 export function FirstRun({
 	host,
 	onDone,
@@ -124,7 +127,7 @@ export function FirstRun({
 		setScreen(choice === "local" ? "server" : "folders");
 	}, []);
 
-	/** Every screen before the ready one sits on the intro's light, laid thin; the ready screen keeps the stage the reveal starts from. */
+	/** Every screen before the ready one sits on the intro's light, laid thin; the ready screen draws the same light over the reveal's background (below). */
 	const lit = screen === "ai" || screen === "server" || screen === "model" || screen === "folders" || screen === "setup";
 	const covering = screen === "ai" || screen === "server" || screen === "model" || screen === "folders" || screen === "setup" || screen === "ready";
 	useEffect(() => {
@@ -197,6 +200,27 @@ export function FirstRun({
 		setRevealing(true);
 	}, [leaving, revealing, begin]);
 	const releaseDesk = useCallback(() => setDeskMode(null), []);
+	/**
+	 * The start under the game board: the game closes onto the ready screen, which plays the reveal by itself once its
+	 * panel has settled (the reveal measures where the sunflower sits), so both starts end in the same intro.
+	 */
+	const revealAfterGame = useRef(false);
+	const beginFromGame = useCallback(() => {
+		if (leaving) return;
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			begin();
+			return;
+		}
+		revealAfterGame.current = true;
+		setPlaying(false);
+		setScreen("ready");
+	}, [leaving, begin]);
+	useEffect(() => {
+		if (screen !== "ready" || !revealAfterGame.current) return;
+		revealAfterGame.current = false;
+		const timer = window.setTimeout(() => setRevealing(true), READY_SETTLE_MS);
+		return () => window.clearTimeout(timer);
+	}, [screen]);
 	/** At the mockup's dim: the Finder is fully in, the tour's first bubble takes over (the reveal already said hello, so no cinema). */
 	const revealToTour = useCallback(() => {
 		hostRef.current.setCovered(false);
@@ -242,9 +266,11 @@ export function FirstRun({
 						/>
 					) : null}
 					{screen === "folders" ? <FoldersScreen onStart={startWith} onBack={() => setScreen(aiChoice === "local" && server?.provider ? "model" : aiChoice === "local" ? "server" : "ai")} /> : null}
-					{screen === "setup" ? <SetupScreen status={status} playing={playing} onPlay={startGame} onStop={stopGame} onStart={begin} /> : null}
+					{screen === "setup" ? <SetupScreen status={status} playing={playing} onPlay={startGame} onStop={stopGame} onStart={beginFromGame} /> : null}
 					{screen === "ready" ? <ReadyScreen status={status} onStart={beginReveal} /> : null}
 					{screen === "ready" && !leaving ? <Reveal playing={revealing} onTour={revealToTour} onEnd={revealToTour} onRelease={releaseDesk} /> : null}
+					{/* After the reveal in the document, so the ready screen's light paints over the reveal's background and under the panel. */}
+					{screen === "ready" && !leaving ? <StageLight /> : null}
 				</div>
 			) : null}
 			{screen === "tour" ? <Tour host={host} demo={status?.demo ?? null} platform={platform} skipCinema={cinemaSkipped} onEnd={() => (localModel ? finish() : setScreen("signin"))} /> : null}

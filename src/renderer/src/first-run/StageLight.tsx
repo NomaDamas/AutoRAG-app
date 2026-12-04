@@ -13,6 +13,9 @@ export const STAGE_LIGHT_STRENGTH = 0.3;
 /** Where the field's clock starts, so the first frame is already a settled swirl and not the field's flat start. */
 const CLOCK_OFFSET_S = 20;
 
+/** One clock for every mount: the ready screen draws its own canvas, and the field must not jump when it takes over. */
+let clockStartedAt: number | null = null;
+
 export function StageLight(): ReactElement {
 	const ref = useRef<HTMLCanvasElement>(null);
 
@@ -23,7 +26,8 @@ export function StageLight(): ReactElement {
 		const renderer = createRevealLightRenderer(canvas);
 		if (renderer === null) return;
 		const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		const startedAt = performance.now();
+		clockStartedAt ??= performance.now();
+		const startedAt = clockStartedAt;
 		let frame = 0;
 		const draw = (now: number): void => {
 			const width = canvas.clientWidth;

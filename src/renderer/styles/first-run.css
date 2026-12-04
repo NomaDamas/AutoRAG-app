@@ -120,6 +120,11 @@ html[data-appearance="dark"] .fr-stage-light {
 	display: none;
 }
 
+/* On the ready screen the light sits over the reveal's background (z-index 0, earlier in the document) and under the panel. */
+.fr-stage--reveal .fr-stage-light {
+	z-index: 0;
+}
+
 .fr-stage--leaving {
 	opacity: 0;
 	transform: scale(1.04);
@@ -863,7 +868,12 @@ html[data-appearance="dark"] .fr-reveal-base {
 	background: #141518;
 }
 
+/* The ready screen's background: white under the same light as the screens before it. The dark stage keeps its gradient. */
 .fr-reveal-bgw {
+	background: #fff;
+}
+
+html[data-appearance="dark"] .fr-reveal-bgw {
 	background:
 		radial-gradient(60% 50% at 50% 38%, var(--fr-glow) 0%, transparent 70%),
 		radial-gradient(80% 60% at 80% 100%, var(--fr-glow-cool) 0%, transparent 70%),
@@ -928,9 +938,11 @@ html[data-appearance="dark"] .fr-reveal-base {
 }
 
 /* Figma 162:1308: the logo with a green check badge on its lower right. */
+/* Laid out at the reveal's 110px and drawn at 60px like the screens before it, so the reveal can grow it without blur; the margins take back the 25px the scale leaves around it. */
 .fr-done-mark {
 	position: relative;
-	margin-bottom: 17px;
+	margin: -25px 0 -13px;
+	transform: scale(calc(60 / 110));
 }
 
 .fr-done-mark .fr-logo--stage {
@@ -1074,13 +1086,13 @@ html[data-appearance="dark"] .fr-reveal-base {
 	margin: -14px 0 -2px;
 }
 
-/* One title and caption size from the AI choice to the reading screen; the ready screen keeps the reveal's sizes. */
-:is(.fr-ai, .fr-server, .fr-model, .fr-folders, .fr-setup) .fr-title--stage {
+/* One title and caption size from the AI choice to the ready screen. */
+:is(.fr-ai, .fr-server, .fr-model, .fr-folders, .fr-setup, .fr-ready) .fr-title--stage {
 	font-size: 30px;
 	line-height: 34px;
 }
 
-:is(.fr-ai, .fr-server, .fr-model, .fr-folders, .fr-setup) .fr-lead--stage {
+:is(.fr-ai, .fr-server, .fr-model, .fr-folders, .fr-setup, .fr-ready) .fr-lead--stage {
 	margin-top: 8px;
 	font-size: 14px;
 	line-height: 22px;
@@ -1368,8 +1380,70 @@ html[data-appearance="dark"] .fr-reveal-base {
 	color: var(--ok-text);
 }
 
-.fr-ready .fr-btn--stage {
-	margin-top: 89px;
+/* The same 42px button, 36px under the copy, as the AI choice and folder screens. */
+.fr-panel.fr-ready .fr-btn--stage,
+.fr-panel.fr-ready .fr-btn--stage:hover:not(:disabled) {
+	gap: 6px;
+	height: 42px;
+	margin-top: 36px;
+	padding: 0 22px;
+	border-radius: 12px;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.fr-ready .fr-btn--stage .fr-kbd {
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	font-size: 11px;
+}
+
+/* The same call under the game board: the stage screens' type and button, at the size a bar can hold. */
+.fr-dock-ready {
+	gap: 14px;
+	padding: 14px 16px 14px 18px;
+}
+
+.fr-dock-ready .fr-logo--dock {
+	width: 44px;
+	height: 44px;
+}
+
+.fr-dock-ready .fr-dock-copy {
+	gap: 0;
+}
+
+.fr-dock-ready .fr-title--dock {
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 22px;
+	letter-spacing: -0.16px;
+}
+
+.fr-dock-ready .fr-dock-lead {
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 20px;
+}
+
+.fr-panel .fr-dock-ready .fr-btn--stage,
+.fr-panel .fr-dock-ready .fr-btn--stage:hover:not(:disabled) {
+	flex: none;
+	gap: 6px;
+	height: 42px;
+	margin-top: 0;
+	padding: 0 22px;
+	border-radius: 12px;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.fr-dock-ready .fr-btn--stage .fr-kbd {
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	font-size: 11px;
 }
 
 
