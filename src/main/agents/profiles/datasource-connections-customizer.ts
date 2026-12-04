@@ -50,6 +50,7 @@ export interface DatasourceTemplateInfo {
 /** Built-in datasource templates offered in Settings → Connected apps. */
 export const DATASOURCE_TEMPLATE_CATALOG: readonly DatasourceTemplateInfo[] = [
 	{ id: "slack", label: "Slack", binary: "slacrawl", polling: true, connectorFields: ["workspace", "syncSource", "binaryPath", "databasePath", "sourcePath", "configPath", "timeoutMs", "indexTimeoutMs", "maxBufferBytes", "env"] },
+	{ id: "teams", label: "Microsoft Teams", binary: "teamscrawl", polling: true, connectorFields: ["databasePath", "leveldbPath", "sourcePath", "profile", "account", "binaryPath", "timeoutMs", "indexTimeoutMs", "maxBufferBytes", "env"] },
 	{ id: "kakao", label: "KakaoTalk", binary: "lazykatok", polling: true, macOnly: true, connectorFields: ["configPath", "workspacePath", "source", "binaryPath", "timeoutMs", "indexTimeoutMs", "maxBufferBytes", "env"] },
 	{ id: "discord", label: "Discord", binary: "discrawl", polling: true, connectorFields: ["guildId", "defaultMode", "embeddingProvider", "embeddingModel", "embedLimit", "binaryPath", "configPath", "root", "workspacePath", "timeoutMs", "maxBufferBytes", "env"] },
 	{ id: "telegram", label: "Telegram", binary: "telecrawl", polling: true, connectorFields: ["binaryPath", "databasePath", "sourcePath", "configPath", "syncSource", "timeoutMs", "indexTimeoutMs", "maxBufferBytes", "env"] },

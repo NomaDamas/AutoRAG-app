@@ -23,6 +23,7 @@ import {
 import { canonicalDatasourceTemplate } from "../../../../shared/datasource-template";
 import { LARK_MARK } from "./larkMark";
 import { SLACK_MARK } from "./slackMark";
+import { TEAMS_MARK, TEAMS_MARK_VIEWBOX } from "./teamsMark";
 
 const BRAND_BY_TEMPLATE: Readonly<Record<string, SimpleIcon>> = {
 	discord: siDiscord,
@@ -76,6 +77,20 @@ export function SourceIcon({ type, label, small = false, large = false }: { read
 				{SLACK_MARK.map((part) => (
 					<path key={part.fill} d={part.d} fill={part.fill} />
 				))}
+			</svg>
+		);
+	} else if (kind === "teams") {
+		mark = (
+			<svg viewBox={TEAMS_MARK_VIEWBOX} width={size} height={size} role="img" aria-label={label} focusable="false">
+				{TEAMS_MARK.map((shape, index) => {
+					if (shape.kind === "circle") {
+						return <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} opacity={shape.opacity} />;
+					}
+					if (shape.kind === "polygon") {
+						return <polygon key={index} points={shape.points} fill={shape.fill} opacity={shape.opacity} />;
+					}
+					return <path key={index} d={shape.d} fill={shape.fill} opacity={shape.opacity} />;
+				})}
 			</svg>
 		);
 	} else if (kind === "lark") {
