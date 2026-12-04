@@ -962,6 +962,16 @@ export function App(): ReactElement {
 	const [relayStatus, setRelayStatus] = useState<RemoteRelayStatus | null>(null);
 	const [activeMachineId, setActiveMachineId] = useState<string>(LOCAL_MACHINE_ID);
 	const [peerUiUrl, setPeerUiUrl] = useState<string | null>(null);
+	const [remoteStreamPreview, setRemoteStreamPreview] = useState<{
+		readonly peerId: string;
+		readonly remotePath: string;
+		readonly name: string;
+		readonly kind: "stream" | "too-large";
+		readonly streamUrl?: string;
+		readonly mediaKind?: "video" | "audio";
+		readonly sizeBytes: number | null;
+		readonly maxAllowedBytes?: number;
+	} | null>(null);
 	const isEmbeddedRemoteFrame = window.autoragIsRemote === true && window.parent !== window;
 
 	useEffect(() => {
@@ -1043,26 +1053,53 @@ export function App(): ReactElement {
 				return;
 			}
 			if (data?.type === "dazzi:remote-quicklook" && typeof data.path === "string" && data.path !== "" && activeMachine?.kind === "remote") {
+				const peerId = activeMachine.id;
 				const remotePath = data.path;
 				const fallbackName = remotePath.split(/[\\/]/).pop() ?? remotePath;
 				const displayName = typeof data.name === "string" && data.name !== "" ? data.name : fallbackName;
+				const anchor = Array.isArray(data.anchor) ? data.anchor : undefined;
 				void window.autorag.remoteRelay
-					.cachePeerFile(activeMachine.id, remotePath)
-					.then((localPath) =>
-						window.autorag.preview.show(
-							{
-								path: localPath,
+					.preparePeerQuickLook(peerId, remotePath)
+					.then((prepared) => {
+						if (prepared.kind === "native") {
+							setRemoteStreamPreview(null);
+							return window.autorag.preview.show(
+								{
+									path: prepared.localPath,
+									name: displayName,
+									kind: "file",
+									...(anchor ? { anchor } : {}),
+								},
+								null,
+							);
+						}
+						if (prepared.kind === "stream") {
+							setRemoteStreamPreview({
+								peerId,
+								remotePath,
 								name: displayName,
-								kind: "file",
-								...(Array.isArray(data.anchor) ? { anchor: data.anchor } : {}),
-							},
-							null,
-						),
-					)
+								kind: "stream",
+								streamUrl: prepared.streamUrl,
+								mediaKind: prepared.mediaKind,
+								sizeBytes: prepared.sizeBytes,
+							});
+							return undefined;
+						}
+						setRemoteStreamPreview({
+							peerId,
+							remotePath,
+							name: displayName,
+							kind: "too-large",
+							sizeBytes: prepared.sizeBytes,
+							maxAllowedBytes: prepared.maxAllowedBytes,
+						});
+						return undefined;
+					})
 					.catch(() => undefined);
 				return;
 			}
 			if (data?.type === "dazzi:remote-quicklook-hide") {
+				setRemoteStreamPreview(null);
 				void window.autorag.preview.hide(null).catch(() => undefined);
 			}
 		};
@@ -1114,9 +1151,85 @@ export function App(): ReactElement {
 						<SidebarMachineDropdown
 							machines={machines}
 							activeId={activeMachine?.id ?? LOCAL_MACHINE_ID}
-							onSelect={(id) => setActiveMachineId(id)}
+							onSelect={(id) => {
+								setRemoteStreamPreview(null);
+								setActiveMachineId(id);
+							}}
 						/>
 					</div>
+					{remoteStreamPreview !== null ? (
+						<div
+							className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-8 backdrop-blur-md"
+							data-testid="remote-stream-quicklook-overlay"
+							onClick={(ev) => {
+								if (ev.target === ev.currentTarget) setRemoteStreamPreview(null);
+							}}
+						>
+							<div className="flex max-h-[85vh] w-[min(920px,92vw)] flex-col overflow-hidden rounded-xl border border-border bg-window text-ink shadow-2xl">
+								<div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-[13px] font-semibold">
+									<span className="truncate">{remoteStreamPreview.name}</span>
+									<button
+										type="button"
+										className="rounded px-2 py-0.5 text-ink-soft hover:bg-hover hover:text-ink"
+										aria-label={t("machines.closePreview")}
+										onClick={() => setRemoteStreamPreview(null)}
+									>
+										✕
+									</button>
+								</div>
+								<div className="flex min-h-[240px] flex-1 items-center justify-center bg-sidebar p-5">
+									{remoteStreamPreview.kind === "stream" && remoteStreamPreview.mediaKind === "video" && remoteStreamPreview.streamUrl ? (
+										<video
+											src={remoteStreamPreview.streamUrl}
+											controls
+											autoPlay
+											playsInline
+											className="max-h-[72vh] max-w-full rounded-md bg-black"
+											data-testid="remote-stream-video"
+										/>
+									) : remoteStreamPreview.kind === "stream" && remoteStreamPreview.mediaKind === "audio" && remoteStreamPreview.streamUrl ? (
+										<audio
+											src={remoteStreamPreview.streamUrl}
+											controls
+											autoPlay
+											className="w-[min(540px,100%)]"
+											data-testid="remote-stream-audio"
+										/>
+									) : (
+										<div className="flex flex-col items-center gap-3 text-center" data-testid="remote-too-large-notice">
+											<p className="text-[13px] text-ink-soft">
+												{t("machines.fileTooLarge", {
+													sizeMb: Math.max(1, Math.round((remoteStreamPreview.sizeBytes ?? 0) / (1024 * 1024))),
+												})}
+											</p>
+											<button
+												type="button"
+												className="rounded-md bg-accent px-3.5 py-1.5 text-[12px] font-medium text-white hover:opacity-90"
+												onClick={() => {
+													const req = remoteStreamPreview;
+													setRemoteStreamPreview(null);
+													void window.autorag.remoteRelay
+														.preparePeerQuickLook(req.peerId, req.remotePath, { forceDownload: true })
+														.then((prepared) => {
+															if (prepared.kind === "native") {
+																return window.autorag.preview.show(
+																	{ path: prepared.localPath, name: req.name, kind: "file" },
+																	null,
+																);
+															}
+															return undefined;
+														})
+														.catch(() => undefined);
+												}}
+											>
+												{t("machines.downloadAndPreview")}
+											</button>
+										</div>
+									)}
+								</div>
+							</div>
+						</div>
+					) : null}
 					<iframe
 						key={peerUiUrl}
 						data-testid="remote-machine-iframe"

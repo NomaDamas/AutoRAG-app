@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { hostname, platform as osPlatform, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { isJsonObject } from "../../shared/settings-contract";
@@ -14,9 +14,17 @@ import {
 	type RelayPairingTicket,
 	type RelayPeerInfo,
 	type RemoteFilePreview,
+	type RemoteQuickLookPrepared,
 	type RemoteRelayConnectOptions,
 	type RemoteRelayStatus,
 } from "../../shared/remote-relay-contract";
+import {
+	DEFAULT_REMOTE_QUICKLOOK_THRESHOLDS,
+	decideRemoteQuickLookStrategy,
+	parseContentRangeTotalBytes,
+	type RemoteQuickLookThresholds,
+} from "../../shared/remote-quicklook-policy";
+import { createRemoteQuickLookCache } from "./quicklook-cache";
 import {
 	E2eeSession,
 	ackSigMessage,
@@ -139,7 +147,7 @@ export interface E2eeRelayService {
 	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	openPeerUi(peerDeviceId: string): Promise<string>;
-	cachePeerFile(peerDeviceId: string, remotePath: string): Promise<string>;
+	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -176,7 +184,17 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let peerUiServer: HttpServer | null = null;
 	let peerUiPort = 0;
 	let activeUiPeerId: string | null = null;
-	const quickLookCacheRoot = join(tmpdir(), `dazzi-remote-ql-${process.pid}`);
+	const quickLookCache = createRemoteQuickLookCache({
+		rootDir: join(tmpdir(), `dazzi-remote-ql-${process.pid}`),
+	});
+	const resolveQuickLookThresholds = (): RemoteQuickLookThresholds => {
+		const envSmall = Number.parseInt(process.env.DAZZI_REMOTE_QL_SMALL_MAX_BYTES ?? "", 10);
+		const envLarge = Number.parseInt(process.env.DAZZI_REMOTE_QL_LARGE_MAX_BYTES ?? "", 10);
+		return {
+			smallNativeMaxBytes: Number.isFinite(envSmall) && envSmall > 0 ? envSmall : DEFAULT_REMOTE_QUICKLOOK_THRESHOLDS.smallNativeMaxBytes,
+			largeDocumentMaxBytes: Number.isFinite(envLarge) && envLarge > 0 ? envLarge : DEFAULT_REMOTE_QUICKLOOK_THRESHOLDS.largeDocumentMaxBytes,
+		};
+	};
 	const peers = new Map<string, Omit<RelayPeerInfo, "fingerprint" | "secure">>();
 	const sessions = new Map<string, E2eeSession>();
 	const handshakes = new Map<string, PendingHandshake>();
@@ -1001,16 +1019,70 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			const port = await ensurePeerUiServer();
 			return `http://127.0.0.1:${port}/?_peer=${encodeURIComponent(peerId)}`;
 		},
-		async cachePeerFile(peerId, remotePath) {
-			const safeName = basename(remotePath).replace(/[^\w.\- ()[\]]+/g, "_") || "file";
-			const key = sha256(`${peerId}:${remotePath}`).slice(0, 16);
-			const dir = join(quickLookCacheRoot, key);
-			const target = join(dir, safeName);
-			if (existsSync(target)) return target;
+		async preparePeerQuickLook(peerId, remotePath, options) {
+			const cacheKey = `${peerId}:${remotePath}`;
+			const cached = quickLookCache.get(cacheKey);
+			if (cached !== null) {
+				return { kind: "native", localPath: cached, sizeBytes: null, strategy: "native-cache" };
+			}
+
+			const previewPath = `/remote/preview?path=${encodeURIComponent(remotePath)}`;
+			const probeRaw = await callPeer(peerId, "ui", "http", [
+				{
+					method: "GET",
+					path: previewPath,
+					headers: { range: "bytes=0-0" },
+					bodyBase64: "",
+				},
+			]).catch(() => null);
+			const probe = isJsonObject(probeRaw) ? probeRaw : {};
+			const probeStatus = typeof probe.status === "number" ? probe.status : 0;
+			const probeHeaders = isJsonObject(probe.headers) ? probe.headers : {};
+			const headerVal = (name: string): string | null => {
+				for (const [k, v] of Object.entries(probeHeaders)) {
+					if (k.toLowerCase() === name && typeof v === "string") return v;
+				}
+				return null;
+			};
+
+			const mime = headerVal("content-type");
+			let sizeBytes = parseContentRangeTotalBytes(headerVal("content-range"));
+			if (sizeBytes === null && probeStatus === 200) {
+				const cl = Number.parseInt(headerVal("content-length") ?? "", 10);
+				if (Number.isFinite(cl) && cl >= 0) sizeBytes = cl;
+			}
+
+			const decision = decideRemoteQuickLookStrategy({
+				path: remotePath,
+				mime,
+				sizeBytes,
+				thresholds: resolveQuickLookThresholds(),
+			});
+
+			if (decision.strategy === "stream-range" && options?.forceDownload !== true) {
+				activeUiPeerId = peerId;
+				const port = await ensurePeerUiServer();
+				const streamUrl = `http://127.0.0.1:${port}${previewPath}&_peer=${encodeURIComponent(peerId)}`;
+				return {
+					kind: "stream",
+					streamUrl,
+					mediaKind: decision.mediaKind,
+					sizeBytes: decision.sizeBytes,
+				};
+			}
+
+			if (decision.strategy === "too-large" && options?.forceDownload !== true) {
+				return {
+					kind: "too-large",
+					sizeBytes: decision.sizeBytes,
+					maxAllowedBytes: decision.maxAllowedBytes,
+				};
+			}
+
 			const raw = await callPeer(peerId, "ui", "http", [
 				{
 					method: "GET",
-					path: `/remote/preview?path=${encodeURIComponent(remotePath)}`,
+					path: previewPath,
 					headers: {},
 					bodyBase64: "",
 				},
@@ -1032,9 +1104,14 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				bodyB64 = asString(fb.bodyBase64);
 			}
 			if (status < 200 || status >= 300) throw new Error(`Remote file fetch failed (HTTP ${status})`);
-			await mkdir(dir, { recursive: true });
-			await writeFile(target, Buffer.from(bodyB64, "base64"), { mode: 0o600 });
-			return target;
+			const bytes = Buffer.from(bodyB64, "base64");
+			const localPath = await quickLookCache.put(cacheKey, basename(remotePath), bytes);
+			return {
+				kind: "native",
+				localPath,
+				sizeBytes: bytes.byteLength,
+				strategy: decision.strategy === "native-cache-large" ? "native-cache-large" : "native-cache",
+			};
 		},
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
@@ -1056,7 +1133,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				peerUiServer = null;
 				peerUiPort = 0;
 			}
-			await rm(quickLookCacheRoot, { recursive: true, force: true }).catch(() => undefined);
+			await quickLookCache.clear();
 		},
 	};
 }

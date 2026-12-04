@@ -4149,6 +4149,9 @@
   },
   "machines": {
     "thisComputer": "このコンピュータ",
+    "closePreview": "プレビューを閉じる",
+    "fileTooLarge": "このファイルは大容量です（{{sizeMb}} MB）。ダウンロードしてプレビューしますか？",
+    "downloadAndPreview": "ダウンロードしてプレビュー",
     "localBadge": "ローカル",
     "remoteBadge": "リモート",
     "remoteE2eeHint": "エンドツーエンド暗号化",

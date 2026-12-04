@@ -14,7 +14,7 @@ export const REMOTE_RELAY_CHANNELS = {
 	previewPeer: "remoteRelay:previewPeer",
 	automationsPeer: "remoteRelay:automationsPeer",
 	openPeerUi: "remoteRelay:openPeerUi",
-	cachePeerFile: "remoteRelay:cachePeerFile",
+	preparePeerQuickLook: "remoteRelay:preparePeerQuickLook",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
 	changed: "remoteRelay:changed",
@@ -94,6 +94,25 @@ export interface RemoteFilePreview {
 	readonly truncated?: boolean;
 }
 
+export type RemoteQuickLookPrepared =
+	| {
+			readonly kind: "native";
+			readonly localPath: string;
+			readonly sizeBytes: number | null;
+			readonly strategy: "native-cache" | "native-cache-large";
+	  }
+	| {
+			readonly kind: "stream";
+			readonly streamUrl: string;
+			readonly mediaKind: "video" | "audio";
+			readonly sizeBytes: number | null;
+	  }
+	| {
+			readonly kind: "too-large";
+			readonly sizeBytes: number;
+			readonly maxAllowedBytes: number;
+	  };
+
 export interface RemoteRelayBridge {
 	status(): Promise<RemoteRelayStatus>;
 	connect(options?: RemoteRelayConnectOptions): Promise<RemoteRelayStatus>;
@@ -106,8 +125,7 @@ export interface RemoteRelayBridge {
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	/** Returns a loopback URL proxying the peer's full native Dazzi UI over E2EE. */
 	openPeerUi(peerDeviceId: string): Promise<string>;
-	/** Downloads a remote peer file over E2EE into a temporary local cache path for native Quick Look. */
-	cachePeerFile(peerDeviceId: string, remotePath: string): Promise<string>;
+	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	onChange(listener: (status: RemoteRelayStatus) => void): () => void;

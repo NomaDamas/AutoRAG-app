@@ -1319,7 +1319,11 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.previewPeer, (_event, peerDeviceId: string, path: string) => remoteRelay.previewPeer(peerDeviceId, path));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.automationsPeer, (_event, peerDeviceId: string) => remoteRelay.automationsPeer(peerDeviceId));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.openPeerUi, (_event, peerDeviceId: string) => remoteRelay.openPeerUi(peerDeviceId));
-	ipcMain.handle(REMOTE_RELAY_CHANNELS.cachePeerFile, (_event, peerDeviceId: string, remotePath: string) => remoteRelay.cachePeerFile(peerDeviceId, remotePath));
+	ipcMain.handle(
+		REMOTE_RELAY_CHANNELS.preparePeerQuickLook,
+		(_event, peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }) =>
+			remoteRelay.preparePeerQuickLook(peerDeviceId, remotePath, options),
+	);
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
 	void remoteRelay.start().catch((error: unknown) => console.error("[relay] could not resume:", error instanceof Error ? error.message : error));
