@@ -1037,9 +1037,33 @@ export function App(): ReactElement {
 		};
 		const onMessage = (event: MessageEvent): void => {
 			if (isEmbeddedRemoteFrame) return;
-			const data = event.data as { type?: string; chord?: string } | null;
+			const data = event.data as { type?: string; chord?: string; path?: string; name?: string; anchor?: readonly string[] } | null;
 			if (data?.type === "dazzi:machine-chord" && typeof data.chord === "string") {
 				handleMachineChord(data.chord);
+				return;
+			}
+			if (data?.type === "dazzi:remote-quicklook" && typeof data.path === "string" && data.path !== "" && activeMachine?.kind === "remote") {
+				const remotePath = data.path;
+				const fallbackName = remotePath.split(/[\\/]/).pop() ?? remotePath;
+				const displayName = typeof data.name === "string" && data.name !== "" ? data.name : fallbackName;
+				void window.autorag.remoteRelay
+					.cachePeerFile(activeMachine.id, remotePath)
+					.then((localPath) =>
+						window.autorag.preview.show(
+							{
+								path: localPath,
+								name: displayName,
+								kind: "file",
+								...(Array.isArray(data.anchor) ? { anchor: data.anchor } : {}),
+							},
+							null,
+						),
+					)
+					.catch(() => undefined);
+				return;
+			}
+			if (data?.type === "dazzi:remote-quicklook-hide") {
+				void window.autorag.preview.hide(null).catch(() => undefined);
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
@@ -1048,7 +1072,7 @@ export function App(): ReactElement {
 			window.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("message", onMessage);
 		};
-	}, [handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
+	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, shortcutSettings]);
 
 	useEffect(() => {
 		if (!isRemoteMachineActive || activeMachine === undefined) {

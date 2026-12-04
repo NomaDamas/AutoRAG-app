@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { hostname, platform as osPlatform } from "node:os";
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { hostname, platform as osPlatform, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { isJsonObject } from "../../shared/settings-contract";
 import type { RemoteCall } from "../../shared/remote-contract";
@@ -139,6 +139,7 @@ export interface E2eeRelayService {
 	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	openPeerUi(peerDeviceId: string): Promise<string>;
+	cachePeerFile(peerDeviceId: string, remotePath: string): Promise<string>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -175,6 +176,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let peerUiServer: HttpServer | null = null;
 	let peerUiPort = 0;
 	let activeUiPeerId: string | null = null;
+	const quickLookCacheRoot = join(tmpdir(), `dazzi-remote-ql-${process.pid}`);
 	const peers = new Map<string, Omit<RelayPeerInfo, "fingerprint" | "secure">>();
 	const sessions = new Map<string, E2eeSession>();
 	const handshakes = new Map<string, PendingHandshake>();
@@ -999,6 +1001,41 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			const port = await ensurePeerUiServer();
 			return `http://127.0.0.1:${port}/?_peer=${encodeURIComponent(peerId)}`;
 		},
+		async cachePeerFile(peerId, remotePath) {
+			const safeName = basename(remotePath).replace(/[^\w.\- ()[\]]+/g, "_") || "file";
+			const key = sha256(`${peerId}:${remotePath}`).slice(0, 16);
+			const dir = join(quickLookCacheRoot, key);
+			const target = join(dir, safeName);
+			if (existsSync(target)) return target;
+			const raw = await callPeer(peerId, "ui", "http", [
+				{
+					method: "GET",
+					path: `/remote/preview?path=${encodeURIComponent(remotePath)}`,
+					headers: {},
+					bodyBase64: "",
+				},
+			]);
+			const reply = isJsonObject(raw) ? raw : {};
+			let status = typeof reply.status === "number" ? reply.status : 502;
+			let bodyB64 = asString(reply.bodyBase64);
+			if (status < 200 || status >= 300) {
+				const fallbackRaw = await callPeer(peerId, "ui", "http", [
+					{
+						method: "GET",
+						path: `/remote/download?path=${encodeURIComponent(remotePath)}`,
+						headers: {},
+						bodyBase64: "",
+					},
+				]);
+				const fb = isJsonObject(fallbackRaw) ? fallbackRaw : {};
+				status = typeof fb.status === "number" ? fb.status : 502;
+				bodyB64 = asString(fb.bodyBase64);
+			}
+			if (status < 200 || status >= 300) throw new Error(`Remote file fetch failed (HTTP ${status})`);
+			await mkdir(dir, { recursive: true });
+			await writeFile(target, Buffer.from(bodyB64, "base64"), { mode: 0o600 });
+			return target;
+		},
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();
@@ -1019,6 +1056,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				peerUiServer = null;
 				peerUiPort = 0;
 			}
+			await rm(quickLookCacheRoot, { recursive: true, force: true }).catch(() => undefined);
 		},
 	};
 }
