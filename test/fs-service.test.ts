@@ -1390,7 +1390,7 @@ describe("search", () => {
 		await writeFile(join(home, "Downloads", "report-other.txt"), "u");
 		const fileNameSearch: FileNameSearchBackend = {
 			search: async () => [join(home, "Documents", "report-final.txt")],
-			covers: (folder) => folder !== join(home, "Downloads"),
+			covers: async (folder) => folder !== join(home, "Downloads"),
 			ensureDaemon: async () => {},
 			stop: async () => {},
 		};

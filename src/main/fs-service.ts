@@ -732,7 +732,12 @@ export function createFsService(deps: FsServiceDeps): FsService {
 					const covers = backend.covers;
 					if (scope !== undefined || covers === undefined) return hits;
 					// A place the index leaves out (on Windows, a connection's folder inside another place's .autorag) is walked.
-					const walked = await walkSearch(needle, undefined, signal, (path) => !covers(path));
+					const uncovered = new Set<string>();
+					for (const location of await locations()) {
+						if (location.scanned && location.available && !(await covers(location.path))) uncovered.add(location.path);
+					}
+					if (uncovered.size === 0) return hits;
+					const walked = await walkSearch(needle, undefined, signal, (path) => uncovered.has(path));
 					const seen = new Set(hits.map((hit) => hit.entry.path));
 					return [...hits, ...walked.filter((hit) => !seen.has(hit.entry.path))].slice(0, SEARCH_MAX_RESULTS);
 				}
