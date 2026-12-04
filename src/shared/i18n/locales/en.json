@@ -845,7 +845,8 @@
       "yesterday": "Yesterday"
     },
     "assistant": {
-      "caption": "Ask the AI to create or change an automation"
+      "title": "How can I help?",
+      "desc": "Create or change automations in your own words, or ask anything about them."
     },
     "recs": {
       "section": "More to try",
