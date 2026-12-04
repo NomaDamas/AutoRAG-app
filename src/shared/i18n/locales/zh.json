@@ -3836,6 +3836,11 @@
     "rowName": "完全磁盘访问权限"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "撤销",
+      "redo": "重做",
+      "clearCount": "清除全部 {{count}} 个标记"
+    },
     "errors": {
       "fileLocked": "其他程序正在使用此文件，无法保存更改。请关闭打开该文件的程序后重试。",
       "noPermission": "没有修改此文件的权限，无法保存。请确认文件不是只读的。",
