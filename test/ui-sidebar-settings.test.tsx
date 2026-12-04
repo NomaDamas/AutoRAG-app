@@ -135,7 +135,7 @@ afterEach(async () => {
 });
 
 describe("Settings → 사이드바 (Sidebar customization; the AI assistant lives on 우클릭 메뉴)", () => {
-	it("renders the Sidebar tab with AI Agent locked on (no Automations row), and toggles hideable items & presets", async () => {
+	it("renders the Sidebar tab with AI Agent locked without a switch (no Automations row), and toggles hideable items & presets", async () => {
 		await act(async () => {
 			root.render(<SettingsWithRightSidebar initialCategory={"sidebar" as never} />);
 		});
@@ -145,11 +145,10 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 		const navButtons = [...host.querySelectorAll<HTMLButtonElement>(".settings-nav-item")];
 		expect(navButtons.some((btn) => btn.textContent?.includes("사이드바") && btn.classList.contains("is-active"))).toBe(true);
 
-		// The AI 에이전트 switch is checked and disabled (locked); 자동화 lives inside it, so it has no row
-		const aiSwitch = host.querySelector<HTMLButtonElement>('[data-sidebar-switch="app:aiSearch"]');
-		expect(aiSwitch).not.toBeNull();
-		expect(aiSwitch?.disabled).toBe(true);
-		expect(aiSwitch?.getAttribute("aria-checked")).toBe("true");
+		// The AI 에이전트 row is locked and has no switch at all; 자동화 lives inside it, so it has no row
+		const aiRow = host.querySelector<HTMLElement>(".sidebar-row.is-locked");
+		expect(aiRow?.textContent).toContain("AI 에이전트");
+		expect(aiRow?.querySelector("[data-sidebar-switch]")).toBeNull();
 		expect(host.querySelector('[data-sidebar-switch="app:automations"]')).toBeNull();
 
 		// Toggling Music hides `place:music`
@@ -193,10 +192,22 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 			"place:pictures",
 		]);
 
-		// Favorites section switch is locked, Cloud section switch toggles hiddenSections
-		const favSectionSwitch = host.querySelector<HTMLButtonElement>('[data-sidebar-switch="section:favorites"]');
-		expect(favSectionSwitch?.disabled).toBe(true);
-		expect(favSectionSwitch?.getAttribute("aria-checked")).toBe("true");
+		// The AI Agent row has no switch, so the Favorites section switch can turn the whole section off and on.
+		expect(host.querySelector('[data-sidebar-switch="app:aiSearch"]')).toBeNull();
+		const favSectionSwitch = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('[data-sidebar-switch="section:favorites"]');
+		expect(favSectionSwitch()?.disabled).toBe(false);
+		expect(favSectionSwitch()?.getAttribute("aria-checked")).toBe("true");
+		await act(async () => {
+			favSectionSwitch()?.click();
+		});
+		await settle();
+		expect(currentSettings.sidebar.hiddenSections).toEqual(["favorites"]);
+		expect(favSectionSwitch()?.getAttribute("aria-checked")).toBe("false");
+		await act(async () => {
+			favSectionSwitch()?.click();
+		});
+		await settle();
+		expect(currentSettings.sidebar.hiddenSections).toEqual([]);
 
 		const cloudSectionSwitch = host.querySelector<HTMLButtonElement>('[data-sidebar-switch="section:cloud"]');
 		await act(async () => {
@@ -386,7 +397,7 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 		]);
 		// Favorites items live directly inside the `favorites` section card
 		const favCard = sectionCards[0];
-		expect(favCard?.querySelector('[data-sidebar-switch="app:aiSearch"]')).not.toBeNull();
+		expect(favCard?.querySelector(".sidebar-row.is-locked")).not.toBeNull();
 		expect(favCard?.querySelector('[data-sidebar-switch="app:automations"]')).toBeNull();
 		expect(favCard?.querySelector('[data-action="add-custom-favorite"]')).not.toBeNull();
 		// Sections that cannot be reordered keep no empty grip slot before the icon.
@@ -479,7 +490,6 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 			cloudSection: "클라우드",
 			locationsSection: "위치",
 			tagsSection: "태그",
-			lockedBadge: "항상 표시",
 		},
 		{
 			lang: "en" as const,
@@ -488,7 +498,6 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 			cloudSection: "Cloud",
 			locationsSection: "Locations",
 			tagsSection: "Tags",
-			lockedBadge: "Always shown",
 		},
 		{
 			lang: "ja" as const,
@@ -497,7 +506,6 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 			cloudSection: "クラウド",
 			locationsSection: "場所",
 			tagsSection: "タグ",
-			lockedBadge: "常時表示",
 		},
 		{
 			lang: "zh" as const,
@@ -506,7 +514,6 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 			cloudSection: "云端",
 			locationsSection: "位置",
 			tagsSection: "标签",
-			lockedBadge: "始终显示",
 		},
 	])("renders fully localized Sidebar settings in $lang", async (spec) => {
 		await setAppLanguage(spec.lang);
@@ -522,7 +529,6 @@ describe("Settings → 사이드바 (Sidebar customization; the AI assistant liv
 		expect(host.textContent).toContain(spec.cloudSection);
 		expect(host.textContent).toContain(spec.locationsSection);
 		expect(host.textContent).toContain(spec.tagsSection);
-		expect(host.textContent).toContain(spec.lockedBadge);
 
 		expect(host.querySelector(".sidebar-ai-hero")).toBeNull();
 	});

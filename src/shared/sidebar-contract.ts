@@ -18,7 +18,7 @@ export type LockedSidebarItemId = (typeof LOCKED_SIDEBAR_ITEM_IDS)[number];
 export const SIDEBAR_SECTION_IDS = ["favorites", "cloud", "connections", "locations", "tags"] as const;
 export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
 
-export const HIDEABLE_SIDEBAR_SECTION_IDS = ["cloud", "connections", "locations", "tags"] as const;
+export const HIDEABLE_SIDEBAR_SECTION_IDS = ["favorites", "cloud", "connections", "locations", "tags"] as const;
 export type HideableSidebarSectionId = (typeof HIDEABLE_SIDEBAR_SECTION_IDS)[number];
 
 /** Standard OS favorite folder kinds in their default Finder order. */
@@ -57,8 +57,9 @@ export interface SidebarSettings {
 	 */
 	readonly hiddenItems: readonly string[];
 	/**
-	 * Sections hidden as a whole (`cloud`, `locations`, `tags`).
-	 * `favorites` cannot be hidden because `AI Search` and `Automations` live in it.
+	 * Sections hidden as a whole (`favorites`, `cloud`, `locations`, `tags`).
+	 * Hiding `favorites` hides its heading and folder rows; the locked app rows
+	 * (`AI Search`) stay at the top of the sidebar on their own.
 	 */
 	readonly hiddenSections: readonly HideableSidebarSectionId[];
 	/**
@@ -283,7 +284,7 @@ function uniqueStrings(values: Iterable<string>): string[] {
 /**
  * Sanitizes and normalizes any persisted or partial `SidebarSettings` object:
  * - Strips locked items (`app:aiSearch`, `app:automations`) from `hiddenItems` and `favoritesOrder`.
- * - Rejects `"favorites"` in `hiddenSections`.
+ * - Keeps only hideable section IDs in `hiddenSections`.
  * - Guarantees `sectionOrder` contains all 4 sections with `"favorites"` first when not explicitly moved,
  *   and every section present exactly once.
  * - Deduplicates `customFavorites` by normalized non-empty path.

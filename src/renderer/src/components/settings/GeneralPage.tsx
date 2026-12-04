@@ -102,7 +102,7 @@ export function GeneralPage({
 							if (appearance === "light" || appearance === "dark") void setApp({ appearance });
 						}} />
 					</PlainRow>
-					<PlainRow name={t("settingsCore.general.appLanguage")} hint={t("settingsCore.general.appLanguageHint")}>
+					<PlainRow name={t("settingsCore.general.appLanguage")}>
 						<SelectField className="linear-select settings-plain-select" aria-label={t("settingsCore.general.appLanguage")} value={appSettings.language} options={APP_LANGUAGE_OPTIONS} onValueChange={(language) => {
 							if (isAppLanguage(language)) void setApp({ language });
 						}} />
@@ -127,7 +127,7 @@ export function GeneralPage({
 				) : null}
 				<PlainDivider />
 				<PlainSection title={t("settingsCore.general.launchTitle")}>
-					<PlainRow name={t("settingsCore.general.launchAtLogin")} hint={t("settingsCore.general.launchAtLoginHint")}>
+					<PlainRow name={t("settingsCore.general.launchAtLogin")} hint={t("settingsCore.general.launchAtLoginHint")} extraHint>
 						<Switch checked={appSettings.launchAtLogin} onChange={() => void setApp({ launchAtLogin: !appSettings.launchAtLogin })} ariaLabel={t("settingsCore.general.launchAtLogin")} />
 					</PlainRow>
 					{osMenu ? (
@@ -135,7 +135,7 @@ export function GeneralPage({
 							<Switch checked={appSettings.osMenuIntegration} onChange={() => void setApp({ osMenuIntegration: !appSettings.osMenuIntegration })} ariaLabel={t("settingsCore.general.osMenu")} />
 						</PlainRow>
 					) : null}
-					<PlainRow name={t("settingsCore.general.autoUpdates")} hint={t("settingsCore.general.autoUpdatesHint")}>
+					<PlainRow name={t("settingsCore.general.autoUpdates")} hint={t("settingsCore.general.autoUpdatesHint")} extraHint>
 						<Switch checked={appSettings.autoInstallUpdates} onChange={() => void setApp({ autoInstallUpdates: !appSettings.autoInstallUpdates })} ariaLabel={t("settingsCore.general.autoUpdates")} />
 					</PlainRow>
 					<AppUpdateRow />
