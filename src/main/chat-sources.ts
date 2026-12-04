@@ -55,6 +55,7 @@ function chatCrawlerSql(): string {
 const ARCHIVES: Readonly<Record<string, ArchiveSpec>> = {
 	telegram: { app: "Telegram", tool: "telecrawl", importArgs: ["--json", "import"], archive: [".telecrawl", "telecrawl.db"], sql: chatCrawlerSql() },
 	whatsapp: { app: "WhatsApp", tool: "wacrawl", importArgs: ["--json", "sync"], archive: [".wacrawl", "wacrawl.db"], sql: chatCrawlerSql() },
+	teams: { app: "Microsoft Teams", tool: "teamscrawl", importArgs: ["--json", "sync"], archive: [".teamscrawl", "teamscrawl.db"], sql: chatCrawlerSql() },
 	kakao: {
 		app: "KakaoTalk",
 		tool: "lazykatok",

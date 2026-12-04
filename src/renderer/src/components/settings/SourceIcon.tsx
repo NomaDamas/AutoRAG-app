@@ -8,7 +8,7 @@
  */
 
 import type { ReactElement } from "react";
-import { Calendar, Cloud, Folder, Globe, Images, Mail, MessageSquareCode, Search, type LucideIcon } from "lucide-react";
+import { Calendar, Cloud, Folder, Globe, Images, Mail, MessageSquareCode, Search, Users, type LucideIcon } from "lucide-react";
 import {
 	siDiscord,
 	siGithub,
@@ -40,6 +40,7 @@ const GLYPH_BY_TEMPLATE: Readonly<Record<string, LucideIcon>> = {
 	clawgallery: Images,
 	"cloud-drive": Cloud,
 	mailcrawl: Mail,
+	teams: Users,
 	local: Folder,
 	spotlight: Search,
 	nogon: Globe,

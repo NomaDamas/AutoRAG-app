@@ -87,6 +87,7 @@
 		"test/apps-connect-defaults-ui.test.tsx",
 		"test/discord-connect-ui.test.tsx",
 		"test/chat-picker-ui.test.tsx",
+		"test/teams-datasource-ui.test.tsx",
 		"test/ui-automation-inspector.test.tsx",
 		"test/ui-automation-quicklook.test.tsx",
 		"test/ui-automations-view.test.tsx",

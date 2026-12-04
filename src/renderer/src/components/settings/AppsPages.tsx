@@ -54,7 +54,7 @@ import { REFRESH_INTERVALS } from "../../../../shared/settings-options";
 const settings = window.autorag.settings;
 
 const GALLERY_GROUPS: readonly { readonly title: LocaleKey; readonly description: LocaleKey; readonly ids: readonly string[] }[] = [
-	{ title: "settingsSources.apps.groups.messengers", description: "settingsSources.apps.groupDescriptions.messengers", ids: ["slack", "kakao", "discord", "telegram", "whatsapp", "lark"] },
+	{ title: "settingsSources.apps.groups.messengers", description: "settingsSources.apps.groupDescriptions.messengers", ids: ["slack", "teams", "kakao", "discord", "telegram", "whatsapp", "lark"] },
 	{ title: "settingsSources.apps.groups.docsNotes", description: "settingsSources.apps.groupDescriptions.docsNotes", ids: ["notion", "obsidian", "clawgallery"] },
 	{ title: "settingsSources.apps.groups.aiSessions", description: "settingsSources.apps.groupDescriptions.aiSessions", ids: ["wombat"] },
 	{ title: "settingsSources.apps.groups.mail", description: "settingsSources.apps.groupDescriptions.mail", ids: ["mailcrawl"] },

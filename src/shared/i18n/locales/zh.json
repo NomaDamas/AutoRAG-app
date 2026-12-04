@@ -2936,6 +2936,9 @@
       "slack": {
         "summary": "搜索 Slack 应用中的频道和对话。"
       },
+      "teams": {
+        "summary": "从本地 teamscrawl 存档中搜索 Microsoft Teams 消息。"
+      },
       "discord": {
         "summary": "从这台电脑上的 Discord 应用中搜索所选频道的消息。"
       },
