@@ -137,7 +137,7 @@ const DEMO_STEPS = ["ask", "cite", "evidence", "anything"];
 let app;
 try {
 	app = await launchFinder({ userDataDir, env, onboarding: true, language: "ko" });
-	for (const stream of [app.process().stdout, app.process().stderr]) stream?.on("data", (chunk) => { for (const line of String(chunk).split(/\r?\n/)) if (/tool|agent|error|warn|bash|sandbox|read|minsync|jikji|timeout|librarian/i.test(line)) console.log(`APP ${line.slice(0, 400)}`); });
+	for (const stream of [app.process().stdout, app.process().stderr]) stream?.on("data", (chunk) => { for (const line of String(chunk).split(/\r?\n/)) if (/tool|agent|error|warn|bash|sandbox|read|minsync|jikji|timeout|librarian|account|guest|dazzi|provider|auth|search|answer|fail/i.test(line)) console.log(`APP ${line.slice(0, 400)}`); });
 	const page = await finderWindow(app, 30_000);
 	page.on("pageerror", (error) => errors.push(error.message));
 	page.on("console", (message) => {
