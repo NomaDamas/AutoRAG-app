@@ -27,6 +27,7 @@ import {
 	type RemoteQuickLookThresholds,
 } from "../../shared/remote-quicklook-policy";
 import { createRemoteQuickLookCache } from "./quicklook-cache";
+import { isContentHashedAssetPath, readRemoteStatic } from "./static";
 import {
 	E2eeSession,
 	ackSigMessage,
@@ -99,6 +100,11 @@ export interface E2eeRelayDeps {
 	readonly readAccountToken: () => Promise<string | null>;
 	/** Forwards full browser UI requests (`/`, `/assets/*`, `/remote/*`) to the loopback RemoteHost. */
 	readonly proxyToLocalUi?: (req: LocalUiProxyRequest) => Promise<LocalUiProxyResponse>;
+	/**
+	 * This machine's own `out/renderer`. A remote machine's UI asks for the same content-hashed assets this build
+	 * ships (the 11.8 MB HWP engine among them); those are answered from here instead of crossing the relay.
+	 */
+	readonly localRendererRoot?: string;
 	/** Mints a real RemoteHost pairing code backed by DeviceStore. */
 	readonly mintUiPairing?: () => Promise<{ readonly code: string; readonly expiresAt: string }>;
 	/** Reads this machine's local automations snapshot for remote peer inspection. */
@@ -989,46 +995,64 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				res.end("retry: 5000\n: connected\n\n");
 				return;
 			}
-			const chunks: Buffer[] = [];
-			req.on("data", (chunk: Buffer) => chunks.push(chunk));
-			req.on("end", () => {
-				const headers: Record<string, string> = {};
-				for (const [k, v] of Object.entries(req.headers)) {
-					if (v === undefined) continue;
-					const lower = k.toLowerCase();
-					if (lower === "connection" || lower === "content-length") continue;
-					headers[lower] = Array.isArray(v) ? v.join(", ") : v;
-				}
-				if (headers.range !== undefined) headers.range = clampRangeHeader(headers.range);
-				headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${peerUiPort}`;
-				headers["x-forwarded-proto"] = "http";
-				void callPeer(targetPeer, "ui", "http", [
-					{
-						method: req.method ?? "GET",
-						path: req.url ?? "/",
-						headers,
-						bodyBase64: Buffer.concat(chunks).toString("base64"),
-					},
-				])
-					.then((raw) => {
-						const reply = isJsonObject(raw) ? raw : {};
-						const status = typeof reply.status === "number" ? reply.status : 502;
-						const outHeaders: Record<string, string | string[]> = {};
-						if (isJsonObject(reply.headers)) {
-							for (const [k, v] of Object.entries(reply.headers)) if (typeof v === "string") outHeaders[k] = v;
-						}
-						if (Array.isArray(reply.setCookies) && reply.setCookies.every((x) => typeof x === "string")) {
-							outHeaders["set-cookie"] = reply.setCookies as string[];
-						}
-						const bodyBuf = Buffer.from(asString(reply.bodyBase64), "base64");
-						res.writeHead(status, outHeaders);
-						res.end(status === 204 || status === 304 ? undefined : bodyBuf);
-					})
-					.catch((err) => {
-						res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
-						res.end(describe(err));
-					});
-			});
+			const forwardToPeer = (): void => {
+				const chunks: Buffer[] = [];
+				req.on("data", (chunk: Buffer) => chunks.push(chunk));
+				req.on("end", () => {
+					const headers: Record<string, string> = {};
+					for (const [k, v] of Object.entries(req.headers)) {
+						if (v === undefined) continue;
+						const lower = k.toLowerCase();
+						if (lower === "connection" || lower === "content-length") continue;
+						headers[lower] = Array.isArray(v) ? v.join(", ") : v;
+					}
+					if (headers.range !== undefined) headers.range = clampRangeHeader(headers.range);
+					headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${peerUiPort}`;
+					headers["x-forwarded-proto"] = "http";
+					void callPeer(targetPeer, "ui", "http", [
+						{
+							method: req.method ?? "GET",
+							path: req.url ?? "/",
+							headers,
+							bodyBase64: Buffer.concat(chunks).toString("base64"),
+						},
+					])
+						.then((raw) => {
+							const reply = isJsonObject(raw) ? raw : {};
+							const status = typeof reply.status === "number" ? reply.status : 502;
+							const outHeaders: Record<string, string | string[]> = {};
+							if (isJsonObject(reply.headers)) {
+								for (const [k, v] of Object.entries(reply.headers)) if (typeof v === "string") outHeaders[k] = v;
+							}
+							if (Array.isArray(reply.setCookies) && reply.setCookies.every((x) => typeof x === "string")) {
+								outHeaders["set-cookie"] = reply.setCookies as string[];
+							}
+							const bodyBuf = Buffer.from(asString(reply.bodyBase64), "base64");
+							res.writeHead(status, outHeaders);
+							res.end(status === 204 || status === 304 ? undefined : bodyBuf);
+						})
+						.catch((err) => {
+							res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
+							res.end(describe(err));
+						});
+				});
+			};
+			const localRoot = deps.localRendererRoot;
+			if (localRoot === undefined || (req.method ?? "GET") !== "GET" || !isContentHashedAssetPath(reqUrl.pathname)) {
+				forwardToPeer();
+				return;
+			}
+			// The peer runs the same app: a hashed asset this build has is the same file, so it does not cross the relay.
+			void readRemoteStatic(localRoot, reqUrl.pathname)
+				.then((file) => {
+					if (file === null) {
+						forwardToPeer();
+						return;
+					}
+					res.writeHead(200, { "content-type": file.contentType, "cache-control": "public, max-age=31536000, immutable", "x-dazzi-asset-source": "local" });
+					res.end(file.body);
+				})
+				.catch(() => forwardToPeer());
 		});
 		await new Promise<void>((resolve, reject) => {
 			server.once("error", reject);

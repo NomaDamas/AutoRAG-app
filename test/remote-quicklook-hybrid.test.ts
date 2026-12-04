@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { WebSocket as WsClient, WebSocketServer } from "ws";
@@ -228,6 +228,13 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 		const dirB = await mkdtemp(join(tmpdir(), "ql-e2ee-b-"));
 		cleanups.push(() => rm(dirA, { recursive: true, force: true }));
 		cleanups.push(() => rm(dirB, { recursive: true, force: true }));
+		// PeerB's own build: the same content-hashed HWP engine the peer would otherwise send across.
+		const localRenderer = join(dirB, "renderer");
+		const localWasm = Buffer.from("local rhwp engine bytes");
+		await mkdir(join(localRenderer, "assets"), { recursive: true });
+		await writeFile(join(localRenderer, "assets", "rhwp_bg-Ab12Cd34.wasm"), localWasm);
+		/** Every path the UI proxy forwarded to PeerA. */
+		const proxied: string[] = [];
 
 		const peerA = createE2eeRelayService({
 			stateDir: dirA,
@@ -238,6 +245,8 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 			dispatchRemoteCall: async () => ({}),
 			proxyToLocalUi: async (req) => {
 				const u = new URL(req.path, "http://127.0.0.1");
+				proxied.push(u.pathname);
+				if (u.pathname === "/assets/only-on-peer-Zz99Yy88.js") return { status: 200, headers: { "content-type": "text/javascript" }, body: Buffer.from("peer") };
 				if (u.pathname === "/assets/rhwp_bg.wasm") return { status: 200, headers: { "content-type": "application/wasm" }, body: bigAsset };
 				const filePath = u.searchParams.get("path") ?? "";
 				const file = files[filePath];
@@ -272,6 +281,7 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 		});
 		const peerB = createE2eeRelayService({
 			stateDir: dirB,
+			localRendererRoot: localRenderer,
 			deviceName: "PeerB",
 			platform: "darwin",
 			readAccountToken: async () => null,
@@ -351,6 +361,20 @@ describe("preparePeerQuickLook live E2EE integration", () => {
 			const after = await peerB.status();
 			expect(after.state).toBe("online");
 			expect(after.peers.some((p) => p.deviceId === peerAId && p.secure)).toBe(true);
+
+			// A content-hashed asset this machine's build already has is served from disk, never sent across;
+			// one it lacks (another version) and an unhashed path still come from the peer.
+			const local = await fetch(new URL("/assets/rhwp_bg-Ab12Cd34.wasm", largeVideo.streamUrl));
+			expect(local.status).toBe(200);
+			expect(local.headers.get("content-type")).toBe("application/wasm");
+			expect(local.headers.get("x-dazzi-asset-source")).toBe("local");
+			expect(Buffer.from(await local.arrayBuffer()).equals(localWasm)).toBe(true);
+			expect(proxied).not.toContain("/assets/rhwp_bg-Ab12Cd34.wasm");
+			const onlyPeer = await fetch(new URL("/assets/only-on-peer-Zz99Yy88.js", largeVideo.streamUrl));
+			expect(onlyPeer.headers.get("x-dazzi-asset-source")).toBeNull();
+			expect(await onlyPeer.text()).toBe("peer");
+			expect(proxied).toContain("/assets/only-on-peer-Zz99Yy88.js");
+			expect(proxied).toContain("/assets/rhwp_bg.wasm");
 		}
 
 		const hugePdf = await peerB.preparePeerQuickLook(peerAId, "/remote/huge.pdf");
