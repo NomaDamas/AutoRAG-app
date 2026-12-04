@@ -200,7 +200,15 @@ function filesHolding(dir, needles) {
 			const full = join(path, entry.name);
 			if (entry.isDirectory()) walk(full);
 			else if (entry.isFile() && statSync(full).size < 8_000_000) {
-				const text = readFileSync(full).toString("latin1");
+				let text;
+				try {
+					text = readFileSync(full).toString("latin1");
+				} catch (error) {
+					// Windows: a file the running app holds open (Chromium's own databases) cannot be read; say which.
+					if (error.code !== "EBUSY" && error.code !== "EPERM") throw error;
+					log(`unreadable while the app runs (${error.code}): ${full}`);
+					continue;
+				}
 				if (needles.some((needle) => text.includes(needle))) hits.push(full);
 			}
 		}
