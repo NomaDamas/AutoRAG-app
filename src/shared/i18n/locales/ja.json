@@ -4005,8 +4005,8 @@
       "textBoxPlaceholder": "テキストを入力…",
       "textBoxMove": "ドラッグして移動",
       "textBoxResize": "テキストボックスの幅を調整",
-      "redactHint": "隠す範囲をドラッグすると黒く塗りつぶします。",
-      "whiteoutHint": "消す範囲をドラッグすると白く塗りつぶします。",
+      "redactHint": "ドラッグした範囲の文字と画像をファイルから完全に削除し、黒い枠とプレースホルダー(redacted-1)に置き換えます。",
+      "whiteoutHint": "ドラッグした範囲の文字と画像をファイルから完全に削除し、白で塗りつぶします。",
       "drawHint": "ページ上をドラッグして描画します。離すと保存されます。",
       "shapeHint": "ページ上をドラッグして図形を描きます。",
       "textColor": "文字色",
@@ -4117,6 +4117,95 @@
       "words": "{{count}}語",
       "chars": "{{count}}文字",
       "pages": "{{count}}ページ"
+    },
+    "image": {
+      "tools": {
+        "select": "選択",
+        "crop": "切り抜き",
+        "pen": "ペン",
+        "highlighter": "蛍光ペン",
+        "line": "直線",
+        "arrow": "矢印",
+        "rect": "四角形",
+        "ellipse": "楕円",
+        "text": "テキスト",
+        "mosaic": "モザイク"
+      },
+      "actions": {
+        "rotateLeft": "左に90°回転",
+        "rotateRight": "右に90°回転",
+        "flipH": "左右反転",
+        "flipV": "上下反転",
+        "resize": "サイズ調整",
+        "adjust": "カラー調整",
+        "color": "カラーと線の太さ",
+        "fill": "塗りつぶし",
+        "deleteSelected": "選択項目を削除",
+        "revert": "元に戻す",
+        "save": "保存",
+        "saveAs": "別名で保存…",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "zoomFit": "画面に合わせる",
+        "zoomActual": "実際のサイズ (100%)"
+      },
+      "crop": {
+        "free": "自由",
+        "apply": "切り抜きを適用",
+        "cancel": "キャンセル",
+        "hint": "画像上をドラッグして切り抜く範囲を選択してください"
+      },
+      "resize": {
+        "title": "サイズ調整",
+        "width": "幅 (px)",
+        "height": "高さ (px)",
+        "lockAspect": "縦横比を固定",
+        "apply": "適用"
+      },
+      "adjust": {
+        "title": "カラー調整",
+        "brightness": "明るさ",
+        "contrast": "コントラスト",
+        "saturation": "彩度",
+        "blur": "ぼかし",
+        "grayscale": "グレースケール",
+        "sepia": "セピア",
+        "reset": "リセット"
+      },
+      "saveAs": {
+        "title": "画像を書き出す",
+        "format": "形式",
+        "quality": "品質",
+        "export": "書き出す…",
+        "readOnlyHint": "この形式は直接上書きできないため、新しいコピーとして保存されます。",
+        "savedCopy": "コピーを保存しました: {{name}}"
+      },
+      "text": {
+        "placeholder": "テキストを入力してEnter…",
+        "defaultText": "テキスト",
+        "font": "フォント",
+        "size": "文字サイズ",
+        "fonts": {
+          "sans": "ゴシック (Sans)",
+          "serif": "明朝 (Serif)",
+          "mono": "等幅 (Mono)",
+          "rounded": "丸ゴシック (Rounded)"
+        }
+      },
+      "sidebarTitle": "画像エディタ",
+      "sidebarDesc": "上のツールバーから切り抜き、回転、反転、サイズ調整、注釈（ペン・矢印・図形・テキスト・モザイク）、カラー調整を行って保存できます。",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "画像をどのように編集しますか？",
+      "aiEmptyDesc": "回転、切り抜き、色調補正、矢印・図形・テキスト追加、モザイク処理を指示するとすぐ適用され、元に戻せます。",
+      "aiPlaceholder": "AIに画像編集を指示してください… (Enterで実行)",
+      "suggestions": {
+        "enhance": "明るさとコントラストをくっきり補正して",
+        "squareCrop": "中央基準で1:1の正方形に切り抜いて",
+        "rotateRight": "画像を右に90度回転して",
+        "mosaic": "右下の領域をモザイクで隠して"
+      }
     }
   },
   "rightClickWhen": {

@@ -48,6 +48,17 @@ function createMockHost(initial: DocumentEditorLoad): MockEditorHost {
 			saves.push(request);
 			return nextSaveResult;
 		}),
+		imageSave: vi.fn(async (request) => ({
+			ok: true as const,
+			path: request.outputPath ?? request.path,
+			size: 128,
+			modifiedAt: new Date().toISOString(),
+			mtimeMs: initial.mtimeMs + 15,
+		})),
+		imagePickSavePath: vi.fn(async () => null),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(async () => ({ ok: true as const, size: 100, modifiedAt: new Date().toISOString(), mtimeMs: initial.mtimeMs + 20, pageCount: 1, snapshotId: "snap-1" })),
 		pdfExtract: vi.fn(async () => ({ outputPath: "/tmp/out.pdf", name: "out.pdf", pageCount: 1 })),
 		pdfSplit: vi.fn(async () => ({ outputs: [{ outputPath: "/tmp/out-p1.pdf", name: "out-p1.pdf", pageCount: 1 }] })),

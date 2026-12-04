@@ -65,10 +65,13 @@ export type DocumentEditEvent =
  * forms, metadata, split/extract) with serialized per-file locking so human
  * and AI edits compose safely. Null: no pen button.
  */
-export type DocumentEditMode = "text" | "package" | "pdf";
+export type DocumentEditMode = "text" | "package" | "pdf" | "image";
 
 const PACKAGE_EXTENSIONS: Readonly<Record<string, true>> = Object.fromEntries(
 	["docx", "docm", "dotx", "pptx", "pptm", "potx", "ppsx", "xlsx", "xlsm", "hwp", "hwpx", "odt", "odp", "ods"].map((ext) => [ext, true]),
+);
+const IMAGE_EXTENSIONS: Readonly<Record<string, true>> = Object.fromEntries(
+	["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "avif", "tif", "tiff", "heic", "heif"].map((ext) => [ext, true]),
 );
 const TEXT_VIEWERS: Readonly<Record<string, true>> = { text: true, markdown: true, html: true };
 const TEXT_EXTENSIONS: Readonly<Record<string, true>> = { csv: true, tsv: true };
@@ -77,6 +80,7 @@ export function documentEditMode(ext: string): DocumentEditMode | null {
 	const lower = ext.toLowerCase();
 	if (lower === "") return null;
 	if (lower === "pdf") return "pdf";
+	if (IMAGE_EXTENSIONS[lower] === true) return "image";
 	if (PACKAGE_EXTENSIONS[lower] === true) return "package";
 	if (TEXT_EXTENSIONS[lower] === true || TEXT_VIEWERS[viewerForExtension(lower)] === true) return "text";
 	return null;

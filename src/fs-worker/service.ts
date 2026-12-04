@@ -356,6 +356,7 @@ export function createFsWorkerService(deps: FsWorkerServiceDeps): FsWorkerServic
 		copyPathsToClipboard: (args) => fsService.copyPathsToClipboard(stringsArg(args, 0, "paths")),
 		versionFamilies: () => versionFamilies.result(),
 		refreshVersionFamilies: () => versionFamilies.refresh(),
+		linkDerivedVersion: (args) => versionFamilies.linkDerivedVersion(stringArg(args, 0, "sourcePath"), stringArg(args, 1, "derivedPath")),
 		versionHistory: (args) => {
 			if (!Array.isArray(args[0])) throw new TypeError("members must be an array");
 			return librarian.versionHistory(args[0] as readonly FsVersionHistoryMemberInput[]);
