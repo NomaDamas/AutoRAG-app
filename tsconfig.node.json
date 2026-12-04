@@ -21,7 +21,16 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["src/main","src/preload","src/shared","src/preview/shared","src/preview/node","src/preview/ui/utif.d.ts","test","electron.vite.config.ts"],
+	"include": [
+		"src/main",
+		"src/preload",
+		"src/shared",
+		"src/preview/shared",
+		"src/preview/node",
+		"src/preview/ui/utif.d.ts",
+		"test",
+		"electron.vite.config.ts"
+	],
 	"exclude": [
 		"test/ui-document-editor.test.tsx",
 		"test/ui-pdf-editor.test.tsx",
@@ -89,6 +98,7 @@
 		"test/apps-connect-defaults-ui.test.tsx",
 		"test/discord-connect-ui.test.tsx",
 		"test/chat-picker-ui.test.tsx",
+		"test/teams-datasource-ui.test.tsx",
 		"test/ui-automation-inspector.test.tsx",
 		"test/ui-automation-quicklook.test.tsx",
 		"test/ui-automations-view.test.tsx",
@@ -174,6 +184,7 @@
 		"test/bivia-settings-ui.test.tsx",
 		"test/list-empty.test.tsx",
 		"test/tutorial-blocker.test.ts",
-		"test/ui-gmail-send-section.test.tsx"
+		"test/ui-gmail-send-section.test.tsx",
+		"test/ui-toolbar-history-keys.test.tsx"
 	]
 }

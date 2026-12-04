@@ -2948,6 +2948,9 @@
       "slack": {
         "summary": "Search channels and conversations from the Slack app."
       },
+      "teams": {
+        "summary": "Search Microsoft Teams messages from the local teamscrawl archive."
+      },
       "discord": {
         "summary": "Searches messages in the channels you choose, from the Discord app on this computer."
       },

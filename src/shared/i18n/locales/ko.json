@@ -2948,6 +2948,9 @@
       "slack": {
         "summary": "Slack 앱의 채널과 대화를 검색합니다."
       },
+      "teams": {
+        "summary": "로컬 teamscrawl 보관함에서 Microsoft Teams 메시지를 검색합니다."
+      },
       "discord": {
         "summary": "이 컴퓨터의 Discord 앱에서 고른 채널의 메시지를 검색합니다."
       },
