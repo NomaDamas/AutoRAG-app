@@ -39,7 +39,7 @@ import {
 	type MountedPeerFrame,
 } from "./state/machine-spaces";
 import { chordFromKeyEvent, resolveEffectiveShortcuts } from "../../shared/shortcuts-contract";
-import { hostPlatform } from "./lib/shortcuts";
+import { inputPlatform } from "./lib/shortcuts";
 import type { RemoteRelayStatus } from "../../shared/remote-relay-contract";
 import type { FsClipboard } from "../../shared/fs-contract";
 import { clipboardForMachine, clipboardFromMachine } from "../../shared/peer-path";
@@ -1040,8 +1040,11 @@ export function App(): ReactElement {
 		const reconnecting = heldRemote?.id === activeMachineId;
 		const timer = setTimeout(
 			() => {
+				const expiredId = activeMachineId;
 				setActiveMachineId(LOCAL_MACHINE_ID);
-				setPeerUiUrl(null);
+				setMountedFrames((prev) => removeMountedFrame(prev, expiredId));
+				remoteFrameRefs.current.delete(expiredId);
+				void window.autorag.remoteRelay.closePeerUi(expiredId).catch(() => undefined);
 			},
 			reconnecting ? REMOTE_RECONNECT_GRACE_MS : 0,
 		);
@@ -1081,7 +1084,7 @@ export function App(): ReactElement {
 			effective.selectMachine4,
 		]);
 		const onKeyDown = (event: KeyboardEvent): void => {
-			const recorded = chordFromKeyEvent(event, hostPlatform());
+			const recorded = chordFromKeyEvent(event, inputPlatform());
 			if (recorded.kind !== "valid") return;
 			if (!machineChords.has(recorded.chord)) return;
 			if (isEmbeddedRemoteFrame) {

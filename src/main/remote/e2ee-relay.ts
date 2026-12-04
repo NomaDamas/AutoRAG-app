@@ -1297,6 +1297,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 					if (headers.range !== undefined) headers.range = clampRangeHeader(headers.range);
 					headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${boundPort}`;
 					headers["x-forwarded-proto"] = "http";
+					headers["x-dazzi-viewer-platform"] = process.platform;
 					void callPeer(peerId, "ui", "http", [
 						{
 							method: req.method ?? "GET",

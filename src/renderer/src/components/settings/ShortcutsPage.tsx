@@ -19,7 +19,7 @@ import {
 	type ShortcutInvalidReason,
 	type ShortcutSettings,
 } from "../../../../shared/shortcuts-contract";
-import { hostPlatform } from "../../lib/shortcuts";
+import { inputPlatform } from "../../lib/shortcuts";
 import { SettingsPageHead } from "./SettingsKit";
 import { cn } from "../../lib/cn";
 import { buttonClass } from "../primitives/button";
@@ -74,7 +74,7 @@ export function ShortcutsPage({
 	readonly onSettingsError: (message: string) => void;
 }): ReactElement {
 	const { t } = useTranslation();
-	const platform = hostPlatform();
+	const platform = inputPlatform();
 	const isMac = platform === "darwin";
 
 	const [filterQuery, setFilterQuery] = useState("");

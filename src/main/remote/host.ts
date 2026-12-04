@@ -231,6 +231,7 @@ export function createRemoteHost(deps: RemoteHostDeps): RemoteHost {
 			...(auth === undefined || auth.includeQueryToken ? { token } : {}),
 			...(auth?.via !== undefined ? { via: auth.via } : {}),
 			...(auth?.deviceId !== undefined ? { deviceId: auth.deviceId } : {}),
+			...(auth?.viewerPlatform !== undefined ? { viewerPlatform: auth.viewerPlatform } : {}),
 			platform: process.platform,
 			appearance: settings.appearance,
 			language: settings.language,

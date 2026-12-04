@@ -39,7 +39,7 @@ import { settings } from "../settings-runtime";
 import { attachSettingsNavigation } from "../state/settings-navigation";
 import { cn } from "../lib/cn";
 import { useFormattedShortcut } from "../hooks/useShortcutSettings";
-import { hostPlatform } from "../lib/shortcuts";
+import { inputPlatform } from "../lib/shortcuts";
 import { ChevronLeftIcon, InspectorToggleIcon, PanelLeftIcon, SearchIcon } from "./icons";
 import { iconButtonClass } from "./primitives/icon-button";
 import { Keycap } from "./primitives/Keycap";
@@ -614,7 +614,7 @@ export function SettingsView({
 			<div className="settings-main">
 				<div className="settings-main-head">
 					{sidebarHidden && onShowSidebar !== undefined ? (
-						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
+						<button type="button" className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", inputPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} title={t("toolbar.showSidebar")} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					) : null}

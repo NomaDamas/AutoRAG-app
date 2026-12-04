@@ -7,7 +7,7 @@ import type { ViewMode } from "../state/view-mode";
 import type { SortDirection, SortKey, SortState } from "../state/sort";
 import { anchorOf } from "../lib/anchor";
 import { useShortcutSettings } from "../hooks/useShortcutSettings";
-import { hostPlatform } from "../lib/shortcuts";
+import { inputPlatform } from "../lib/shortcuts";
 import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
@@ -111,7 +111,7 @@ export function Toolbar({
 	const { t } = useTranslation();
 	const shortcutSettings = useShortcutSettings();
 	const effectiveShortcuts = resolveEffectiveShortcuts(shortcutSettings);
-	const platform = hostPlatform();
+	const platform = inputPlatform();
 	const viewLabel = (mode: ViewMode): string => {
 		switch (mode) {
 			case "icons": return t("toolbar.viewIcons");
@@ -134,7 +134,7 @@ export function Toolbar({
 		setMenu((current) => (current?.kind === kind ? null : { kind, x: rect.left, y: rect.bottom, trigger }));
 	};
 	// macOS keeps room for the traffic lights before the icons; Windows has none, so they start at the left edge.
-	const trafficLights = hostPlatform() !== "win32";
+	const trafficLights = inputPlatform() !== "win32";
 	return (
 		<div className={`toolbar flex flex-none items-center gap-6 h-toolbar ${sidebarHidden && !trafficLights ? "pl-10" : "pl-12"} ${inspectorHidden ? "pr-[calc(12px+var(--window-controls-gutter))]" : "pr-12"} bg-linear-to-b from-window to-subtle-alt [-webkit-app-region:drag]`}>
 			{sidebarHidden ? (

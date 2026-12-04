@@ -51,6 +51,7 @@ export interface RemoteAuthenticatedContext {
 	readonly via: RemoteAccessVia;
 	readonly deviceId: string | null;
 	readonly includeQueryToken: boolean;
+	readonly viewerPlatform?: string;
 }
 
 export interface RemoteServerDeps {
@@ -408,7 +409,11 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
 
 		const sessionId = sessionIdFrom(request, url);
 		if (url.pathname === REMOTE_ROUTES.bootstrap && request.method === "GET") {
-			const script = deps.bootstrapScriptFor ? await deps.bootstrapScriptFor(auth) : deps.bootstrapScript;
+			const headerPlatform = request.headers["x-dazzi-viewer-platform"];
+			const rawViewer = Array.isArray(headerPlatform) ? headerPlatform[0] : headerPlatform;
+			const viewerPlatform = rawViewer === "darwin" || rawViewer === "win32" || rawViewer === "linux" ? rawViewer : undefined;
+			const authWithViewer: RemoteAuthenticatedContext = viewerPlatform !== undefined ? { ...auth, viewerPlatform } : auth;
+			const script = deps.bootstrapScriptFor ? await deps.bootstrapScriptFor(authWithViewer) : deps.bootstrapScript;
 			send(response, 200, "text/javascript; charset=utf-8", Buffer.from(script));
 			return;
 		}

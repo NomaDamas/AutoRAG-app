@@ -6,7 +6,7 @@ import {
 	type ShortcutId,
 	type ShortcutSettings,
 } from "../../../shared/shortcuts-contract";
-import { hostPlatform } from "../lib/shortcuts";
+import { inputPlatform } from "../lib/shortcuts";
 
 export const ShortcutSettingsContext = createContext<ShortcutSettings>(DEFAULT_SHORTCUT_SETTINGS);
 
@@ -15,7 +15,7 @@ export function useShortcutSettings(): ShortcutSettings {
 }
 
 /** Formats the active shortcut for `id` on the current platform (`⌘F`, `Ctrl+F`, `F2`, …). */
-export function useFormattedShortcut(id: ShortcutId, platform: string = hostPlatform()): string {
+export function useFormattedShortcut(id: ShortcutId, platform: string = inputPlatform()): string {
 	const shortcuts = useShortcutSettings();
 	const effective = resolveEffectiveShortcuts(shortcuts);
 	return formatShortcutChord(effective[id], platform);

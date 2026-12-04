@@ -369,9 +369,19 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 			},
 		});
 	};
+	const detectClientPlatform = () => {
+		const nav = typeof navigator !== "undefined" ? navigator : null;
+		const raw = String((nav && nav.userAgentData && nav.userAgentData.platform) || (nav && nav.platform) || (nav && nav.userAgent) || "").toLowerCase();
+		if (raw.includes("mac") || raw.includes("darwin") || raw.includes("iphone") || raw.includes("ipad")) return "darwin";
+		if (raw.includes("win")) return "win32";
+		if (raw.includes("linux")) return "linux";
+		return config.platform;
+	};
+	const viewerPlatform = config.viewerPlatform || detectClientPlatform();
 	const autorag = {
 		version: config.version,
 		platform: config.platform,
+		viewerPlatform,
 		dev: null,
 		pathForFile: () => "",
 	};
@@ -430,7 +440,7 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 	// Appearance and platform reach the stylesheets before the first paint, the
 	// way the desktop preload mirrors them.
 	document.documentElement.dataset.appearance = config.appearance;
-	document.documentElement.dataset.platform = config.platform;
+	document.documentElement.dataset.platform = viewerPlatform;
 	listeners.set(${JSON.stringify(APPEARANCE_CHANNELS.changed)}, new Set([(value) => {
 		if (value === "light" || value === "dark") document.documentElement.dataset.appearance = value;
 	}]));
