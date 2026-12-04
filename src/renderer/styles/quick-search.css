@@ -44,6 +44,19 @@
 		box-shadow: var(--qs-rim);
 	}
 
+	/* Opaque windows (Windows, Linux): flush with the native window frame (no square corner cutouts behind a 26px
+	 * radius), with solid-surface washes so selection, hover, footer capsule and actions menu stay legible. */
+	.qs[data-material="solid"] {
+		border-radius: 0;
+		--qs-selection: var(--qs-solid-selection);
+		--qs-selection-rim: var(--qs-solid-selection-rim);
+		--qs-hover: var(--qs-solid-hover);
+		--qs-pill: var(--qs-solid-pill);
+		--qs-pill-hover: var(--qs-solid-pill-hover);
+		--qs-pill-rim: var(--qs-solid-pill-rim);
+		--qs-menu: var(--qs-solid-menu);
+	}
+
 	.qs__bar {
 		display: flex;
 		flex: none;

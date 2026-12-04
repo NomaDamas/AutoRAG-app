@@ -27,7 +27,7 @@ const bridge = vi.hoisted(() => {
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
 const { AiPage } = await import("../src/renderer/src/components/settings/AiPage");
-const { providerRoleCleanup, roleSelectionFor, visualParseOcrOptionsFor } = await import(
+const { providerRoleCleanup, roleSelectionFor, visualParseLabel, visualParseOcrLabel, visualParseOcrOptionsFor } = await import(
 	"../src/renderer/src/components/settings/roleSupport"
 );
 const { jevBackendFor, jevModelsFor, ocrModelsFor } = await import("../src/shared/ai-roles");
@@ -243,6 +243,31 @@ describe("visual parse settings integration (unified Jev decision model)", () =>
 		]);
 	});
 
+	it("reads a VLM extractor that names no model as the hosted default, which the librarian uses since 2.16.2", () => {
+		const vlm = { visualParse: { enabled: true, extractor: { kind: "vlm" } } };
+		const dazzi = { kind: "model", provider: "dazzi", modelId: "z-ai/glm-5.3-flash" };
+		const t = ((key: string) => key) as never;
+
+		expect(roleSelectionFor("visualParse", vlm, [])).toEqual(dazzi);
+		expect(visualParseLabel(vlm, t)).toBe("GLM 5.3 Flash");
+		expect(roleSelectionFor("visualParseOcr", { visualParse: { enabled: true, ocr: { engine: "vlm" } } }, [])).toEqual(dazzi);
+		expect(visualParseOcrLabel({ visualParse: { enabled: true, ocr: { engine: "vlm" } } }, t)).toBe("GLM 5.3 Flash");
+		// OCR via "vlm" without its own model follows the extractor's model.
+		const named = { visualParse: { enabled: true, extractor: { kind: "vlm", model: { provider: "openrouter", id: "m", name: "Named" } }, ocr: { engine: "vlm" } } };
+		expect(roleSelectionFor("visualParseOcr", named, [])).toEqual({ kind: "model", provider: "openrouter", modelId: "m" });
+		expect(visualParseOcrLabel(named, t)).toBe("Named");
+		// Off stays off.
+		expect(roleSelectionFor("visualParse", { visualParse: { enabled: false, extractor: { kind: "vlm" } } }, [])).toEqual({ kind: "special", value: "off" });
+		expect(roleSelectionFor("visualParse", { visualParse: { enabled: true, extractor: { kind: "ocr" } } }, [])).toEqual({ kind: "special", value: "off" });
+	});
+
+	it("disconnecting the plan switches off a VLM that only worked through the hosted default", () => {
+		const implicit = { visualParse: { enabled: true, extractor: { kind: "vlm" }, ocr: { engine: "vlm" } } };
+
+		expect(providerRoleCleanup(implicit, "dazzi")).toEqual([{ path: ["visualParse"], value: { enabled: true, ocr: { engine: "auto" } } }]);
+		expect(providerRoleCleanup(implicit, "openrouter")).toEqual([]);
+	});
+
 	it("renders a single unified Decision model (Jev) row and Advanced visual parsing row with Stage-2 Run now action when enabled", async () => {
 		const openrouter = provider("openrouter", "OpenRouter", {
 			models: [
@@ -253,8 +278,8 @@ describe("visual parse settings integration (unified Jev decision model)", () =>
 
 		await render([openrouter], {});
 		expect(host.textContent).toContain("Decision model (Jev)");
-		expect(host.textContent).toContain("Advanced visual parsing (VLM)");
-		expect(host.textContent).toContain("OCR model");
+		expect(host.textContent).toContain("Read charts and tables");
+		expect(host.textContent).toContain("Read text in scans");
 		expect(host.querySelector('[data-action="run-visualParse"]')).toBeNull();
 
 		bridge.configRefresh.mockResolvedValue({ ok: true, written: 3 });

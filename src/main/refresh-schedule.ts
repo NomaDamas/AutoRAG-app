@@ -1,5 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { schedulePaths, type SchedulePaths } from "./refresh-paths";
+
+export { schedulePaths, type SchedulePaths };
 import { checkIndexSchedule, type ScheduleDecision } from "@autorag/librarian/core";
 import type { ConfigRefreshResult, DataSourceSyncResult, ScheduledRunPause, ScheduledRunPauseReason, ScheduledRunRecord } from "../shared/settings-contract";
 import { isJsonObject } from "../shared/settings-contract";
@@ -26,21 +29,6 @@ export interface ScheduleState {
 	readonly sources: Readonly<Record<string, ScheduledRunRecord>>;
 	/** The newest wake-up held due work back because of `refresh.schedule`; cleared by the next run. */
 	readonly paused: ScheduledRunPause | null;
-}
-
-export interface SchedulePaths {
-	readonly dir: string;
-	readonly lock: string;
-	readonly state: string;
-	readonly log: string;
-	/** Which items the lock holder is working on right now (see index-activity-journal). */
-	readonly activity: string;
-}
-
-/** Everything the app and the background job persist lives beside the shared config, so both resolve the same files. */
-export function schedulePaths(configPath: string): SchedulePaths {
-	const dir = join(dirname(configPath), "app-refresh");
-	return { dir, lock: join(dir, "refresh.lock"), state: join(dir, "state.json"), log: join(dir, "job.log"), activity: join(dir, "activity.json") };
 }
 
 function positiveInterval(value: unknown): number | null {

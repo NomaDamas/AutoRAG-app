@@ -323,6 +323,7 @@ describe("settings-customizer unified profile & toolkit", () => {
 		expect(profile.systemPrompt).toContain("test_magic_action");
 		expect(profile.systemPrompt).toMatch(/temporary (?:sandbox )?folder/i);
 		expect(profile.systemPrompt).toMatch(/never as 'Magic Action'/i);
+		expect(profile.systemPrompt).not.toMatch(/mandatory|up to 3 retries/i);
 
 		const upsertTool = kit.tools.find((t) => t.name === "upsert_magic_action")! as unknown as {
 			execute: (id: string, params: Record<string, unknown>) => Promise<{ content: [{ type: "text"; text: string }] }>;

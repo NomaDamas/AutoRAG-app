@@ -201,7 +201,9 @@ if (sparseComplete) {
 	cpSync(join(toolsDir, "models"), join(home, "models"), { recursive: true });
 	const env = { ...cleanEnv(home), INL_CACHE_DIR: join(home, "models"), HF_HUB_OFFLINE: "1" };
 	const sh = (commandArgs) => spawnSync(minsync, commandArgs, { env, cwd: workspace, encoding: "utf8", timeout: 240_000, windowsHide: true });
-	sh(["init", "--format", "json", "--embedder", "none"]);
+	// `--sparse auto` (MinSync's default) turns the encoder off on a low-RAM runner, which would make this check query a
+	// workspace with no sparse index: name the bundled encoder so the check does not depend on the host's memory.
+	sh(["init", "--format", "json", "--embedder", "none", "--sparse", `native:${sparseModel.repo}`]);
 	// A hosted macOS runner is a VM without an Apple Neural Engine, and MinSync runs its SPLADE encoder on the Neural Engine by
 	// default: the encoder's own self-test fails there ("ANE self-test failed") and the sync exits 6. This check proves the bundled
 	// model ranks Korean, not the hardware, so it runs the encoder on the CPU (`[sparse] device`, the only switch MinSync has).

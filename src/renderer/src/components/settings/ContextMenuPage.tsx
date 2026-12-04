@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, FilePen, Info, Lock, Pencil, Play, Plus, Sparkles, Terminal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Eye, FilePen, Info, LoaderCircle, Lock, Pencil, Play, Plus, Sparkles, Terminal, X } from "lucide-react";
 import dazziMark from "../../assets/dazzi-mark.png";
 import type { MagicActionBridge, MagicActionVerifyResult } from "../../../../shared/magic-actions-contract";
 import type { AppSettings, SettingsBridge } from "../../../../shared/settings-contract";
@@ -143,10 +143,32 @@ function MagicActionEditorModal({
 	const [customExtensions, setCustomExtensions] = useState<readonly string[] | null>(start.custom);
 	const [verifying, setVerifying] = useState(false);
 	const [verifyResult, setVerifyResult] = useState<MagicActionVerifyResult | null>(null);
+	// A passed test's text result stays folded until 결과 보기; a failure shows why at once.
+	const [resultOpen, setResultOpen] = useState(false);
 
 	const task = runKind === "agent" ? prompt : command;
 	const name = label.trim().length > 0 ? label.trim() : autoMagicLabel(task);
 	const canSave = name.length > 0 && task.trim().length > 0;
+
+	const testState: "idle" | "running" | "ok" | "fail" = verifying ? "running" : verifyResult === null ? "idle" : verifyResult.ok ? "ok" : "fail";
+	// What a test left: the files it made, changed or removed (a run that writes files has nothing else to show here,
+	// since the sample folder is gone), else the text it answered, or why it failed.
+	const fileChanges =
+		verifyResult === null
+			? []
+			: [
+					verifyResult.diff.created.length > 0
+						? t("settingsCore.contextMenu.editor.testCreated", { count: verifyResult.diff.created.length, files: verifyResult.diff.created.map((file) => file.path).join(", ") })
+						: null,
+					verifyResult.diff.modified.length > 0
+						? t("settingsCore.contextMenu.editor.testModified", { count: verifyResult.diff.modified.length, files: verifyResult.diff.modified.map((file) => file.path).join(", ") })
+						: null,
+					verifyResult.diff.deleted.length > 0
+						? t("settingsCore.contextMenu.editor.testDeleted", { count: verifyResult.diff.deleted.length, files: verifyResult.diff.deleted.join(", ") })
+						: null,
+				].filter((line): line is string => line !== null);
+	const verifyText =
+		verifyResult === null ? "" : (verifyResult.ok ? verifyResult.output : (verifyResult.error ?? verifyResult.stderr ?? verifyResult.output)).trim();
 
 	const buildCandidate = (): MagicAction | null => {
 		const execution: MagicActionExecution =
@@ -177,10 +199,13 @@ function MagicActionEditorModal({
 		if (candidate === null || verifier === undefined) return;
 		setVerifying(true);
 		setVerifyResult(null);
+		setResultOpen(false);
 		try {
 			const res = await verifier.verify({ action: candidate });
 			setVerifyResult(res);
+			setResultOpen(!res.ok);
 		} catch (cause) {
+			setResultOpen(true);
 			setVerifyResult({
 				ok: false,
 				executionKind: candidate.execution.kind,
@@ -269,64 +294,57 @@ function MagicActionEditorModal({
 					) : null}
 				</div>
 
-				{verifyResult !== null ? (
-					<div
-						className={cn("magic-editor-verify-result", verifyResult.ok ? "is-ok" : "is-fail")}
-						data-testid="magic-editor-verify-result"
-						data-verify-ok={verifyResult.ok ? "true" : "false"}
-					>
-						<div className="magic-editor-verify-head">
-							<span>
-								{verifyResult.ok
-									? t("settingsCore.contextMenu.editor.testPassed")
-									: t("settingsCore.contextMenu.editor.testFailed")}
-							</span>
-							<span>{`${verifyResult.durationMs}ms`}</span>
-						</div>
-						{verifyResult.error ? (
-							<pre className="magic-editor-verify-pre">{verifyResult.error}</pre>
-						) : null}
-						{verifyResult.output ? (
-							<pre className="magic-editor-verify-pre">{verifyResult.output}</pre>
-						) : null}
-						{verifyResult.diff.created.length > 0 ? (
-							<div className="magic-editor-verify-diff">
-								{t("settingsCore.contextMenu.editor.testCreated", {
-									files: verifyResult.diff.created.map((f) => f.path).join(", "),
-								})}
-							</div>
-						) : null}
-						{verifyResult.diff.modified.length > 0 ? (
-							<div className="magic-editor-verify-diff">
-								{t("settingsCore.contextMenu.editor.testModified", {
-									files: verifyResult.diff.modified.map((f) => f.path).join(", "),
-								})}
-							</div>
-						) : null}
-						{verifyResult.diff.deleted.length > 0 ? (
-							<div className="magic-editor-verify-diff">
-								{t("settingsCore.contextMenu.editor.testDeleted", {
-									files: verifyResult.diff.deleted.join(", "),
-								})}
-							</div>
-						) : null}
+				{verifyResult !== null && resultOpen && verifyText.length > 0 ? (
+					<div className="magic-editor-verify-result" data-testid="magic-editor-verify-result" data-verify-ok={verifyResult.ok ? "true" : "false"}>
+						{verifyText}
 					</div>
 				) : null}
 
 				<ModalActions>
 					{getMagicActionVerifier() !== undefined ? (
-						<button
-							type="button"
-							className="linear-btn magic-editor-test-btn"
-							data-action="test-magic-editor"
-							disabled={!canSave || verifying}
-							onClick={() => void runSandboxTest()}
-						>
-							<Play size={12} aria-hidden="true" />
-							{verifying
-								? t("settingsCore.contextMenu.editor.testing")
-								: t("settingsCore.contextMenu.editor.test")}
-						</button>
+						<div className="magic-editor-test">
+							<button
+								type="button"
+								className="linear-btn magic-editor-test-btn"
+								data-action="test-magic-editor"
+								data-test-state={testState}
+								disabled={!canSave || verifying}
+								onClick={() => void runSandboxTest()}
+							>
+								{testState === "running" ? (
+									<LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
+								) : testState === "ok" ? (
+									<Check size={12} className="magic-editor-test-ok" aria-hidden="true" />
+								) : testState === "fail" ? (
+									<CircleAlert size={12} className="magic-editor-test-fail" aria-hidden="true" />
+								) : (
+									<Play size={12} aria-hidden="true" />
+								)}
+								{t(
+									testState === "running"
+										? "settingsCore.contextMenu.editor.testing"
+										: testState === "ok"
+											? "settingsCore.contextMenu.editor.testPassed"
+											: testState === "fail"
+												? "settingsCore.contextMenu.editor.testFailed"
+												: "settingsCore.contextMenu.editor.test",
+								)}
+							</button>
+							{testState === "ok" && fileChanges.length > 0 ? (
+								<span className="magic-editor-test-files" data-testid="magic-editor-test-files">{fileChanges.join(" · ")}</span>
+							) : testState === "ok" && verifyText.length > 0 ? (
+								<button
+									type="button"
+									className={cn("linear-btn magic-editor-test-btn", resultOpen && "is-open")}
+									data-action="toggle-magic-editor-result"
+									aria-expanded={resultOpen}
+									onClick={() => setResultOpen((open) => !open)}
+								>
+									{t("settingsCore.contextMenu.editor.testShowResult")}
+									{resultOpen ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+								</button>
+							) : null}
+						</div>
 					) : null}
 					<button type="button" className="linear-btn" data-action="cancel-magic-editor" onClick={onCancel}>
 						{t("common.cancel")}

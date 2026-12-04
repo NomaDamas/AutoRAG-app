@@ -2,7 +2,16 @@ import { randomUUID } from "node:crypto";
 import { access, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { getAgentDir, ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { registerDazziProvider } from "@autorag/librarian";
+import {
+	OPENROUTER_PROVIDER_ID,
+	refreshOpenRouterCatalog,
+	registerDazziProvider,
+	registerOpenRouterDynamicCatalog,
+	registerUpstageProvider,
+	UPSTAGE_API_KEY_ENV,
+	UPSTAGE_PROVIDER_ID,
+} from "@autorag/librarian";
+import { BIVIA_API_KEY_ENV, BIVIA_PROVIDER_ID, registerBiviaProvider } from "./bivia-provider";
 import { autoragFirst } from "../shared/account-contract";
 import { findEnvKeys } from "@earendil-works/pi-ai/compat";
 import {
@@ -24,6 +33,7 @@ import type {
 } from "../shared/settings-contract";
 import { datasourceTemplateOf } from "../shared/datasource-template";
 import { isJsonObject } from "../shared/settings-contract";
+import { refreshDazziCatalog } from "./dazzi-catalog-refresh";
 import { migrateLegacyJev } from "./jev-migration";
 import { migrateLegacyPermissionMode } from "./permission-migration";
 import { CALENDAR_MCP_EXPOSURES, syncCalendarMcpConfig } from "./calendar-mcp";
@@ -822,6 +832,17 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 					allowModelNetwork: false,
 				});
 				await registerDazziProvider(runtime, deps.env);
+				await registerOpenRouterDynamicCatalog(runtime);
+				await registerUpstageProvider(runtime, deps.env);
+				registerBiviaProvider(runtime);
+				// The plan's list is the server's: ask for it (bounded; signed out or offline, the snapshot stands).
+				await refreshDazziCatalog(runtime, agentDir);
+				if (
+					runtime.getProviderAuthStatus(OPENROUTER_PROVIDER_ID).source === "stored" ||
+					Boolean(deps.env.OPENROUTER_API_KEY)
+				) {
+					await refreshOpenRouterCatalog(runtime);
+				}
 				const available = new Set<string>();
 				try {
 					for (const model of await runtime.getAvailable()) available.add(`${model.provider}/${model.id}`);
@@ -838,6 +859,13 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 					// Pi's canonical env lookup handles aliases (azure, google, …)
 					// the way the model runtime itself resolves credentials.
 					const envKeys = findEnvKeys(provider.id);
+					const apiKeyEnv =
+						envKeys?.[0] ??
+						(provider.id === UPSTAGE_PROVIDER_ID
+							? UPSTAGE_API_KEY_ENV
+							: provider.id === BIVIA_PROVIDER_ID
+								? BIVIA_API_KEY_ENV
+								: null);
 					const models: ModelCatalogEntry[] = runtime.getModels(provider.id).map((model) => ({
 						provider: model.provider,
 						id: model.id,
@@ -845,7 +873,7 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 						api: model.api,
 						available: available.has(`${model.provider}/${model.id}`),
 						baseUrl: model.baseUrl ?? provider.baseUrl ?? null,
-						apiKeyEnv: envKeys?.[0] ?? null,
+						apiKeyEnv,
 						...(Array.isArray(model.input) ? { supportsImage: model.input.includes("image") } : {}),
 					}));
 					return {
@@ -853,7 +881,7 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 						name: provider.name,
 						baseUrl: provider.baseUrl ?? null,
 						authConfigured,
-						apiKeyEnv: envKeys?.[0] ?? null,
+						apiKeyEnv,
 						models,
 					};
 				});

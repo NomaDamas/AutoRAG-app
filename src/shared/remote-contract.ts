@@ -195,11 +195,11 @@ export const REMOTE_NATIVE_ONLY_METHODS: Readonly<Record<string, readonly string
 
 	onboarding: ["openFullDiskAccess"],
 	// Practice files and the example daemon are written on the host computer, not in a browser session.
-	demo: ["preparePhoto", "ensureDaemon", "prepareMagicAction"],
+	demo: ["preparePhoto", "ensureDaemon", "prepareSample"],
 	appUpdate: ["install", "download", "check"],
 	toolVersions: ["restartDaemon"],
 	account: ["signIn", "cancelSignIn", "sendEmailOtp", "verifyEmailOtp", "checkout", "useManagedModel", "signOut", "refresh"],
-	documentEditor: ["pdfPickMergeFiles"],
+	documentEditor: ["pdfPickMergeFiles", "imagePickSavePath"],
 };
 
 export const REMOTE_PREVIEW_UNSUPPORTED_CODE = "remote-preview-unsupported";

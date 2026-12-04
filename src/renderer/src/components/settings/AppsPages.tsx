@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { EmbeddingDaemonSection } from "./ToolVersions";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, ExternalLink, Minus, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronRight, ExternalLink, Minus, Plus, RefreshCw } from "lucide-react";
 import type {
 	AutoRagConfigSnapshot,
 	ConfigRefreshResult,
@@ -284,6 +284,7 @@ export function IndexingPage({
 					searchPaths={searchPaths}
 					excludePaths={excludePaths}
 					busy={saving}
+					refreshedKey={`${sources?.local.updatedAt ?? ""}:${sources?.local.documentCount ?? ""}`}
 					onExclude={(path) => void run([listUpdate("excludePaths", excludePath(excludePaths, path))])}
 					onInclude={(path) => void run([listUpdate("excludePaths", includePath(excludePaths, path))])}
 					header={(scope) => <SearchFoldersSection editor={editor} scope={scope} />}
@@ -646,6 +647,15 @@ export function AppsPage({
 
 /* ======================================================== Source detail == */
 
+/**
+ * Messengers read the desktop app's own data, so their connector fields (a workspace or server id, data and config
+ * paths, a source adapter) are left at the defaults and not shown.
+ */
+const MESSENGER_TYPES: ReadonlySet<string> = new Set(["slack", "discord", "telegram", "whatsapp", "kakao", "lark"]);
+
+/** Field groups only a developer needs (binary paths, timeouts, buffers, environment variables): not shown. */
+const ADVANCED_GROUPS: ReadonlySet<string> = new Set(["settingsSources.groups.advancedRuntime", "settingsSources.groups.advanced"]);
+
 export function SourceDetailPage({
 	snapshot,
 	onSaved,
@@ -678,7 +688,7 @@ export function SourceDetailPage({
 	const connector = entry !== null ? asRecord(entry.connector) : null;
 	const row = sources?.sources.find((item) => item.id === alias) ?? null;
 	const enabled = entry !== null ? entry.enabled !== false : true;
-	const description = entry !== null ? stringOf(entry.description) : "";
+	const groups = template === undefined || MESSENGER_TYPES.has(type) ? [] : template.groups.filter((group) => !ADVANCED_GROUPS.has(group.title) && group.fields.length > 0);
 	const pollingRaw = entry === null ? undefined : entry.pollingIntervalMs;
 	const polling = typeof pollingRaw === "number" ? pollingRaw : 0;
 
@@ -762,7 +772,7 @@ export function SourceDetailPage({
 			{row?.install.state === "unsupported" && type === "kakao" ? <Note>{t("settingsSources.sourceDetail.kakaoOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "whatsapp" ? <Note>{t("settingsSources.sourceDetail.whatsappOnlyNote")}</Note> : null}
 			{row?.install.state === "unsupported" && type === "spotlight" ? <Note>{t("settingsSources.sourceDetail.spotlightOnlyNote")}</Note> : null}
-			<Section title={t("settingsSources.sourceDetail.statusSection")}>
+			<Section anchor="status">
 				<Row name={t("settingsSources.sourceDetail.enabledName")} hint={t("settingsSources.sourceDetail.enabledHint")}>
 					<Switch
 						checked={enabled}
@@ -822,6 +832,8 @@ export function SourceDetailPage({
 					</Row>
 				) : null}
 				<Row name={t("settingsSources.sourceDetail.refreshName")} hint={row !== null && row.index.indexedAt !== null ? t("settingsSources.sourceDetail.refreshLast", { date: new Date(row.index.indexedAt).toLocaleString() }) : t("settingsSources.sourceDetail.refreshNever")}>
+					{/* The count lines up at the right like the rows above; 지금 최신화 sits under it. */}
+					<div className="settings-source-refresh">
 					<span className="settings-status">
 						<StatusDot tone={liveSourceState === "running" ? "run" : liveSourceState === "queued" ? "off" : row === null ? "off" : sourceTone(row)} />
 						{liveSourceState === "running"
@@ -833,6 +845,7 @@ export function SourceDetailPage({
 									: sourceMeta(row)}
 					</span>
 					<button type="button" className="linear-btn settings-btn-quiet" disabled={sourceSyncActive || row === null} onClick={() => void syncNow()}>{t("settingsSources.indexing.rowRefreshTitle")}</button>
+					</div>
 				</Row>
 				{template?.polling !== false ? (
 					<Row name={t("settingsSources.sourceDetail.intervalName")} hint={t("settingsSources.sourceDetail.intervalHint")}>
@@ -846,20 +859,9 @@ export function SourceDetailPage({
 					</Row>
 				) : null}
 			</Section>
-			<Section title={t("settingsSources.sourceDetail.generalSection")}>
-				<Row name={t("settingsSources.sourceDetail.descName")} hint={t("settingsSources.sourceDetail.descHint")} stack>
-					<textarea
-						className="linear-textarea"
-						aria-label={t("settingsSources.sourceDetail.descAria")}
-						rows={2}
-						value={description}
-						onChange={(event) => void run([{ path: ["datasources", alias, "description"], value: event.target.value }])}
-					/>
-				</Row>
-			</Section>
-			{template !== undefined && template.groups.length > 0 ? (
+			{template !== undefined && groups.length > 0 ? (
 				<Section title={t("settingsSources.sourceDetail.templateSection", { label: templateLabel(type) })}>
-					{template.groups.map((group) => (
+					{groups.map((group) => (
 						<div key={group.title}>
 							{group.fields.map((field) => (
 								<ConnectorFieldRow
@@ -876,10 +878,10 @@ export function SourceDetailPage({
 					))}
 				</Section>
 			) : null}
-			<Section title={t("settingsSources.sourceDetail.removeSection")}>
+			<Section anchor="remove">
 				<Row name={t("settingsSources.sourceDetail.removeSection")} hint={t("settingsSources.sourceDetail.removeHint")}>
-					<button type="button" className="linear-btn is-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
-						<Trash2 size={14} aria-hidden="true" focusable="false" />{t("settingsSources.sourceDetail.removeSection")}
+					<button type="button" className="linear-btn is-danger is-danger-solid" disabled={busy} onClick={() => setConfirmDelete(true)}>
+						{t("settingsSources.sourceDetail.removeSection")}
 					</button>
 				</Row>
 			</Section>

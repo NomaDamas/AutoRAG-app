@@ -2,19 +2,25 @@ import { describe, expect, it } from "vitest";
 import { migrateLegacyEmbedding } from "../src/main/embedding-migration";
 
 describe("migrateLegacyEmbedding", () => {
-	it("turns the retired runtime profile into the local Qwen3 model", () => {
+	it("turns the retired runtime profile into the local model and drops the size the old model had, so the new one reports its own", () => {
 		const raw = { minSync: { enabled: true, embedder: { profile: "qwen3-embedding-0.6b", dimension: 1024, queryPrefix: "q:" } } };
 
 		const result = migrateLegacyEmbedding(raw);
 
 		expect(result.changed).toBe(true);
-		expect(result.raw.minSync).toEqual({ enabled: true, embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024, queryPrefix: "q:" } });
+		expect(result.raw.minSync).toEqual({ enabled: true, embedder: { id: "native:google/embeddinggemma-2", queryPrefix: "q:" } });
 	});
 
 	it("drops a GGUF id together with the gateway address it came with, which no longer exists", () => {
 		const raw = { minSync: { embedder: { id: "tei:Qwen3-Embedding-0.6B-Q8_0.gguf", baseUrl: "http://127.0.0.1:48080", dimension: 1024 } } };
 
-		expect(migrateLegacyEmbedding(raw).raw.minSync).toEqual({ embedder: { id: "native:Qwen/Qwen3-Embedding-0.6B", dimension: 1024 } });
+		expect(migrateLegacyEmbedding(raw).raw.minSync).toEqual({ embedder: { id: "native:google/embeddinggemma-2" } });
+	});
+
+	it("keeps the size of a server the user configured next to a retired profile field", () => {
+		const raw = { minSync: { embedder: { profile: "qwen3-embedding-0.6b", id: "bge-m3", baseUrl: "http://127.0.0.1:11434", dimension: 1024 } } };
+
+		expect(migrateLegacyEmbedding(raw).raw.minSync).toEqual({ embedder: { id: "bge-m3", baseUrl: "http://127.0.0.1:11434", dimension: 1024 } });
 	});
 
 	it("leaves a server the user configured, and the current native id, alone", () => {

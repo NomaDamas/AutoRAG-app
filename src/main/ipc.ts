@@ -27,6 +27,7 @@ import { OS_REQUEST_CHANNELS } from "../shared/os-request-contract";
 import { SETTINGS_CHANNELS, type EmbeddingChangeRequest, type JsonValue, type McpServerInput, type ProviderAuthKind, type ProviderServerInput, type SettingsBridge } from "../shared/settings-contract";
 import { ACCOUNT_CHANNELS, isAccountSignInOptions, isPaidPlanId } from "../shared/account-contract";
 import { isPickPathKind, ONBOARDING_CHANNELS } from "../shared/onboarding-contract";
+import { isRevealLightFrame, type RevealLightFrame } from "../shared/reveal-light";
 import { isServiceRunRequest, SERVICES_CHANNELS } from "../shared/services-contract";
 import { t } from "../shared/i18n/core";
 import { INDEX_ACTIVITY_CHANNELS } from "../shared/index-activity-contract";
@@ -68,18 +69,26 @@ import type { MagicActionService } from "./magic-action-service";
 import type { DocumentEditService } from "./document-edit-service";
 import { isVersionDiffSummaryRequest, type VersionDiffSummaryService } from "./version-diff-summary";
 import { openDocumentForEditor, saveDocumentText } from "./document-editor-io";
+import { saveEditedImage } from "./image-editor-io";
 import type { PdfEditorIo } from "./pdf-editor-io";
 import { decodeImageForPdf, MAIN_DECODED_IMAGE_EXTENSIONS } from "./pdf-image-decode";
 import { createPdfAssetBridge, type PdfAssetBridge } from "./pdf-asset-bridge";
+import { createImageAssetBridge, type ImageAssetBridge } from "./image-asset-bridge";
 import { isDocumentEditRequest, type DocumentEditEvent } from "../preview/shared/annotation";
 import {
 	DOCUMENT_EDITOR_CHANNELS,
 	isDocumentEditorAiCapture,
 	isDocumentEditorSaveRequest,
+	isImageEditorSaveRequest,
+	isImagePickSavePathRequest,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
 	isPdfFormSaveRequest,
 	isPdfSplitRequest,
+	type ImageAssetRequest,
+	type ImageAssetResult,
+	type ImageChangedEvent,
+	type ImagePickSavePathRequest,
 	type PdfAssetRequest,
 	type PdfAssetResult,
 } from "../shared/document-editor-contract";
@@ -489,7 +498,7 @@ export function registerAccountIpcHandlers(service: AccountService): void {
 }
 
 /** The first run: load, permissions, folders, start/status/complete. The service validates its own state. */
-export function registerOnboardingIpcHandlers(service: FirstRunService, setRevealBackdrop?: (opacity: number) => void): void {
+export function registerOnboardingIpcHandlers(service: FirstRunService, setRevealBackdrop?: (frame: RevealLightFrame | null) => void): void {
 	ipcMain.handle(ONBOARDING_CHANNELS.load, () => service.load());
 	ipcMain.handle(ONBOARDING_CHANNELS.permissions, () => service.permissions());
 	ipcMain.handle(ONBOARDING_CHANNELS.openFullDiskAccess, () => service.openFullDiskAccess());
@@ -506,8 +515,8 @@ export function registerOnboardingIpcHandlers(service: FirstRunService, setRevea
 		return service.pickPaths(kind);
 	});
 	ipcMain.handle(ONBOARDING_CHANNELS.status, () => service.status());
-	ipcMain.on(ONBOARDING_CHANNELS.revealBackdrop, (_event, opacity: unknown) => {
-		if (typeof opacity === "number" && Number.isFinite(opacity)) setRevealBackdrop?.(opacity);
+	ipcMain.on(ONBOARDING_CHANNELS.revealBackdrop, (_event, frame: unknown) => {
+		if (frame === null || isRevealLightFrame(frame)) setRevealBackdrop?.(frame);
 	});
 	ipcMain.handle(ONBOARDING_CHANNELS.complete, () => service.complete());
 }
@@ -603,7 +612,7 @@ export function registerAutomationIpcHandlers(service: AutomationService): void 
 export function registerDemoIpcHandlers(service: DemoBridge): void {
 	ipcMain.handle(DEMO_CHANNELS.preparePhoto, () => service.preparePhoto());
 	ipcMain.handle(DEMO_CHANNELS.ensureDaemon, () => service.ensureDaemon());
-	ipcMain.handle(DEMO_CHANNELS.prepareMagicAction, () => service.prepareMagicAction());
+	ipcMain.handle(DEMO_CHANNELS.prepareSample, () => service.prepareSample());
 }
 
 /** Learning to rank: read the log's state and the models, fit one now, delete one; a training run is pushed by the main process. */
@@ -645,6 +654,10 @@ export function registerDocumentEditorIpcHandlers(
 	sendEvent: (event: DocumentEditEvent) => void,
 	pickPdfFiles?: () => Promise<readonly string[]>,
 	assets: PdfAssetBridge = createPdfAssetBridge(),
+	pickImageSavePath?: (request: ImagePickSavePathRequest) => Promise<string | null>,
+	imageAssets: ImageAssetBridge = createImageAssetBridge(),
+	sendImageChanged?: (event: ImageChangedEvent) => void,
+	onImageSavedCopy?: (sourcePath: string, savedPath: string) => void | Promise<void>,
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -653,6 +666,20 @@ export function registerDocumentEditorIpcHandlers(
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.save, (_event, request: unknown) => {
 		if (!isDocumentEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
 		return saveDocumentText(request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageSave, async (_event, request: unknown) => {
+		if (!isImageEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		const saved = await saveEditedImage(request);
+		if (saved.ok && saved.path !== request.path && onImageSavedCopy !== undefined) {
+			await Promise.resolve(onImageSavedCopy(request.path, saved.path)).catch((error: unknown) => {
+				console.error("image copy version-family link failed", error);
+			});
+		}
+		return saved;
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imagePickSavePath, (_event, request: unknown) => {
+		if (!isImagePickSavePathRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		return pickImageSavePath ? pickImageSavePath(request) : null;
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfApply, (_event, request: unknown) => {
 		if (!isPdfApplyRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
@@ -717,9 +744,17 @@ export function registerDocumentEditorIpcHandlers(
 		// The agent asks this same editor window to render text boxes, notes, stamps, images and to find text,
 		// so its edits look exactly like the toolbar's.
 		const renderAsset = (asset: PdfAssetRequest): Promise<PdfAssetResult> => assets.request(sender, asset, runId);
-		return service.start(runId, request, { send: sendEvent, screenshot, renderAsset });
+		const renderImageAsset = (asset: ImageAssetRequest): Promise<ImageAssetResult> => imageAssets.request(sender, asset, runId);
+		return service.start(runId, request, {
+			send: sendEvent,
+			screenshot,
+			renderAsset,
+			renderImageAsset,
+			...(sendImageChanged === undefined ? {} : { onImageChanged: sendImageChanged }),
+		});
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfAssetReply, (_event, id: unknown, reply: unknown) => assets.reply(id, reply));
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageAssetReply, (_event, id: unknown, reply: unknown) => imageAssets.reply(id, reply));
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.aiCancel, async (_event, runId: unknown) => {
 		if (typeof runId !== "string" || runId === "") return;
 		await service.cancel(runId);

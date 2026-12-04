@@ -88,7 +88,7 @@ mkdirSync(VAULT_DIR, { recursive: true });
 mkdirSync(join(WORK, "workspace"), { recursive: true });
 mkdirSync(join(AUTORAG_HOME, "bin"), { recursive: true });
 const minsyncStub = join(AUTORAG_HOME, "bin", "minsync");
-writeFileSync(minsyncStub, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "minsync 0.7.6"; exit 0; fi\nexit 0\n');
+writeFileSync(minsyncStub, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "minsync 0.7.7"; exit 0; fi\nexit 0\n');
 chmodSync(minsyncStub, 0o755);
 
 const service = createServer((req, res) => {

@@ -3,7 +3,20 @@ import { hasInWindowMenuBar, mainWindowChrome, windowControlsOverlay } from "../
 
 describe("mainWindowChrome", () => {
 	it("keeps the macOS traffic lights over the page and adds no overlay", () => {
-		expect(mainWindowChrome("darwin", "light", "finder")).toEqual({ titleBarStyle: "hiddenInset" });
+		const chrome = mainWindowChrome("darwin", "light", "finder");
+		expect(chrome.titleBarStyle).toBe("hiddenInset");
+		expect(chrome.titleBarOverlay).toBeUndefined();
+	});
+
+	it("puts the traffic lights on the centre line of the top bar's icons", () => {
+		const position = mainWindowChrome("darwin", "light", "finder").trafficLightPosition;
+		// A light is 14pt tall (macOS 27), and `y` is its top edge: its centre is the middle of the 52px bar.
+		expect(position).toEqual({ x: 12, y: 19 });
+		expect((position?.y ?? 0) + 14 / 2).toBe((windowControlsOverlay("light", "finder").height ?? 0) / 2);
+	});
+
+	it("leaves the traffic light position to macOS only", () => {
+		for (const platform of ["win32", "linux"] as const) expect(mainWindowChrome(platform, "light", "finder").trafficLightPosition).toBeUndefined();
 	});
 
 	it("removes the native title strip on Windows and Linux and draws only the window buttons", () => {

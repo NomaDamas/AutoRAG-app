@@ -410,10 +410,19 @@ html[data-first-run="rise"] .desk {
 	padding-bottom: 63px;
 }
 
+/* The 16×16 board takes what the window leaves around its bar and progress, in both directions: down to 16px cells
+ * (the classic minesweeper size), so the progress stays on screen in a 640×420 window. */
 .fr-setup[data-mode="game"] {
-	--cell: clamp(20px, calc((100vh - 250px) / 16), 34px);
+	--cell: clamp(16px, min(calc((100vh - 180px) / 16), calc((100vw - 110px) / 16)), 34px);
 	width: fit-content;
 	max-width: calc(100vw - 64px);
+}
+
+/* The board alone sets the column's width; the bar and the progress stretch to it rather than widening it past the
+ * board (which left an empty strip at the board's right in a short window). */
+.fr-setup[data-mode="game"] :is(.fr-game-bar, .fr-progress, .fr-progress-meta) {
+	width: 0;
+	min-width: 100%;
 }
 
 .fr-setup[data-mode="game"] .fr-progress {
@@ -494,6 +503,19 @@ html[data-first-run="rise"] .desk {
 	color: var(--fr-muted);
 }
 
+/* A board too narrow for the counters, the hint and ✕ side by side (a short or narrow window): the hint goes, and the
+ * middle takes what is left, so "다시하기" still fits between the counters and ✕. */
+@media (max-height: 640px), (max-width: 600px) {
+	.fr-game-bar {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: 8px;
+	}
+
+	.fr-game-hint {
+		display: none;
+	}
+}
+
 /* Figma 162:2507: once the board is over the hint gives way to an underlined "다시하기". */
 .fr-game-again {
 	padding: 0;
@@ -563,7 +585,7 @@ html[data-first-run="rise"] .desk {
 	width: var(--cell);
 	height: var(--cell);
 	border-radius: 7px;
-	font-size: calc(var(--cell) * 0.5);
+	font-size: max(10px, calc(var(--cell) * 0.5));
 	font-weight: 700;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
@@ -756,9 +778,10 @@ html[data-appearance="dark"] .fr-dock-ready {
 /* -------------------------------------------------------------------- ready */
 
 /*
- * Ready → Finder Arc/Dia-inspired reveal: one premultiplied-alpha WebGL shader canvas
- * in `.fr-reveal-back` renders the obsidian stage, Dazzi liquid-glass orb, and organic
- * melting aperture, while `.fr-reveal-front` runs the per-letter 3D spring cascade.
+ * Ready → Finder reveal: one premultiplied-alpha WebGL canvas in `.fr-reveal-back` draws
+ * the dusk and the breathing light (src/shared/reveal-light.ts, the same shader the desktop
+ * windows behind the app run), cut along the rising Finder window; `.fr-reveal-front`
+ * springs "Dazzi" in letter by letter.
  */
 .fr-stage--reveal {
 	background: transparent;
@@ -839,15 +862,16 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-reveal-glyph {
 	display: inline-block;
-	color: #fffdf8;
+	/* Drawn over the reveal's bright light: warm ink with a white halo. */
+	color: #2a2318;
 	font-size: 26px;
 	line-height: 1.1;
 	font-weight: 600;
 	letter-spacing: 0.06em;
-	transform-origin: 0% 100%;
+	transform-origin: 50% 100%;
 	text-shadow:
-		0 2px 14px rgba(6, 10, 24, 0.75),
-		0 0 24px rgba(255, 206, 110, 0.42);
+		0 0 12px rgba(255, 255, 255, 0.9),
+		0 0 28px rgba(255, 250, 236, 0.7);
 	opacity: 0;
 	user-select: none;
 }
@@ -1354,6 +1378,77 @@ html[data-appearance="dark"] .fr-reveal-base {
 	cursor: default;
 }
 
+/* 건너뛰기 at the card's top right (the tutorials); the title keeps clear of it. */
+.fr-coach-card--skip {
+	position: relative;
+}
+
+.fr-coach-card--skip .fr-coach-title {
+	padding-right: 64px;
+}
+
+.fr-coach-skip {
+	position: absolute;
+	top: 20px;
+	right: 20px;
+}
+
+.fr-coach-skip .fr-coach-link {
+	font-size: 12px;
+}
+
+/* 다음 / 완료 is a filled button, like the app's other primary actions; 건너뛰기 stays a quiet link. */
+.fr-coach-link--primary {
+	height: 30px;
+	padding: 0 14px;
+	border-radius: 8px;
+	background: var(--accent);
+	color: var(--text-on-accent);
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+	transition: background-color var(--dur-color) ease-out;
+}
+
+.fr-coach-link--primary:hover {
+	opacity: 1;
+	background: var(--accent-hover);
+}
+
+/* The click ring sends out a ripple, two waves half a beat apart, so the target reads at a glance. */
+.fr-cursor-ring::before,
+.fr-cursor-ring::after {
+	content: "";
+	position: absolute;
+	inset: -3px;
+	border-radius: 50%;
+	border: 2px solid var(--accent);
+	opacity: 0;
+	pointer-events: none;
+	animation: fr-ring-ripple 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.fr-cursor-ring::after {
+	animation-delay: 0.9s;
+}
+
+@keyframes fr-ring-ripple {
+	0% {
+		transform: scale(1);
+		opacity: 0.55;
+	}
+	100% {
+		transform: scale(1.75);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fr-cursor-ring::before,
+	.fr-cursor-ring::after {
+		animation: none;
+	}
+}
+
 /* Where to click: the sunflower beside a ring on a small target, or on the corner of a wider one. Clicks pass through. */
 .fr-cursor {
 	position: absolute;
@@ -1395,6 +1490,35 @@ html[data-appearance="dark"] .fr-reveal-base {
 	}
 }
 
+/* A spotlight opens out from its own centre when it first finds its target (the element is drawn anew then); it
+   slides from one target to the next after that. */
+.fr-spot:not(.fr-spot--none) {
+	animation: fr-spot-open 460ms var(--fr-spring) both;
+}
+
+@keyframes fr-spot-open {
+	from {
+		transform: scale(0.35);
+		opacity: 0;
+	}
+}
+
+/* The tour keeps one coach across its steps: its box resizes from one target to the next, at the tutorials' pace. */
+.fr-root[data-screen="tour"] .fr-spot {
+	transition: left 420ms var(--fr-spring), top 420ms var(--fr-spring), width 420ms var(--fr-spring), height 420ms var(--fr-spring), opacity 240ms ease;
+}
+
+/* Beside a ring the sunflower sits a little above the ring's centre. */
+.fr-cursor-ring + .fr-mascot {
+	margin-top: -10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fr-spot:not(.fr-spot--none) {
+		animation: none;
+	}
+}
+
 .fr-coach-spinner {
 	flex: none;
 	width: 13px;
@@ -1407,11 +1531,15 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 /* ------------------------------------------------------------------ sign-in */
 
+/* The sheet sits in the middle while the window has room for it; a shorter window scrolls the scrim instead of
+ * cutting off the sheet's end (its auto margins become 0 there, so the sheet starts at the top). */
 .fr-sheet-scrim {
 	position: absolute;
 	inset: 0;
-	display: grid;
-	place-items: center;
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	padding: 16px;
 	background: var(--fr-scrim);
 	-webkit-backdrop-filter: blur(6px);
 	backdrop-filter: blur(6px);
@@ -1421,8 +1549,10 @@ html[data-appearance="dark"] .fr-reveal-base {
 
 .fr-signin-sheet {
 	display: flex;
+	flex: none;
 	flex-direction: column;
 	align-items: center;
+	margin: auto;
 	width: min(380px, calc(100vw - 64px));
 	padding: 30px 30px 18px;
 	border: 1px solid var(--fr-card-border);
@@ -1615,6 +1745,28 @@ html[data-appearance="dark"] .fr-reveal-base {
 	margin-top: 14px;
 }
 
+/* A short window: the same sheet, closer together, so it fits a 640×420 window or nearly. */
+@media (max-height: 600px) {
+	.fr-signin-sheet {
+		padding: 18px 26px 12px;
+	}
+
+	.fr-signin-head .fr-logo--sm,
+	.fr-signin-mark .fr-logo--sm {
+		width: 44px;
+		height: 44px;
+		margin-bottom: 8px;
+	}
+
+	.fr-signin-form {
+		margin-top: 12px;
+	}
+
+	.fr-signin-later {
+		margin-top: 8px;
+	}
+}
+
 .fr-signin-done {
 	display: flex;
 	flex-direction: column;
@@ -1741,5 +1893,97 @@ html[data-appearance="dark"] .fr-reveal-base {
 	.fr-early .fr-btn--hero,
 	.fr-bg {
 		animation: none;
+	}
+}
+
+/* In a tutorial the box resizes from one step's target to the next on the same page, a little slower than the
+   tour's slide so the change of size reads. */
+.fr-root[data-screen="tutorial"] .fr-spot {
+	transition: left 420ms var(--fr-spring), top 420ms var(--fr-spring), width 420ms var(--fr-spring), height 420ms var(--fr-spring), opacity 240ms ease;
+}
+
+/* A guided tutorial (자동화) holds the page still: this layer takes every click but the step's target, cut out of it. */
+.fr-block {
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+}
+
+/* Card text breaks between words (Korean included) and evens out its lines, so no line ends on a stray word. */
+.fr-coach-title,
+.fr-coach-body {
+	word-break: keep-all;
+	text-wrap: pretty;
+}
+
+/* 완료 on the tour's last step: the app's yellow/blue AI light (tokens.css --ai-glow-warm: --tag-yellow 70%,
+   --accent 55%) turns once around the chat bar, clockwise, then fades. One light over two thirds of the ring (a blue
+   tail behind a yellow head) so it reads as a sweep, not a spinning spot; one blurred layer with no edge anywhere. The
+   bar's parent is the stacking context, so the light paints over the pane and under the bar's own fill: only its halo
+   shows. */
+@property --fr-lap-angle {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
+}
+
+:has(> .compose-box.fr-lap-glow) {
+	isolation: isolate;
+}
+
+.compose-box.fr-lap-glow {
+	position: relative;
+}
+
+.compose-box.fr-lap-glow::after {
+	content: "";
+	position: absolute;
+	inset: -7px;
+	border-radius: 22px;
+	pointer-events: none;
+	z-index: -1;
+	background: conic-gradient(
+		from var(--fr-lap-angle),
+		transparent 0% 30%,
+		color-mix(in srgb, var(--accent) 55%, transparent) 62%,
+		color-mix(in srgb, var(--tag-yellow) 70%, transparent) 88%,
+		transparent 100%
+	);
+	filter: blur(18px);
+	opacity: 0;
+	animation:
+		fr-lap-spin 900ms linear forwards,
+		fr-lap-out 1100ms ease-in-out forwards;
+}
+
+@keyframes fr-lap-spin {
+	to {
+		--fr-lap-angle: 360deg;
+	}
+}
+
+@keyframes fr-lap-out {
+	0% {
+		opacity: 0;
+	}
+	15% {
+		opacity: var(--fr-lap-opacity, 0.7);
+	}
+	75% {
+		opacity: var(--fr-lap-opacity, 0.7);
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+/* On a dark window the same light would glare, as the AI glow's own dark strength (tokens.css §8). */
+html[data-appearance="dark"] .compose-box.fr-lap-glow {
+	--fr-lap-opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.compose-box.fr-lap-glow::after {
+		display: none;
 	}
 }

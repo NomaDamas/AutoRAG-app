@@ -1,6 +1,8 @@
 /**
  * 알림 센터 (Figma 566:14075, opened from the sidebar footer as in 553:6673): the bell, and the panel above it with
- * the problems that still need the person (해결 필요) and the errors the app showed earlier (지난 알림).
+ * the problems that still need the person (해결 필요) and the errors the app showed earlier (지난 알림). The bell's red
+ * dot means something new arrived since the panel was last opened; opening it puts the dot out, and the rows that were
+ * new sit on a tint until the panel closes.
  */
 
 import { Bell, Clock, Info, X } from "lucide-react";
@@ -27,8 +29,12 @@ import {
 	hasUnseenNotice,
 	hideActiveNotice,
 	isActiveHidden,
+	isActiveUnseen,
+	isPastFresh,
+	markActiveSeen,
 	noticeAge,
 	noticeRetry,
+	notificationSnapshot,
 	setNotificationCenterOpen,
 	useNotifications,
 	type NoticeTone,
@@ -70,6 +76,7 @@ function NoticeRow({
 	body,
 	age,
 	actions,
+	fresh = false,
 	onDismiss,
 }: {
 	readonly tone: NoticeTone;
@@ -77,11 +84,13 @@ function NoticeRow({
 	readonly body: string | null;
 	readonly age: string | null;
 	readonly actions: readonly ItemAction[];
+	/** New since the panel was last opened: drawn on a tint. */
+	readonly fresh?: boolean;
 	readonly onDismiss?: () => void;
 }): ReactElement {
 	const { t } = useTranslation();
 	return (
-		<li className="notice-item flex gap-10 border-t border-divider p-12" data-tone={tone}>
+		<li className={cn("notice-item flex gap-10 border-t border-divider p-12", fresh && "bg-notice-unseen")} data-tone={tone} data-fresh={fresh || undefined}>
 			<span className="flex h-[19px] w-16 flex-none items-center justify-center">
 				<NoticeBadge tone={tone} />
 			</span>
@@ -416,7 +425,23 @@ export function NotificationCenter({
 		});
 	}
 	const shown = active.filter((item) => !isActiveHidden(notifications.hidden, item.id, item.signature));
-	const dot = shown.length > 0 || hasUnseenNotice(notifications);
+	const dot = shown.some((item) => isActiveUnseen(notifications.seenActive, item.id, item.signature)) || hasUnseenNotice(notifications);
+
+	// The live problems the open panel shows count as seen; the ones that were not keep their tint while it stays open.
+	const [freshActive, setFreshActive] = useState<ReadonlySet<string>>(() => new Set());
+	const shownKey = shown.map((item) => `${item.id}|${item.signature}`).join(";");
+	useLayoutEffect(() => {
+		if (!open) {
+			setFreshActive((current) => (current.size === 0 ? current : new Set()));
+			return;
+		}
+		const seen = notificationSnapshot().seenActive;
+		const unseen = shown.filter((item) => isActiveUnseen(seen, item.id, item.signature));
+		if (unseen.length === 0) return;
+		setFreshActive((current) => new Set([...current, ...unseen.map((item) => `${item.id}|${item.signature}`)]));
+		markActiveSeen(unseen);
+		// `shownKey` stands for `shown`, which is rebuilt every render.
+	}, [open, shownKey]);
 
 	return (
 		<>
@@ -461,7 +486,7 @@ export function NotificationCenter({
 										<SectionHead icon={<Info size={10} strokeWidth={2} aria-hidden="true" />}>{t("notifications.needsAction")}</SectionHead>
 										<ul className="m-0 list-none p-0">
 											{shown.map((item) => (
-												<NoticeRow key={item.id} tone={item.tone} title={item.title} body={item.body} age={item.at === null || Number.isNaN(item.at) ? null : noticeAge(item.at, now)} actions={item.actions} />
+												<NoticeRow key={item.id} tone={item.tone} title={item.title} body={item.body} age={item.at === null || Number.isNaN(item.at) ? null : noticeAge(item.at, now)} actions={item.actions} fresh={freshActive.has(`${item.id}|${item.signature}`)} />
 											))}
 										</ul>
 									</section>
@@ -480,6 +505,7 @@ export function NotificationCenter({
 														body={entry.body}
 														age={noticeAge(entry.at, now)}
 														actions={retry === undefined ? [] : [{ label: retry.label, kind: "primary", run: () => { dismissNotice(entry.id); retry.run(); } }]}
+														fresh={isPastFresh(notifications, entry)}
 														onDismiss={() => dismissNotice(entry.id)}
 													/>
 												);

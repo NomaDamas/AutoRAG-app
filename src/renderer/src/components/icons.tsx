@@ -16,6 +16,7 @@ import {
 	Archive,
 	ArrowDownUp,
 	ArrowLeft,
+	ArrowRight,
 	ArrowDown,
 	ArrowUp,
 	ChartNoAxesColumn,
@@ -168,6 +169,7 @@ export const ExpandIcon = glyph(Maximize2, 14, 2);
 export const ExpandCornersIcon = glyph(Expand, 16, 1.75);
 
 export const ArrowLeftIcon = glyph(ArrowLeft, 13, 2.2);
+export const ArrowRightIcon = glyph(ArrowRight, 13, 2.2);
 
 export const MessagesIcon = glyph(MessagesSquare, 12, 2);
 /** One speech bubble: the 채팅 side of the AI 에이전트 head (Figma 672:3658). */

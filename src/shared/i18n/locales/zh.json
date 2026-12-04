@@ -129,7 +129,15 @@
       "reset": "重置列"
     },
     "versionBanner": {
-      "retry": "重新检查"
+      "retry": "重新检查",
+      "missingTitle": "缺少重复文件检查工具",
+      "missingHint": "要查看版本分组，请用下面的命令安装 dupey。",
+      "scanFailedTitle": "重复文件检查未能完成",
+      "scanFailedHint": "文件夹较大时检查可能耗时过长而中断。请稍后再检查。",
+      "checkingLine": "正在重新检查重复文件。可在左下角查看进度。",
+      "taskHeadline": "正在重新检查重复文件",
+      "taskDone": "重复文件检查已完成",
+      "taskFailed": "重复文件检查未能完成"
     },
     "pathBar": {
       "edit": "前往路径",
@@ -645,6 +653,7 @@
       "agentAccess": "AI 权限",
       "agentProfile": "AI 配置",
       "more": "更多",
+      "openResult": "查看结果",
       "menuEdit": "编辑",
       "menuDelete": "删除",
       "runDone": "完成",
@@ -658,7 +667,8 @@
       "noMatches": "目前没有符合条件的文件",
       "notRun": "尚未运行",
       "runFiles": "文件 {{count}} 个",
-      "runFilesMore": "{{name}} 等 {{count}} 个"
+      "runFilesMore": "{{name}} 等 {{count}} 个",
+      "runFileMissing": "找不到此文件，可能已被移动或删除。"
     },
     "quickLook": {
       "when": "何时",
@@ -669,20 +679,20 @@
       "ranFail": "{{time}}运行 · {{reason}}"
     },
     "confirm": {
-      "title": "要删除规则“{{title}}”吗？",
-      "message": "只会删除这条规则，文件夹和文件保持不变。",
+      "title": "要删除自动化“{{title}}”吗？",
+      "message": "只会删除这个自动化，文件夹和文件保持不变。",
       "magicMessage": "只会从右键菜单中移除，文件和文件夹保持不变。",
       "action": "删除"
     },
     "toast": {
-      "deleted": "已删除规则“{{title}}”。",
+      "deleted": "已删除自动化“{{title}}”。",
       "creating": "正在创建自动化…",
       "created": "已创建自动化。",
       "saving": "正在保存更改…",
       "saved": "已保存更改。",
-      "deleting": "正在删除规则“{{title}}”…",
+      "deleting": "正在删除自动化“{{title}}”…",
       "undo": "撤销",
-      "restored": "已恢复规则“{{title}}”。",
+      "restored": "已恢复自动化“{{title}}”。",
       "addingToMenu": "正在添加到右键菜单…",
       "addedToMenu": "已将“{{title}}”添加到右键菜单。"
     },
@@ -800,6 +810,11 @@
         "desc": "文稿文件夹中的文件新增或修改时，立即反映到搜索中",
         "task": "立即反映到搜索中"
       },
+      "summary": {
+        "title": "文档三行摘要",
+        "desc": "右键点击一个文档文件，用三行总结它",
+        "task": "用三行总结"
+      },
       "translate": {
         "title": "翻译文档",
         "desc": "右键点击一个文档，生成翻译成中文的副本",
@@ -819,7 +834,9 @@
       "failed": "失败",
       "settings": "设置",
       "history": "运行记录",
-      "task": "任务"
+      "task": "任务",
+      "showMore": "再显示 {{count}} 条",
+      "showLess": "收起"
     },
     "tabs": {
       "rules": "自动化",
@@ -1461,25 +1478,26 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "不使用(仅关键词搜索)",
-          "description": "不对文档做嵌入,只使用关键词搜索。无需下载模型或等待嵌入,语义搜索和混合搜索会关闭。"
+          "label": "仅关键词搜索",
+          "description": "不分析含义,只搜索词语匹配的文档。"
         },
         "local": {
-          "label": "本机(MinSync 本地服务器)",
-          "description": "Dazzi 运行期间,在本机运行 MinSync 嵌入服务器。嵌入时不会将文档发送到外部。"
+          "label": "本机",
+          "description": "在本机上分析,文档不会发送到外部。"
         },
         "localMultimodal": {
-          "label": "本机 — 多模态图像+文本 (EmbeddingGemma 2)",
-          "description": "在本地运行 EmbeddingGemma 2,将文档和独立图像(PNG/JPG/WebP)直接嵌入同一语义空间进行检索。"
+          "label": "本机 — 文档和图片一起",
+          "description": "在本机同时分析文档和照片（PNG、JPG、WebP），照片也能按内容搜索。文档不会发送到外部。（使用 EmbeddingGemma 2）",
+          "needsFfmpeg": "音频和视频需要 ffmpeg,但未找到。请安装(例如 `brew install ffmpeg`)并重启 Dazzi;图像和文本无需 ffmpeg 即可使用。"
         },
         "dazzi": {
           "label": "Dazzi 云",
-          "description": "使用 Dazzi 账户的托管嵌入服务。需要登录,文档内容会发送到 Dazzi 的服务器。",
+          "description": "需要登录 Dazzi 账户,文档将发送到 Dazzi 的服务器。",
           "planRequired": "仅 Pro 及以上套餐(Pro、Max)可用。"
         },
         "byok": {
-          "label": "我自己的服务器(兼容 OpenAI / TEI)",
-          "description": "使用您自己运营或订阅的嵌入服务器。输入服务器地址和 API 密钥;若服务器不在本机,文档内容会发送到该服务器。"
+          "label": "我的服务器",
+          "description": "需要服务器地址和 API 密钥,文档将发送到该服务器。"
         }
       },
       "errors": {
@@ -1488,7 +1506,7 @@
         "httpStatus": "嵌入服务器以 HTTP {{status}} 响应。",
         "badJson": "无法将嵌入服务器响应解析为 JSON。",
         "noVector": "嵌入服务器未返回向量。",
-        "dimensionMismatch": "嵌入服务器维度为 {{actual}}，但指定为 {{expected}}。",
+        "dimensionUnknown": "设备端嵌入服务器没有报告向量维度。请等待其启动完成后重试。",
         "serverRequired": "需要提供服务器地址。",
         "badProtocol": "服务器类型必须是 OpenAI 或 TEI。",
         "unauthorized": "服务器拒绝了凭据(HTTP {{status}})。请检查 API 密钥。",
@@ -1606,8 +1624,6 @@
       "samples": "练习文件",
       "sampleName": "周报（示例）.txt",
       "sampleBody": "周报（示例）\n\n本周完成：新功能 QA、3 次客户访谈\n下周计划：发布准备、整理文档\n阻碍：无\n",
-      "glanceLabel": "快速查看内容",
-      "glanceDesc": "显示所选文本文件的大小和开头几行。（Dazzi 体验用示例）",
       "photos": "练习照片",
       "gray": "黑白"
     }
@@ -2036,9 +2052,11 @@
         "duplicates": "重复文件 版本 整理 dupey",
         "ltr": "排序学习 ltr 排名 模型 训练 重排 xgboost 日志 搜索记录 训练数据 reranker",
         "apps": "连接 应用 数据源 即时通讯 邮件 云盘",
-        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制"
+        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制",
+        "privacy": "隐私 机密 遮蔽 屏蔽 api 密钥 密码 令牌 验证码 otp mcp 远程代理"
       },
-      "mcp": "MCP 服务器"
+      "mcp": "MCP 服务器",
+      "privacy": "隐私"
     },
     "view": {
       "navAria": "设置导航",
@@ -2167,12 +2185,13 @@
         "commandHint": "所选文件路径会通过位置参数 (\"$@\") 以及环境变量 DAZZI_FILES_JSON、DAZZI_FILE、DAZZI_FILE_COUNT 传入。",
         "save": "保存",
         "test": "在临时文件夹中测试",
-        "testing": "正在临时文件夹中测试…",
-        "testPassed": "临时文件夹测试通过",
-        "testFailed": "临时文件夹测试失败 — 请修复后重新测试",
-        "testCreated": "已创建: {{files}}",
-        "testModified": "已修改: {{files}}",
-        "testDeleted": "已删除: {{files}}",
+        "testing": "测试中…",
+        "testPassed": "测试完成",
+        "testFailed": "测试失败",
+        "testCreated": "新文件 {{count}} 个 · {{files}}",
+        "testModified": "修改 {{count}} 个 · {{files}}",
+        "testDeleted": "删除 {{count}} 个 · {{files}}",
+        "testShowResult": "查看结果",
         "commandPlaceholderWindows": "例如：Get-FileHash -Algorithm SHA256 -LiteralPath $args 或 python ~\\scripts\\process.py @args",
         "commandHintWindows": "在 Windows PowerShell 中运行，所选文件路径会通过 $args 数组以及环境变量 $env:DAZZI_FILES_JSON、$env:DAZZI_FILE、$env:DAZZI_FILE_COUNT 传入。",
         "modeReadShort": "仅读取",
@@ -2234,6 +2253,8 @@
         "viewList": "列表视图",
         "viewColumns": "分栏视图",
         "quickLook": "快速查看",
+        "toggleSidebar": "显示或隐藏边栏",
+        "toggleInspector": "显示或隐藏检查器",
         "openItem": "打开所选项",
         "newFolder": "新建文件夹",
         "newFile": "新建文本文件",
@@ -2283,13 +2304,13 @@
       "osMenu": "添加到文件右键菜单",
       "osMenuHint": "在访达（macOS）或文件资源管理器（Windows）中右键点击文件，会显示‘向 Dazzi 提问’和‘在 Dazzi 中显示’。",
       "defaultFileManagerSection": "默认文件管理器",
-      "defaultFileManager": "设为默认文件管理器",
-      "defaultFileManagerHintMac": "在其他应用中打开文件夹或执行“在访达中显示”时，将改由 Dazzi 打开。关闭后可随时恢复默认访达。",
-      "defaultFileManagerHintWin": "打开文件夹和按下 Win+E 时，将改由 Dazzi 打开。控制面板等系统虚拟文件夹会安全回退至资源管理器。",
-      "defaultFileManagerInterceptReveal": "同时接管其他应用的“在文件夹中显示”",
-      "defaultFileManagerInterceptRevealHint": "检测 Chrome、VS Code 等应用打开的资源管理器窗口，并在 Dazzi 中直接定位并选中目标文件。",
-      "defaultFileManagerInterceptMac": "桌面文件夹与新建访达窗口也在 Dazzi 中打开",
-      "defaultFileManagerInterceptMacHint": "检测新打开的访达窗口（如双击桌面上的文件夹），自动关闭该窗口并在 Dazzi 中打开。需要 macOS 访达自动化权限。",
+      "defaultFileManager": "始终用 Dazzi 打开文件夹",
+      "defaultFileManagerHintMac": "打开文件夹或在其他应用中选择“在访达中显示”时,将打开 Dazzi 而不是访达。关闭后恢复为访达。",
+      "defaultFileManagerHintWin": "打开文件夹或按 Win+E 时,将打开 Dazzi 而不是文件资源管理器。控制面板等系统文件夹仍在文件资源管理器中打开。",
+      "defaultFileManagerInterceptReveal": "其他应用的“打开文件所在位置”也在 Dazzi 中打开",
+      "defaultFileManagerInterceptRevealHint": "在 Chrome、VS Code 等应用中打开文件位置时,将在 Dazzi 中打开并选中该文件。",
+      "defaultFileManagerInterceptMac": "新建访达窗口也在 Dazzi 中打开",
+      "defaultFileManagerInterceptMacHint": "在桌面上双击文件夹或打开新的访达窗口时,将在 Dazzi 中打开。需要访达的自动化权限。",
       "defaultFileManagerError": "无法更改默认文件管理器设置：{{error}}",
       "autoUpdates": "自动安装更新",
       "autoUpdatesHint": "在后台下载新版本，并在退出应用时安装。",
@@ -2382,6 +2403,59 @@
       "deviceJustNow": "刚刚",
       "deviceMinutesAgo": "{{count}} 分钟前",
       "deviceHoursAgo": "{{count}} 小时前",
+      "relay": {
+        "title": "Dazzi E2EE 中继",
+        "description": "通过端到端加密连接同一账户下的其他电脑，用远程 Finder 浏览，并允许 AI 代理搜索这台电脑。",
+        "connect": "连接到中继",
+        "connectHint": "中继只转发加密数据，无法读取其内容。",
+        "url": "中继地址",
+        "state": {
+          "off": "已关闭",
+          "connecting": "连接中…",
+          "online": "在线",
+          "error": "错误"
+        },
+        "loginRequired": "请先登录 Dazzi 账户才能连接中继。",
+        "fingerprint": "设备指纹",
+        "gatewayId": "网关 ID",
+        "peersTitle": "我的其他电脑",
+        "peersHint": "使用同一账户连接到中继的电脑。选择后可浏览其文件夹和文件。",
+        "peersEmpty": "没有其他已连接的电脑。",
+        "browse": "浏览",
+        "finderTitle": "远程 Finder：{{name}}",
+        "finderClose": "关闭远程 Finder",
+        "finderUp": "上级文件夹",
+        "finderRoot": "位置",
+        "finderSearch": "搜索这台电脑上的文件",
+        "finderSearchButton": "搜索",
+        "finderLoading": "加载中…",
+        "finderEmpty": "这里是空的。",
+        "finderNoResults": "没有结果。",
+        "finderError": "无法访问远程电脑：{{error}}",
+        "agentTitle": "外部代理访问 (MCP / API)",
+        "agentHint": "持有令牌的代理通过中继搜索这台电脑的文件。响应会先在这台电脑上处理，再发送出去。",
+        "mcpEndpoint": "MCP 端点",
+        "searchEndpoint": "搜索 API",
+        "mode": "访问模式",
+        "modePii": "移除 PII",
+        "modeFull": "完全访问",
+        "modePiiHint": "响应会隐藏电子邮件、电话号码、身份证号、银行卡号和 API 密钥等个人信息。",
+        "modeFullHint": "响应原样返回，不做遮盖。仅用于您信任的代理。",
+        "createToken": "创建令牌",
+        "token": "令牌",
+        "tokenOnce": "此令牌仅显示这一次，请复制并妥善保存。",
+        "revoke": "撤销",
+        "copy": "复制",
+        "copied": "已复制",
+        "qrTitle": "手机与浏览器扫码直连",
+        "qrHint": "用手机相机扫描二维码即可在浏览器中直接访问这台电脑，无需额外配置。配对码 10 分钟后失效，仅保存在 URL 片段中，不会进入中继服务器日志。",
+        "qrMake": "生成二维码配对码",
+        "qrRefresh": "重新生成",
+        "qrCopyLink": "复制链接",
+        "qrExpires": "过期时间：{{time}}（一次性）",
+        "piiRiskConsent": "PII 脱敏属于尽力而为（best-effort）机制，无法保证 100% 清除。我理解敏感信息仍可能发送给外部 AI 代理并愿意承担相关风险。",
+        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。"
+      },
       "deviceNever": "从未",
       "deviceRename": "重命名 {{name}}",
       "deviceNameInput": "设备名称",
@@ -2513,19 +2587,19 @@
       "jevSllm": "不设置",
       "rerankModel": "搜索结果排序",
       "rerankHint": "把与问题最相关的文档排在前面。",
-      "visualParseModel": "高级视觉解析 (VLM)",
-      "visualParseHint": "保留基础解析镜像，将判定模型识别为图表、示意图或复杂表格的页面交给 VLM 生成补充镜像。",
-      "visualParseOcrModel": "OCR 模型",
-      "visualParseOcrHint": "识别扫描件、手写体或基础解析遗漏的文字页面，仅显示本地 OCR 与已连接服务商的官方 OCR API（Mistral OCR、Nemotron Parse、Upstage Document Parse、GLM-OCR）。",
+      "visualParseModel": "读取图表和表格",
+      "visualParseHint": "AI 会再读一遍含有图表、示意图或复杂表格的页面，让其中的内容能被准确找到。原有的分析结果保持不变。",
+      "visualParseOcrModel": "读取扫描文档中的文字",
+      "visualParseOcrHint": "识别无法直接读取文字的页面中的文字，例如扫描文档、手写内容或拍摄的页面。",
       "visualParseOcrAuto": "自动（本地 PP-OCRv5 / Tesseract）",
       "visualParseOcrKordoc": "本地 PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "本地 Tesseract",
       "visualParseOcr": "自动（本地 PP-OCRv5 / Tesseract）",
       "visualParseRunBtn": "立即运行",
       "visualParseRunningBtn": "运行中…",
-      "visualParseRunning": "正在运行高级视觉解析 (VLM/OCR)…",
-      "visualParseDone": "高级视觉解析已完成（更新 {{written}} 个文件）。",
-      "visualParseFailed": "高级视觉解析失败。",
+      "visualParseRunning": "正在读取图表、表格和扫描文档…",
+      "visualParseDone": "图表、表格和扫描文档已读取完成（更新 {{written}} 个文件）。",
+      "visualParseFailed": "无法读取图表、表格和扫描文档。",
       "subDocUnderstanding": "文档理解",
       "selectRole": "选择 {{label}}",
       "login": {
@@ -2606,16 +2680,15 @@
     "embedding": {
       "title": "文档理解",
       "hint": "分析文档含义。选择本机时,嵌入时不会将文档发送到外部。",
-      "body": "选择分析文档含义的嵌入模型在哪里运行。模型固定为 Qwen3 Embedding 0.6B,任何会将文档内容发送到本机之外的选择都需要您同意。",
-      "dimension": "{{count}} 维",
+      "body": "选择分析文档含义的方式和处理位置。",
+      "change": "更改",
+      "reindexNote": "更改后将重新分析所有已连接的文档。",
+      "remoteNote": "应用即表示同意将文档内容发送到本机之外。更改后将重新分析所有已连接的文档。",
       "applied": "已应用。",
       "notApplied": "未应用。",
       "written": "记录了 config {{count}} 个条目",
       "rebuild": "重新索引 {{count}} 个源",
-      "preview": "查看计划",
       "apply": "应用",
-      "dimensionFixed": "模型:Qwen3 Embedding 0.6B(1024 维)。无法更改模型。",
-      "dimensionMultimodal": "模型:EmbeddingGemma 2(768 维) — 将文档和图像(PNG/JPG/WebP)直接嵌入同一语义空间。",
       "serverUrl": "服务器地址",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "服务器类型",
@@ -2624,8 +2697,6 @@
       "apiKey": "API 密钥",
       "apiKeyPlaceholder": "留空则使用已保存的密钥",
       "apiKeyHint": "密钥保存在本机的安全钥匙串中,不会写入配置文件。",
-      "consentRemote": "我同意将文档内容发送到本机之外的服务器",
-      "signInNote": "Dazzi 云需要登录 Dazzi 账户。请先在账户设置中登录。",
       "apiKeyHintPc": "密钥保存在这台电脑的安全凭据存储中，不会写入配置文件。"
     },
     "language": {
@@ -3146,7 +3217,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "管理此连接的设置。",
-      "statusSection": "连接状态",
       "enabledName": "启用状态",
       "enabledHint": "关闭后将从搜索中暂时排除此连接。",
       "appRow": "{{name}} 桌面应用",
@@ -3286,13 +3356,13 @@
     }
   },
   "localSpec": {
-    "blocked": "这台电脑未达到本地嵌入的最低配置要求。{{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "不支持基础款 {{chip}} 芯片。需要 Pro、Max 或 Ultra 芯片(例如 M2 Pro)以及至少 {{minMemoryGb}}GB 统一内存。",
-      "appleMemory": "统一内存为 {{memoryGb}}GB,至少需要 {{minMemoryGb}}GB。",
+      "appleMemory": "需要至少 {{minMemoryGb}}GB 统一内存。(当前 {{memoryGb}}GB)",
       "appleSiliconRequired": "需要 Apple 芯片(Pro、Max 或 Ultra 芯片,统一内存至少 {{minMemoryGb}}GB)。",
       "noCudaGpu": "未找到显存至少 {{minVramGb}}GB 且支持 CUDA 的 NVIDIA 显卡。",
-      "gpuVram": "{{gpu}} 的显存为 {{vramGb}}GB,至少需要 {{minVramGb}}GB。",
+      "gpuVram": "需要显存至少 {{minVramGb}}GB 的电脑。本机为 {{vramGb}}GB。",
       "unsupportedPlatform": "此操作系统不支持本地嵌入。",
       "hardwareUnreadable": "无法读取这台电脑的硬件配置。"
     }
@@ -3345,9 +3415,9 @@
     "close": "关闭",
     "copyOutput": "复制结果",
     "copied": "已复制",
-    "saveToHistory": "保存到对话记录",
+    "saveToHistory": "保存到聊天记录",
     "savedToHistory": "已保存",
-    "saveFailed": "无法保存到对话记录。",
+    "saveFailed": "无法保存到聊天记录。",
     "emptyOutput": "已完成，无文本输出。",
     "targetsCount": "共 {{count}} 项",
     "sidebarOpen": "查看自动化结果"
@@ -3682,22 +3752,26 @@
       "clickHint": "直接点击试试",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "向你的文件提问",
+        "title": "向 Dazzi 随便问点什么吧",
         "body": "已根据你的文档准备好要问的内容。\n点击发送试试。",
         "fallbackTitle": "先用示例问题试试吧",
         "fallbackBody": "文件较少,暂时没能生成专属问题。可以先发送这个默认示例,或改成你想问的内容再发送。"
       },
       "cite": {
-        "title": "答案会标出依据",
-        "body": "点击编号,即可在右侧信息面板中看到这句话来自哪个文件。",
+        "title": "回答会标出依据",
+        "body": "点击依据编号试试。右侧信息面板会显示这句话来自哪个文件。",
         "waitingTitle": "正在寻找答案",
-        "waitingBody": "正在阅读文件里的内容。",
-        "noCiteTitle": "答案来了",
-        "noCiteBody": "答案只以你的文件为依据。"
+        "waitingBody": "正在读取文件内容，请稍候。",
+        "noCiteTitle": "这是 Dazzi 找到的回答",
+        "noCiteBody": "Dazzi 会读取这台电脑上的文件来寻找答案。有依据的回答可以在右侧面板直接查看。"
       },
       "evidence": {
-        "title": "直接打开原文件",
-        "body": "点击依据标题,该文件所在的文件夹会在新标签页中打开。"
+        "title": "在这里查看回答的依据",
+        "body": "Dazzi 只根据你文件中写的内容来回答。是哪个文件中的哪句话，可以在这个面板里直接查看。"
+      },
+      "anything": {
+        "title": "现在，尽管问吧",
+        "body": "需要查找、总结或整理文件时，随时都可以问 Dazzi。"
       }
     },
     "signin": {
@@ -3737,80 +3811,33 @@
     "waitingHint": "请稍等…",
     "rightClickHint": "右键点击这个文件",
     "automations": {
-      "askText": "当 {{folder}} 里出现新照片时，把它的黑白副本保存到 {{gray}}。原图保持不变。请用文件转换（filee-cli 的 grayscale 预设）来创建命令规则。开启 appendFiles，让新文件路径作为命令参数传入，并把黑白文件夹里的文件排除在规则之外，这样副本不会再次触发规则。",
       "intro": {
-        "title": "自动化是用说的来创建",
-        "body": "没有设置界面。告诉 AI 你想要什么，它会帮你创建规则。现在就请它：“下载文件夹里出现照片时，转成黑白并保存到黑白文件夹。”",
-        "action": "请 AI 创建"
+        "title": "介绍一下 Dazzi 的特别功能",
+        "body": "自动化会在你设定的时机到来时，让 Dazzi 替你处理文件。"
       },
-      "send": {
-        "title": "点击发送",
-        "body": "我们已经把请求写好了。可以修改，也可以直接发送。"
+      "add": {
+        "title": "要添加一个自动化试试吗？",
+        "body": "这是右键点击文件时运行的自动化之一。请点击“添加”。"
       },
-      "asking": {
-        "title": "AI 正在创建规则",
-        "body": "正在设置监视文件夹并把照片保存为黑白副本的规则。如果询问是否批准，请选择允许。"
-      },
-      "rule": {
-        "title": "规则已创建",
-        "body": "自动化列表里多了一条新规则。一行里能看到监视的文件夹、何时运行以及要做什么。即使关闭应用，它也会在后台继续监视。",
-        "action": "下一步"
-      },
-      "panes": {
-        "title": "现在来亲眼看看",
-        "body": "把窗口分成两半：左边是下载文件夹，右边是练习照片文件夹。把照片移到左边就行。",
-        "action": "分屏"
-      },
-      "drag": {
-        "title": "把照片拖进下载文件夹",
-        "body": "把右边的 IMG_0001.jpg 拖到左边的下载文件夹。按住 Option（Alt）拖动则是复制。放下后规则马上就会发现。"
-      },
-      "result": {
-        "title": "黑白照片生成了！",
-        "body": "下载文件夹里的“黑白”文件夹中出现了黑白副本。以后每张进入下载文件夹的照片都会这样处理。这条规则仅供练习，可以随意删除。"
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "给右键菜单加一个自己的按钮",
-        "body": "现在就做一个名为“快速查看内容”的自动化。右键点击文本文件，就会立刻显示大小和开头几行。",
-        "action": "创建示例"
+      "made": {
+        "title": "自动化已添加",
+        "body": "点击该项可以修改设置或查看运行记录。"
       },
       "sample": {
-        "title": "右键点击练习文件",
-        "body": "我们已经打开了“练习文件”文件夹。右键点击文件，刚创建的按钮就会出现在菜单里。"
+        "title": "来看看它是怎么运作的吧",
+        "body": "请右键点击练习文件。"
       },
       "pick": {
-        "title": "就在这里",
-        "body": "你创建的右键自动化只会在右键点击匹配的文件时出现。点击它来运行。"
+        "title": "点击这个自动化",
+        "body": "这是你刚刚添加的自动化。"
       },
       "result": {
-        "title": "结果立刻出现",
-        "body": "脚本读取了所选文件的大小和开头几行。让 AI 做摘要的自动化也是同样的做法。"
+        "title": "看！已经总结成三行了",
+        "body": "以后每次右键点击文档都可以用。"
       },
-      "more": {
-        "title": "创建更多自己的自动化",
-        "body": "在 设置 › 右键菜单 中，可以用描述的方式创建自动化，也可以隐藏和调整项目顺序。这个示例仅供练习，可以随意删除。",
-        "action": "打开设置"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "了解一下远程访问？",
-        "body": "在手机或另一台电脑的浏览器中直接打开这台电脑上的 Dazzi。在你亲自开启之前不会开放任何内容。",
-        "action": "了解一下"
-      },
-      "toggle": {
-        "title": "开启即可使用",
-        "body": "开启后，Dazzi 会在这台电脑上运行一个小型 Web 服务器。在你亲自开启之前不会开放任何内容。"
-      },
-      "security": {
-        "title": "仅限可信网络",
-        "body": "连接使用未加密的 HTTP。请只在家庭或公司等可信网络中，或通过加密隧道开启。"
-      },
-      "connect": {
-        "title": "设备通过配对码连接",
-        "body": "开启后，下方会显示连接方式。在新设备上打开地址并输入这里显示的配对码即可登记。已登记的设备可在下方列表中重命名或移除。"
+      "chat": {
+        "title": "现在你可以创建自己的自动化了",
+        "body": "想让 AI 替你处理文件时，就把它设成自动化吧。"
       }
     },
     "dragHint": "把照片拖过去"
@@ -3826,6 +3853,13 @@
     "rowName": "完全磁盘访问权限"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "其他程序正在使用此文件，无法保存更改。请关闭打开该文件的程序后重试。",
+      "noPermission": "没有修改此文件的权限，无法保存。请确认文件不是只读的。",
+      "notFound": "找不到该文件。请确认它是否已被移动或删除。",
+      "diskFull": "磁盘空间不足，无法保存。请释放空间后重试。",
+      "unknown": "无法应用更改。请稍后重试。"
+    },
     "unsupportedFile": "{{name}} 无法在 Dazzi 中直接编辑。",
     "loading": "正在加载文档…",
     "loadFailed": "无法打开文档：{{message}}",
@@ -3868,8 +3902,21 @@
     "placeholder": "开始输入内容…",
     "ai": {
       "title": "与 AI 一起编辑",
-      "emptyTitle": "批注后直接对话修改",
-      "emptyDesc": "在文档上用画笔、方框、下划线标记或选中文字，然后在这里输入修改要求即可直接应用。",
+      "welcomeTitle": "要怎样修改这份文档？",
+      "welcomeDesc": "说出要改的内容，AI 会立即修改文档。任何修改都可以随时撤销。",
+      "selectionTitle": "要怎样修改选中的部分？",
+      "selectionDesc": "说出要求，AI 会立即修改选中的部分。",
+      "followUpTitle": "可以接着这样提问",
+      "followUpSelectionTitle": "可以对选中的部分这样提问",
+      "suggestions": {
+        "spelling": "修正错别字和空格",
+        "concise": "把句子改得更简洁",
+        "summary": "在开头加上三行摘要",
+        "natural": "把别扭的表达改得更自然",
+        "selectionShorter": "把选中的部分改短一些",
+        "selectionTable": "把选中的部分整理成表格",
+        "selectionPolite": "把选中的部分改成敬语"
+      },
       "selectionBadge": "已附带选区（{{chars}} 字符）",
       "marksBadge": "{{count}} 处标记",
       "placeholder": "告诉 AI 需要修改什么…（按 Enter 应用）",
@@ -3973,8 +4020,8 @@
       "textBoxPlaceholder": "输入文本…",
       "textBoxMove": "拖动以移动",
       "textBoxResize": "调整文本框宽度",
-      "redactHint": "拖动框选要遮盖的区域，将以纯黑覆盖。",
-      "whiteoutHint": "拖动框选要覆盖的区域，将以纯白覆盖。",
+      "redactHint": "拖动框选的区域中的文字和图像将从文件中彻底删除，并替换为黑框和占位符（redacted-1）。",
+      "whiteoutHint": "拖动框选的区域中的文字和图像将从文件中彻底删除，并以白色填充。",
       "drawHint": "在页面上自由绘制，松开鼠标即保存。",
       "shapeHint": "在页面上拖动绘制所选图形。",
       "textColor": "文字颜色",
@@ -4010,6 +4057,7 @@
       "scopeAllPages": "全部页面",
       "scopeCurrentPage": "当前页",
       "scopeSelectedPages": "所选 {{count}} 页",
+      "watermarkDone": "完成",
       "applyWatermark": "应用水印",
       "pageNumbersTitle": "页码与页眉页脚",
       "pageNumberPosition": "页码位置",
@@ -4049,8 +4097,15 @@
       "findNoMatch": "无匹配项",
       "findPrev": "上一处",
       "findNext": "下一处",
-      "aiEmptyTitle": "与 AI 协同编辑 PDF",
-      "aiEmptyDesc": "在使用顶部工具栏直接编辑的同时，可让 AI 实时添加水印、页码、涂黑、旋转、填写表单、修改属性或拆分合并，也可先在页面上标记再提问。",
+      "aiEmptyTitle": "要怎样修改这份 PDF？",
+      "aiEmptyDesc": "可以自己编辑，也可以交给 AI。任何修改都可以随时撤销。",
+      "suggestions": {
+        "highlight": "给重要的句子画上荧光笔",
+        "signHere": "找到需要签名的位置并标出来",
+        "upright": "把横着的页面转正",
+        "summaryNote": "在第一页贴一张摘要便签"
+      },
+      "redone": "已重做 PDF 编辑。",
       "aiPlaceholder": "输入要对 PDF 进行的修改…",
       "signatureShort": "签名",
       "textShort": "文字",
@@ -4077,6 +4132,95 @@
       "words": "{{count}} 词",
       "chars": "{{count}} 字符",
       "pages": "{{count}} 页"
+    },
+    "image": {
+      "tools": {
+        "select": "选择",
+        "crop": "裁剪",
+        "pen": "画笔",
+        "highlighter": "荧光笔",
+        "line": "直线",
+        "arrow": "箭头",
+        "rect": "矩形",
+        "ellipse": "椭圆",
+        "text": "文本",
+        "mosaic": "马赛克遮挡"
+      },
+      "actions": {
+        "rotateLeft": "向左旋转 90°",
+        "rotateRight": "向右旋转 90°",
+        "flipH": "水平翻转",
+        "flipV": "垂直翻转",
+        "resize": "调整大小",
+        "adjust": "调整颜色",
+        "color": "颜色与线宽",
+        "fill": "填充形状",
+        "deleteSelected": "删除所选",
+        "revert": "恢复原图",
+        "save": "保存",
+        "saveAs": "另存为…",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "zoomFit": "适应窗口",
+        "zoomActual": "实际大小 (100%)"
+      },
+      "crop": {
+        "free": "自由",
+        "apply": "应用裁剪",
+        "cancel": "取消",
+        "hint": "在图片上拖动以选择裁剪区域"
+      },
+      "resize": {
+        "title": "调整大小",
+        "width": "宽度 (px)",
+        "height": "高度 (px)",
+        "lockAspect": "锁定纵横比",
+        "apply": "应用"
+      },
+      "adjust": {
+        "title": "调整颜色",
+        "brightness": "亮度",
+        "contrast": "对比度",
+        "saturation": "饱和度",
+        "blur": "模糊",
+        "grayscale": "黑白",
+        "sepia": "复古棕",
+        "reset": "重置"
+      },
+      "saveAs": {
+        "title": "导出图片",
+        "format": "格式",
+        "quality": "质量",
+        "export": "导出…",
+        "readOnlyHint": "此格式无法直接覆盖，将保存为新副本。",
+        "savedCopy": "已保存副本：{{name}}"
+      },
+      "text": {
+        "placeholder": "输入文本后按 Enter…",
+        "defaultText": "文本",
+        "font": "字体",
+        "size": "字号",
+        "fonts": {
+          "sans": "无衬线 (Sans)",
+          "serif": "衬线 (Serif)",
+          "mono": "等宽 (Mono)",
+          "rounded": "圆体 (Rounded)"
+        }
+      },
+      "sidebarTitle": "图片编辑器",
+      "sidebarDesc": "使用上方工具栏进行裁剪、旋转、翻转、调整大小、标注（画笔、箭头、图形、文本、马赛克）、调色并保存。",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "您想如何编辑这张图片？",
+      "aiEmptyDesc": "您可以要求旋转、裁剪、调色、添加箭头、图形、文字或马赛克遮挡，所有 AI 修改均可撤销。",
+      "aiPlaceholder": "告诉 AI 如何编辑图片… (按 Enter 执行)",
+      "suggestions": {
+        "enhance": "优化亮度和对比度，让画面更清晰",
+        "squareCrop": "以中心为基准裁剪为 1:1 正方形",
+        "rotateRight": "将图片顺时针旋转 90 度",
+        "mosaic": "对右下角区域打上马赛克"
+      }
     }
   },
   "rightClickWhen": {
@@ -4105,5 +4249,18 @@
       "multiple": "当{{event}}{{count}}{{kind}}时",
       "any": "当{{event}}{{count}}{{kind}}时"
     }
+  },
+  "settingsPrivacy": {
+    "title": "隐私",
+    "desc": "隐藏 API 密钥、密码和验证码,避免它们进入索引或 AI 模型读取的内容。",
+    "redact": {
+      "name": "遮蔽机密信息",
+      "hint": "在写入索引的内容和发送给 AI 模型的内容中,把 API 密钥、密码和验证码替换为 [REDACTED]。扫描会让索引和搜索略慢,因此默认关闭。开启或关闭后会重新读取一次文档。"
+    },
+    "mcp": {
+      "name": "为远程代理 (MCP) 遮蔽",
+      "hint": "MCP 服务器返回给远程 AI 代理的回答中,同样隐藏这些机密信息。默认开启,关闭后将发送原文。"
+    },
+    "imageNote": "仅遮蔽文本。图片中的文字不会被遮蔽,用于视觉解析而发送给视觉模型的页面图片会原样发出。如果图片本身不能离开这台 Mac,请使用本地视觉模型。"
   }
 }

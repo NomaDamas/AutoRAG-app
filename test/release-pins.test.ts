@@ -98,7 +98,8 @@ describe("assertManifestMatchesPins", () => {
 		const manifest = fullManifest("darwin-arm64");
 		const idx = manifest.tools.findIndex((t) => t.name === "minsync");
 		manifest.tools[idx] = { name: "minsync", version: "0.7.3" };
-		expect(() => assertManifestMatchesPins(manifest, pins)).toThrow(/minsync.*pinned 0\.7\.6.*manifest 0\.7\.3/u);
+		const pinned = pins.tools.minsync.version.replaceAll(".", "\\.");
+		expect(() => assertManifestMatchesPins(manifest, pins)).toThrow(new RegExp(`minsync.*pinned ${pinned}.*manifest 0\\.7\\.3`, "u"));
 	});
 
 	it("fails when a pinned tool for the platform is missing from a full manifest", () => {

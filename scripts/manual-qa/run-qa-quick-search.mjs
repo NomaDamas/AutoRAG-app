@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AI_PANEL, finderWindow, launchFinder } from "./launch-finder.mjs";
-import { homeEnv, isMac, sh, sleep } from "./platform.mjs";
+import { chord, homeDir, homeEnv, isMac, sh, sleep } from "./platform.mjs";
 
 /**
  * Live QA — the quick-search launcher (DESIGN.md §2a), against the real built app.
@@ -57,7 +57,7 @@ const waitFor = async (predicate, timeoutMs = 30_000, stepMs = 150) => {
 };
 
 const minsync = sh(process.platform === "win32" ? "where minsync" : "command -v minsync").split(/\r?\n/u)[0]?.trim() ?? "";
-const models = join(process.env.HOME ?? "", ".cache", "im-not-llm", "models");
+const models = join(homeDir(), ".cache", "im-not-llm", "models");
 if (minsync === "") {
 	console.log("SKIP: no minsync on PATH; the lane needs the real index");
 	process.exit(0);
@@ -166,13 +166,15 @@ try {
 	await page.screenshot({ path: join(OUT, "01-summoned-recents.png") });
 	await sleep(500);
 	await captureLauncher("01-summoned-recents-screen.png");
+	const material = await page.evaluate(() => document.querySelector(".qs")?.getAttribute("data-material"));
+	const size = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((window) => window.getTitle() === "Quick Search")?.getBounds());
+	check("the palette is 750 × 475", size?.width === 750 && size?.height === 475, JSON.stringify(size));
 	if (isMac) {
-		const material = await page.evaluate(() => document.querySelector(".qs")?.getAttribute("data-material"));
 		check("the window carries the system's material (native glass on macOS 26, blur before it)", material === (macMajor >= 26 ? "glass" : "vibrancy"), `macOS ${macMajor}: ${material}`);
-		const size = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((window) => window.getTitle() === "Quick Search")?.getBounds());
-		check("the palette is 750 × 475", size?.width === 750 && size?.height === 475, JSON.stringify(size));
 		const radius = await page.evaluate(() => getComputedStyle(document.querySelector(".qs")).borderTopLeftRadius);
 		check("the sheet's corners match the glass's 26px radius", radius === "26px", radius);
+	} else {
+		check("non-macOS window uses solid material flush with the window frame", material === "solid", String(material));
 	}
 
 	log("launcher summoned");
@@ -190,7 +192,7 @@ try {
 	check("the footer capsule names the primary action and the actions menu", /Open/.test(capsule) && /Actions/.test(capsule), capsule);
 	await captureLauncher("01b-typed-report-screen.png");
 
-	await page.keyboard.press("Meta+A");
+	await page.keyboard.press(chord("A"));
 	await page.keyboard.type("환불 기간");
 	await waitFor(async () => (await page.locator(".qs__snippet").count()) > 0, 20_000);
 	const contentNames = await page.locator(".qs__row[role=option] .qs__name").allInnerTexts();
@@ -200,20 +202,20 @@ try {
 	await page.screenshot({ path: join(OUT, "02-content-match.png") });
 	await captureLauncher("02-content-match-screen.png");
 
-	await page.keyboard.press("Meta+A");
+	await page.keyboard.press(chord("A"));
 	await page.keyboard.type("md");
 	await waitFor(async () => (await page.locator(".qs__row[role=option]").count()) >= 4, 10_000);
 	await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Shift+ArrowDown");
 	const selected = await page.locator(".qs__row[aria-selected=true]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-path")));
 	check("Shift+↓ extends the selection to two rows", selected.length === 2, JSON.stringify(selected));
-	await page.keyboard.press("Meta+C");
+	await page.keyboard.press(chord("C"));
 	const copied = await waitFor(() => {
 		const files = pasteboardFiles();
 		return files.length === 2 ? files : null;
 	}, 5000);
 	check("⌘C put both files on the OS clipboard", isMac ? JSON.stringify(copied) === JSON.stringify(selected) : true, JSON.stringify(copied));
-	await page.keyboard.press("Meta+Shift+C");
+	await page.keyboard.press(chord("Shift", "C"));
 	const text = await waitFor(() => {
 		const value = pasteboardText();
 		return value.includes(selected[0] ?? "\u0000") ? value : null;
@@ -271,7 +273,7 @@ try {
 	await page.keyboard.press("Escape");
 	check("Escape in the launcher closes the preview before anything else", Boolean(await waitFor(async () => (await shownPreview()) === null, 5000)) && (await page.locator(".qs__input").inputValue()) === "md" && (await launcherVisible()), JSON.stringify({ preview: await shownPreview(), query: await page.locator(".qs__input").inputValue() }));
 
-	await page.keyboard.press("Meta+K");
+	await page.keyboard.press(chord("K"));
 	await page.locator(".qs__panel").waitFor();
 	const panelItems = await page.locator(".qs__panel .qs__name").allInnerTexts();
 	check("⌘K lists the actions for the row", panelItems.length === 7, JSON.stringify(panelItems));

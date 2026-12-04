@@ -120,4 +120,45 @@ describe("app indexing", () => {
 		expect(reused.excludePaths).not.toContain(join(root, "late", ".new"));
 		expect(refreshed.excludePaths).toContain(join(root, "late", ".new"));
 	});
+
+	describe("audio and video", () => {
+		const withEmbedder = (root: string, id: string, parserOptions?: Record<string, unknown>): CliConfig =>
+			({
+				...configFor(root),
+				minSync: { embedder: { id } },
+				...(parserOptions === undefined ? {} : { parserOptions }),
+			}) as CliConfig;
+		const run = async (config: CliConfig, ffmpeg: string | undefined) =>
+			(await applyAppIndexing(config, {}, { indexingTier: "full", ffmpeg: () => ffmpeg })).parserOptions as Record<string, unknown> | undefined;
+
+		it("turns media on with the multimodal embedder and an ffmpeg, next to the images it already turns on", async () => {
+			const root = await createTree();
+			const options = await run(withEmbedder(root, "native-multimodal:google/embeddinggemma-2"), "/opt/homebrew/bin/ffmpeg");
+			expect(options).toMatchObject({ images: true, media: true });
+		});
+
+		it("leaves media off without an ffmpeg, and images as they were", async () => {
+			const root = await createTree();
+			const options = await run(withEmbedder(root, "native-multimodal:google/embeddinggemma-2"), undefined);
+			expect(options).toMatchObject({ images: true });
+			expect(options).not.toHaveProperty("media");
+		});
+
+		it("never turns media on for a text embedder, ffmpeg or not", async () => {
+			const root = await createTree();
+			for (const id of ["native:Qwen/Qwen3-Embedding-0.6B", "native:google/embeddinggemma-2"]) {
+				const options = await run(withEmbedder(root, id), "/opt/homebrew/bin/ffmpeg");
+				expect(options ?? {}).not.toHaveProperty("media");
+			}
+		});
+
+		it("keeps an explicit media setting", async () => {
+			const root = await createTree();
+			const options = await run(
+				withEmbedder(root, "native-multimodal:google/embeddinggemma-2", { media: false }),
+				"/opt/homebrew/bin/ffmpeg",
+			);
+			expect(options).toMatchObject({ media: false });
+		});
+	});
 });

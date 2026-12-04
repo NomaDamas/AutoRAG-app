@@ -249,7 +249,7 @@ function systemPrompt(input: MagicActionProfileInput): string {
 					"- You are running in ORGANIZE / ACTION mode (`read`, `ls`, `find`, `grep`, `edit`, `write`, `bash`).",
 					"- You may create new files, convert or transform files, edit files, rename/move/organize, or run local CLI tools to fulfill the task.",
 					"- Never permanently delete user files (`rm`, `rmdir`, `unlink`, `shred`, `Remove-Item`); if a task explicitly asks to remove a file, move it to the OS Trash / Recycle Bin (`/usr/bin/trash` on macOS, `gio trash` on Linux, or Recycle Bin via Shell.Application on Windows).",
-					"- Never overwrite unrelated existing files unless the instruction explicitly asks for it; report every created or modified path clearly in your final reply.",
+					"- Say in your final reply which files you created or changed.",
 				];
 	const mcpRule =
 		input.useMcp !== false
@@ -257,7 +257,7 @@ function systemPrompt(input: MagicActionProfileInput): string {
 			: [];
 	return [
 		`You are Dazzi's custom file right-click Magic Action agent ("${input.actionLabel}").`,
-		`Reply in the language the person writes in (their latest message decides); if it is unclear, reply in ${replyLang}. Be concise and warm.`,
+		`Reply in the language the person writes in (their latest message decides); if it is unclear, reply in ${replyLang}.`,
 		"",
 		"## Rules",
 		"- You run directly on the file(s) or folder(s) the user right-clicked in Finder.",

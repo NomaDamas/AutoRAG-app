@@ -164,7 +164,7 @@ export function MagicActionDialog(): ReactElement | null {
 		});
 	};
 
-	/** 대화 기록에 저장: the run becomes a chat in AI 에이전트's history; the button then reads 저장됨. */
+	/** 채팅 기록에 저장: the run becomes a chat in AI 에이전트's history; the button then reads 저장됨. */
 	const saveToHistory = (output: string): void => {
 		const bridge = window.autorag?.magicAction;
 		if (run.status !== "done" || bridge?.saveToHistory === undefined || saveState === "saving" || saveState === "saved") return;
@@ -290,11 +290,12 @@ export function MagicActionDialog(): ReactElement | null {
 			}}
 		>
 			<div
-				className="flex max-h-[84vh] w-[520px] max-w-[92vw] flex-col gap-14 overflow-hidden rounded-modal-lg border border-border bg-window p-18 shadow-[var(--shadow-notice)] animate-[rise_var(--dur-menu)_var(--ease-out)]"
+				className="flex max-h-[84vh] w-[520px] max-w-[92vw] flex-col gap-14 overflow-hidden rounded-modal-lg bg-window p-18 shadow-[var(--shadow-notice)] animate-[rise_var(--dur-menu)_var(--ease-out)]"
 				role="dialog"
 				aria-modal="true"
 				aria-label={title}
 				data-testid="magic-action-dialog"
+				data-run-status={run.status}
 			>
 				{/* Figma 568:7806–7808: the action's mark, its name over the file it ran on, minimise (running) or close. */}
 				<div className="flex items-center gap-8">
@@ -309,7 +310,7 @@ export function MagicActionDialog(): ReactElement | null {
 					</div>
 					<button
 						type="button"
-						className="flex size-24 flex-none cursor-pointer items-center justify-center rounded-6 border-0 bg-transparent p-0 text-ink-muted hover:bg-hover"
+						className="flex size-24 flex-none self-start cursor-pointer items-center justify-center rounded-6 border-0 bg-transparent p-0 text-ink-muted hover:bg-hover"
 						aria-label={isRunning ? t("magicAction.minimize") : t("magicAction.close")}
 						title={isRunning ? t("magicAction.minimize") : t("magicAction.close")}
 						onClick={dismissMagicActionDialog}

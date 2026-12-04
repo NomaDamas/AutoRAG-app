@@ -67,6 +67,13 @@ function entryWithoutSemantic(alias: string, entry: unknown): unknown {
  * - When `indexingTier === "sparse+bm25"` or `"full"`: keeps BM25 enabled alongside SPLADE (and
  *   dense when `semantic === true`) so all active retrievers feed multi-feature LTR.
  */
+function isRemoteEmbedderConfig(embedder: unknown): boolean {
+	if (!isJsonObject(embedder)) return false;
+	if (typeof embedder.baseUrl === "string" && embedder.baseUrl.length > 0) return true;
+	const id = typeof embedder.id === "string" ? embedder.id : "";
+	return id.startsWith("openai:") || id.startsWith("tei:");
+}
+
 export function withSemanticPolicyApplied(config: CliConfig, semantic: boolean, indexingTier?: IndexingTier): CliConfig {
 	if (semantic && indexingTier === undefined) return config;
 
@@ -83,10 +90,13 @@ export function withSemanticPolicyApplied(config: CliConfig, semantic: boolean, 
 		indexingTier === "bm25-only"
 			? { id: NONE_SPARSE_ID }
 			: baseMinSync.sparse;
+	const forceNoLocalDense =
+		!semantic ||
+		((indexingTier === "bm25-only" || indexingTier === "sparse+bm25") && !isRemoteEmbedderConfig(baseMinSync.embedder));
 
 	const minSync = {
 		...baseMinSync,
-		...(semantic ? {} : { embedder: { id: SPARSE_ONLY_EMBEDDER_ID } }),
+		...(forceNoLocalDense ? { embedder: { id: SPARSE_ONLY_EMBEDDER_ID } } : {}),
 		...(nextSparse === undefined ? {} : { sparse: nextSparse }),
 		...(nextBm25 === undefined ? {} : { bm25: nextBm25 }),
 	};

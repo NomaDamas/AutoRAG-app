@@ -37,6 +37,13 @@ export interface FirstRunHost {
 	resetAi(): void;
 	/** True while the layer covers the Finder completely (the Finder is inert meanwhile). */
 	setCovered(covered: boolean): void;
+	/**
+	 * Bring the inspector into view for the evidence step: docked when the window has room for it, else opened over
+	 * the content, since a window narrower than the sidebars folds it (`useWindowPanels`).
+	 */
+	showInspector(): void;
+	/** Close the inspector `showInspector` opened over the content, once the step that needed it is over; a docked one stays. */
+	releaseInspector(): void;
 }
 
 const onboarding = (): typeof window.autorag.onboarding => window.autorag.onboarding;
@@ -537,12 +544,32 @@ type AnswerState = "idle" | "running" | "done" | "failed";
 function anchorFor(step: TourStepId, citeReady: boolean): string | null {
 	switch (step) {
 		case "ask":
-			return `${AI_HOST} form.composer`;
+			// The visible input box, not the composer strip around it (which spans the pane and, on an empty chat, the greeting).
+			return `${AI_HOST} form.composer .compose-box`;
 		case "cite":
 			return citeReady ? `${AI_HOST} .assistant-msg` : `${AI_HOST} .ai-body`;
 		case "evidence":
 			return ".inspector-column";
+		case "anything":
+			return `${AI_HOST} form.composer .compose-box`;
 	}
+}
+
+/** How long `.fr-lap-glow` stays on the chat bar: its light's lap and fade (first-run.css) with room to spare. */
+const LAP_GLOW_MS = 1400;
+
+/**
+ * 완료 at the tour's end: the app's yellow/blue AI light runs once around the chat bar (first-run.css `.fr-lap-glow`)
+ * and the field takes the caret, so the next question is the person's own.
+ */
+function lapChatBar(): void {
+	const box = document.querySelector<HTMLElement>(`${AI_HOST} form.composer .compose-box`);
+	if (box === null) return;
+	box.classList.remove("fr-lap-glow");
+	void box.offsetWidth; // restart the animation if it is still running
+	box.classList.add("fr-lap-glow");
+	window.setTimeout(() => box.classList.remove("fr-lap-glow"), LAP_GLOW_MS);
+	box.querySelector<HTMLTextAreaElement>("textarea")?.focus();
 }
 
 /** Exact clickable target the animated cursor taps on during click-required steps. */
@@ -603,6 +630,14 @@ function Tour({
 	const stepRef = useRef(step);
 	stepRef.current = step;
 
+	// The evidence step frames the inspector, which a narrow window has folded: open it for the step, and fold it again
+	// after, so it does not cover the chat the next step points at.
+	useEffect(() => {
+		if (step !== "evidence") return;
+		hostRef.current.showInspector();
+		return () => hostRef.current.releaseInspector();
+	}, [step]);
+
 	// After the reveal there is no cinema timer to wait on, so the first step opens at once. A tour with nothing to show ends rather than sit empty.
 	useEffect(() => {
 		if (!skipCinemaRef.current || stepRef.current !== null) return;
@@ -614,8 +649,10 @@ function Tour({
 		const current = stepRef.current;
 		if (current === null) return;
 		const next = nextStep(steps, current, { cited });
-		if (next === null) onEnd();
-		else setStep(next);
+		if (next === null) {
+			if (current === "anything") lapChatBar();
+			onEnd();
+		} else setStep(next);
 	}, [steps, cited, onEnd]);
 
 	// The answer's progress, from the search stream the panel itself listens to.
@@ -668,6 +705,20 @@ function Tour({
 	const citeReady = step === "cite" && answer === "done" && cited;
 	const citeFallbackNext = step === "cite" && answer === "done" && !cited;
 
+	// The question is up in the chat as soon as it is sent: the card moves on to "답을 찾고 있어요" then, not when the
+	// answer's first event arrives (which can take a while).
+	useEffect(() => {
+		if (step !== "ask" || !askReady) return;
+		const onSubmit = (event: Event): void => {
+			if (!(event.target instanceof Element) || event.target.closest(`${AI_HOST} form.composer`) === null) return;
+			window.setTimeout(() => {
+				if (stepRef.current === "ask") setStep("cite");
+			}, 0);
+		};
+		document.addEventListener("submit", onSubmit, true);
+		return () => document.removeEventListener("submit", onSubmit, true);
+	}, [step, askReady]);
+
 	// `cite` with a chip advances only when the user clicks the real control.
 	useEffect(() => {
 		if (step !== "cite" || !citeReady) return;
@@ -687,7 +738,7 @@ function Tour({
 	const showNext = step !== null && (ACTION_REQUIRED_STEPS[step] !== true || citeFallbackNext);
 	const nextBlocked = !showNext;
 
-	// Enter moves on at readout steps (`evidence`, or an uncited answer fallback), never bypassing action steps.
+	// Enter moves on at readout steps (`evidence`, `anything`, or an uncited answer fallback), never bypassing action steps.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent): void => {
 			if (event.key !== "Enter" || event.isComposing || isTextTarget(event.target) || nextBlocked || stepRef.current === null) return;
@@ -739,14 +790,16 @@ function Tour({
 					</div>
 				</div>
 			)}
-			{step === null ? null : (
+			{/* While the question types nothing covers the screen: the spotlight, the card, the sunflower and the ring come
+			    at once when it is all there, the sunflower already on 보내기, so nothing travels into place. */}
+			{step === null || (step === "ask" && !askReady) ? null : (
 				<Coach
 					step={step}
 					selector={anchorFor(step, citeReady)}
 					clickSelector={clickTargetFor(step, clickReady)}
 					last={last}
 					index={index}
-					count={steps.length}
+					count={noCite ? index + 1 : steps.length}
 					title={title}
 					body={body}
 					waiting={waiting}
@@ -834,7 +887,8 @@ function Coach({
 		setSize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }));
 	});
 
-	const place = placeBubble(rect, viewport, size, step === "cite" ? "below" : undefined);
+	// While the answer is written the card waits at the window's right middle; the answer itself puts it below.
+	const place = placeBubble(rect, viewport, size, step === "cite" ? (waiting ? "right-middle" : "below") : undefined);
 	const pad = 6;
 	const spot: CSSProperties =
 		rect === null
@@ -842,15 +896,25 @@ function Coach({
 			: { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
 	return (
 		<div className="fr-tour">
-			<div className={cn("fr-spot", rect === null && "fr-spot--none")} style={spot} />
-			<CoachMarker target={clickRect} spot={clickRect === null ? rect : null} data={{ "data-target-step": step }} />
+			{/* Drawn anew when it first finds its target, so it opens out from that target's centre (first-run.css). */}
+			<div key={rect === null ? "none" : "spot"} className={cn("fr-spot", rect === null && "fr-spot--none")} style={spot} />
+			<CoachMarker target={clickRect} spot={clickRect === null ? rect : null} data={{ "data-target-step": step }} bounds={viewport} avoid={{ left: place.left, top: place.top, width: size.width, height: size.height }} />
 			<div ref={bubbleRef} className="fr-coach" data-step={step} data-side={place.side} style={{ left: place.left, top: place.top }} role="dialog" aria-label={title}>
-				<CoachCard key={step} title={title} body={body} index={index} count={count} waiting={waiting}>
-					{last && showNext ? null : (
-						<button type="button" className="fr-coach-link" data-action="tour-skip" onClick={onSkip}>
-							{t("firstRun.tour.skip")}
-						</button>
-					)}
+				<CoachCard
+					key={step}
+					title={title}
+					body={body}
+					index={index}
+					count={count}
+					waiting={waiting}
+					skip={
+						last && showNext ? null : (
+							<button type="button" className="fr-coach-link" data-action="tour-skip" onClick={onSkip}>
+								{t("firstRun.tour.skip")}
+							</button>
+						)
+					}
+				>
 					{showNext ? (
 						<button type="button" className="fr-coach-link fr-coach-link--primary" data-action="tour-next" disabled={nextDisabled} onClick={onNext}>
 							{nextLabel}

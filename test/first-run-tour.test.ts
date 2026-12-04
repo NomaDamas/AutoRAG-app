@@ -58,13 +58,16 @@ describe("canStartEarly", () => {
 
 describe("tourSteps", () => {
 	it("shows one thing: ask, the answer, and its evidence", () => {
-		expect(tourSteps({ demo: true })).toEqual(["ask", "cite", "evidence"]);
+		expect(tourSteps({ demo: true })).toEqual(["ask", "cite", "evidence", "anything"]);
 		expect(tourSteps({ demo: false })).toEqual([]);
 	});
 
 	it("ends after the answer when it carries no citation", () => {
 		expect(nextStep(tourSteps({ demo: true }), "cite", { cited: false })).toBeNull();
 		expect(nextStep(tourSteps({ demo: true }), "cite", { cited: true })).toBe("evidence");
+		// The evidence panel is not the end: the last step hands the chat bar over.
+		expect(nextStep(tourSteps({ demo: true }), "evidence", { cited: true })).toBe("anything");
+		expect(nextStep(tourSteps({ demo: true }), "anything", { cited: true })).toBeNull();
 	});
 });
 

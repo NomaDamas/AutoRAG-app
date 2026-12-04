@@ -2,6 +2,7 @@ import { rename, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { decodeText, lineEnding } from "../preview/shared/code";
+import { openImageForEditor } from "./image-editor-io";
 import type { PdfEditorIo } from "./pdf-editor-io";
 import { PREVIEW_BYTE_CAP, readPreviewFile, TEXT_BYTE_CAP } from "../preview/node/read-file";
 import {
@@ -44,6 +45,9 @@ export async function openDocumentForEditor(filePath: string, pdfIo?: PdfEditorI
 	if (surface === "pdf") {
 		if (pdfIo === undefined) throw new Error("PDF editor service is not available.");
 		return pdfIo.open(filePath);
+	}
+	if (surface === "image") {
+		return openImageForEditor(filePath);
 	}
 	const info = await stat(filePath);
 	if (!info.isFile()) {

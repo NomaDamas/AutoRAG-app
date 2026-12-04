@@ -22,6 +22,7 @@ import type { SearchBridge } from "./search-contract";
 import type { SettingsBridge } from "./settings-contract";
 import type { ServicesBridge } from "./services-contract";
 import type { RemoteAccessBridge } from "./remote-contract";
+import type { RemoteRelayBridge } from "./remote-relay-contract";
 import type { VoiceBridge } from "./voice-contract";
 import type { QuickSearchSettingsBridge } from "./quick-search-contract";
 import type { AppUpdateBridge } from "./update-contract";
@@ -62,6 +63,8 @@ declare global {
 			readonly settings: SettingsBridge;
 			readonly services: ServicesBridge;
 			readonly remote: RemoteAccessBridge;
+			/** Dazzi E2EE relay: same-account machines, remote Finder browsing, and outbound agent tokens. */
+			readonly remoteRelay: RemoteRelayBridge;
 			/** The launcher's global shortcut, for Settings; absent in a remote browser session. */
 			readonly quickSearch?: QuickSearchSettingsBridge;
 			/** Absolute path of a dropped File (Electron `webUtils.getPathForFile`); "" when it has none on disk. */

@@ -129,7 +129,15 @@
       "reset": "列を初期化"
     },
     "versionBanner": {
-      "retry": "再確認"
+      "retry": "再確認",
+      "missingTitle": "重複ファイルのチェックツールがありません",
+      "missingHint": "バージョンのまとまりを表示するには、下のコマンドで dupey をインストールしてください。",
+      "scanFailedTitle": "重複ファイルのチェックが完了しませんでした",
+      "scanFailedHint": "フォルダが大きいとチェックに時間がかかり、止まることがあります。少し待ってから再確認してください。",
+      "checkingLine": "重複ファイルを再確認しています。進行状況は左下で確認できます。",
+      "taskHeadline": "重複ファイルを再確認中",
+      "taskDone": "重複ファイルの確認が完了しました",
+      "taskFailed": "重複ファイルの確認が完了しませんでした"
     },
     "pathBar": {
       "edit": "パスへ移動",
@@ -645,6 +653,7 @@
       "agentAccess": "AI の権限",
       "agentProfile": "AI プロファイル",
       "more": "その他",
+      "openResult": "結果を見る",
       "menuEdit": "編集",
       "menuDelete": "削除",
       "runDone": "完了",
@@ -658,7 +667,8 @@
       "noMatches": "今は条件に合うファイルがありません",
       "notRun": "まだ実行されていません",
       "runFiles": "ファイル {{count}}件",
-      "runFilesMore": "{{name}} ほか{{count}}件"
+      "runFilesMore": "{{name}} ほか{{count}}件",
+      "runFileMissing": "ファイルが見つかりません。移動または削除された可能性があります。"
     },
     "quickLook": {
       "when": "いつ",
@@ -669,20 +679,20 @@
       "ranFail": "{{time}}に実行 · {{reason}}"
     },
     "confirm": {
-      "title": "ルール「{{title}}」を削除しますか?",
-      "message": "ルールだけが削除され、フォルダとファイルはそのまま残ります。",
+      "title": "自動化「{{title}}」を削除しますか?",
+      "message": "自動化だけが削除され、フォルダとファイルはそのまま残ります。",
       "magicMessage": "右クリックメニューから外れるだけで、ファイルとフォルダはそのまま残ります。",
       "action": "削除"
     },
     "toast": {
-      "deleted": "ルール「{{title}}」を削除しました。",
+      "deleted": "自動化「{{title}}」を削除しました。",
       "creating": "自動化を作成しています…",
       "created": "自動化を作成しました。",
       "saving": "変更を保存しています…",
       "saved": "変更を保存しました。",
-      "deleting": "ルール「{{title}}」を削除しています…",
+      "deleting": "自動化「{{title}}」を削除しています…",
       "undo": "取り消す",
-      "restored": "ルール「{{title}}」を元に戻しました。",
+      "restored": "自動化「{{title}}」を元に戻しました。",
       "addingToMenu": "右クリックメニューに追加しています…",
       "addedToMenu": "右クリックメニューに「{{title}}」を追加しました。"
     },
@@ -800,6 +810,11 @@
         "desc": "書類フォルダのファイルが追加・変更されたら、すぐ検索に反映して",
         "task": "すぐ検索に反映して"
       },
+      "summary": {
+        "title": "文書を3行で要約",
+        "desc": "文書ファイルを1つ右クリックすると、3行で要約します",
+        "task": "3行で要約して"
+      },
       "translate": {
         "title": "文書を翻訳",
         "desc": "文書ファイルを右クリックすると、日本語に翻訳したコピーを作ります",
@@ -819,7 +834,9 @@
       "failed": "失敗",
       "settings": "設定",
       "history": "実行履歴",
-      "task": "やること"
+      "task": "やること",
+      "showMore": "さらに{{count}}件表示",
+      "showLess": "折りたたむ"
     },
     "tabs": {
       "rules": "自動化",
@@ -1461,25 +1478,26 @@
     "embedding": {
       "profiles": {
         "none": {
-          "label": "使わない(キーワード検索のみ)",
-          "description": "文書を埋め込まず、キーワード検索のみを使います。モデルのダウンロードや埋め込みの時間は不要で、意味検索とハイブリッド検索はオフになります。"
+          "label": "キーワード検索のみ",
+          "description": "意味を分析せず、単語が一致する文書のみを検索します。"
         },
         "local": {
-          "label": "このコンピューター(MinSync ローカルサーバー)",
-          "description": "Dazzi の起動中、MinSync の埋め込みサーバーをこのコンピューターで実行します。埋め込みのために文書が外部へ送信されることはありません。"
+          "label": "このコンピューター",
+          "description": "このコンピューターで分析し、文書は外部に送信されません。"
         },
         "localMultimodal": {
-          "label": "このコンピューター — マルチモーダル画像+テキスト (EmbeddingGemma 2)",
-          "description": "EmbeddingGemma 2 をローカル実行し、文書と画像ファイル(PNG/JPG/WebP)を同じ意味空間に直接埋め込んで検索します。"
+          "label": "このコンピューター — 文書と画像をまとめて",
+          "description": "このコンピューターで文書と写真（PNG・JPG・WebP）をまとめて分析し、写真も内容で探せるようにします。文書が外部に送信されることはありません。(EmbeddingGemma 2 を使用)",
+          "needsFfmpeg": "音声と動画には ffmpeg が必要ですが、見つかりませんでした。インストール(例: `brew install ffmpeg`)して Dazzi を再起動してください。画像とテキストは ffmpeg なしで動作します。"
         },
         "dazzi": {
           "label": "Dazzi クラウド",
-          "description": "Dazzi アカウントでホスト型の埋め込みを使います。サインインが必要で、文書の内容は Dazzi のサーバーに送信されます。",
+          "description": "Dazzi アカウントへのサインインが必要で、文書は Dazzi のサーバーに送信されます。",
           "planRequired": "Pro 以上のプラン(Pro、Max)で利用できます。"
         },
         "byok": {
-          "label": "自分のサーバー(OpenAI / TEI 互換)",
-          "description": "自分で運用または契約している埋め込みサーバーを使います。アドレスと API キーを入力します。サーバーがこのコンピューターの外にある場合、文書の内容がそのサーバーに送信されます。"
+          "label": "自分のサーバー",
+          "description": "サーバーのアドレスと API キーが必要で、文書はそのサーバーに送信されます。"
         }
       },
       "errors": {
@@ -1488,7 +1506,7 @@
         "httpStatus": "埋め込みサーバーが HTTP {{status}} で応答しました。",
         "badJson": "埋め込みサーバーの応答を JSON として読み取れませんでした。",
         "noVector": "埋め込みサーバーがベクトルを返しませんでした。",
-        "dimensionMismatch": "埋め込みサーバーの次元は {{actual}} ですが、{{expected}} と指定されています。",
+        "dimensionUnknown": "オンデバイスの埋め込みサーバーがベクトルのサイズを返しませんでした。起動が完了してからもう一度お試しください。",
         "serverRequired": "サーバーのアドレスが必要です。",
         "badProtocol": "サーバーの方式は OpenAI または TEI にしてください。",
         "unauthorized": "サーバーが認証を拒否しました(HTTP {{status}})。API キーを確認してください。",
@@ -1606,8 +1624,6 @@
       "samples": "練習ファイル",
       "sampleName": "週報（例）.txt",
       "sampleBody": "週報（例）\n\n今週の作業: 新機能の QA、顧客インタビュー 3 件\n来週の予定: リリース準備、ドキュメント整理\n課題: なし\n",
-      "glanceLabel": "中身をひと目で確認",
-      "glanceDesc": "選んだテキストファイルのサイズと先頭の数行を表示します。（Dazzi 体験用の例）",
       "photos": "練習写真",
       "gray": "白黒"
     }
@@ -2036,9 +2052,11 @@
         "duplicates": "重複ファイル バージョン 整理 dupey",
         "ltr": "順位学習 ltr ランキング モデル 学習 並べ替え xgboost ログ 検索履歴 学習データ reranker",
         "apps": "接続 アプリ データソース メッセンジャー メール クラウド",
-        "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー"
+        "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー",
+        "privacy": "プライバシー シークレット マスク 伏せ字 api キー パスワード トークン ワンタイムコード otp mcp リモートエージェント"
       },
-      "mcp": "MCP サーバー"
+      "mcp": "MCP サーバー",
+      "privacy": "プライバシー"
     },
     "view": {
       "navAria": "設定のナビゲーション",
@@ -2167,12 +2185,13 @@
         "commandHint": "選択したファイルパスは位置引数 (\"$@\") と環境変数 DAZZI_FILES_JSON、DAZZI_FILE、DAZZI_FILE_COUNT で渡されます。",
         "save": "保存",
         "test": "一時フォルダでテスト",
-        "testing": "一時フォルダでテスト中…",
-        "testPassed": "一時フォルダのテストに成功",
-        "testFailed": "一時フォルダのテストに失敗 — 修正して再テストしてください",
-        "testCreated": "作成: {{files}}",
-        "testModified": "変更: {{files}}",
-        "testDeleted": "削除: {{files}}",
+        "testing": "テスト中…",
+        "testPassed": "テスト完了",
+        "testFailed": "テスト失敗",
+        "testCreated": "新規ファイル {{count}} 件 · {{files}}",
+        "testModified": "変更 {{count}} 件 · {{files}}",
+        "testDeleted": "削除 {{count}} 件 · {{files}}",
+        "testShowResult": "結果を見る",
         "commandPlaceholderWindows": "例：Get-FileHash -Algorithm SHA256 -LiteralPath $args または python ~\\scripts\\process.py @args",
         "commandHintWindows": "Windows PowerShell で実行され、選択したファイルパスは $args 配列と環境変数 $env:DAZZI_FILES_JSON、$env:DAZZI_FILE、$env:DAZZI_FILE_COUNT で渡されます。",
         "modeReadShort": "読み取りのみ",
@@ -2234,6 +2253,8 @@
         "viewList": "リスト表示",
         "viewColumns": "カラム表示",
         "quickLook": "クイックルック",
+        "toggleSidebar": "サイドバーを表示/非表示",
+        "toggleInspector": "情報パネルを表示/非表示",
         "openItem": "選択項目を開く",
         "newFolder": "新規フォルダ",
         "newFile": "新規テキストファイル",
@@ -2283,13 +2304,13 @@
       "osMenu": "ファイルの右クリックメニューに追加",
       "osMenuHint": "Finder（macOS）やエクスプローラー（Windows）でファイルを右クリックすると、‘Dazziに質問’ と ‘Dazziで表示’ が表示されます。",
       "defaultFileManagerSection": "既定のファイルマネージャー",
-      "defaultFileManager": "既定のファイルマネージャーとして使用",
-      "defaultFileManagerHintMac": "他アプリの「Finderで表示」やフォルダを開く操作を Finder の代わりに Dazzi で開きます。オフにすると Finder に戻ります。",
-      "defaultFileManagerHintWin": "フォルダを開く操作や Win+E をエクスプローラーの代わりに Dazzi で開きます。コントロールパネルなどの仮想フォルダは安全にエクスプローラーへ戻ります。",
-      "defaultFileManagerInterceptReveal": "他アプリの「フォルダに表示」も引き継ぐ",
-      "defaultFileManagerInterceptRevealHint": "Chrome や VS Code などが開くエクスプローラーウィンドウを検出し、Dazzi で対象ファイルを選択して開きます。",
-      "defaultFileManagerInterceptMac": "デスクトップのフォルダや新しい Finder ウィンドウも Dazzi で開く",
-      "defaultFileManagerInterceptMacHint": "デスクトップのフォルダをダブルクリックしたり新しい Finder ウィンドウを開いたときに、そのウィンドウを閉じて Dazzi で開きます。macOS のオートメーション（Finder）権限が必要です。",
+      "defaultFileManager": "フォルダを常に Dazzi で開く",
+      "defaultFileManagerHintMac": "フォルダを開くか、他のアプリで「Finder に表示」を押すと、Finder の代わりに Dazzi が開きます。オフにすると Finder に戻ります。",
+      "defaultFileManagerHintWin": "フォルダを開くか Win+E を押すと、エクスプローラーの代わりに Dazzi が開きます。コントロール パネルなどのシステム フォルダはエクスプローラーで開きます。",
+      "defaultFileManagerInterceptReveal": "他のアプリの「ファイルの場所を開く」も Dazzi で開く",
+      "defaultFileManagerInterceptRevealHint": "Chrome、VS Code などでファイルの場所を開くと、そのファイルを選択した状態で Dazzi が開きます。",
+      "defaultFileManagerInterceptMac": "新しい Finder ウィンドウも Dazzi で開く",
+      "defaultFileManagerInterceptMacHint": "デスクトップでフォルダをダブルクリックするか、新しい Finder ウィンドウを開くと Dazzi で開きます。Finder のオートメーション権限が必要です。",
       "defaultFileManagerError": "既定のファイルマネージャー設定を変更できませんでした：{{error}}",
       "autoUpdates": "更新を自動インストール",
       "autoUpdatesHint": "新しいバージョンをバックグラウンドでダウンロードし、アプリの終了時にインストールします。",
@@ -2382,6 +2403,59 @@
       "deviceJustNow": "たった今",
       "deviceMinutesAgo": "{{count}}分前",
       "deviceHoursAgo": "{{count}}時間前",
+      "relay": {
+        "title": "Dazzi E2EE リレー",
+        "description": "同じアカウントの他のコンピュータをエンドツーエンド暗号化で接続し、リモート Finder で閲覧できます。AI エージェントにこのコンピュータの検索を許可することもできます。",
+        "connect": "リレーに接続",
+        "connectHint": "リレーは暗号化されたデータを中継するだけで、内容は読めません。",
+        "url": "リレー URL",
+        "state": {
+          "off": "オフ",
+          "connecting": "接続中…",
+          "online": "オンライン",
+          "error": "エラー"
+        },
+        "loginRequired": "リレーに接続するには Dazzi アカウントにサインインしてください。",
+        "fingerprint": "デバイスのフィンガープリント",
+        "gatewayId": "ゲートウェイ ID",
+        "peersTitle": "自分の他のコンピュータ",
+        "peersHint": "同じアカウントでリレーに接続しているコンピュータです。選択するとフォルダとファイルを閲覧できます。",
+        "peersEmpty": "接続中の他のコンピュータはありません。",
+        "browse": "閲覧",
+        "finderTitle": "リモート Finder: {{name}}",
+        "finderClose": "リモート Finder を閉じる",
+        "finderUp": "上のフォルダ",
+        "finderRoot": "場所",
+        "finderSearch": "このコンピュータのファイルを検索",
+        "finderSearchButton": "検索",
+        "finderLoading": "読み込み中…",
+        "finderEmpty": "空です。",
+        "finderNoResults": "結果がありません。",
+        "finderError": "リモートコンピュータにアクセスできませんでした: {{error}}",
+        "agentTitle": "外部エージェントのアクセス (MCP / API)",
+        "agentHint": "トークンを持つエージェントがリレー経由でこのコンピュータのファイルを検索します。応答はこのコンピュータで処理されてから送信されます。",
+        "mcpEndpoint": "MCP エンドポイント",
+        "searchEndpoint": "検索 API",
+        "mode": "アクセスモード",
+        "modePii": "PII を削除",
+        "modeFull": "フルアクセス",
+        "modePiiHint": "メール、電話番号、マイナンバー、カード番号、API キーなどの個人情報を隠して応答します。",
+        "modeFullHint": "マスクせずにそのまま応答します。信頼できるエージェントにのみ使用してください。",
+        "createToken": "トークンを作成",
+        "token": "トークン",
+        "tokenOnce": "このトークンは今だけ表示されます。安全な場所にコピーしてください。",
+        "revoke": "無効化",
+        "copy": "コピー",
+        "copied": "コピーしました",
+        "qrTitle": "スマホ・ブラウザ QR クイック接続",
+        "qrHint": "スマホのカメラで QR コードを読み取るだけで、追加設定なしにブラウザからこのコンピュータへ接続できます。コードは10分で失効し、URL フラグメントのみに含まれるため中継ログには残りません。",
+        "qrMake": "QR ペアリングコードを作成",
+        "qrRefresh": "新しいコード",
+        "qrCopyLink": "リンクをコピー",
+        "qrExpires": "有効期限: {{time}}（1回限り）",
+        "piiRiskConsent": "PII マスキングはベストエフォートであり、100% の除去を保証するものではありません。外部 AI エージェントに機密情報が送信される可能性があることを理解し同意します。",
+        "fullRiskConsent": "マスキングなしで元のファイル内容と個人情報が外部 AI エージェントへ送信されます。信頼できるエージェントのみに使用し、リスクを理解して同意します。"
+      },
       "deviceNever": "記録なし",
       "deviceRename": "{{name}} の名前を変更",
       "deviceNameInput": "端末名",
@@ -2513,19 +2587,19 @@
       "jevSllm": "設定しない",
       "rerankModel": "検索結果の並べ替え",
       "rerankHint": "質問に最も関連する文書を一番上に表示します。",
-      "visualParseModel": "高度な視覚パース (VLM)",
-      "visualParseHint": "基本パースを維持したまま、判定モデルが図表・複雑な表と分類したページを VLM で補助ミラーに追加パースします。",
-      "visualParseOcrModel": "OCR モデル",
-      "visualParseOcrHint": "スキャン・手書き・基本パーサーで欠落したテキストを読み取ります。ローカル OCR と接続済みプロバイダーの公式 OCR API（Mistral OCR、Nemotron Parse、Upstage Document Parse、GLM-OCR）のみ表示されます。",
+      "visualParseModel": "グラフ・表の読み取り",
+      "visualParseHint": "グラフ・図・複雑な表があるページを AI がもう一度読み取り、内容を正確に探せるようにします。元の分析結果はそのまま残ります。",
+      "visualParseOcrModel": "スキャン文書の文字の読み取り",
+      "visualParseOcrHint": "スキャンした文書、手書き、写真に撮ったページなど、文字をそのまま読めないページから文字を認識します。",
       "visualParseOcrAuto": "自動 (ローカル PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "ローカル PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "ローカル Tesseract",
       "visualParseOcr": "自動 (ローカル PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "今すぐ実行",
       "visualParseRunningBtn": "実行中…",
-      "visualParseRunning": "高度な視覚パース (VLM/OCR) を実行しています…",
-      "visualParseDone": "高度な視覚パースが完了しました ({{written}} 件のファイルを更新)。",
-      "visualParseFailed": "高度な視覚パースに失敗しました。",
+      "visualParseRunning": "グラフ・表とスキャン文書を読み取っています…",
+      "visualParseDone": "グラフ・表とスキャン文書の読み取りが完了しました ({{written}} 件のファイルを更新)。",
+      "visualParseFailed": "グラフ・表とスキャン文書を読み取れませんでした。",
       "subDocUnderstanding": "文書の理解",
       "selectRole": "{{label}} を選択",
       "login": {
@@ -2606,16 +2680,15 @@
     "embedding": {
       "title": "文書理解",
       "hint": "文書の意味を分析します。このコンピューターを選ぶと、埋め込みのために文書が外部へ送信されることはありません。",
-      "body": "文書の意味を分析する埋め込みモデルをどこで実行するかを選びます。モデルは Qwen3 Embedding 0.6B に固定されており、文書の内容がコンピューターの外に出る選択には同意が必要です。",
-      "dimension": "{{count}} 次元",
+      "body": "文書の意味を分析する方法と処理する場所を選択します。",
+      "change": "変更",
+      "reindexNote": "変更すると、接続されたすべての文書を再分析します。",
+      "remoteNote": "適用すると、文書の内容を外部に送信することに同意したものとみなします。変更すると、接続されたすべての文書を再分析します。",
       "applied": "適用しました。",
       "notApplied": "適用されませんでした。",
       "written": "config {{count}} 件の項目を記録",
       "rebuild": "{{count}} 個のソースを再インデックス",
-      "preview": "計画を確認",
       "apply": "適用",
-      "dimensionFixed": "モデル: Qwen3 Embedding 0.6B(1024次元)。モデルは変更できません。",
-      "dimensionMultimodal": "モデル: EmbeddingGemma 2(768次元) — 文書と画像(PNG/JPG/WebP)を同じ意味空間に直接埋め込みます。",
       "serverUrl": "サーバーのアドレス",
       "serverUrlPlaceholder": "https://embed.example.com",
       "serverType": "サーバーの方式",
@@ -2624,8 +2697,6 @@
       "apiKey": "API キー",
       "apiKeyPlaceholder": "空のままにすると保存済みのキーを使います",
       "apiKeyHint": "キーはこの Mac の安全なキーチェーンに保存され、設定ファイルには書き込まれません。",
-      "consentRemote": "文書の内容がこのコンピューターの外のサーバーに送信されることに同意します",
-      "signInNote": "Dazzi クラウドには Dazzi アカウントへのサインインが必要です。先にアカウント設定でサインインしてください。",
       "apiKeyHintPc": "キーはこのPCの安全な資格情報ストアに保存され、設定ファイルには書き込まれません。"
     },
     "language": {
@@ -3146,7 +3217,6 @@
     },
     "sourceDetail": {
       "fallbackSummary": "この接続の設定を管理します。",
-      "statusSection": "接続状態",
       "enabledName": "有効",
       "enabledHint": "オフにすると、この接続を検索から一時的に除外します。",
       "appRow": "{{name}} デスクトップアプリ",
@@ -3286,13 +3356,13 @@
     }
   },
   "localSpec": {
-    "blocked": "このコンピューターはローカル埋め込みの最小要件を満たしていません。{{reason}}",
+    "blocked": "{{reason}}",
     "reason": {
       "appleBaseChip": "{{chip}} の標準チップは非対応です。Pro・Max・Ultra チップ(例: M2 Pro)と {{minMemoryGb}}GB 以上のユニファイドメモリが必要です。",
-      "appleMemory": "ユニファイドメモリは {{memoryGb}}GB です。{{minMemoryGb}}GB 以上が必要です。",
+      "appleMemory": "{{minMemoryGb}}GB 以上のユニファイドメモリが必要です。(現在 {{memoryGb}}GB)",
       "appleSiliconRequired": "Apple シリコン(Pro・Max・Ultra チップ、ユニファイドメモリ {{minMemoryGb}}GB 以上)が必要です。",
       "noCudaGpu": "VRAM {{minVramGb}}GB 以上の CUDA 対応 NVIDIA GPU が見つかりませんでした。",
-      "gpuVram": "{{gpu}} の VRAM は {{vramGb}}GB です。{{minVramGb}}GB 以上が必要です。",
+      "gpuVram": "グラフィックスメモリが {{minVramGb}}GB 以上のコンピューターで使えます。このコンピューターは {{vramGb}}GB です。",
       "unsupportedPlatform": "この OS ではローカル埋め込みに対応していません。",
       "hardwareUnreadable": "このコンピューターのスペックを確認できませんでした。"
     }
@@ -3682,22 +3752,26 @@
       "clickHint": "クリックして試してみましょう",
       "progress": "{{index}} / {{count}}",
       "ask": {
-        "title": "自分のファイルに聞いてみましょう",
+        "title": "Dazzi に何でも聞いてみましょう",
         "body": "あなたの書類から聞いてみたいことを用意しました。\n送信を押してみてください。",
         "fallbackTitle": "まずは例の質問で試してみましょう",
         "fallbackBody": "ファイルが少なくて専用の質問は作れませんでした。まずはこの例の質問を送るか、聞きたい内容に書き換えて試してみてください。"
       },
       "cite": {
-        "title": "答えには根拠を表示します",
-        "body": "番号を押してみてください。その文がどのファイルから来たのか、右の情報パネルで確認できます。",
+        "title": "答えには根拠が表示されます",
+        "body": "根拠の番号をクリックしてみてください。この文がどのファイルから来たかを、右の情報パネルで確認できます。",
         "waitingTitle": "答えを探しています",
-        "waitingBody": "ファイルの中身を読んでいます。",
-        "noCiteTitle": "答えが出ました",
-        "noCiteBody": "答えはあなたのファイルだけを根拠にしています。"
+        "waitingBody": "ファイルの中身を読んでいます。少しお待ちください。",
+        "noCiteTitle": "Dazzi が見つけた答えです",
+        "noCiteBody": "Dazzi はこのコンピュータにあるファイルを読んで答えを探します。根拠のある答えなら、右のパネルですぐ確認できます。"
       },
       "evidence": {
-        "title": "元のファイルへすぐ移動",
-        "body": "根拠のタイトルを押してみてください。そのファイルがあるフォルダが新しいタブで開きます。"
+        "title": "回答の根拠はここで確認できます",
+        "body": "Dazziはあなたのファイルに書かれている内容だけをもとに答えます。どのファイルのどの文なのか、このパネルですぐに確認できます。"
+      },
+      "anything": {
+        "title": "これからは何でも聞いてください",
+        "body": "ファイルを探したり、要約したり、整理したりしたいときは、いつでも気軽にDazziに聞いてください。"
       }
     },
     "signin": {
@@ -3737,80 +3811,33 @@
     "waitingHint": "少々お待ちください…",
     "rightClickHint": "ファイルを右クリックしてみましょう",
     "automations": {
-      "askText": "{{folder}} に新しい写真が入ったら、白黒にしたコピーを {{gray}} に保存して。元の写真はそのままにして。ファイル変換（filee-cli の grayscale プリセット）を使うコマンドルールで作って。新しいファイルのパスがコマンド引数で渡るように appendFiles をオンにして、白黒フォルダの中のファイルはルールの対象から外し、コピーでもう一度ルールが動かないようにして。",
       "intro": {
-        "title": "自動化は言葉で作ります",
-        "body": "設定画面はありません。AI にやりたいことを伝えるとルールを作ってくれます。「ダウンロードに写真が入ったら、白黒にして白黒フォルダに保存して」とお願いしてみましょう。",
-        "action": "AI にお願いする"
+        "title": "Dazzi の特別な機能を紹介します",
+        "body": "自動化は、決めておいたタイミングが来ると Dazzi がファイルの作業を代わりにしてくれる機能です。"
       },
-      "send": {
-        "title": "送信を押してください",
-        "body": "依頼文を入力しておきました。書き換えても、そのまま送っても構いません。"
+      "add": {
+        "title": "自動化を1つ追加してみましょうか？",
+        "body": "ファイルを右クリックすると動く自動化の一つです。「追加する」をクリックしてください。"
       },
-      "asking": {
-        "title": "AI がルールを作っています",
-        "body": "フォルダを見張って、写真を白黒にして保存するルールを作成中です。承認を求められたら許可してください。"
-      },
-      "rule": {
-        "title": "ルールができました",
-        "body": "自動化の一覧に新しいルールが追加されました。1 行で、見張るフォルダ・いつ動くか・何をするかが分かります。アプリを閉じてもバックグラウンドで見守ります。",
-        "action": "次へ"
-      },
-      "panes": {
-        "title": "実際に確かめてみましょう",
-        "body": "画面を二つに分けて、左にダウンロード、右に練習用の写真フォルダを開きます。写真を左へ移してみてください。",
-        "action": "画面を分ける"
-      },
-      "drag": {
-        "title": "写真をダウンロードにドラッグ",
-        "body": "右の IMG_0001.jpg を、左のダウンロードフォルダへドラッグしてください。Option（Alt）を押しながらドラッグするとコピーになります。置いたらすぐルールが気づきます。"
-      },
-      "result": {
-        "title": "白黒の写真ができました！",
-        "body": "ダウンロードの「白黒」フォルダに白黒のコピーができました。これからダウンロードに写真が入るたびに自動でこうなります。このルールは練習用なので、自由に削除して構いません。"
-      }
-    },
-    "contextMenu": {
-      "intro": {
-        "title": "右クリックに自分だけのボタンを",
-        "body": "「中身をひと目で確認」という自動化を今作ってみます。テキストファイルを右クリックすると、サイズと最初の数行をすぐ表示します。",
-        "action": "例を作る"
+      "made": {
+        "title": "自動化が追加されました",
+        "body": "項目をクリックすると、設定の変更や実行履歴の確認ができます。"
       },
       "sample": {
-        "title": "練習ファイルを右クリックしてみましょう",
-        "body": "「練習ファイル」フォルダを開きました。ファイルを右クリックすると、今作ったボタンがメニューに現れます。"
+        "title": "どう動くか見てみましょう",
+        "body": "練習用ファイルを右クリックしてください。"
       },
       "pick": {
-        "title": "ここにあります",
-        "body": "作った右クリック自動化は、対象のファイルを右クリックしたときだけメニューに出ます。クリックして実行してみましょう。"
+        "title": "自動化をクリックしてください",
+        "body": "今追加した自動化の項目です。"
       },
       "result": {
-        "title": "結果がすぐ出ます",
-        "body": "スクリプトが選んだファイルのサイズと最初の数行を読み取りました。AI が要約する自動化も同じ方法で作れます。"
+        "title": "じゃーん！3 行に要約しました",
+        "body": "これから文書を右クリックするたびに使えます。"
       },
-      "more": {
-        "title": "自分の自動化をもっと作る",
-        "body": "設定 › 右クリックメニューで、言葉で自動化を作ったり、項目を隠したり並べ替えたりできます。この例は練習用なので、自由に削除して構いません。",
-        "action": "設定を開く"
-      }
-    },
-    "remoteAccess": {
-      "offer": {
-        "title": "リモートアクセスを試してみますか?",
-        "body": "スマートフォンや別のパソコンのブラウザから、このパソコンの Dazzi をそのまま開けます。ご自身でオンにするまで何も公開されません。",
-        "action": "見てみる"
-      },
-      "toggle": {
-        "title": "オンにするとすぐ使えます",
-        "body": "オンにすると、Dazzi がこのパソコンで小さな Web サーバーを起動します。ご自身でオンにするまで何も公開されません。"
-      },
-      "security": {
-        "title": "信頼できるネットワークでのみ",
-        "body": "接続は暗号化されていない HTTP です。自宅や職場など信頼できるネットワーク、または暗号化されたトンネル経由でのみオンにしてください。"
-      },
-      "connect": {
-        "title": "端末はコードでペアリングします",
-        "body": "オンにすると、下に接続方法が表示されます。新しい端末でアドレスを開き、ここに表示されるペアリングコードを入力すると登録されます。登録した端末は下の一覧で名前の変更や解除ができます。"
+      "chat": {
+        "title": "自分だけの自動化を作れるようになりました",
+        "body": "ファイルの作業を AI に任せたいときは、自動化にしておきましょう。"
       }
     },
     "dragHint": "写真をドラッグしてください"
@@ -3826,6 +3853,13 @@
     "rowName": "フルディスクアクセス"
   },
   "documentEditor": {
+    "errors": {
+      "fileLocked": "ほかのアプリがこのファイルを使用しているため、変更を保存できませんでした。ファイルを開いているアプリを閉じてから、もう一度お試しください。",
+      "noPermission": "このファイルを変更する権限がないため、保存できませんでした。読み取り専用になっていないか確認してください。",
+      "notFound": "ファイルが見つかりません。移動または削除されていないか確認してください。",
+      "diskFull": "ディスクの空き容量が足りないため、保存できませんでした。空き容量を確保してから、もう一度お試しください。",
+      "unknown": "変更を適用できませんでした。しばらくしてから、もう一度お試しください。"
+    },
     "unsupportedFile": "{{name}} は Dazzi で直接編集できないファイル形式です。",
     "loading": "ドキュメントを読み込んでいます…",
     "loadFailed": "ドキュメントを開けませんでした: {{message}}",
@@ -3868,8 +3902,21 @@
     "placeholder": "内容を入力してください…",
     "ai": {
       "title": "AIと一緒に編集",
-      "emptyTitle": "マークしてそのまま依頼",
-      "emptyDesc": "ペン・枠・下線で印を付けるかテキストを選択し、ここで変更内容を伝えるとすぐに反映されます。",
+      "welcomeTitle": "この文書をどう直しましょうか？",
+      "welcomeDesc": "直したい内容を伝えると、AIがすぐに文書を修正します。修正はいつでも元に戻せます。",
+      "selectionTitle": "選択した部分をどう変えましょうか？",
+      "selectionDesc": "伝えると、AIが選択した部分をすぐに直します。",
+      "followUpTitle": "続けてこんなふうに頼んでみてください",
+      "followUpSelectionTitle": "選択した部分にこんなふうに頼んでみてください",
+      "suggestions": {
+        "spelling": "誤字と表記を直して",
+        "concise": "文章をもっと簡潔にまとめて",
+        "summary": "冒頭に3行の要約を入れて",
+        "natural": "不自然な表現を自然に直して",
+        "selectionShorter": "選択した部分をもっと短くして",
+        "selectionTable": "選択した部分を表にまとめて",
+        "selectionPolite": "選択した部分を丁寧語に直して"
+      },
       "selectionBadge": "選択範囲を含む（{{chars}}文字）",
       "marksBadge": "マーク {{count}}件",
       "placeholder": "AIに変更内容を指示してください…（Enterで適用）",
@@ -3973,8 +4020,8 @@
       "textBoxPlaceholder": "テキストを入力…",
       "textBoxMove": "ドラッグして移動",
       "textBoxResize": "テキストボックスの幅を調整",
-      "redactHint": "隠す範囲をドラッグすると黒く塗りつぶします。",
-      "whiteoutHint": "消す範囲をドラッグすると白く塗りつぶします。",
+      "redactHint": "ドラッグした範囲の文字と画像をファイルから完全に削除し、黒い枠とプレースホルダー(redacted-1)に置き換えます。",
+      "whiteoutHint": "ドラッグした範囲の文字と画像をファイルから完全に削除し、白で塗りつぶします。",
       "drawHint": "ページ上をドラッグして描画します。離すと保存されます。",
       "shapeHint": "ページ上をドラッグして図形を描きます。",
       "textColor": "文字色",
@@ -4010,6 +4057,7 @@
       "scopeAllPages": "すべてのページ",
       "scopeCurrentPage": "現在のページ",
       "scopeSelectedPages": "選択した{{count}}ページ",
+      "watermarkDone": "完了",
       "applyWatermark": "透かしを適用",
       "pageNumbersTitle": "ページ番号とヘッダー・フッター",
       "pageNumberPosition": "番号の位置",
@@ -4049,8 +4097,15 @@
       "findNoMatch": "一致なし",
       "findPrev": "前の候補",
       "findNext": "次の候補",
-      "aiEmptyTitle": "AIと同時にPDFを編集",
-      "aiEmptyDesc": "ツールバーで直接編集しながら、透かし・ページ番号・墨消し・回転・フォーム入力・プロパティ・分割・結合をAIに同時に任せられます。ページに印を付けて依頼することも可能です。",
+      "aiEmptyTitle": "この PDF をどう直しましょうか？",
+      "aiEmptyDesc": "自分で編集しながら、AI に任せることもできます。修正はいつでも元に戻せます。",
+      "suggestions": {
+        "highlight": "重要な文に蛍光ペンを引いて",
+        "signHere": "署名する場所を探して印を付けて",
+        "upright": "横向きのページをまっすぐに直して",
+        "summaryNote": "最初のページに要約メモを付けて"
+      },
+      "redone": "PDF の編集をやり直しました。",
       "aiPlaceholder": "PDFの編集内容を入力…",
       "signatureShort": "署名",
       "textShort": "テキスト",
@@ -4077,6 +4132,95 @@
       "words": "{{count}}語",
       "chars": "{{count}}文字",
       "pages": "{{count}}ページ"
+    },
+    "image": {
+      "tools": {
+        "select": "選択",
+        "crop": "切り抜き",
+        "pen": "ペン",
+        "highlighter": "蛍光ペン",
+        "line": "直線",
+        "arrow": "矢印",
+        "rect": "四角形",
+        "ellipse": "楕円",
+        "text": "テキスト",
+        "mosaic": "モザイク"
+      },
+      "actions": {
+        "rotateLeft": "左に90°回転",
+        "rotateRight": "右に90°回転",
+        "flipH": "左右反転",
+        "flipV": "上下反転",
+        "resize": "サイズ調整",
+        "adjust": "カラー調整",
+        "color": "カラーと線の太さ",
+        "fill": "塗りつぶし",
+        "deleteSelected": "選択項目を削除",
+        "revert": "元に戻す",
+        "save": "保存",
+        "saveAs": "別名で保存…",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "zoomFit": "画面に合わせる",
+        "zoomActual": "実際のサイズ (100%)"
+      },
+      "crop": {
+        "free": "自由",
+        "apply": "切り抜きを適用",
+        "cancel": "キャンセル",
+        "hint": "画像上をドラッグして切り抜く範囲を選択してください"
+      },
+      "resize": {
+        "title": "サイズ調整",
+        "width": "幅 (px)",
+        "height": "高さ (px)",
+        "lockAspect": "縦横比を固定",
+        "apply": "適用"
+      },
+      "adjust": {
+        "title": "カラー調整",
+        "brightness": "明るさ",
+        "contrast": "コントラスト",
+        "saturation": "彩度",
+        "blur": "ぼかし",
+        "grayscale": "グレースケール",
+        "sepia": "セピア",
+        "reset": "リセット"
+      },
+      "saveAs": {
+        "title": "画像を書き出す",
+        "format": "形式",
+        "quality": "品質",
+        "export": "書き出す…",
+        "readOnlyHint": "この形式は直接上書きできないため、新しいコピーとして保存されます。",
+        "savedCopy": "コピーを保存しました: {{name}}"
+      },
+      "text": {
+        "placeholder": "テキストを入力してEnter…",
+        "defaultText": "テキスト",
+        "font": "フォント",
+        "size": "文字サイズ",
+        "fonts": {
+          "sans": "ゴシック (Sans)",
+          "serif": "明朝 (Serif)",
+          "mono": "等幅 (Mono)",
+          "rounded": "丸ゴシック (Rounded)"
+        }
+      },
+      "sidebarTitle": "画像エディタ",
+      "sidebarDesc": "上のツールバーから切り抜き、回転、反転、サイズ調整、注釈（ペン・矢印・図形・テキスト・モザイク）、カラー調整を行って保存できます。",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "画像をどのように編集しますか？",
+      "aiEmptyDesc": "回転、切り抜き、色調補正、矢印・図形・テキスト追加、モザイク処理を指示するとすぐ適用され、元に戻せます。",
+      "aiPlaceholder": "AIに画像編集を指示してください… (Enterで実行)",
+      "suggestions": {
+        "enhance": "明るさとコントラストをくっきり補正して",
+        "squareCrop": "中央基準で1:1の正方形に切り抜いて",
+        "rotateRight": "画像を右に90度回転して",
+        "mosaic": "右下の領域をモザイクで隠して"
+      }
     }
   },
   "rightClickWhen": {
@@ -4105,5 +4249,18 @@
       "multiple": "{{kind}}を{{count}}{{event}}とき",
       "any": "{{kind}}を{{count}}{{event}}とき"
     }
+  },
+  "settingsPrivacy": {
+    "title": "プライバシー",
+    "desc": "APIキー、パスワード、ワンタイムコードがインデックスやAIモデルが読む内容に入らないよう伏せます。",
+    "redact": {
+      "name": "シークレットを伏せる",
+      "hint": "インデックスに保存する内容とAIモデルに送る内容で、APIキー、パスワード、ワンタイムコードを [REDACTED] に置き換えます。検査のためインデックスと検索が少し遅くなるので、初期設定はオフです。オン・オフを切り替えると、ドキュメントを一度読み直します。"
+    },
+    "mcp": {
+      "name": "リモートエージェント(MCP)向けに伏せる",
+      "hint": "MCPサーバーがリモートのAIエージェントに返す回答で、同じシークレットを伏せます。初期設定はオンで、オフにすると原文のまま送ります。"
+    },
+    "imageNote": "伏せるのはテキストだけです。画像の中の文字は伏せられず、視覚解析でビジョンモデルに送るページ画像はそのまま送信されます。画像自体をこのMacの外に出したくない場合は、ローカルのビジョンモデルを使ってください。"
   }
 }

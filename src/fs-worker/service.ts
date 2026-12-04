@@ -9,7 +9,11 @@
  * plain Node (unit tests).
  */
 
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { autoragConfigPath } from "../main/autorag-home";
+import { isRefreshLockHeld } from "../main/refresh-lock";
+import { schedulePaths } from "../main/refresh-paths";
 import { Worker } from "node:worker_threads";
 import type { FsClipboard, FsEnrichmentTarget, FsSearchOptions, FsTagChange, FsVersionHistoryMemberInput } from "../shared/fs-contract";
 import { CONTENT_SEARCH_MAX_HITS, type ContentSearchResult } from "../shared/content-search-contract";
@@ -232,6 +236,7 @@ export function createFsWorkerService(deps: FsWorkerServiceDeps): FsWorkerServic
 		createVersionFamilyService({
 			...familyDeps,
 			scanDuplicates: (dir) => librarian.scanDuplicates(dir),
+			indexingActive: () => isRefreshLockHeld(schedulePaths(autoragConfigPath(process.env, config.homeDir ?? homedir())).lock),
 			locations: () => fsService.locations(),
 			store: createFileVersionFamilyStore(join(config.userDataDir, "dupey-cache")),
 			buildEntry: buildFsEntry,
@@ -351,6 +356,7 @@ export function createFsWorkerService(deps: FsWorkerServiceDeps): FsWorkerServic
 		copyPathsToClipboard: (args) => fsService.copyPathsToClipboard(stringsArg(args, 0, "paths")),
 		versionFamilies: () => versionFamilies.result(),
 		refreshVersionFamilies: () => versionFamilies.refresh(),
+		linkDerivedVersion: (args) => versionFamilies.linkDerivedVersion(stringArg(args, 0, "sourcePath"), stringArg(args, 1, "derivedPath")),
 		versionHistory: (args) => {
 			if (!Array.isArray(args[0])) throw new TypeError("members must be an array");
 			return librarian.versionHistory(args[0] as readonly FsVersionHistoryMemberInput[]);

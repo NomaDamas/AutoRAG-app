@@ -130,6 +130,12 @@ Connect the apps you already talk in; Dazzi searches them alongside your files.
 - **Bring your own model.** Use Dazzi's managed models (Free, Air, Pro, Max), or
   connect your own provider key and pay them directly.
 
+## System requirements
+
+- **Operating system:** macOS (Apple silicon) or Windows (x64)
+- **System memory:** **8 GB RAM minimum** — systems with less than 8 GB of RAM are not officially supported.
+- **Built-in local dense embeddings (optional):** Apple silicon Pro/Max/Ultra with ≥ 32 GB unified memory, or an NVIDIA CUDA GPU with ≥ 8 GB VRAM (keyword/BM25 and Dazzi cloud embedding run on any 8 GB+ machine).
+
 ## Develop
 
 > [!NOTE]

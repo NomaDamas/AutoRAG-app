@@ -1,0 +1,891 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { hostname, platform as osPlatform } from "node:os";
+import { dirname, join } from "node:path";
+import { isJsonObject } from "../../shared/settings-contract";
+import type { RemoteCall } from "../../shared/remote-contract";
+import {
+	DEFAULT_RELAY_URL,
+	type RelayAgentAccessMode,
+	type RelayAgentTokenCreated,
+	type RelayAgentTokenInfo,
+	type RelayPairingTicket,
+	type RelayPeerInfo,
+	type RemoteRelayConnectOptions,
+	type RemoteRelayStatus,
+} from "../../shared/remote-relay-contract";
+import {
+	E2eeSession,
+	ackSigMessage,
+	deriveSessionKeys,
+	fingerprint,
+	generateEphemeral,
+	generateIdentity,
+	initSigMessage,
+	randomNonce,
+	signMessage,
+	verifyMessage,
+	type CipherFrame,
+} from "./e2ee-crypto";
+import { redactJson } from "./pii-redactor";
+
+/**
+ * The Dazzi E2EE relay client (`dazzi-relay-v1`). One outbound WebSocket to the hosted relay carries:
+ * - encrypted peer-to-peer RPC between machines on the same Dazzi account (Remote Machine Finder), and
+ * - HTTP requests from agents (REST / MCP) tunnelled to this machine, authorised by a scoped local token.
+ */
+
+const RPC_TIMEOUT_MS = 30_000;
+const HANDSHAKE_TIMEOUT_MS = 10_000;
+const PING_INTERVAL_MS = 25_000;
+const PAIRING_TTL_MS = 10 * 60 * 1000;
+const PAIRING_MAX_ATTEMPTS = 5;
+const PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
+const SESSION_ID_PREFIX = "relay:";
+
+/** The read-only `fs` calls a peer (or an agent) may make. Everything else is refused. */
+const ALLOWED_FS_METHODS: ReadonlySet<string> = new Set(["listDir", "locations", "stat", "search", "contentSearch", "details"]);
+
+interface SocketLike {
+	onopen: ((event: unknown) => void) | null;
+	onmessage: ((event: { readonly data: unknown }) => void) | null;
+	onclose: ((event: unknown) => void) | null;
+	onerror: ((event: unknown) => void) | null;
+	send(data: string): void;
+	close(): void;
+}
+
+export interface LocalUiProxyRequest {
+	readonly method: string;
+	readonly path: string;
+	readonly headers: Readonly<Record<string, string>>;
+	readonly body: Buffer;
+}
+
+export interface LocalUiProxyResponse {
+	readonly status: number;
+	readonly headers: Record<string, string>;
+	readonly setCookies?: readonly string[];
+	readonly body: Buffer;
+}
+
+export interface E2eeRelayDeps {
+	readonly stateDir: string;
+	/** Runs one `fs` (or other bridge) call locally, as the remote browser dispatcher does. */
+	readonly dispatchRemoteCall: (call: RemoteCall, sessionId: string) => Promise<unknown>;
+	/** The signed-in Dazzi account token, or null. */
+	readonly readAccountToken: () => Promise<string | null>;
+	/** Forwards full browser UI requests (`/`, `/assets/*`, `/remote/*`) to the loopback RemoteHost. */
+	readonly proxyToLocalUi?: (req: LocalUiProxyRequest) => Promise<LocalUiProxyResponse>;
+	/** Mints a real RemoteHost pairing code backed by DeviceStore. */
+	readonly mintUiPairing?: () => Promise<{ readonly code: string; readonly expiresAt: string }>;
+	readonly onStatusChanged?: (status: RemoteRelayStatus) => void;
+	readonly deviceName?: string;
+	readonly platform?: string;
+	readonly defaultRelayUrl?: string;
+	/** Test seam; defaults to the global `WebSocket`. */
+	readonly createSocket?: (url: string, headers: Readonly<Record<string, string>>) => SocketLike;
+}
+
+interface StoredToken {
+	readonly id: string;
+	readonly label: string;
+	readonly mode: RelayAgentAccessMode;
+	readonly createdAt: string;
+	readonly prefix: string;
+	readonly hash: string;
+}
+
+interface StoredState {
+	readonly deviceId: string;
+	readonly idPub: string;
+	readonly idPriv: string;
+	readonly gatewayId: string;
+	readonly relayUrl: string;
+	readonly enabled: boolean;
+	readonly agentTokens: readonly StoredToken[];
+}
+
+interface PendingRpc {
+	readonly resolve: (value: unknown) => void;
+	readonly reject: (error: Error) => void;
+	readonly timer: NodeJS.Timeout;
+}
+
+interface PendingHandshake {
+	readonly sessionId: string;
+	readonly ephPriv: string;
+	readonly ephPub: string;
+	readonly nonce: string;
+}
+
+export interface E2eeRelayService {
+	/** Reconnects after launch when the user left the relay on. */
+	start(): Promise<void>;
+	status(): Promise<RemoteRelayStatus>;
+	connect(options?: RemoteRelayConnectOptions): Promise<RemoteRelayStatus>;
+	disconnect(): Promise<RemoteRelayStatus>;
+	startPairing(): Promise<RelayPairingTicket>;
+	callPeer(peerDeviceId: string, target: string, method: string, args: readonly unknown[]): Promise<unknown>;
+	browsePeer(peerDeviceId: string, path: string): Promise<unknown>;
+	searchPeer(peerDeviceId: string, query: string, root?: string): Promise<unknown>;
+	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
+	revokeAgentToken(id: string): Promise<boolean>;
+	stop(): Promise<void>;
+}
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+const asString = (value: unknown): string => (typeof value === "string" ? value : "");
+
+function toWsBase(relayUrl: string): string {
+	return relayUrl.replace(/\/+$/, "").replace(/^http/i, "ws");
+}
+
+function describe(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
+	const stateFile = join(deps.stateDir, "e2ee-relay.json");
+	const defaultUrl = deps.defaultRelayUrl ?? process.env.DAZZI_RELAY_URL ?? DEFAULT_RELAY_URL;
+	const deviceName = deps.deviceName ?? hostname();
+	const platform = deps.platform ?? osPlatform();
+
+	let state: StoredState | null = null;
+	let loading: Promise<StoredState> | null = null;
+	let socket: SocketLike | null = null;
+	let connectionState: RemoteRelayStatus["state"] = "off";
+	let lastError: string | null = null;
+	let accountToken: string | null = null;
+	let pingTimer: NodeJS.Timeout | null = null;
+	let reconnectTimer: NodeJS.Timeout | null = null;
+	let reconnectDelay = RECONNECT_BASE_MS;
+	let generation = 0;
+	let activePairing: { code: string; url: string; expiresAtMs: number; attempts: number } | null = null;
+	const peers = new Map<string, Omit<RelayPeerInfo, "fingerprint" | "secure">>();
+	const sessions = new Map<string, E2eeSession>();
+	const handshakes = new Map<string, PendingHandshake>();
+	const sessionWaiters = new Map<string, Array<{ resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>>();
+	const rpcs = new Map<string, PendingRpc>();
+
+	async function persist(next: StoredState): Promise<void> {
+		state = next;
+		await mkdir(dirname(stateFile), { recursive: true });
+		const temporary = `${stateFile}.${process.pid}.${randomUUID()}.tmp`;
+		await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+		await rename(temporary, stateFile);
+	}
+
+	function load(): Promise<StoredState> {
+		if (state !== null) return Promise.resolve(state);
+		loading ??= (async () => {
+			if (existsSync(stateFile)) {
+				try {
+					const parsed: unknown = JSON.parse(await readFile(stateFile, "utf8"));
+					if (isJsonObject(parsed) && typeof parsed.deviceId === "string" && typeof parsed.idPub === "string" && typeof parsed.idPriv === "string" && typeof parsed.gatewayId === "string") {
+						state = {
+							deviceId: parsed.deviceId,
+							idPub: parsed.idPub,
+							idPriv: parsed.idPriv,
+							gatewayId: parsed.gatewayId,
+							relayUrl: asString(parsed.relayUrl) || defaultUrl,
+							enabled: parsed.enabled === true,
+							agentTokens: Array.isArray(parsed.agentTokens) ? (parsed.agentTokens as StoredToken[]) : [],
+						};
+						return state;
+					}
+				} catch (error) {
+					console.warn(`[relay] ${stateFile} is unreadable, creating a new identity: ${describe(error)}`);
+				}
+			}
+			const identity = generateIdentity();
+			const fresh: StoredState = {
+				deviceId: randomUUID(),
+				idPub: identity.publicKey,
+				idPriv: identity.privateKey,
+				gatewayId: randomBytes(9).toString("base64url"),
+				relayUrl: defaultUrl,
+				enabled: true,
+				agentTokens: [],
+			};
+			await persist(fresh);
+			return fresh;
+		})();
+		return loading;
+	}
+
+	function snapshot(): RemoteRelayStatus {
+		if (state === null) throw new Error("relay state not loaded");
+		const base = state.relayUrl.replace(/\/+$/, "");
+		return {
+			enabled: state.enabled,
+			state: connectionState,
+			relayUrl: state.relayUrl,
+			error: lastError,
+			deviceId: state.deviceId,
+			deviceName,
+			fingerprint: fingerprint(state.idPub),
+			gatewayId: state.gatewayId,
+			peers: [...peers.values()].map((peer) => ({ ...peer, fingerprint: fingerprint(peer.idPub), secure: sessions.has(peer.deviceId) })),
+			agentTokens: state.agentTokens.map(({ hash: _hash, ...info }): RelayAgentTokenInfo => info),
+			pairing:
+				activePairing !== null && activePairing.expiresAtMs > Date.now()
+					? { code: activePairing.code, url: activePairing.url, expiresAt: new Date(activePairing.expiresAtMs).toISOString() }
+					: null,
+			mcpEndpoint: `${base}/agent/${state.gatewayId}/mcp`,
+			searchEndpoint: `${base}/agent/${state.gatewayId}/api/search`,
+		};
+	}
+
+	function emit(): void {
+		if (state !== null) deps.onStatusChanged?.(snapshot());
+	}
+
+	function send(message: Record<string, unknown>): void {
+		if (socket === null) throw new Error("relay is not connected");
+		socket.send(JSON.stringify(message));
+	}
+
+	function dropSession(peerId: string, reason: string): void {
+		sessions.delete(peerId);
+		handshakes.delete(peerId);
+		for (const waiter of sessionWaiters.get(peerId) ?? []) {
+			clearTimeout(waiter.timer);
+			waiter.reject(new Error(reason));
+		}
+		sessionWaiters.delete(peerId);
+	}
+
+	function resolveWaiters(peerId: string): void {
+		for (const waiter of sessionWaiters.get(peerId) ?? []) {
+			clearTimeout(waiter.timer);
+			waiter.resolve();
+		}
+		sessionWaiters.delete(peerId);
+	}
+
+	function clearConnection(): void {
+		if (pingTimer !== null) clearInterval(pingTimer);
+		pingTimer = null;
+		const old = socket;
+		socket = null;
+		if (old !== null) {
+			old.onopen = old.onmessage = old.onclose = old.onerror = null;
+			try {
+				old.close();
+			} catch {
+				// already closed
+			}
+		}
+		for (const id of [...sessions.keys(), ...handshakes.keys()]) dropSession(id, "relay disconnected");
+		for (const [reqId, pending] of rpcs) {
+			clearTimeout(pending.timer);
+			pending.reject(new Error("relay disconnected"));
+			rpcs.delete(reqId);
+		}
+		peers.clear();
+	}
+
+	function upsertPeer(raw: unknown): void {
+		if (!isJsonObject(raw)) return;
+		const deviceId = asString(raw.deviceId);
+		const idPub = asString(raw.idPub);
+		if (deviceId === "" || idPub === "" || deviceId === state?.deviceId) return;
+		const previous = peers.get(deviceId);
+		if (previous !== undefined && previous.idPub !== idPub) dropSession(deviceId, "peer identity changed");
+		const gatewayId = asString(raw.gatewayId);
+		peers.set(deviceId, {
+			deviceId,
+			deviceName: asString(raw.deviceName) || deviceId,
+			platform: asString(raw.platform),
+			idPub,
+			...(gatewayId === "" ? {} : { gatewayId }),
+		});
+	}
+
+	// ---- E2EE handshake -------------------------------------------------------------------------------------
+
+	function ensureSession(peerId: string): Promise<void> {
+		if (sessions.has(peerId)) return Promise.resolve();
+		const current = state;
+		if (current === null || !peers.has(peerId)) return Promise.reject(new Error("peer is not online"));
+		const wait = new Promise<void>((resolve, reject) => {
+			const timer = setTimeout(() => {
+				handshakes.delete(peerId);
+				reject(new Error("handshake timed out"));
+			}, HANDSHAKE_TIMEOUT_MS);
+			const list = sessionWaiters.get(peerId) ?? [];
+			list.push({ resolve, reject, timer });
+			sessionWaiters.set(peerId, list);
+		});
+		if (!handshakes.has(peerId)) {
+			const eph = generateEphemeral();
+			const sessionId = randomUUID();
+			const nonce = randomNonce();
+			handshakes.set(peerId, { sessionId, ephPriv: eph.privateKey, ephPub: eph.publicKey, nonce });
+			send({
+				type: "handshake_init",
+				sessionId,
+				from: current.deviceId,
+				to: peerId,
+				ephPub: eph.publicKey,
+				nonce,
+				sig: signMessage(current.idPriv, initSigMessage(sessionId, current.deviceId, peerId, eph.publicKey, nonce)),
+			});
+		}
+		return wait;
+	}
+
+	function onHandshakeInit(message: Record<string, unknown>): void {
+		const current = state;
+		const from = asString(message.from);
+		const peer = peers.get(from);
+		const sessionId = asString(message.sessionId);
+		const ephPub = asString(message.ephPub);
+		const nonce = asString(message.nonce);
+		if (current === null || peer === undefined || sessionId === "" || ephPub === "" || nonce === "") return;
+		if (!verifyMessage(peer.idPub, initSigMessage(sessionId, from, current.deviceId, ephPub, nonce), asString(message.sig))) {
+			console.warn(`[relay] rejected handshake_init from ${from}: bad signature`);
+			return;
+		}
+		const eph = generateEphemeral();
+		const ackNonce = randomNonce();
+		const keys = deriveSessionKeys({
+			myEphPrivate: eph.privateKey,
+			peerEphPublic: ephPub,
+			initNonce: nonce,
+			ackNonce,
+			sessionId,
+			initiatorId: from,
+			responderId: current.deviceId,
+		});
+		sessions.set(from, new E2eeSession(sessionId, current.deviceId, from, keys, false));
+		handshakes.delete(from);
+		send({
+			type: "handshake_ack",
+			sessionId,
+			from: current.deviceId,
+			to: from,
+			initEphPub: ephPub,
+			initNonce: nonce,
+			ephPub: eph.publicKey,
+			nonce: ackNonce,
+			sig: signMessage(current.idPriv, ackSigMessage(sessionId, current.deviceId, from, ephPub, eph.publicKey, nonce, ackNonce)),
+		});
+		resolveWaiters(from);
+		emit();
+	}
+
+	function onHandshakeAck(message: Record<string, unknown>): void {
+		const current = state;
+		const from = asString(message.from);
+		const pending = handshakes.get(from);
+		const peer = peers.get(from);
+		if (current === null || pending === undefined || peer === undefined || asString(message.sessionId) !== pending.sessionId) return;
+		const ephPub = asString(message.ephPub);
+		const nonce = asString(message.nonce);
+		if (!verifyMessage(peer.idPub, ackSigMessage(pending.sessionId, from, current.deviceId, pending.ephPub, ephPub, pending.nonce, nonce), asString(message.sig))) {
+			dropSession(from, "handshake signature rejected");
+			return;
+		}
+		const keys = deriveSessionKeys({
+			myEphPrivate: pending.ephPriv,
+			peerEphPublic: ephPub,
+			initNonce: pending.nonce,
+			ackNonce: nonce,
+			sessionId: pending.sessionId,
+			initiatorId: current.deviceId,
+			responderId: from,
+		});
+		sessions.set(from, new E2eeSession(pending.sessionId, current.deviceId, from, keys, true));
+		handshakes.delete(from);
+		resolveWaiters(from);
+		emit();
+	}
+
+	// ---- encrypted RPC --------------------------------------------------------------------------------------
+
+	function sendCipher(peerId: string, payload: unknown): void {
+		const session = sessions.get(peerId);
+		const current = state;
+		if (session === undefined || current === null) throw new Error("no secure session");
+		const frame = session.encrypt(JSON.stringify(payload));
+		send({ type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...frame });
+	}
+
+	async function callPeer(peerId: string, target: string, method: string, args: readonly unknown[]): Promise<unknown> {
+		await load();
+		await ensureSession(peerId);
+		const reqId = randomUUID();
+		return new Promise<unknown>((resolve, reject) => {
+			const timer = setTimeout(() => {
+				rpcs.delete(reqId);
+				reject(new Error("peer did not answer"));
+			}, RPC_TIMEOUT_MS);
+			rpcs.set(reqId, { resolve, reject, timer });
+			try {
+				sendCipher(peerId, { kind: "rpc_req", reqId, target, method, args });
+			} catch (error) {
+				clearTimeout(timer);
+				rpcs.delete(reqId);
+				reject(error instanceof Error ? error : new Error(String(error)));
+			}
+		});
+	}
+
+	function assertAllowed(target: string, method: string): void {
+		if (target !== "fs" || !ALLOWED_FS_METHODS.has(method)) throw Object.assign(new Error(`${target}.${method} is not available over the relay`), { code: "relay-forbidden" });
+	}
+
+	async function onCipher(message: Record<string, unknown>): Promise<void> {
+		const from = asString(message.from);
+		const session = sessions.get(from);
+		if (session === undefined || asString(message.sessionId) !== session.sessionId) return;
+		let payload: unknown;
+		try {
+			payload = JSON.parse(session.decrypt({ seq: Number(message.seq), iv: asString(message.iv), ct: asString(message.ct) } satisfies CipherFrame));
+		} catch (error) {
+			console.warn(`[relay] dropped cipher frame from ${from}: ${describe(error)}`);
+			return;
+		}
+		if (!isJsonObject(payload)) return;
+		const reqId = asString(payload.reqId);
+		if (payload.kind === "rpc_res") {
+			const pending = rpcs.get(reqId);
+			if (pending === undefined) return;
+			rpcs.delete(reqId);
+			clearTimeout(pending.timer);
+			if (payload.ok === true) pending.resolve(payload.result);
+			else pending.reject(new Error(isJsonObject(payload.error) ? asString(payload.error.message) : "peer error"));
+			return;
+		}
+		if (payload.kind !== "rpc_req") return;
+		const target = asString(payload.target);
+		const method = asString(payload.method);
+		const args = Array.isArray(payload.args) ? payload.args : [];
+		try {
+			assertAllowed(target, method);
+			const result = await deps.dispatchRemoteCall({ target, method, args }, `${SESSION_ID_PREFIX}${from}`);
+			sendCipher(from, { kind: "rpc_res", reqId, ok: true, result: result ?? null });
+		} catch (error) {
+			const code = isJsonObject(error) && typeof error.code === "string" ? error.code : "relay-error";
+			sendCipher(from, { kind: "rpc_res", reqId, ok: false, error: { code, message: describe(error) } });
+		}
+	}
+
+	// ---- outbound agent tunnel ------------------------------------------------------------------------------
+
+	function authorize(headers: Record<string, string>): StoredToken | null {
+		const header = Object.entries(headers).find(([key]) => key.toLowerCase() === "authorization")?.[1] ?? "";
+		const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+		if (match === null || state === null) return null;
+		const hash = sha256(match[1] ?? "");
+		return state.agentTokens.find((token) => token.hash === hash) ?? null;
+	}
+
+	/** Every tool only reads; directories (Claude, ChatGPT) require these hints on each tool. */
+	const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+
+	const MCP_TOOLS = [
+		{
+			name: "dazzi_search_files",
+			title: "Search files",
+			description: "Search file names on this computer.",
+			annotations: READ_ONLY,
+			inputSchema: { type: "object", properties: { query: { type: "string" }, scope: { type: "string" } }, required: ["query"] },
+		},
+		{
+			name: "dazzi_list_files",
+			title: "List a folder",
+			description:
+				"List a folder on this computer. path must be an absolute path (for example /Users/name/Documents or C:\\Users\\name\\Documents); \"~\" and relative paths are not expanded. Omit path to get the top-level locations with their absolute paths, then list from there.",
+			annotations: READ_ONLY,
+			inputSchema: {
+				type: "object",
+				properties: { path: { type: "string", description: "Absolute path of the folder to list, as returned by this tool or dazzi_search_files. Omit for the top-level locations." } },
+			},
+		},
+	];
+
+	async function runFs(method: "listDir" | "locations" | "search", args: readonly unknown[]): Promise<unknown> {
+		return deps.dispatchRemoteCall({ target: "fs", method, args }, `${SESSION_ID_PREFIX}agent`);
+	}
+
+	const listOrLocations = (path: string): Promise<unknown> => (path === "" ? runFs("locations", []) : runFs("listDir", [path]));
+	const searchFiles = (query: string, scope: string): Promise<unknown> => runFs("search", scope === "" ? [query] : [query, { scope }]);
+
+	async function handleMcp(body: string): Promise<unknown> {
+		const rpc: unknown = JSON.parse(body || "{}");
+		if (!isJsonObject(rpc)) return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "invalid request" } };
+		const id = rpc.id ?? null;
+		const method = asString(rpc.method);
+		if (rpc.id === undefined) return undefined;
+		const params = isJsonObject(rpc.params) ? rpc.params : {};
+		const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
+		if (method === "initialize") {
+			return ok({ protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "dazzi", version: "1" } });
+		}
+		if (method === "ping") return ok({});
+		if (method === "tools/list") return ok({ tools: MCP_TOOLS });
+		if (method === "tools/call") {
+			const args = isJsonObject(params.arguments) ? params.arguments : {};
+			const name = asString(params.name);
+			let data: unknown;
+			if (name === "dazzi_search_files") data = await searchFiles(asString(args.query), asString(args.scope));
+			else if (name === "dazzi_list_files") data = await listOrLocations(asString(args.path));
+			else return { jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${name}` } };
+			return ok({ content: [{ type: "text", text: JSON.stringify(data) }], data });
+		}
+		return { jsonrpc: "2.0", id, error: { code: -32601, message: `method not found: ${method}` } };
+	}
+
+	function mintPairingCode(): string {
+		const bytes = randomBytes(8);
+		let raw = "";
+		for (const b of bytes) raw += PAIRING_ALPHABET[b % PAIRING_ALPHABET.length];
+		return `${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+	}
+
+	async function mintStoredToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated> {
+		const current = await load();
+		const token = `dza_${randomBytes(24).toString("base64url")}`;
+		const stored: StoredToken = {
+			id: randomUUID(),
+			label: label?.trim() || mode,
+			mode,
+			createdAt: new Date().toISOString(),
+			prefix: token.slice(0, 8),
+			hash: sha256(token),
+		};
+		await persist({ ...current, agentTokens: [...current.agentTokens, stored] });
+		emit();
+		const { hash: _hash, ...info } = stored;
+		return { ...info, token };
+	}
+
+	async function claimPairing(rawBody: string): Promise<{ status: number; body: unknown }> {
+		if (activePairing === null || activePairing.expiresAtMs <= Date.now()) {
+			activePairing = null;
+			return { status: 401, body: { error: "pairing_expired" } };
+		}
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(rawBody || "{}");
+		} catch {
+			return { status: 400, body: { error: "invalid_json" } };
+		}
+		const submitted = isJsonObject(parsed) ? asString(parsed.code).trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+		const expected = activePairing.code.replace(/[^A-Z0-9]/g, "");
+		const a = Buffer.from(submitted, "utf8");
+		const b = Buffer.from(expected, "utf8");
+		const matched = a.length === b.length && timingSafeEqual(a, b);
+		if (!matched) {
+			activePairing.attempts += 1;
+			if (activePairing.attempts >= PAIRING_MAX_ATTEMPTS) activePairing = null;
+			emit();
+			return { status: 401, body: { error: "invalid_pairing_code" } };
+		}
+		activePairing = null;
+		const label = isJsonObject(parsed) && asString(parsed.label) !== "" ? asString(parsed.label) : "Paired Mobile Browser";
+		const created = await mintStoredToken("full-access", label);
+		return { status: 200, body: { ok: true, token: created.token, id: created.id, deviceName, platform } };
+	}
+
+	/**
+	 * An AI app connected at relay.dazziapp.com/mcp: the person signed in with Dazzi on the relay and picked this
+	 * computer, and the relay marks its calls with an `oauth-grant` principal (it strips any such field a client sends).
+	 * That opens `/mcp` only, with personal data masked.
+	 */
+	function grantOf(principal: unknown, route: string): Pick<StoredToken, "mode"> | null {
+		return route === "/mcp" && isJsonObject(principal) && principal.kind === "oauth-grant" ? { mode: "pii-redacted" } : null;
+	}
+
+	async function routeTunnel(request: { method: string; path: string; headers: Record<string, string>; body: string; principal?: unknown }): Promise<{ status: number; body: unknown; mode?: RelayAgentAccessMode }> {
+		const url = new URL(request.path, "http://relay.local");
+		const route = url.pathname.replace(/^\/agent\/[^/]+/, "");
+		if (route === "/api/pair/claim" && request.method === "POST") return claimPairing(request.body);
+		const token = grantOf(request.principal, url.pathname) ?? authorize(request.headers);
+		if (token === null) return { status: 401, body: { error: "unauthorized" } };
+		const redact = <T>(value: T): T => (token.mode === "pii-redacted" ? redactJson(value) : value);
+		try {
+			if (route === "/api/status") return { status: 200, body: redact({ ok: true, deviceName, platform, mode: token.mode }), mode: token.mode };
+			if (route === "/api/files") return { status: 200, body: redact(await listOrLocations(url.searchParams.get("path") ?? "")), mode: token.mode };
+			if (route === "/api/search") {
+				const query = url.searchParams.get("q") ?? "";
+				if (query === "") return { status: 400, body: { error: "missing q" }, mode: token.mode };
+				return { status: 200, body: redact(await searchFiles(query, url.searchParams.get("scope") ?? "")), mode: token.mode };
+			}
+			if (route === "/mcp") {
+				if (request.method !== "POST") return { status: 405, body: { error: "method not allowed" }, mode: token.mode };
+				const reply = await handleMcp(request.body);
+				return reply === undefined ? { status: 202, body: null, mode: token.mode } : { status: 200, body: redact(reply), mode: token.mode };
+			}
+			return { status: 404, body: { error: "not found" }, mode: token.mode };
+		} catch (error) {
+			return { status: 500, body: { error: describe(error) }, mode: token.mode };
+		}
+	}
+
+	async function onTunnelRequest(message: Record<string, unknown>): Promise<void> {
+		const reqId = asString(message.reqId);
+		const method = asString(message.method).toUpperCase() || "GET";
+		const reqPath = asString(message.path) || "/";
+		const headers: Record<string, string> = {};
+		if (isJsonObject(message.headers)) for (const [key, value] of Object.entries(message.headers)) if (typeof value === "string") headers[key] = value;
+		const bodyBuf = Buffer.from(asString(message.bodyBase64), "base64");
+		const pathname = new URL(reqPath, "http://relay.local").pathname;
+		const isAgentApi = pathname === "/mcp" || pathname.startsWith("/api/") || pathname.startsWith("/agent/");
+
+		if (!isAgentApi && deps.proxyToLocalUi !== undefined) {
+			try {
+				const proxied = await deps.proxyToLocalUi({ method, path: reqPath, headers, body: bodyBuf });
+				send({
+					type: "tunnel_http_res",
+					reqId,
+					status: proxied.status,
+					headers: proxied.headers,
+					...(proxied.setCookies !== undefined && proxied.setCookies.length > 0 ? { setCookies: [...proxied.setCookies] } : {}),
+					bodyBase64: proxied.body.toString("base64"),
+				});
+			} catch (error) {
+				send({
+					type: "tunnel_http_res",
+					reqId,
+					status: 502,
+					headers: { "content-type": "application/json; charset=utf-8" },
+					bodyBase64: Buffer.from(JSON.stringify({ error: describe(error) }), "utf8").toString("base64"),
+				});
+			}
+			return;
+		}
+
+		const reply = await routeTunnel({
+			method,
+			path: reqPath,
+			headers,
+			body: bodyBuf.toString("utf8"),
+			principal: message.principal,
+		});
+		const text = reply.body === null ? "" : JSON.stringify(reply.body);
+		const resHeaders: Record<string, string> = { "content-type": "application/json; charset=utf-8" };
+		if (reply.mode !== undefined) resHeaders["x-dazzi-access-mode"] = reply.mode;
+		try {
+			send({
+				type: "tunnel_http_res",
+				reqId,
+				status: reply.status,
+				headers: resHeaders,
+				bodyBase64: Buffer.from(text, "utf8").toString("base64"),
+			});
+		} catch {
+			// connection dropped while answering; the relay times the request out
+		}
+	}
+
+	// ---- connection -----------------------------------------------------------------------------------------
+
+	function onMessage(raw: unknown): void {
+		let message: unknown;
+		try {
+			message = JSON.parse(typeof raw === "string" ? raw : Buffer.from(raw as ArrayBuffer).toString("utf8"));
+		} catch {
+			return;
+		}
+		if (!isJsonObject(message)) return;
+		switch (message.type) {
+			case "welcome":
+				connectionState = "online";
+				lastError = null;
+				reconnectDelay = RECONNECT_BASE_MS;
+				peers.clear();
+				if (Array.isArray(message.peers)) for (const peer of message.peers) upsertPeer(peer);
+				emit();
+				return;
+			case "peer_joined":
+				upsertPeer(message.peer);
+				emit();
+				return;
+			case "peer_left": {
+				const id = asString(message.deviceId);
+				peers.delete(id);
+				dropSession(id, "peer left");
+				emit();
+				return;
+			}
+			case "handshake_init":
+				onHandshakeInit(message);
+				return;
+			case "handshake_ack":
+				onHandshakeAck(message);
+				return;
+			case "cipher":
+				void onCipher(message);
+				return;
+			case "tunnel_http_req":
+				void onTunnelRequest(message);
+				return;
+			case "error":
+				lastError = asString(message.message) || asString(message.code) || "relay error";
+				emit();
+				return;
+			default:
+		}
+	}
+
+	function scheduleReconnect(): void {
+		if (reconnectTimer !== null || state === null || !state.enabled) return;
+		reconnectTimer = setTimeout(() => {
+			reconnectTimer = null;
+			void openSocket();
+		}, reconnectDelay);
+		reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
+	}
+
+	async function openSocket(): Promise<void> {
+		const current = await load();
+		if (!current.enabled) return;
+		const token = accountToken ?? (await deps.readAccountToken());
+		if (token === null) {
+			connectionState = "error";
+			lastError = "login_required";
+			emit();
+			return;
+		}
+		clearConnection();
+		const mine = ++generation;
+		connectionState = "connecting";
+		lastError = null;
+		const query = new URLSearchParams({
+			deviceId: current.deviceId,
+			deviceName,
+			platform,
+			idPub: current.idPub,
+			gatewayId: current.gatewayId,
+			token,
+		});
+		const url = `${toWsBase(current.relayUrl)}/ws?${query.toString()}`;
+		const headers = { Authorization: `Bearer ${token}` };
+		let created: SocketLike;
+		try {
+			created = deps.createSocket !== undefined ? deps.createSocket(url, headers) : (new WebSocket(url) as unknown as SocketLike);
+		} catch (error) {
+			connectionState = "error";
+			lastError = describe(error);
+			emit();
+			scheduleReconnect();
+			return;
+		}
+		socket = created;
+		created.onopen = () => {
+			if (mine !== generation) return;
+			pingTimer = setInterval(() => {
+				try {
+					send({ type: "ping" });
+				} catch {
+					// socket closing
+				}
+			}, PING_INTERVAL_MS);
+		};
+		created.onmessage = (event) => {
+			if (mine === generation) onMessage(event.data);
+		};
+		created.onerror = () => {
+			if (mine === generation && connectionState !== "online") lastError = "connection failed";
+		};
+		created.onclose = () => {
+			if (mine !== generation) return;
+			clearConnection();
+			connectionState = state?.enabled === true ? "connecting" : "off";
+			emit();
+			scheduleReconnect();
+		};
+		emit();
+	}
+
+	function cancelReconnect(): void {
+		if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+		reconnectTimer = null;
+	}
+
+	async function connect(options: RemoteRelayConnectOptions = {}): Promise<RemoteRelayStatus> {
+		const current = await load();
+		const relayUrl = (options.relayUrl?.trim() || current.relayUrl || defaultUrl).replace(/\/+$/, "");
+		accountToken = options.accountToken?.trim() || null;
+		cancelReconnect();
+		await persist({ ...current, relayUrl, enabled: true });
+		await openSocket();
+		return snapshot();
+	}
+
+	async function disconnect(): Promise<RemoteRelayStatus> {
+		const current = await load();
+		cancelReconnect();
+		generation += 1;
+		clearConnection();
+		accountToken = null;
+		connectionState = "off";
+		lastError = null;
+		await persist({ ...current, enabled: false });
+		emit();
+		return snapshot();
+	}
+
+	return {
+		async start() {
+			const current = await load();
+			if (!current.enabled) return;
+			const token = accountToken ?? (await deps.readAccountToken());
+			if (token === null) {
+				connectionState = "off";
+				lastError = "login_required";
+				emit();
+				return;
+			}
+			await openSocket();
+		},
+		async status() {
+			await load();
+			return snapshot();
+		},
+		connect,
+		disconnect,
+		async startPairing() {
+			const current = await load();
+			const base = current.relayUrl.replace(/\/+$/, "");
+			if (deps.mintUiPairing !== undefined) {
+				const real = await deps.mintUiPairing();
+				const url = `${base}/pair/${encodeURIComponent(current.gatewayId)}?pair=${encodeURIComponent(real.code)}`;
+				activePairing = { code: real.code, url, expiresAtMs: Date.parse(real.expiresAt), attempts: 0 };
+				emit();
+				return { code: real.code, url, expiresAt: real.expiresAt };
+			}
+			const code = mintPairingCode();
+			const expiresAtMs = Date.now() + PAIRING_TTL_MS;
+			const url = `${base}/pair/${encodeURIComponent(current.gatewayId)}#code=${code}`;
+			activePairing = { code, url, expiresAtMs, attempts: 0 };
+			emit();
+			return { code, url, expiresAt: new Date(expiresAtMs).toISOString() };
+		},
+		callPeer,
+		browsePeer: (peerId, path) => (path === "" ? callPeer(peerId, "fs", "locations", []) : callPeer(peerId, "fs", "listDir", [path])),
+		searchPeer: (peerId, query, root) => callPeer(peerId, "fs", "search", root === undefined || root === "" ? [query] : [query, { scope: root }]),
+		createAgentToken: (mode, label) => mintStoredToken(mode, label),
+		async revokeAgentToken(id) {
+			const current = await load();
+			const next = current.agentTokens.filter((token) => token.id !== id);
+			if (next.length === current.agentTokens.length) return false;
+			await persist({ ...current, agentTokens: next });
+			emit();
+			return true;
+		},
+		async stop() {
+			cancelReconnect();
+			generation += 1;
+			clearConnection();
+			connectionState = "off";
+		},
+	};
+}

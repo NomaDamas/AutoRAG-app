@@ -2,8 +2,8 @@
   "schema": 1,
   "librarian": {
     "repo": "Marker-Inc-Korea/AutoRAG",
-    "ref": "ae36798a5b9d3f994ce50b623cdedb6178cc67c6",
-    "version": "2.16.1"
+    "ref": "38aebbc46688d0240b8413e561348afad5df922a",
+    "version": "2.16.3"
   },
   "daemon": {
     "owner": "minsync serve",
@@ -26,17 +26,17 @@
     "minsync": {
       "source": "github",
       "repo": "NomaDamas/MinSync",
-      "version": "0.7.6",
-      "tag": "v0.7.6",
+      "version": "0.7.9",
+      "tag": "v0.7.9",
       "affectsVectorSpace": true,
       "assets": {
         "darwin-arm64": {
-          "name": "minsync-v0.7.6-aarch64-apple-darwin.tar.gz",
-          "sha256": "3fb10525e3b6ffb45a8e8cece8bdc0e8dbab83a18b63d3a9c000c63d11eeba92"
+          "name": "minsync-v0.7.9-aarch64-apple-darwin.tar.gz",
+          "sha256": "7de0a9f6c01804542e22110f1f4cecfabb25c3f79351764347b0dfc25638784b"
         },
         "win32-x64": {
-          "name": "minsync-v0.7.6-x86_64-pc-windows-msvc.zip",
-          "sha256": "95dd5065437043733ca6da437d03f5e45db9ddc378a54bf48292dac8284c7b85"
+          "name": "minsync-v0.7.9-x86_64-pc-windows-msvc.zip",
+          "sha256": "9199f67cbc5e9839bcdbd40128763c097bc4f974b1413cf1341bb989015e054f"
         }
       }
     },
