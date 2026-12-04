@@ -18,7 +18,7 @@
  *   bun run build
  *   bun run qa script scripts/manual-qa/run-qa-index-progress-map.mjs
  *
- * `QA_FILES_PER_FOLDER` (default 3000; 300 on Windows) sets the corpus size. It has to be big: the map reads every 10 s while a run
+ * `QA_FILES_PER_FOLDER` (default 3000; 600 on Windows) sets the corpus size. It has to be big: the map reads every 10 s while a run
  * is on, and a corpus whose stages end inside one read (1,200 tiny files do) rings everything at once, which says
  * nothing about where. A few thousand files keep each stage going across many reads.
  */
@@ -42,10 +42,10 @@ const check = (label, ok, detail) => {
 	if (!ok) failures.push(label);
 };
 
-// The Windows runner encodes the sparse index on the CPU at about 3 files a second (one `minsync sync` took 580 s for
-// ~1,800 files; the macOS VM indexes 9,000 in under 376 s). 300 files a folder there is about five minutes of sync:
-// still many 10 s reads while files move, and done well inside the 840 s watch.
-const FILES_PER_FOLDER = Number(process.env.QA_FILES_PER_FOLDER ?? (process.platform === "win32" ? 300 : 3000));
+// The Windows runner stages about 30 files a second and encodes the sparse index on the CPU at about 3 (900 files:
+// staged in 32 s, synced by 320 s; the macOS VM does 9,000 in under 376 s). The ring follows the staging, so it needs
+// a minute of it to move across the folders, and the sync has to end inside the 840 s watch: 600 a folder does both.
+const FILES_PER_FOLDER = Number(process.env.QA_FILES_PER_FOLDER ?? (process.platform === "win32" ? 600 : 3000));
 const FOLDERS = ["alpha", "beta", "gamma"];
 const TOTAL = FILES_PER_FOLDER * FOLDERS.length;
 
