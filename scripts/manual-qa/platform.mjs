@@ -91,6 +91,9 @@ export async function scrollFinderList(page) {
  * `rmSync` with a short retry on Windows: right after the app closes, Electron
  * can still hold userData or a fixture briefly, so a single `rm` fails with
  * EBUSY/EPERM. Retries only on Windows; elsewhere one attempt, one throw.
+ * A temp folder Windows still holds after the retries (a scanner, a helper that
+ * outlives the window by seconds) is left behind with a note, not counted as the
+ * lane failing: the lane's checks are about the app, and they have run.
  */
 export function rmRetry(path) {
 	const attempts = isWindows ? 40 : 1;
@@ -99,7 +102,12 @@ export function rmRetry(path) {
 			rmSync(path, { recursive: true, force: true });
 			return;
 		} catch (error) {
-			if (!isWindows || attempt >= attempts) throw error;
+			if (!isWindows) throw error;
+			if (attempt >= attempts) {
+				if (error.code !== "EBUSY" && error.code !== "EPERM") throw error;
+				console.warn(`cleanup: ${path} stayed behind (${error.code})`);
+				return;
+			}
 			// Synchronous pause; Atomics.wait is allowed on Node/Bun's main thread.
 			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
 		}

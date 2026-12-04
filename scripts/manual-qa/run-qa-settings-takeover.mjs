@@ -18,7 +18,7 @@
  * Run `bun run build` first, then (VM, no focus steal):
  *   bun run qa script --vm --skip-build scripts/manual-qa/run-qa-settings-takeover.mjs
  */
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -94,11 +94,7 @@ const sweep = () => {
 	swept = true;
 	app?.close().catch(() => undefined);
 	server.close();
-	try {
-		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
-	}
+	rmRetry(WORK);
 };
 process.on("exit", sweep);
 
