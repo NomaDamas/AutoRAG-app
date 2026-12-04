@@ -356,6 +356,14 @@ check(
 		const foldedFolder = page.locator('.path-more-menu [role="menuitem"][data-crumb-path]').first();
 		await foldedFolder.waitFor({ state: "visible", timeout: 5000 });
 		const foldedWant = await foldedFolder.getAttribute("data-copy-path");
+		{
+			const box = await foldedFolder.boundingBox();
+			const diag = await page.evaluate(([x, y]) => {
+				const hit = document.elementFromPoint(x, y)?.closest("[data-copy-path]");
+				return { hit: hit?.getAttribute("data-copy-path") ?? null, items: [...document.querySelectorAll('.path-more-menu [role="menuitem"]')].map((item) => ({ copy: item.getAttribute("data-copy-path"), rect: item.getBoundingClientRect().toJSON() })) };
+			}, [box.x + box.width / 2, box.y + box.height / 2]);
+			console.log(`DIAG folded box=${JSON.stringify(box)} ${JSON.stringify(diag)}`);
+		}
 		await foldedFolder.click({ button: "right" });
 		await copyMenu.waitFor({ state: "visible", timeout: 5000 });
 		await page.waitForTimeout(200);
