@@ -52,6 +52,10 @@ export async function launchFinder({
 		env: {
 			...process.env,
 			...(onboarding ? {} : { AUTORAG_SKIP_ONBOARDING: "1" }),
+			// A first run reads the account from Pi's agent home (`auth.json`). Left to default it is the real user's
+			// `~/.pi/agent` (`USERPROFILE` on Windows), so on a machine where someone is signed in the first run starts signed
+			// in, skips the sign-in sheet's buttons, and answers on that person's plan. An onboarding lane gets its own.
+			...(onboarding ? { PI_CODING_AGENT_DIR: join(profile, "pi-agent") } : {}),
 			...env,
 			// Windows resolves the home from USERPROFILE, not HOME: a lane that sets only HOME would
 			// otherwise drive the real profile's folders.
