@@ -1774,7 +1774,11 @@ app.whenReady().then(async () => {
 		},
 	});
 	const revealBackdrop = createElectronRevealBackdrop(() => mainWindow);
-	registerOnboardingIpcHandlers(firstRun, (frame) => revealBackdrop.setFrame(frame));
+	registerOnboardingIpcHandlers(
+		firstRun,
+		(frame) => revealBackdrop.setFrame(frame),
+		() => revealBackdrop.prewarm(),
+	);
 	app.on("before-quit", () => revealBackdrop.clear());
 	let quittingApp = false;
 	let quittingForUpdate = false;

@@ -1,10 +1,11 @@
 /**
  * The desktop half of the Ready → Finder reveal.
  *
- * When the user presses "시작하기", spawns one borderless, transparent, click-through `BrowserWindow` per connected
- * display (no OS permissions needed) and keeps the Dazzi window directly above them. Each of those windows draws the
- * reveal's light (`src/shared/reveal-light.ts`) in screen coordinates from the frames the renderer sends, so the dusk
- * and the light run across the whole desktop and continue seamlessly into the Dazzi window.
+ * When the user sits on the Ready screen, `prewarm()` can spawn hidden, click-through `BrowserWindow`s per
+ * connected display so Chromium finishes loading the shader page before "시작하기" is pressed. When the reveal
+ * starts, the windows are shown at once and drive their own VSync `requestAnimationFrame` clock synced from a
+ * single clock command — eliminating per-frame `executeJavaScript` traffic and per-frame `target.moveTop()` calls
+ * that stalled Windows DWM on low-spec VMs.
  *
  * Safety invariants:
  * - Never spawns if the main window is fullscreen, minimized, or destroyed.
@@ -22,8 +23,14 @@ export const BACKDROP_DUSK_MAX = 0.86;
 /** Hard upper bound so a crashed renderer can never strand an overlay over the user's desktop. */
 export const BACKDROP_SAFETY_TIMEOUT_MS = 12_000;
 
+/** Max time a hidden prewarmed backdrop may sit idle on the Ready screen before tearing itself down. */
+const BACKDROP_PREWARM_TIMEOUT_MS = 300_000;
+
 /** Below this, a frame draws nothing visible and the backdrop is torn down. */
 const BACKDROP_VISIBLE_EPSILON = 0.002;
+
+/** Maximum clock drift (seconds) tolerated before resyncing the backdrop's self-driven `rAF` clock. */
+const BACKDROP_CLOCK_DRIFT_EPSILON_S = 0.08;
 
 export interface BackdropDisplay {
 	readonly id: number;
@@ -38,7 +45,9 @@ export interface BackdropWindowLike {
 	setVisibleOnAllWorkspaces?(visible: boolean, options?: { visibleOnFullScreen?: boolean }): void;
 	showInactive(): void;
 	destroy(): void;
-	/** Draws one frame of the light. */
+	/** Updates window coordinates on a prewarmed backdrop if the main window moved before reveal began. */
+	updateScene?(scene: RevealLightScene): void;
+	/** Draws one frame of the light (or syncs the backdrop's self-driven clock). */
 	drawFrame(frame: RevealLightFrame): void;
 }
 
@@ -53,6 +62,8 @@ export interface TargetWindowLike {
 }
 
 export interface RevealBackdropController {
+	/** Pre-creates hidden backdrop windows while on the Ready screen so reveal starts with zero spawn hitch. */
+	prewarm(): void;
 	/** Draws one frame on every display; a frame with no dusk and no light (or `null`) tears the backdrop down. */
 	setFrame(frame: RevealLightFrame | null): void;
 	/** Immediately destroys all backdrop windows and restores normal z-order. */
@@ -68,6 +79,12 @@ export interface RevealBackdropDeps {
 	readonly createBackdropWindow: (bounds: Rectangle, scene: RevealLightScene) => BackdropWindowLike;
 }
 
+interface ManagedBackdrop {
+	readonly win: BackdropWindowLike;
+	readonly originX: number;
+	readonly originY: number;
+}
+
 /** The display that holds the centre of `rect`, or the first display. */
 function displayHolding(displays: readonly BackdropDisplay[], rect: Rectangle): BackdropDisplay {
 	const cx = rect.x + rect.width / 2;
@@ -78,10 +95,17 @@ function displayHolding(displays: readonly BackdropDisplay[], rect: Rectangle): 
 	);
 }
 
+function sameRect(a: Rectangle | null, b: Rectangle): boolean {
+	return a !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
 /** Pure factory with injectable Electron primitives so unit tests exercise every lifecycle path. */
 export function createRevealBackdropController(deps: RevealBackdropDeps): RevealBackdropController {
-	let backdrops: BackdropWindowLike[] = [];
+	let backdrops: ManagedBackdrop[] = [];
+	let shown = false;
+	let lastContent: Rectangle | null = null;
 	let elevatedTarget: TargetWindowLike | null = null;
+	let closedBoundTarget: TargetWindowLike | null = null;
 	let safetyTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const clearSafetyTimer = (): void => {
@@ -95,9 +119,12 @@ export function createRevealBackdropController(deps: RevealBackdropDeps): Reveal
 		clearSafetyTimer();
 		const oldBackdrops = backdrops;
 		backdrops = [];
-		for (const win of oldBackdrops) {
+		shown = false;
+		lastContent = null;
+		closedBoundTarget = null;
+		for (const entry of oldBackdrops) {
 			try {
-				if (!win.isDestroyed()) win.destroy();
+				if (!entry.win.isDestroyed()) entry.win.destroy();
 			} catch {
 				// Window may already be tearing down during app quit
 			}
@@ -113,15 +140,16 @@ export function createRevealBackdropController(deps: RevealBackdropDeps): Reveal
 		}
 	};
 
-	const armSafetyTimer = (): void => {
+	const armSafetyTimer = (ms: number): void => {
 		clearSafetyTimer();
 		safetyTimer = setTimeout(() => {
 			clear();
-		}, BACKDROP_SAFETY_TIMEOUT_MS);
+		}, ms);
 	};
 
-	const ensureBackdrops = (target: TargetWindowLike): boolean => {
-		if (backdrops.length > 0) return true;
+	const spawnHiddenBackdrops = (target: TargetWindowLike): boolean => {
+		if (backdrops.length > 0 && backdrops.every((entry) => !entry.win.isDestroyed())) return true;
+		if (backdrops.length > 0) clear();
 		if (target.isDestroyed() || target.isFullScreen() || target.isMinimized()) return false;
 
 		const displays = deps.getDisplays();
@@ -129,7 +157,7 @@ export function createRevealBackdropController(deps: RevealBackdropDeps): Reveal
 
 		const content = target.getContentBounds();
 		const unit = displayHolding(displays, content).bounds.height;
-		const created: BackdropWindowLike[] = [];
+		const created: ManagedBackdrop[] = [];
 		for (const display of displays) {
 			// On macOS keep the menu bar clear (workArea); on Windows/Linux cover the full display bounds.
 			const rect = deps.platform === "darwin" ? display.workArea : display.bounds;
@@ -146,18 +174,65 @@ export function createRevealBackdropController(deps: RevealBackdropDeps): Reveal
 			const win = deps.createBackdropWindow(rect, scene);
 			win.setIgnoreMouseEvents(true);
 			win.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: false });
-			win.setAlwaysOnTop(true, "floating");
-			win.showInactive();
-			created.push(win);
+			created.push({ win, originX: rect.x, originY: rect.y });
 		}
 		backdrops = created;
+		lastContent = content;
+		if (closedBoundTarget !== target) {
+			closedBoundTarget = target;
+			target.once("closed", clear);
+		}
+		return true;
+	};
 
-		// Keep the Dazzi window directly above the light so Finder rises out of it.
+	const showBackdrops = (target: TargetWindowLike): boolean => {
+		if (shown && backdrops.length > 0 && backdrops.every((entry) => !entry.win.isDestroyed())) return true;
+		if (!spawnHiddenBackdrops(target)) return false;
+
+		// If the user moved or resized the window while on the Ready screen, refresh prewarmed scene coordinates.
+		const content = target.getContentBounds();
+		if (!sameRect(lastContent, content)) {
+			const displays = deps.getDisplays();
+			const unit = displays.length > 0 ? displayHolding(displays, content).bounds.height : content.height;
+			for (const entry of backdrops) {
+				if (!entry.win.isDestroyed()) {
+					entry.win.updateScene?.({
+						originX: entry.originX,
+						originY: entry.originY,
+						windowX: content.x,
+						windowY: content.y,
+						windowWidth: content.width,
+						windowHeight: content.height,
+						unit,
+						duskMax: BACKDROP_DUSK_MAX,
+					});
+				}
+			}
+			lastContent = content;
+		}
+
+		for (const entry of backdrops) {
+			if (!entry.win.isDestroyed()) {
+				entry.win.setAlwaysOnTop(true, "floating");
+				entry.win.showInactive();
+			}
+		}
+		shown = true;
+
+		// Elevate the Dazzi window directly above the backdrops ONCE (never per-frame: 60Hz SetWindowPos stalls Windows DWM).
 		elevatedTarget = target;
 		target.setAlwaysOnTop(true, "floating");
 		target.moveTop();
-		target.once("closed", clear);
 		return true;
+	};
+
+	const prewarm = (): void => {
+		if (shown) return;
+		const target = deps.getTargetWindow();
+		if (target === null) return;
+		if (spawnHiddenBackdrops(target)) {
+			armSafetyTimer(BACKDROP_PREWARM_TIMEOUT_MS);
+		}
 	};
 
 	const setFrame = (frame: RevealLightFrame | null): void => {
@@ -170,21 +245,19 @@ export function createRevealBackdropController(deps: RevealBackdropDeps): Reveal
 			clear();
 			return;
 		}
-		if (!ensureBackdrops(target)) return;
+		if (!showBackdrops(target)) return;
 
-		armSafetyTimer();
-		for (const win of backdrops) {
-			if (!win.isDestroyed()) win.drawFrame(frame);
-		}
-		if (!target.isDestroyed()) {
-			target.moveTop();
+		armSafetyTimer(BACKDROP_SAFETY_TIMEOUT_MS);
+		for (const entry of backdrops) {
+			if (!entry.win.isDestroyed()) entry.win.drawFrame(frame);
 		}
 	};
 
 	return {
+		prewarm,
 		setFrame,
 		clear,
-		activeCount: () => backdrops.filter((win) => !win.isDestroyed()).length,
+		activeCount: () => backdrops.filter((entry) => !entry.win.isDestroyed()).length,
 	};
 }
 
@@ -201,6 +274,7 @@ export function createElectronRevealBackdrop(getMainWindow: () => BrowserWindow 
 				width: rect.width,
 				height: rect.height,
 				frame: false,
+				...(process.platform === "win32" ? { thickFrame: false } : {}),
 				transparent: true,
 				backgroundColor: "#00000000",
 				hasShadow: false,
@@ -222,17 +296,82 @@ export function createElectronRevealBackdrop(getMainWindow: () => BrowserWindow 
 					backgroundThrottling: false,
 				},
 			});
+
+			let loaded = false;
+			let wantsShow = false;
+			let pendingScene: RevealLightScene | null = null;
+			let pendingFrame: RevealLightFrame | null = null;
+			let clockStartedAtMs: number | null = null;
+			let inFlight = false;
+
+			const runJs = (code: string): void => {
+				if (win.isDestroyed() || !loaded || inFlight) return;
+				inFlight = true;
+				void win.webContents
+					.executeJavaScript(code)
+					.catch(() => {})
+					.finally(() => {
+						inFlight = false;
+					});
+			};
+
+			const syncClock = (frame: RevealLightFrame): void => {
+				const now = Date.now();
+				if (clockStartedAtMs !== null) {
+					const predicted = (now - clockStartedAtMs) / 1000;
+					// Self-driven rAF inside the backdrop window is already in lockstep: skip executeJavaScript.
+					if (Math.abs(predicted - frame.time) < BACKDROP_CLOCK_DRIFT_EPSILON_S) return;
+				}
+				clockStartedAtMs = now - frame.time * 1000;
+				runJs(`window.__revealClock&&window.__revealClock(${frame.time.toFixed(4)},1,true)`);
+			};
+
+			win.webContents.once("did-finish-load", () => {
+				loaded = true;
+				if (win.isDestroyed()) return;
+				if (pendingScene !== null) {
+					const nextScene = pendingScene;
+					pendingScene = null;
+					void win.webContents.executeJavaScript(`window.__revealScene&&window.__revealScene(${JSON.stringify(nextScene)})`).catch(() => {});
+				}
+				if (pendingFrame !== null) {
+					const nextFrame = pendingFrame;
+					pendingFrame = null;
+					syncClock(nextFrame);
+				}
+				if (wantsShow) {
+					win.showInactive();
+				}
+			});
+
 			void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(revealBackdropPageHtml(scene))}`).catch(() => {});
+
 			return {
 				isDestroyed: () => win.isDestroyed(),
 				setAlwaysOnTop: (flag, level) => win.setAlwaysOnTop(flag, level),
 				setIgnoreMouseEvents: (ignore) => win.setIgnoreMouseEvents(ignore),
 				setVisibleOnAllWorkspaces: (visible, options) => win.setVisibleOnAllWorkspaces(visible, options),
-				showInactive: () => win.showInactive(),
+				showInactive: () => {
+					wantsShow = true;
+					// On Windows, showing a transparent window before HTML loads can flash an opaque surface.
+					if (loaded && !win.isDestroyed()) win.showInactive();
+				},
 				destroy: () => win.destroy(),
+				updateScene: (nextScene) => {
+					if (win.isDestroyed()) return;
+					if (!loaded) {
+						pendingScene = nextScene;
+						return;
+					}
+					void win.webContents.executeJavaScript(`window.__revealScene&&window.__revealScene(${JSON.stringify(nextScene)})`).catch(() => {});
+				},
 				drawFrame: (frame) => {
-					if (win.isDestroyed() || win.webContents.isLoading()) return;
-					void win.webContents.executeJavaScript(`window.__revealFrame&&window.__revealFrame(${JSON.stringify(frame)})`).catch(() => {});
+					if (win.isDestroyed()) return;
+					if (!loaded) {
+						pendingFrame = frame;
+						return;
+					}
+					syncClock(frame);
 				},
 			};
 		},

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { REVEAL_LIGHT_FRAGMENT, isRevealLightFrame, revealBackdropPageHtml } from "../src/shared/reveal-light";
+import {
+	REVEAL_COMPOSITE_FRAGMENT,
+	REVEAL_FIELD_FRAGMENT,
+	REVEAL_LIGHT_FRAGMENT,
+	REVEAL_NOISE_SIZE,
+	buildRevealNoiseData,
+	computeCompositeDimensions,
+	computeFieldDimensions,
+	computeRevealShaderUniforms,
+	isRevealLightFrame,
+	isSoftwareWebGlRenderer,
+	revealBackdropPageHtml,
+} from "../src/shared/reveal-light";
 import { REVEAL_SPEED, REVEAL_T, bezier, easeInOut, easeOut, progressIn, revealMs, revealPhaseAt, spring } from "../src/renderer/src/first-run/reveal-timing";
 import { computeGlyphStates, computeRevealState } from "../src/renderer/src/first-run/reveal-shader";
 
@@ -108,9 +120,81 @@ describe("shared reveal light", () => {
 	it("builds a self-contained desktop page that carries the shader and the scene", () => {
 		const html = revealBackdropPageHtml({ originX: 0, originY: 25, windowX: 100, windowY: 80, windowWidth: 1200, windowHeight: 760, unit: 900, duskMax: 0.9 });
 		expect(html).toContain("__revealFrame");
+		expect(html).toContain("__revealClock");
+		expect(html).toContain("__revealScene");
 		expect(html).toContain('"windowWidth":1200');
 		expect(html).toContain("sdRoundBox");
+		// Fallback Canvas 2D path so environments without WebGL still render the reveal light.
+		expect(html).toContain('getContext("2d")');
 		expect(html).not.toMatch(/<script[^>]+src=/);
 		expect(REVEAL_LIGHT_FRAGMENT).toContain("u_open");
+	});
+
+	it("uses a cached deterministic value-noise texture instead of per-pixel trig hashing", () => {
+		const a = buildRevealNoiseData();
+		const b = buildRevealNoiseData();
+		expect(a).toBe(b);
+		expect(a).toBeInstanceOf(Uint8Array);
+		expect(a.length).toBe(REVEAL_NOISE_SIZE * REVEAL_NOISE_SIZE);
+		let min = 255;
+		let max = 0;
+		for (let i = 0; i < a.length; i += 1) {
+			const v = a[i]!;
+			if (v < min) min = v;
+			if (v > max) max = v;
+		}
+		expect(min).toBeLessThan(5);
+		expect(max).toBeGreaterThan(250);
+		// Texture-backed noise replaces 72 per-pixel sin() hash calls across both single-pass and FBO field shaders.
+		expect(REVEAL_LIGHT_FRAGMENT).toContain("u_noise");
+		expect(REVEAL_LIGHT_FRAGMENT).not.toContain("43758.5453");
+		expect(REVEAL_FIELD_FRAGMENT).toContain("u_noise");
+		expect(REVEAL_FIELD_FRAGMENT).not.toContain("43758.5453");
+		expect(REVEAL_COMPOSITE_FRAGMENT).toContain("sdRoundBox");
+		expect(REVEAL_COMPOSITE_FRAGMENT).toContain("u_field");
+		expect(REVEAL_COMPOSITE_FRAGMENT).not.toContain("fbm(");
+	});
+
+	it("detects software and virtual VM WebGL renderers conservatively", () => {
+		expect(isSoftwareWebGlRenderer("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)))")).toBe(true);
+		expect(isSoftwareWebGlRenderer("Google SwiftShader")).toBe(true);
+		expect(isSoftwareWebGlRenderer("ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0)")).toBe(true);
+		expect(isSoftwareWebGlRenderer("llvmpipe (LLVM 15.0.7, 256 bits)")).toBe(true);
+		expect(isSoftwareWebGlRenderer("VMware SVGA 3D")).toBe(true);
+		expect(isSoftwareWebGlRenderer("ANGLE (Apple, Apple Paravirtual device, OpenGL 4.1)")).toBe(true);
+		expect(isSoftwareWebGlRenderer("ANGLE (Parallels, Parallels Display Adapter Direct3D11)")).toBe(true);
+		expect(isSoftwareWebGlRenderer("VirtIO GPU")).toBe(true);
+		expect(isSoftwareWebGlRenderer("ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)")).toBe(false);
+		expect(isSoftwareWebGlRenderer("ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11 vs_5_0 ps_5_0)")).toBe(false);
+		expect(isSoftwareWebGlRenderer("ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)")).toBe(false);
+		expect(isSoftwareWebGlRenderer(null)).toBe(false);
+	});
+
+	it("caps low-frequency fluid field buffers far below 1080p while keeping the window cutout crisp", () => {
+		const hwField = computeFieldDimensions(1920, 1080, "hardware");
+		expect(Math.max(hwField.width, hwField.height)).toBeLessThanOrEqual(320);
+		expect(hwField.width / hwField.height).toBeCloseTo(1920 / 1080, 1);
+
+		const swField = computeFieldDimensions(1920, 1080, "software");
+		expect(Math.max(swField.width, swField.height)).toBeLessThanOrEqual(192);
+		expect(swField.width * swField.height).toBeLessThan(25_000);
+
+		const hwComposite = computeCompositeDimensions(1200, 760, "hardware");
+		expect(hwComposite).toEqual({ width: 1200, height: 760, dpr: 1 });
+
+		const swComposite = computeCompositeDimensions(1200, 760, "software");
+		expect(Math.max(swComposite.width, swComposite.height)).toBeLessThanOrEqual(768);
+		expect(swComposite.dpr).toBeCloseTo(swComposite.width / 1200, 2);
+	});
+
+	it("precomputes per-frame shader uniforms accurately on the CPU", () => {
+		const u = computeRevealShaderUniforms(computeRevealState(4.2).light);
+		expect(u.partStrength).toBeGreaterThan(0);
+		expect(u.glass).toBeGreaterThan(0);
+		expect(u.glass).toBeLessThanOrEqual(0.5);
+		expect(u.edgeFade).toBeGreaterThan(0);
+		expect(u.spreadFull).toBe(1);
+		expect(u.reachOuter).toBeGreaterThan(u.reachInner);
+		expect(Number.isFinite(u.s1x) && Number.isFinite(u.s2y)).toBe(true);
 	});
 });
