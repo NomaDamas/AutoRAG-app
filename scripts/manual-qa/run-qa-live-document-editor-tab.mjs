@@ -19,7 +19,7 @@
  *   bun run qa script --vm scripts/manual-qa/run-qa-live-document-editor-tab.mjs --token "$TOKEN"
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { PDFDocument, rgb } from "pdf-lib";
 import { request as httpsRequest } from "node:https";
@@ -410,11 +410,7 @@ try {
 } finally {
 	await app.close().catch(() => undefined);
 	service.close();
-	try {
-		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
-	}
+	rmRetry(WORK);
 }
 
 if (failures.length > 0) {

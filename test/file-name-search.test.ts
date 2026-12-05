@@ -422,3 +422,45 @@ describe("everything backend", () => {
 		expect(fake.indexed).toEqual(["index", "stop"]);
 	});
 });
+
+describe("everything backend", () => {
+	function everythingBackend() {
+		const requests: { readonly path?: string }[] = [];
+		const client: EverythingSearchClient = {
+			index: async () => ({ ok: true, indexedItems: 1 }),
+			search: async (request) => {
+				requests.push(request);
+				return { ok: true, results: [{ path: "C:\\Users\\me\\Documents\\status.txt" }] };
+			},
+			stop: async () => {},
+		};
+		const backend = createFileNameSearch({
+			userDataDir: root,
+			platform: "win32",
+			locations: async () => [loc({ name: "Documents", path: "C:\\Users\\me\\Documents" })],
+			everythingFactory: () => client,
+		});
+		return { backend, requests };
+	}
+
+	it("searches a folder Everything indexes through Everything", async () => {
+		const { backend, requests } = everythingBackend();
+		expect(await backend.search("status", "C:\\Users\\me\\documents\\Work")).toEqual(["C:\\Users\\me\\Documents\\status.txt"]);
+		expect(requests).toHaveLength(1);
+	});
+
+	// Everything indexes only the scanned sidebar locations; asked about another folder (a connection's own folder)
+	// it answers an empty list, which read as "nothing there". The disk walk answers such a folder instead.
+	it("leaves a folder Everything does not index to the disk walk", async () => {
+		const { backend, requests } = everythingBackend();
+		expect(await backend.search("status", "C:\\Users\\me\\AppData\\Roaming\\discrawl\\attachments")).toBeNull();
+		expect(requests).toHaveLength(0);
+	});
+
+	// The instance skips each indexed folder's .autorag (connections' attachments live there): not its to answer either.
+	it("leaves a folder under an indexed folder's .autorag to the disk walk", async () => {
+		const { backend, requests } = everythingBackend();
+		expect(await backend.search("status", "C:\\Users\\me\\Documents\\.autorag\\attachments\\discord\\team")).toBeNull();
+		expect(requests).toHaveLength(0);
+	});
+});

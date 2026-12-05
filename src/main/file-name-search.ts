@@ -60,6 +60,11 @@ export interface FileNameSearchBackend {
 	 * "no index could answer" so the caller walks the disk instead.
 	 */
 	search(query: string, scope?: string): Promise<readonly string[] | null>;
+	/**
+	 * Whether `search` without a scope also answers for this place's files. Absent means it does; a place it does
+	 * not cover is walked by the caller and its hits added.
+	 */
+	covers?(folder: string): Promise<boolean>;
 	/** Start the platform index daemon/instance and leave it running. Never throws. */
 	ensureDaemon(): Promise<void>;
 	/** Stop a daemon this process started (tests / manual QA). Never throws. */
@@ -383,13 +388,27 @@ function createFsearchBackend(deps: FileNameSearchDeps, warn: (message: string) 
 	};
 }
 
+/** Whether `path` is `folder` or inside it, compared the way Windows does (any case, either separator). */
+function withinWindowsFolder(path: string, folder: string): boolean {
+	const normalize = (value: string): string => value.replaceAll("/", "\\").replace(/\\+$/u, "").toLowerCase();
+	const candidate = normalize(path);
+	const base = normalize(folder);
+	return candidate === base || candidate.startsWith(`${base}\\`);
+}
+
 function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: string) => void): FileNameSearchBackend {
 	let client: EverythingSearchClient | undefined;
+	/** The folders the instance indexes; a scope outside them is not Everything's to answer. */
+	let indexed: readonly string[] = [];
+	/** A folder is Everything's when it lies in an indexed folder and not in the .autorag the instance skips in each. */
+	const coversIndexed = (folder: string): boolean =>
+		indexed.some((root) => withinWindowsFolder(folder, root)) && !indexed.some((root) => withinWindowsFolder(folder, `${root}\\.autorag`));
 	async function getClient(): Promise<EverythingSearchClient> {
 		if (client === undefined) {
 			const folders = (await deps.locations())
 				.filter((location) => location.scanned && location.available && location.path !== RECENTS_PATH)
 				.map((location) => location.path);
+			indexed = folders;
 			if (deps.everythingFactory === undefined) {
 				throw new Error("everythingFactory is required on win32");
 			}
@@ -398,13 +417,22 @@ function createEverythingBackend(deps: FileNameSearchDeps, warn: (message: strin
 		return client;
 	}
 	return {
+		async covers(folder) {
+			await getClient();
+			return coversIndexed(folder);
+		},
 		async search(query, scope) {
+			const everything = await getClient();
+			// Everything answers an empty list for a folder it does not index: one outside its folders, or the .autorag inside
+			// each that the instance skips (a connection's attachments live there). That is "not mine to answer", so the caller
+			// walks the disk, not "nothing there".
+			if (scope !== undefined && !coversIndexed(scope)) return null;
 			const request: EverythingSearchRequest = {
 				query: everythingRegexQuery(query),
 				maxResults: SEARCH_MAX_RESULTS,
 				...(scope === undefined ? {} : { path: scope }),
 			};
-			const result = await (await getClient()).search(request);
+			const result = await everything.search(request);
 			return result.ok ? result.results.map((entry) => entry.path) : null;
 		},
 		async ensureDaemon() {
