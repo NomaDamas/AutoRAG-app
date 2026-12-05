@@ -23,6 +23,8 @@ function relayStatus(peers: RemoteRelayStatus["peers"]): RemoteRelayStatus {
 		pairing: null,
 		mcpEndpoint: "https://relay.dazziapp.com/agent/gw-local/mcp",
 		searchEndpoint: "https://relay.dazziapp.com/agent/gw-local/api/search",
+		aiAppEndpoint: "https://relay.dazziapp.com/agent/gw-local/ai",
+		aiAppMode: "pii-redacted",
 	};
 }
 

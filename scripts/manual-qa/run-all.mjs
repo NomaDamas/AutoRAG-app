@@ -33,6 +33,8 @@ const LANES = [
 	{ name: "recents", script: "run-qa-finder-recents.mjs", timeout: 300 },
 	{ name: "thumbnails", script: "run-qa-finder-thumbnails.mjs", timeout: 240 },
 	{ name: "video-thumbnails", script: "run-qa-finder-video-thumbnails.mjs", timeout: 300 },
+	{ name: "video-player", script: "run-qa-video-player.mjs", timeout: 420 },
+	{ name: "live-video-playlist", script: "run-qa-live-video-playlist.mjs", timeout: 300 },
 	{ name: "thumbnail-scroll", script: "run-qa-finder-thumbnail-scroll.mjs", timeout: 300 },
 	{ name: "live-sync", script: "run-qa-finder-live-sync.mjs", timeout: 900 },
 	{ name: "sidebar-search", script: "run-qa-finder-sidebar-search.mjs", timeout: 240 },
@@ -41,6 +43,7 @@ const LANES = [
 	{ name: "discord-attachments", script: "run-qa-finder-discord-attachments.mjs", timeout: 300 },
 	{ name: "search-system-folders", script: "run-qa-finder-search-system-folders.mjs", timeout: 240 },
 	{ name: "path-bar", script: "run-qa-finder-path-bar.mjs", timeout: 300 },
+	{ name: "window-sizes", script: "run-qa-finder-window-sizes.mjs", timeout: 600 },
 	{ name: "kind", script: "run-qa-finder-kind.mjs", timeout: 240 },
 	{ name: "app-bundles", script: "run-qa-finder-app-bundles.mjs", timeout: 300 },
 	{ name: "info-metadata", script: "run-qa-finder-info-metadata.mjs", timeout: 240 },
@@ -107,8 +110,12 @@ const LANES = [
 	{ name: "onboarding", script: "run-qa-onboarding.mjs", timeout: 900 },
 	{ name: "onboarding-language", script: "run-qa-onboarding-language.mjs", timeout: 900 },
 	{ name: "onboarding-failure", script: "run-qa-onboarding-failure.mjs", timeout: 600 },
+	{ name: "onboarding-window-sizes", script: "run-qa-onboarding-window-sizes.mjs", timeout: 900 },
 	{ name: "local-embedding-spec", script: "run-qa-local-embedding-spec.mjs", timeout: 900 },
-	{ name: "analytics", script: "run-qa-analytics.mjs", timeout: 600 }
+	{ name: "analytics", script: "run-qa-analytics.mjs", timeout: 600 },
+	{ name: "gmail-connect", script: "run-qa-settings-gmail-connect.mjs", timeout: 300 },
+	{ name: "send-approval", script: "run-qa-finder-ai-search-send-approval.mjs", timeout: 600 },
+	{ name: "inspector-send-approval", script: "run-qa-finder-inspector-chat-send-approval.mjs", timeout: 420 }
 ];
 
 /**

@@ -20,6 +20,9 @@ interface Started {
 
 const started = vi.hoisted((): Started[] => []);
 
+// On a Windows host the native addon answers file kinds before any PowerShell starts; this test is about the PowerShell fallback.
+vi.mock("../src/main/dazzi-native-core", async (importOriginal) => ({ ...(await importOriginal<object>()), loadDazziNativeCore: () => null }));
+
 vi.mock("node:child_process", () => {
 	type Done = (error: Error | null, stdout: string, stderr: string) => void;
 	const execFile = (command: string, _args: readonly string[], options: unknown, callback?: Done) => {

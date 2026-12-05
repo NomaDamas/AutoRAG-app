@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -351,7 +352,7 @@ export function createAutomationService(deps: AutomationServiceDeps): Automation
 			return snapshot;
 		} catch (error) {
 			if (error instanceof LibrarianCliMissingError) return { ...current, ready: true, error: error.message };
-			return { ...current, ready: true, error: t("main.automations.errors.cliFailed", { reason: error instanceof Error ? error.message : String(error) }) };
+			return { ...current, ready: true, error: t("main.automations.errors.cliFailed", { reason: errorReason(error) }) };
 		}
 	};
 
@@ -376,15 +377,15 @@ export function createAutomationService(deps: AutomationServiceDeps): Automation
 			text = await readFile(path, "utf8");
 		} catch (error) {
 			if (!options.required && isJsonObject(error) && error.code === "ENOENT") return [];
-			throw new Error(t("main.automations.errors.unreadable", { reason: error instanceof Error ? error.message : String(error) }));
+			throw new Error(t("main.automations.errors.unreadable", { reason: errorReason(error) }));
 		}
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(text);
 		} catch (error) {
-			throw new Error(t("main.automations.errors.unreadable", { reason: `${path}: ${error instanceof Error ? error.message : String(error)}` }));
+			throw new Error(t("main.automations.errors.unreadable", { reason: errorReason(error) }));
 		}
-		if (!isJsonObject(parsed) || !Array.isArray(parsed.automations)) throw new Error(t("main.automations.errors.unreadable", { reason: `${path}: no automations array` }));
+		if (!isJsonObject(parsed) || !Array.isArray(parsed.automations)) throw new Error(t("main.automations.errors.unreadable", { reason: t("errors.reason.unknown") }));
 		return parsed.automations.filter(isJsonObject);
 	};
 

@@ -131,17 +131,31 @@ export function isOfficialOcrModel(providerId: string, modelId: string): boolean
 	return (OCR_MODELS_BY_PROVIDER[providerId] ?? []).some((spec) => spec.id === modelId);
 }
 
-export function jevBackendFor(providerId: string): JevBackend | undefined {
-	return JEV_BACKEND_BY_PROVIDER[providerId];
+/** A provider as the role pickers see it: its id, plus the models detection found answering on its `/systemone` endpoint. */
+export interface RoleProviderRef {
+	readonly id: string;
+	readonly decisionModels?: readonly string[] | undefined;
 }
 
-export function jevModelsFor(providerId: string): readonly RoleModel[] {
-	const backend = JEV_BACKEND_BY_PROVIDER[providerId];
-	if (backend === undefined) return [];
-	return JEV_MODELS_BY_BACKEND[backend].map(({ id, label, labelKey }) => ({
-		id,
-		label: labelKey === undefined ? (label ?? id) : t(labelKey),
-	}));
+export function jevBackendFor(provider: string | RoleProviderRef): string | undefined {
+	const { id, decisionModels } = typeof provider === "string" ? { id: provider, decisionModels: undefined } : provider;
+	return JEV_BACKEND_BY_PROVIDER[id] ?? (decisionModels !== undefined && decisionModels.length > 0 ? id : undefined);
+}
+
+/** The curated models of a known backend first, then the provider's other decision models (its catalog and what detection found), once each. */
+export function jevModelsFor(provider: string | RoleProviderRef): readonly RoleModel[] {
+	const id = typeof provider === "string" ? provider : provider.id;
+	const backend = JEV_BACKEND_BY_PROVIDER[id];
+	const curated: RoleModel[] =
+		backend === undefined
+			? []
+			: JEV_MODELS_BY_BACKEND[backend].map(({ id: modelId, label, labelKey }) => ({
+					id: modelId,
+					label: labelKey === undefined ? (label ?? modelId) : t(labelKey),
+				}));
+	const known = new Set(curated.map((model) => model.id));
+	const extra = (typeof provider === "string" ? [] : (provider.decisionModels ?? [])).filter((model) => !known.has(model)).map((model) => ({ id: model, label: model }));
+	return [...curated, ...extra];
 }
 
 export function rerankModelsFor(providerId: string): readonly RoleModel[] {

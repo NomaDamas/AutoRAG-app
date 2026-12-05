@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
@@ -253,7 +254,7 @@ export function createModelDownloadService(deps: ModelDownloadDeps): ModelDownlo
 		if (error instanceof ChecksumError) return t("main.modelDownload.errors.checksum", { file: name });
 		if (error instanceof IdleError) return t("main.modelDownload.errors.stalled", { file: name });
 		const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : "";
-		return t("main.modelDownload.errors.network", { file: name, message: `${error instanceof Error ? error.message : String(error)}${cause}` });
+		return t("main.modelDownload.errors.network", { file: name, message: errorReason(`${error instanceof Error ? error.message : String(error)}${cause}`) });
 	}
 
 	async function run(signal: AbortSignal): Promise<ModelDownloadStatus> {

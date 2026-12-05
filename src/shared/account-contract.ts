@@ -21,6 +21,8 @@ export const ACCOUNT_CHANNELS = {
 	signOut: "account:signOut",
 	checkout: "account:checkout",
 	useManagedModel: "account:useManagedModel",
+	marketingConsent: "account:marketingConsent",
+	setMarketingConsent: "account:setMarketingConsent",
 	/** main → renderer event carrying one {@link AccountStatus}. */
 	changed: "account:changed",
 } as const;
@@ -138,6 +140,22 @@ export function isAccountSignInOptions(value: unknown): value is AccountSignInOp
 	return provider === "google" || provider === "github";
 }
 
+/**
+ * Whether the account receives Dazzi product news and offers by email. Opt-in only: the
+ * server answers `subscribed: false` until the person ticks the box themselves.
+ */
+export interface MarketingConsent {
+	readonly subscribed: boolean;
+	readonly updatedAt: string | null;
+}
+
+/** Where in the app the choice was made; the server keeps it as the proof of consent. */
+export type MarketingConsentSource = "app-signup" | "app-settings";
+
+export function isMarketingConsentSource(value: unknown): value is MarketingConsentSource {
+	return value === "app-signup" || value === "app-settings";
+}
+
 export type EmailOtpSendResult =
 	| { readonly ok: true; readonly email: string; readonly expiresInSeconds: number }
 	| { readonly ok: false; readonly error: string };
@@ -154,6 +172,10 @@ export interface AccountBridge {
 	/** Verifies the 6-digit email sign-in code in-app and stores the issued key. */
 	verifyEmailOtp(email: string, code: string): Promise<AccountStatus>;
 	cancelSignIn(): Promise<AccountStatus>;
+	/** Reads the signed-in account's marketing email consent from the server. */
+	marketingConsent(): Promise<MarketingConsent>;
+	/** Records the person's own marketing email choice on the signed-in account. */
+	setMarketingConsent(subscribed: boolean, source: MarketingConsentSource): Promise<MarketingConsent>;
 	/** Removes the stored key; the key stays valid on the server until revoked from its dashboard. */
 	signOut(): Promise<AccountStatus>;
 	/** Opens the hosted checkout for the plan in the system browser, with a promo code when one is given. */

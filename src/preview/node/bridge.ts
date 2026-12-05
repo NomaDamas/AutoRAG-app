@@ -55,7 +55,70 @@ export function createPreviewBridge(ipcRenderer: IpcRenderer): PreviewBridge {
 	};
 }
 
+/**
+ * Buffers the latest IPC payload that arrives between preload execution and the React window's
+ * first `useEffect` subscription: `window.ts` sends `load` as soon as `did-finish-load` fires,
+ * which can beat async React mounting and otherwise drop the first preview on the floor.
+ */
+function createBufferedChannel<T>(
+	ipcRenderer: IpcRenderer,
+	channel: string,
+	guard: (payload: unknown) => payload is T,
+	onBuffer?: () => void,
+) {
+	const listeners = new Set<(value: T) => void>();
+	let pending: T | null = null;
+	ipcRenderer.on(channel, (_event: IpcRendererEvent, payload: unknown) => {
+		if (!guard(payload)) return;
+		if (listeners.size === 0) {
+			onBuffer?.();
+			pending = payload;
+			return;
+		}
+		for (const listener of listeners) listener(payload);
+	});
+	return {
+		clear() {
+			pending = null;
+		},
+		subscribe(listener: (value: T) => void): () => void {
+			listeners.add(listener);
+			if (pending !== null) {
+				const value = pending;
+				pending = null;
+				listener(value);
+			}
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
+}
+
 export function createQuickLookWindowBridge(ipcRenderer: IpcRenderer, platform: string, language: AppSettings["language"]): QuickLookWindowBridge {
+	const appChannel = createBufferedChannel(ipcRenderer, PREVIEW_CHANNELS.app, isQuickLookApp);
+	const officeChannel = createBufferedChannel(ipcRenderer, PREVIEW_CHANNELS.office, isQuickLookOffice);
+	const slidesChannel = createBufferedChannel(ipcRenderer, PREVIEW_CHANNELS.slides, isQuickLookSlides);
+	const thumbnailChannel = createBufferedChannel(ipcRenderer, PREVIEW_CHANNELS.thumbnail, isQuickLookThumbnail);
+	const decodedChannel = createBufferedChannel(ipcRenderer, PREVIEW_CHANNELS.decoded, isQuickLookDecoded);
+	const clearUpdates = (): void => {
+		appChannel.clear();
+		officeChannel.clear();
+		slidesChannel.clear();
+		thumbnailChannel.clear();
+		decodedChannel.clear();
+	};
+	const loadChannel = createBufferedChannel(ipcRenderer, PREVIEW_CHANNELS.load, isQuickLookLoad, clearUpdates);
+	const unloadListeners = new Set<() => void>();
+	ipcRenderer.on(PREVIEW_CHANNELS.unload, () => {
+		if (unloadListeners.size === 0) {
+			loadChannel.clear();
+			clearUpdates();
+			return;
+		}
+		for (const listener of unloadListeners) listener();
+	});
+
 	return {
 		platform,
 		language,
@@ -63,35 +126,22 @@ export function createQuickLookWindowBridge(ipcRenderer: IpcRenderer, platform: 
 			subscribe(ipcRenderer, LANGUAGE_CHANNELS.changed, (next) => {
 				if (isAppLanguage(next)) listener(next);
 			}),
-		onLoad: (listener) =>
-			subscribe(ipcRenderer, PREVIEW_CHANNELS.load, (load) => {
-				if (isQuickLookLoad(load)) listener(load);
-			}),
-		onUnload: (listener) => subscribe(ipcRenderer, PREVIEW_CHANNELS.unload, () => listener()),
+		onLoad: (listener) => loadChannel.subscribe(listener),
+		onUnload: (listener) => {
+			unloadListeners.add(listener);
+			return () => {
+				unloadListeners.delete(listener);
+			};
+		},
 		onZoom: (listener) =>
 			subscribe(ipcRenderer, PREVIEW_CHANNELS.zoom, (zoom) => {
 				if (isQuickLookZoom(zoom)) listener(zoom);
 			}),
-		onApp: (listener) =>
-			subscribe(ipcRenderer, PREVIEW_CHANNELS.app, (update) => {
-				if (isQuickLookApp(update)) listener(update);
-			}),
-		onOffice: (listener) =>
-			subscribe(ipcRenderer, PREVIEW_CHANNELS.office, (update) => {
-				if (isQuickLookOffice(update)) listener(update);
-			}),
-		onSlides: (listener) =>
-			subscribe(ipcRenderer, PREVIEW_CHANNELS.slides, (update) => {
-				if (isQuickLookSlides(update)) listener(update);
-			}),
-		onThumbnail: (listener) =>
-			subscribe(ipcRenderer, PREVIEW_CHANNELS.thumbnail, (update) => {
-				if (isQuickLookThumbnail(update)) listener(update);
-			}),
-		onDecoded: (listener) =>
-			subscribe(ipcRenderer, PREVIEW_CHANNELS.decoded, (update) => {
-				if (isQuickLookDecoded(update)) listener(update);
-			}),
+		onApp: (listener) => appChannel.subscribe(listener),
+		onOffice: (listener) => officeChannel.subscribe(listener),
+		onSlides: (listener) => slidesChannel.subscribe(listener),
+		onThumbnail: (listener) => thumbnailChannel.subscribe(listener),
+		onDecoded: (listener) => decodedChannel.subscribe(listener),
 		ready: (report) => ipcRenderer.send(PREVIEW_CHANNELS.ready, report),
 		zoomed: (report) => ipcRenderer.send(PREVIEW_CHANNELS.zoomed, report),
 		request: async (action) => {

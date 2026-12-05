@@ -1,3 +1,5 @@
+// Imported with the file, not inside the test: loading the whole librarian took over the 20 s test timeout on the Windows runner.
+import { buildAgentOptions } from "@autorag/librarian";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../src/shared/i18n/core";
 import type { AutomationCliResult } from "../src/main/automation-service";
@@ -370,7 +372,6 @@ describe("LTR_MODEL_ID_PATTERN", () => {
 
 describe("withoutAgentAutoTrain against the librarian's real agent options", () => {
 	it("finds automatic training where buildAgentOptions puts it, and removes only that", async () => {
-		const { buildAgentOptions } = await import("@autorag/librarian");
 		const options = buildAgentOptions({
 			searchPaths: ["/tmp/docs"],
 			workspacePath: "/tmp/ws",

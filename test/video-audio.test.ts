@@ -178,7 +178,8 @@ describe.skipIf(!hasFfmpeg)("sidecar over the preview protocol", () => {
 		execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=3", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", clip("silent.mp4")]);
 	});
 	afterAll(async () => {
-		await rm(dir, { recursive: true, force: true });
+		// A killed ffmpeg lets go of its file a moment later on Windows.
+		await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 	});
 
 	async function pcmOf(response: Response): Promise<Uint8Array> {
@@ -243,7 +244,11 @@ describe.skipIf(!hasFfmpeg)("sidecar over the preview protocol", () => {
 		});
 
 		it("starts decoding at the requested byte, so a seek lands on the same sound", async () => {
-			const total = Number((await handlePreviewRequest(new Request(previewVideoAudioUrl(clip("beep-ac3.mkv"), 0)))).headers.get("content-length"));
+			const whole = await handlePreviewRequest(new Request(previewVideoAudioUrl(clip("beep-ac3.mkv"), 0)));
+			const total = Number(whole.headers.get("content-length"));
+			// Only the length is needed: cancelling the body stops its ffmpeg, which would otherwise sit on a full pipe
+			// with the file open (Windows then cannot delete the folder).
+			await whole.body?.cancel();
 			const start = frameAt(2.9);
 			const response = await handlePreviewRequest(new Request(previewVideoAudioUrl(clip("beep-ac3.mkv"), 0), { headers: { Range: `bytes=${start}-` } }));
 			expect(response.status).toBe(206);

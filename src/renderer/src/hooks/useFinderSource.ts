@@ -18,6 +18,7 @@ interface PreloadGlobals {
 		readonly actions?: ActionsBridge;
 		readonly services?: ServicesBridge;
 		readonly conversion?: ConversionBridge;
+		readonly remoteRelay?: Parameters<typeof createBridgeSource>[6];
 	};
 }
 

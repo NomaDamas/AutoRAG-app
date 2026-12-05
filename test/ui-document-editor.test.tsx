@@ -48,6 +48,17 @@ function createMockHost(initial: DocumentEditorLoad): MockEditorHost {
 			saves.push(request);
 			return nextSaveResult;
 		}),
+		imageSave: vi.fn(async (request) => ({
+			ok: true as const,
+			path: request.outputPath ?? request.path,
+			size: 128,
+			modifiedAt: new Date().toISOString(),
+			mtimeMs: initial.mtimeMs + 15,
+		})),
+		imagePickSavePath: vi.fn(async () => null),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(async () => ({ ok: true as const, size: 100, modifiedAt: new Date().toISOString(), mtimeMs: initial.mtimeMs + 20, pageCount: 1, snapshotId: "snap-1" })),
 		pdfExtract: vi.fn(async () => ({ outputPath: "/tmp/out.pdf", name: "out.pdf", pageCount: 1 })),
 		pdfSplit: vi.fn(async () => ({ outputs: [{ outputPath: "/tmp/out-p1.pdf", name: "out-p1.pdf", pageCount: 1 }] })),
@@ -432,6 +443,30 @@ describe("DocumentEditorTab UI", () => {
 		expect(host.aiStarts).toHaveLength(1);
 		expect(host.aiStarts[0]!.instruction).toBe("Add CONFIDENTIAL watermark and rotate page 2");
 		expect(sidebarEl!.querySelector(".customizer-turn__user-bubble")?.textContent).toBe("Add CONFIDENTIAL watermark and rotate page 2");
+	});
+
+	it("draws the markup toolbar with undo and redo, and no marks count beside the toggle", async () => {
+		const host = createMockHost({
+			kind: "pdf", surface: "pdf", path: "/tmp/contract.pdf", name: "contract.pdf", ext: "pdf",
+			size: 1024, modifiedAt: "2026-11-27T00:00:00.000Z", mtimeMs: 1000, pageCount: 2, encrypted: false,
+		});
+		const el = mountEditor(host, "/tmp/contract.pdf");
+		await act(async () => {
+			await Promise.resolve();
+		});
+		const toggle = [...el.querySelectorAll<HTMLButtonElement>("[data-document-editor-sidebar] button")].find((button) => button.textContent === "Mark up for AI");
+		expect(toggle).toBeDefined();
+		await act(async () => {
+			toggle!.click();
+			await Promise.resolve();
+		});
+		const palette = el.querySelector<HTMLElement>(".doc-editor__markup-palette");
+		expect(palette).not.toBeNull();
+		// With no marks yet, undo, redo and clear have nothing to act on.
+		expect(palette!.querySelector<HTMLButtonElement>('button[aria-label="Undo"]')?.disabled).toBe(true);
+		expect(palette!.querySelector<HTMLButtonElement>('button[aria-label="Redo"]')?.disabled).toBe(true);
+		expect(palette!.textContent).toContain("Clear Marks");
+		expect(palette!.textContent).not.toContain("Remove Last Mark");
 	});
 
 	it("answers the PDF agent's render requests from the open editor and reports failures back", async () => {

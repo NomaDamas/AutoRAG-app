@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../shared/error-reason";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Combobox } from "@base-ui/react";
@@ -31,7 +32,7 @@ function stringList(value: JsonValue | undefined): string[] {
 }
 
 function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
+	return errorReason(error);
 }
 
 export function LanguageSettings({

@@ -107,7 +107,7 @@ try {
 	// 5. Korean.
 	await page.locator(GEAR).click();
 	await page.locator(".settings-nav-item", { hasText: "General" }).click();
-	await pickSelect(page.locator(selectField("App Language")), "ko");
+	await pickSelect(page.locator(selectField("Display Language")), "ko");
 	await page.waitForFunction((selector) => document.querySelector(selector)?.getAttribute("aria-label") === "설정", GEAR, { timeout: 10_000 });
 	await page.locator(".settings-sidebar-back").click();
 	await page.waitForSelector(GEAR, { state: "visible" });
@@ -127,7 +127,7 @@ try {
 			([footer, gear, update]) => {
 				const box = (selector) => document.querySelector(selector).getBoundingClientRect();
 				const scroll = document.querySelector(".side-scroll");
-				return { vh: innerHeight, aside: document.querySelector("aside.sidebar").getBoundingClientRect().bottom, footerBottom: box(footer).bottom, gearTop: box(gear).top, gearBottom: box(gear).bottom, updateBottom: box(update).bottom, scrollable: scroll.scrollHeight > scroll.clientHeight, scrollClient: scroll.clientHeight };
+				return { vh: innerHeight, aside: document.querySelector("aside.sidebar").getBoundingClientRect().bottom, footerBottom: box(footer).bottom, gearTop: box(gear).top, gearBottom: box(gear).bottom, updateBottom: box(update).bottom, scrollable: scroll.scrollHeight > scroll.clientHeight, scrollClient: scroll.clientHeight, overflowY: getComputedStyle(scroll).overflowY };
 			},
 			[FOOTER, GEAR, UPDATE],
 		);
@@ -136,7 +136,10 @@ try {
 			m.aside <= m.vh + 0.5 && m.footerBottom <= m.vh + 0.5 && m.gearBottom <= m.vh && m.updateBottom <= m.vh && m.gearTop >= 0,
 			JSON.stringify(m),
 		);
-		if (height <= 600) check(`${height}px window: the list above the footer scrolls`, m.scrollable && m.scrollClient > 0, JSON.stringify(m));
+		// Whether 600px already overflows depends on the platform's places (Windows lists fewer than macOS); at 420px every
+		// platform's list overflows. Below 600px the list must be the part that scrolls.
+		if (height <= 600) check(`${height}px window: the list above the footer is the part that scrolls`, ["auto", "scroll"].includes(m.overflowY) && m.scrollClient > 0, JSON.stringify(m));
+		if (height <= 420) check(`${height}px window: the list above the footer scrolls`, m.scrollable, JSON.stringify(m));
 		await page.screenshot({ path: join(EVIDENCE, `05-window-${height}.png`) });
 	}
 } catch (error) {

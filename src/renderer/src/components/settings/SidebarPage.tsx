@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -158,7 +159,7 @@ export function SidebarPage({
 				const updated = await writer.set({ sidebar: normalized });
 				onAppSettingsChanged(updated);
 			} catch (cause) {
-				onSettingsError(cause instanceof Error ? cause.message : String(cause));
+				onSettingsError(errorReason(cause));
 			}
 		},
 		[onAppSettingsChanged, onSettingsError],
@@ -278,9 +279,9 @@ export function SidebarPage({
 
 	const sectionCounts = (sectionId: SidebarSectionId): { readonly visible: number; readonly total: number } | null => {
 		if (sectionId === "favorites") {
-			const total = 2 + favoriteRows.length;
-			const visible = 2 + favoriteRows.filter((row) => !hiddenItems.has(row.id)).length;
-			return { visible, total };
+			// The AI Agent row has no switch, so the count is over the folder rows alone.
+			if (favoriteRows.length === 0) return null;
+			return { visible: favoriteRows.filter((row) => !hiddenItems.has(row.id)).length, total: favoriteRows.length };
 		}
 		if (sectionId === "cloud") {
 			if (cloudRows.length === 0) return null;
@@ -360,8 +361,7 @@ export function SidebarPage({
 				<div className="sidebar-sections-stack" {...reorder.zone("section", moveSectionTo)}>
 					{reorder.order("section", sidebar.sectionOrder).map((idx) => {
 						const sectionId = sidebar.sectionOrder[idx]!;
-						const isFav = sectionId === "favorites";
-						const sectionVisible = isFav ? true : !hiddenSections.has(sectionId);
+						const sectionVisible = !hiddenSections.has(sectionId);
 						const label = sectionLabel(sectionId);
 						const counts = sectionCounts(sectionId);
 
@@ -376,23 +376,15 @@ export function SidebarPage({
 								<div className="sidebar-section-head">
 									{reorder.grip({ kind: "section", index: idx, length: sectionCount, id: `section:${sectionId}`, label: t("settingsCore.sidebar.dragHint", { name: label }), attr: "data-sidebar-grip", onMove: moveSectionTo })}
 									<span className="sidebar-section-title">{label}</span>
-									{isFav ? (
-										<span className="sidebar-always-badge" title={t("settingsCore.sidebar.sectionAlwaysShown")}>
-											{t("settingsCore.sidebar.lockedBadge")}
-										</span>
-									) : null}
 									<span className="sidebar-row-spacer" />
 									{counts !== null && sectionVisible ? (
 										<span className="sidebar-section-count">{t("settingsCore.sidebar.sectionCount", counts)}</span>
 									) : null}
 									<Switch
 										checked={sectionVisible}
-										disabled={isFav}
 										dataSwitchId={`section:${sectionId}`}
 										ariaLabel={label}
-										onChange={() => {
-											if (!isFav) toggleSection(sectionId);
-										}}
+										onChange={() => toggleSection(sectionId)}
 									/>
 								</div>
 
@@ -409,8 +401,6 @@ export function SidebarPage({
 													<AppIcon size={14} strokeWidth={1.5} className="sidebar-row-icon is-accent" aria-hidden="true" />
 													<span className="sidebar-row-name">{name}</span>
 												</span>
-												<span className="sidebar-row-spacer" />
-												<Switch checked={true} disabled={true} dataSwitchId={id} ariaLabel={name} onChange={() => undefined} />
 											</div>
 										))}
 

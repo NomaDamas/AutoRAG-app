@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Highlighter, RotateCcw, X } from "lucide-react";
+import { Check, Highlighter, RotateCcw } from "lucide-react";
 import { MAX_INSTRUCTION } from "../../../preview/shared/annotation";
 import type { LocaleKey } from "../../../shared/i18n/core";
 import { cn } from "../lib/cn";
@@ -30,6 +30,12 @@ const PDF_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.pdf.suggestions.signHere",
 	"documentEditor.pdf.suggestions.upright",
 	"documentEditor.pdf.suggestions.summaryNote",
+];
+const IMAGE_SUGGESTIONS: readonly LocaleKey[] = [
+	"documentEditor.image.suggestions.enhance",
+	"documentEditor.image.suggestions.squareCrop",
+	"documentEditor.image.suggestions.rotateRight",
+	"documentEditor.image.suggestions.mosaic",
 ];
 const SELECTION_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.ai.suggestions.selectionShorter",
@@ -71,8 +77,9 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 	}, [followUpAt, turnCount]);
 
 	const isPdf = reg?.surface === "pdf";
+	const isImage = reg?.surface === "image";
 	const selecting = reg !== null && reg.marks.length === 0 && reg.selectedText !== "";
-	const suggestions = isPdf ? PDF_SUGGESTIONS : selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
+	const suggestions = isPdf ? PDF_SUGGESTIONS : isImage ? IMAGE_SUGGESTIONS : selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
 
 	const handleSend = (): void => {
 		const trimmed = draft.trim();
@@ -89,9 +96,11 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 
 	const placeholder = isPdf
 		? t("documentEditor.pdf.aiPlaceholder")
-		: reg?.surface === "package"
-			? t("documentEditor.package.hint")
-			: t("documentEditor.ai.placeholder");
+		: isImage
+			? t("documentEditor.image.aiPlaceholder")
+			: reg?.surface === "package"
+				? t("documentEditor.package.hint")
+				: t("documentEditor.ai.placeholder");
 
 	const latestTurn = turns.at(-1);
 	const followKey = `${turns.length}:${latestTurn?.status ?? ""}:${latestTurn?.progress ?? ""}:${latestTurn?.draft.length ?? 0}:${latestTurn?.reply.length ?? 0}`;
@@ -141,20 +150,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 						<Highlighter size={13} className={reg.markupActive ? "text-accent" : "text-ink-muted"} />
 						<span>{t("documentEditor.toolbar.markupToggle")}</span>
 					</button>
-					{reg.marks.length > 0 ? (
-						<span className="inline-flex items-center gap-5 rounded-full bg-accent-soft px-8 py-4 text-badge font-medium text-accent">
-							<Highlighter size={11} />
-							{t("documentEditor.ai.marksBadge", { count: reg.marks.length })}
-							<button
-								type="button"
-								aria-label={t("quickLook.markup.clear")}
-								className="flex size-14 items-center justify-center rounded-full border-0 bg-transparent p-0 text-accent hover:bg-accent/15"
-								onClick={() => reg.clearMarks()}
-							>
-								<X size={10} />
-							</button>
-						</span>
-					) : null}
+					{/* The marks' count and 모두 지우기 live on the markup toolbar over the document, not here. */}
 					{reg.marks.length === 0 && reg.selectedText !== "" ? (
 						<span className="inline-flex items-center gap-4 rounded-full bg-accent-soft px-8 py-4 text-badge font-medium text-accent">
 							{t("documentEditor.ai.selectionBadge", { chars: reg.selectedText.length })}
@@ -200,12 +196,16 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 					title={
 						isPdf
 							? t("documentEditor.pdf.aiEmptyTitle")
-							: t(selecting ? "documentEditor.ai.selectionTitle" : "documentEditor.ai.welcomeTitle")
+							: isImage
+								? t("documentEditor.image.aiEmptyTitle")
+								: t(selecting ? "documentEditor.ai.selectionTitle" : "documentEditor.ai.welcomeTitle")
 					}
 					description={
 						isPdf
 							? t("documentEditor.pdf.aiEmptyDesc")
-							: t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")
+							: isImage
+								? t("documentEditor.image.aiEmptyDesc")
+								: t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")
 					}
 				>
 					{(
@@ -267,7 +267,9 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 													<Check size={14} strokeWidth={1.8} aria-hidden="true" />
 													<span>{t("documentEditor.ai.changed")}</span>
 												</span>
-												{sidebar !== null ? (
+												{turn.undoBlocked ? (
+													<span className="text-badge text-ink-muted">{t("documentEditor.ai.undoBlocked")}</span>
+												) : sidebar !== null ? (
 													<button
 														type="button"
 														className="inline-flex h-22 items-center gap-4 rounded-6 border border-divider bg-window px-8 text-badge font-medium text-ink-body transition-colors hover:bg-hover hover:text-ink"
@@ -286,7 +288,7 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 								) : turn.status === "error" ? (
 									<div className="customizer-turn__error w-full" role="alert">
 										<p className="customizer-turn__error-text break-words [overflow-wrap:anywhere]">
-											{t("documentEditor.ai.failed", { message: turn.error ?? "" })}
+											{t("documentEditor.ai.failed")}
 										</p>
 									</div>
 								) : turn.status === "cancelled" ? (

@@ -1,5 +1,5 @@
 import { accessSync, constants } from "node:fs";
-import { delimiter, dirname, join, win32 } from "node:path";
+import { posix, win32 } from "node:path";
 
 /**
  * Audio and video search needs `ffmpeg` and `ffprobe`: MinSync cuts recordings into windows with them and
@@ -33,8 +33,8 @@ export function findFfmpeg(options: FindFfmpegOptions): string | undefined {
 	const windows = options.platform === "win32";
 	const ffmpegName = windows ? "ffmpeg.exe" : "ffmpeg";
 	const ffprobeName = windows ? "ffprobe.exe" : "ffprobe";
-	const joinPath = windows ? win32.join : join;
-	const dirnameOf = windows ? win32.dirname : dirname;
+	// The rules of the platform asked about, not of the machine the code runs on.
+	const { join: joinPath, dirname: dirnameOf, delimiter: separator } = windows ? win32 : posix;
 	const usable = (ffmpeg: string): boolean => isExecutable(ffmpeg) && isExecutable(joinPath(dirnameOf(ffmpeg), ffprobeName));
 
 	const named = options.env.INL_FFMPEG;
@@ -43,7 +43,6 @@ export function findFfmpeg(options: FindFfmpegOptions): string | undefined {
 	if (typeof named === "string" && named.trim().toLowerCase() === "none") return undefined;
 	if (typeof named === "string" && named.length > 0 && usable(named)) return named;
 
-	const separator = windows ? ";" : delimiter;
 	const directories = [
 		...(options.env.PATH ?? options.env.Path ?? "").split(separator).filter((entry) => entry.length > 0),
 		...(options.platform === "darwin" ? MAC_DIRECTORIES : []),

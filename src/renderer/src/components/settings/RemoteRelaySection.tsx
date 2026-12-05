@@ -5,6 +5,7 @@
  * same-account peer machines with an embedded Remote Machine Finder (browse folders, search), and outbound agent
  * access (an MCP / REST endpoint guarded by a scoped token that is PII-redacted or full-access).
  */
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, File, Folder, X } from "lucide-react";
@@ -58,7 +59,7 @@ function RemoteMachineFinder({ peer, onClose, onError }: { readonly peer: RelayP
 				}
 				setPath(next);
 			} catch (cause) {
-				onError(t("settingsCore.remote.relay.finderError", { error: cause instanceof Error ? cause.message : String(cause) }));
+				onError(t("settingsCore.remote.relay.finderError", { error: errorReason(cause) }));
 			} finally {
 				setLoading(false);
 			}
@@ -82,7 +83,7 @@ function RemoteMachineFinder({ peer, onClose, onError }: { readonly peer: RelayP
 			setRows(hits.map((hit) => entryRow(hit.entry, hit.location)));
 			setSearching(true);
 		} catch (cause) {
-			onError(t("settingsCore.remote.relay.finderError", { error: cause instanceof Error ? cause.message : String(cause) }));
+			onError(t("settingsCore.remote.relay.finderError", { error: errorReason(cause) }));
 		} finally {
 			setLoading(false);
 		}
@@ -168,7 +169,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 				setStatus(next);
 				setRelayUrl(next.relayUrl);
 			},
-			(cause: unknown) => onError(cause instanceof Error ? cause.message : String(cause)),
+			(cause: unknown) => onError(errorReason(cause)),
 		);
 		const unsubscribe = bridge.onChange((next) => setStatus(next));
 		return () => {
@@ -184,7 +185,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 		try {
 			await action();
 		} catch (cause) {
-			onError(cause instanceof Error ? cause.message : String(cause));
+			onError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}
@@ -241,7 +242,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 					{copyRow(t("settingsCore.remote.relay.fingerprint"), status.fingerprint)}
 					{copyRow(t("settingsCore.remote.relay.gatewayId"), status.gatewayId)}
 					<details className="settings-remote-advanced">
-						<summary>{t("settingsCore.remote.relay.url")}</summary>
+						<summary>{t("settingsCore.remote.details")}</summary>
 						<div className="settings-remote-field">
 							<span className="settings-remote-detail__name">{t("settingsCore.remote.relay.url")}</span>
 							<input
@@ -316,6 +317,27 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 					{peer !== null ? <RemoteMachineFinder key={peer.deviceId} peer={peer} onClose={() => setPeerId(null)} onError={onError} /> : null}
 				</Section>
 			) : null}
+
+			<Section anchor="remote-relay-ai-apps" title={t("settingsCore.remote.relay.aiAppTitle")} description={t("settingsCore.remote.relay.aiAppHint")}>
+				<div className="settings-plain">
+					<PlainRow anchor="remote-relay-ai-mask" name={t("settingsCore.remote.relay.aiAppMask")} hint={t("settingsCore.remote.relay.aiAppMaskHint")}>
+						<Switch
+							checked={status.aiAppMode !== "full-access"}
+							disabled={busy}
+							onChange={() => void run(async () => setStatus(await bridge.setAiAppMode(status.aiAppMode === "full-access" ? "pii-redacted" : "full-access")))}
+							ariaLabel={t("settingsCore.remote.relay.aiAppMask")}
+						/>
+					</PlainRow>
+				</div>
+				<div className="settings-remote-card">
+					{copyRow(t("settingsCore.remote.relay.aiAppUrl"), status.aiAppEndpoint)}
+					{status.aiAppMode === "full-access" ? (
+						<p className="settings-remote-error" role="status">
+							{t("settingsCore.remote.relay.aiAppUnmaskedWarning")}
+						</p>
+					) : null}
+				</div>
+			</Section>
 
 			<Section anchor="remote-relay-agent" title={t("settingsCore.remote.relay.agentTitle")} description={t("settingsCore.remote.relay.agentHint")}>
 				<div className="settings-remote-card">

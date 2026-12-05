@@ -141,10 +141,12 @@ function file(path: string): FinderEntry {
 }
 
 describe("AutomationInspector", () => {
-	it("is the AI chat and nothing else: the faded mark says what to ask, over the ask box", () => {
+	it("is the AI chat and nothing else: the colour mark, a title and what to ask, over the ask box", () => {
 		act(() => root.render(<AutomationInspector chatDock={<div data-testid="dock">dock</div>} />));
 		expect(host.querySelector("[data-automation-assistant]")).not.toBeNull();
-		expect(text()).toContain("자동화를 만들거나 고칠 때 AI에게 물어보세요");
+		expect(text()).toContain("무엇을 도와드릴까요?");
+		expect(text()).toContain("자동화를 말로 만들거나 고치고, 궁금한 점을 물어볼 수 있습니다.");
+		expect(host.querySelector(".customizer-panel__empty-logo")).not.toBeNull();
 		expect(host.querySelector('[data-testid="dock"]')).not.toBeNull();
 		expect(host.querySelector("[data-automation-activity]")).toBeNull();
 	});
@@ -153,13 +155,13 @@ describe("AutomationInspector", () => {
 		act(() => root.render(<AutomationInspector chatDock={<div data-testid="dock" />} chatView={<div data-testid="chat">chat</div>} />));
 		expect(host.querySelector('[data-testid="chat"]')).not.toBeNull();
 		expect(host.querySelector('[data-testid="dock"]')).toBeNull();
-		expect(text()).not.toContain("자동화를 만들거나 고칠 때");
+		expect(text()).not.toContain("무엇을 도와드릴까요?");
 	});
 
 	it("reads in English", async () => {
 		await setAppLanguage("en");
 		act(() => root.render(<AutomationInspector />));
-		expect(text()).toContain("Ask the AI to create or change an automation");
+		expect(text()).toContain("Create or change automations in your own words, or ask anything about them.");
 	});
 });
 

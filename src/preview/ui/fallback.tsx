@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { FileDetails, PreviewDocument } from "../shared/contract";
@@ -46,7 +47,7 @@ function Details({ file }: { readonly file: PreviewDocument }): ReactElement {
 	useEffect(() => {
 		let cancelled = false;
 		const fail = (caught: unknown): void => {
-			if (!cancelled) setFailure(caught instanceof Error ? caught.message : String(caught));
+			if (!cancelled) setFailure(errorReason(caught));
 		};
 		bridge.details(file.path).then((next) => {
 			if (!cancelled) setDetails(next);

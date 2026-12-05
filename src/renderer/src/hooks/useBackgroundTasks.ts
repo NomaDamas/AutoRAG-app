@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useSyncExternalStore } from "react";
 
 export type BackgroundTaskKind = "reduce-size" | "convert-rename" | "compress" | "custom";
@@ -89,7 +90,7 @@ function pumpQueue(): void {
 			next.resolve(value);
 		} catch (error) {
 			if (next.cancelled) return;
-			const message = error instanceof Error ? error.message : String(error);
+			const message = errorReason(error);
 			next.item = { ...next.item, state: "failed", percent: 100, error: message };
 			emit();
 			scheduleRemoval(next, FAILED_LINGER_MS);

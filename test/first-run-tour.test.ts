@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetupStatus } from "../src/shared/onboarding-contract";
-import { canStartEarly, initialScreen, nextStep, showAiSearchAlone, splitTwoFolders, tourSteps } from "../src/renderer/src/first-run/tour";
+import { canStartEarly, initialScreen, nextStep, revealTarget, showAiSearchAlone, splitTwoFolders, tourSteps } from "../src/renderer/src/first-run/tour";
 import { AI_SEARCH_PATH } from "../src/renderer/src/state/tabs";
 import { grayCopy } from "../src/renderer/src/first-run/tutorial-steps";
 import { allTabs, createWorkspace, paneOf, type Workspace } from "../src/renderer/src/state/workspace";
@@ -22,8 +22,8 @@ describe("initialScreen", () => {
 		finishedAt: null,
 	});
 
-	it("asks for the folders before any run, and shows the run once one is under way", () => {
-		expect(initialScreen(status("idle"))).toBe("folders");
+	it("asks where answers are made before any run, and shows the run once one is under way", () => {
+		expect(initialScreen(status("idle"))).toBe("ai");
 		expect(initialScreen(status("scanning"))).toBe("setup");
 		expect(initialScreen(status("failed"))).toBe("setup");
 		expect(initialScreen(status("ready"))).toBe("ready");
@@ -121,5 +121,28 @@ describe("grayCopy", () => {
 
 	it("takes paths as the listing spells them, so a symlinked folder still works", () => {
 		expect(grayCopy(["/private/var/T/Downloads/흑백/a_gray.jpg"], new Set())).toBe("/private/var/T/Downloads/흑백/a_gray.jpg");
+	});
+});
+
+// The cursor taps the first citation chip; a long answer in a short window leaves it scrolled above the chat's top.
+describe("revealTarget", () => {
+	const chip = (top: number, bottom: number) => {
+		const scrolls: { readonly block: "center" }[] = [];
+		return { scrolls, element: { getBoundingClientRect: () => ({ top, bottom }), scrollIntoView: (options: { readonly block: "center" }) => scrolls.push(options) } };
+	};
+
+	it("scrolls a target above or below the window into view", () => {
+		const above = chip(-176, -156);
+		const below = chip(600, 620);
+		revealTarget(above.element, 560);
+		revealTarget(below.element, 560);
+		expect(above.scrolls).toEqual([{ block: "center" }]);
+		expect(below.scrolls).toEqual([{ block: "center" }]);
+	});
+
+	it("leaves a target already in view where it is", () => {
+		const visible = chip(200, 220);
+		revealTarget(visible.element, 560);
+		expect(visible.scrolls).toEqual([]);
 	});
 });

@@ -71,6 +71,20 @@ export function moveSelection(
 }
 
 /**
+ * ⇧-arrow: select every row from the anchor to `target`, which becomes the focus. This is a shift-click on `target`,
+ * so the anchor is the one a click or a plain arrow last set and stays put while the range grows or shrinks.
+ */
+export function extendSelectionTo(orderedKeys: readonly string[], state: SelectionState, target: string): SelectionState {
+	return applyRowClick(state, target, orderedKeys, { meta: false, shift: true });
+}
+
+/** ⇧↑ / ⇧↓ in a list: the row next to the focus joins (or leaves) the range. Nothing focused starts at the first row. */
+export function extendSelection(orderedKeys: readonly string[], state: SelectionState, delta: 1 | -1): SelectionState {
+	const moved = moveSelection(orderedKeys, state, delta);
+	return moved.focus === null || moved === state ? state : extendSelectionTo(orderedKeys, state, moved.focus);
+}
+
+/**
  * Keyboard movement in the icon grid: tiles flow left to right in rows of
  * `columns`. Up/down move a whole row; a short last row catches a move down at
  * its last tile, and there is no wrap past either end.

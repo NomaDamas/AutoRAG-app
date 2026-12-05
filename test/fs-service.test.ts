@@ -1380,6 +1380,31 @@ describe("search", () => {
 		expect(calls).toEqual([{ query: "REPORT", scope: undefined }]);
 	});
 
+	it("walks the places the index says it does not cover and adds what it finds", async () => {
+		// Given an index that answers for Documents but does not cover Downloads (on Windows: a connection's folder
+		// inside another place's .autorag, which the Everything instance skips)
+		const home = join(root, "home-uncovered");
+		await mkdir(join(home, "Documents"), { recursive: true });
+		await mkdir(join(home, "Downloads"), { recursive: true });
+		await writeFile(join(home, "Documents", "report-final.txt"), "r");
+		await writeFile(join(home, "Downloads", "report-other.txt"), "u");
+		const fileNameSearch: FileNameSearchBackend = {
+			search: async () => [join(home, "Documents", "report-final.txt")],
+			covers: async (folder) => folder !== join(home, "Downloads"),
+			ensureDaemon: async () => {},
+			stop: async () => {},
+		};
+
+		// When searching everywhere
+		const results = await createFsService({ ...makeDeps(home).deps, fileNameSearch }).search("report");
+
+		// Then the index's hit and the walked place's hit both come back
+		expect(results.map((hit) => [hit.entry.name, hit.location]).sort()).toEqual([
+			["report-final.txt", "Documents"],
+			["report-other.txt", "Downloads"],
+		]);
+	});
+
 	it("passes the current-folder scope to the index", async () => {
 		// Given an index that records the scope it was asked for
 		const home = join(root, "home-scope");

@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { renderAsync } from "docx-preview";
@@ -30,7 +31,7 @@ export function DocxView({ file }: { readonly file: PreviewDocument }): ReactEle
 			})
 			.catch((caught: unknown) => {
 				if (cancelled) return;
-				setError(caught instanceof Error ? caught.message : t("quickLook.documents.openFailed"));
+				setError(errorReason(caught, t("quickLook.documents.openFailed")));
 			});
 		return () => {
 			cancelled = true;
@@ -75,7 +76,7 @@ export function SheetView({ file }: { readonly file: PreviewDocument }): ReactEl
 						setQueried({
 							key: queryKey,
 							ok: false,
-							message: caught instanceof Error ? caught.message : t("quickLook.documents.sheetOpenFailed"),
+							message: errorReason(caught, t("quickLook.documents.sheetOpenFailed")),
 						});
 					}
 				},
@@ -91,7 +92,7 @@ export function SheetView({ file }: { readonly file: PreviewDocument }): ReactEl
 		try {
 			return { key: queryKey, ok: true, preview: readSheetPreview(bytes, sheet) };
 		} catch (caught) {
-			return { key: queryKey, ok: false, message: caught instanceof Error ? caught.message : t("quickLook.documents.sheetOpenFailed") };
+			return { key: queryKey, ok: false, message: errorReason(caught, t("quickLook.documents.sheetOpenFailed")) };
 		}
 	}, [bytes, sheet, queryKey, t]);
 

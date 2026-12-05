@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from "../src/shared/i18n/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -138,13 +139,13 @@ describe("useLiveIndexMap", () => {
 	it("shows the error only when there is no map to keep", async () => {
 		const harness = await mount([new Error("walk failed")], false);
 		expect(harness.live().map).toBeNull();
-		expect(harness.live().error).toBe("walk failed");
+		expect(harness.live().error).toBe(t("errors.reason.unknown"));
 	});
 
 	it("keeps retrying while it has no map at all, then stops once it has one", async () => {
 		// With no reload button, a first read that fails must heal itself even when nothing is indexing.
 		const harness = await mount([new Error("busy"), new Error("busy"), mapOf(3)], false);
-		expect(harness.live().error).toBe("busy");
+		expect(harness.live().error).toBe(t("errors.reason.unknown"));
 		await tick(INDEX_MAP_REFRESH_MS);
 		expect(harness.read).toHaveBeenCalledTimes(2);
 		expect(harness.live().map).toBeNull();
