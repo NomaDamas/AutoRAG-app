@@ -182,10 +182,16 @@ export function FirstRun({
 	}, [leaving]);
 
 	// The Finder behind the ready screen is laid out for the tour as soon as the screen shows, so the reveal's first frames do not wait on it.
+	// Also prewarm the desktop backdrop windows while the person reads the ready screen so clicking "시작하기" has zero BrowserWindow spawn hitch.
 	useEffect(() => {
 		if (screen !== "ready") return;
 		hostRef.current.arrange();
 		prewarmReveal();
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		if (!reduced) window.autorag?.onboarding?.prewarmRevealBackdrop?.();
+		return () => {
+			window.autorag?.onboarding?.setRevealBackdrop?.(null);
+		};
 	}, [screen]);
 	/** Ready → Finder through the reveal (design-mockups/finish-reveal/v5v7-hybrid.html); reduced motion keeps the plain rise. */
 	const [revealing, setRevealing] = useState(false);
@@ -270,8 +276,8 @@ export function FirstRun({
 					{screen === "setup" ? <SetupScreen status={status} playing={playing} onPlay={startGame} onStop={stopGame} onStart={beginFromGame} /> : null}
 					{screen === "ready" ? <ReadyScreen status={status} onStart={beginReveal} /> : null}
 					{screen === "ready" && !leaving ? <Reveal playing={revealing} onTour={revealToTour} onEnd={revealToTour} onRelease={releaseDesk} /> : null}
-					{/* After the reveal in the document, so the ready screen's light paints over the reveal's background and under the panel. */}
-					{screen === "ready" && !leaving ? <StageLight /> : null}
+					{/* After the reveal in the document, so the ready screen's light paints over the reveal's background and under the panel. Paused once Reveal starts so two shaders never compete. */}
+					{screen === "ready" && !leaving ? <StageLight paused={revealing} /> : null}
 				</div>
 			) : null}
 			{screen === "tour" ? <Tour host={host} demo={status?.demo ?? null} platform={platform} skipCinema={cinemaSkipped} onEnd={() => (localModel ? finish() : setScreen("signin"))} /> : null}

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Reveal, cancelPrewarm, prewarmReveal } from "../src/renderer/src/first-run/reveal";
+import { StageLight } from "../src/renderer/src/first-run/StageLight";
 import { REVEAL_T, revealMs } from "../src/renderer/src/first-run/reveal-timing";
 import type { RevealLightFrame } from "../src/shared/reveal-light";
 
@@ -20,6 +21,7 @@ function createFake2dContext(): CanvasRenderingContext2D {
 		moveTo: vi.fn(),
 		lineTo: vi.fn(),
 		arc: vi.fn(),
+		clip: vi.fn(),
 		fill: vi.fn(),
 		stroke: vi.fn(),
 		setTransform: vi.fn(),
@@ -170,5 +172,72 @@ describe("Reveal component DOM lifecycle", () => {
 		expect(onRelease).toHaveBeenCalledTimes(1);
 		expect(desk.style.opacity).toBe("");
 		expect(desk.style.transform).toBe("");
+	});
+
+	it("skips heavy full-window CSS blur on software renderers and avoids per-frame layout reads", () => {
+		const backdropCalls: (RevealLightFrame | null)[] = [];
+		Reflect.set(globalThis, "autorag", {
+			onboarding: {
+				setRevealBackdrop: (frame: RevealLightFrame | null) => backdropCalls.push(frame),
+			},
+		});
+		let now = 1000;
+		vi.spyOn(performance, "now").mockImplementation(() => now);
+		const callbacks: FrameRequestCallback[] = [];
+		vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+			callbacks.push(cb);
+			return callbacks.length;
+		});
+		vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => undefined);
+
+		const widthReads = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+		const heightReads = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(760);
+
+		act(() => {
+			root.render(<Reveal playing={true} onTour={vi.fn()} onEnd={vi.fn()} onRelease={vi.fn()} />);
+		});
+
+		const readsAfterMount = widthReads.mock.calls.length + heightReads.mock.calls.length;
+
+		// Step 60 frames through the reveal at 16.6ms intervals (~1s of frames + rise phase).
+		for (let i = 1; i <= 60; i += 1) {
+			now = 1000 + i * 16.67;
+			const next = callbacks.shift();
+			if (next) act(() => next(now));
+		}
+		// No forced synchronous layout reads from canvas.clientWidth/clientHeight during animation frames.
+		expect(widthReads.mock.calls.length + heightReads.mock.calls.length).toBe(readsAfterMount);
+		// Backdrop IPC is throttled rather than flooding 60 calls/sec.
+		expect(backdropCalls.length).toBeLessThan(15);
+
+		// Jump into the middle of the rise phase: software tier omits expensive full-window filter: blur() on .desk.
+		now = 1000 + revealMs(4.2);
+		const next = callbacks.shift();
+		if (next) act(() => next(now));
+		expect(desk.style.opacity).toBe("1");
+		expect(desk.style.filter).toBe("none");
+
+		Reflect.deleteProperty(globalThis, "autorag");
+	});
+
+	it("pauses StageLight animation loop while Reveal is playing so two shaders never compete", () => {
+		const callbacks: FrameRequestCallback[] = [];
+		const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+			callbacks.push(cb);
+			return callbacks.length;
+		});
+		const cafSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => undefined);
+
+		act(() => {
+			root.render(<StageLight paused={false} />);
+		});
+		expect(rafSpy).toHaveBeenCalled();
+		const callsBeforePause = rafSpy.mock.calls.length;
+
+		act(() => {
+			root.render(<StageLight paused={true} />);
+		});
+		expect(cafSpy).toHaveBeenCalled();
+		expect(rafSpy.mock.calls.length).toBe(callsBeforePause);
 	});
 });

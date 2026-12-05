@@ -507,7 +507,11 @@ export function registerAccountIpcHandlers(service: AccountService): void {
 }
 
 /** The first run: load, permissions, folders, start/status/complete. The service validates its own state. */
-export function registerOnboardingIpcHandlers(service: FirstRunService, setRevealBackdrop?: (frame: RevealLightFrame | null) => void): void {
+export function registerOnboardingIpcHandlers(
+	service: FirstRunService,
+	setRevealBackdrop?: (frame: RevealLightFrame | null) => void,
+	prewarmRevealBackdrop?: () => void,
+): void {
 	ipcMain.handle(ONBOARDING_CHANNELS.load, () => service.load());
 	ipcMain.handle(ONBOARDING_CHANNELS.permissions, () => service.permissions());
 	ipcMain.handle(ONBOARDING_CHANNELS.openFullDiskAccess, () => service.openFullDiskAccess());
@@ -526,6 +530,9 @@ export function registerOnboardingIpcHandlers(service: FirstRunService, setRevea
 	ipcMain.handle(ONBOARDING_CHANNELS.status, () => service.status());
 	ipcMain.on(ONBOARDING_CHANNELS.revealBackdrop, (_event, frame: unknown) => {
 		if (frame === null || isRevealLightFrame(frame)) setRevealBackdrop?.(frame);
+	});
+	ipcMain.on(ONBOARDING_CHANNELS.revealBackdropPrewarm, () => {
+		prewarmRevealBackdrop?.();
 	});
 	ipcMain.handle(ONBOARDING_CHANNELS.complete, () => service.complete());
 }

@@ -54,6 +54,8 @@ export const ONBOARDING_CHANNELS = {
 	pickPaths: "onboarding:pickPaths",
 	/** Sets the OS-wide desktop dimmer opacity `[0..1]` during the Ready → Finder reveal (`0` tears it down). */
 	revealBackdrop: "onboarding:revealBackdrop",
+	/** Pre-creates hidden desktop backdrop windows while the Ready screen is up so reveal starts without a spawn hitch. */
+	revealBackdropPrewarm: "onboarding:revealBackdropPrewarm",
 	complete: "onboarding:complete",
 } as const;
 
@@ -175,5 +177,7 @@ export interface OnboardingBridge {
 	 * a frame with no dusk and no light, or `null`, removes it. Optional on remote browsers.
 	 */
 	setRevealBackdrop?(frame: RevealLightFrame | null): void;
+	/** Pre-creates hidden desktop backdrop windows while on the Ready screen. Optional on remote browsers. */
+	prewarmRevealBackdrop?(): void;
 	complete(): Promise<void>;
 }

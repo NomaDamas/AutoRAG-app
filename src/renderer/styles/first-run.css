@@ -854,10 +854,13 @@ html[data-appearance="dark"] .fr-dock-ready {
 }
 
 .fr-reveal-base,
-.fr-reveal-bgw,
+.fr-reveal-bgw {
+	will-change: opacity;
+}
+
 .fr-reveal-word,
 .fr-reveal-glyph {
-	will-change: opacity, transform, filter;
+	will-change: opacity, transform;
 }
 
 .fr-reveal-base {

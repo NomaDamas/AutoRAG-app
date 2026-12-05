@@ -24,6 +24,7 @@ export function createOnboardingBridge(ipcRenderer: IpcRenderer): OnboardingBrid
 		},
 		pickPaths: (kind) => ipcRenderer.invoke(ONBOARDING_CHANNELS.pickPaths, kind),
 		setRevealBackdrop: (frame) => ipcRenderer.send(ONBOARDING_CHANNELS.revealBackdrop, frame),
+		prewarmRevealBackdrop: () => ipcRenderer.send(ONBOARDING_CHANNELS.revealBackdropPrewarm),
 		complete: () => ipcRenderer.invoke(ONBOARDING_CHANNELS.complete),
 	};
 }

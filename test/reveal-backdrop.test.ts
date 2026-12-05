@@ -116,11 +116,14 @@ describe("reveal desktop light controller", () => {
 		expect(created[0]!.scene.originY).toBe(25);
 		expect(created[1]!.scene.originX).toBe(1728);
 		expect(target.level).toBe("floating");
-		expect(target.movedTop).toBeGreaterThanOrEqual(1);
+		expect(target.movedTop).toBe(1);
 		expect(controller.activeCount()).toBe(2);
 
-		controller.setFrame(frame({ rise: 0.5, open: 1 }));
-		expect(created[0]!.frames.at(-1)).toMatchObject({ rise: 0.5, open: 1 });
+		// Subsequent frames must NOT hammer target.moveTop() (60Hz Win32 SetWindowPos stalls DWM).
+		controller.setFrame(frame({ time: 2.5, rise: 0.5, open: 1 }));
+		controller.setFrame(frame({ time: 3.0, rise: 0.7, open: 1 }));
+		expect(target.movedTop).toBe(1);
+		expect(created[0]!.frames.at(-1)).toMatchObject({ rise: 0.7, open: 1 });
 
 		// A frame with nothing left to draw tears every window down and restores the normal z-order.
 		controller.setFrame(frame({ dusk: 0, light: 0 }));
@@ -193,5 +196,38 @@ describe("reveal desktop light controller", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("prewarms hidden backdrop windows before reveal starts and reuses them without recreating", () => {
+		const created: FakeBackdropWindow[] = [];
+		const target = makeTargetWindow();
+		const controller = createRevealBackdropController({
+			platform: "win32",
+			getDisplays: () => [makeDisplay(1, 0, 0, 1920, 1080)],
+			getTargetWindow: () => target,
+			createBackdropWindow: (bounds, scene) => {
+				const w = makeFakeBackdrop(bounds, scene);
+				created.push(w);
+				return w;
+			},
+		});
+
+		controller.prewarm();
+		expect(created).toHaveLength(1);
+		// Prewarmed window stays hidden and does not elevate the main window yet.
+		expect(created[0]!.shown).toBe(false);
+		expect(target.level).toBeNull();
+		expect(target.movedTop).toBe(0);
+
+		// Starting the reveal reuses the prewarmed window immediately with zero extra BrowserWindow spawns.
+		controller.setFrame(frame({ time: 0.2, dusk: 0.2, light: 0 }));
+		expect(created).toHaveLength(1);
+		expect(created[0]!.shown).toBe(true);
+		expect(target.level).toBe("floating");
+		expect(target.movedTop).toBe(1);
+
+		controller.clear();
+		expect(created[0]!.destroyed).toBe(true);
+		expect(controller.activeCount()).toBe(0);
 	});
 });
