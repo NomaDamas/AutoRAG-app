@@ -40,6 +40,7 @@
     "test/ui-notification-center.test.tsx",
     "test/ui-reading-duplicates-pages.test.tsx",
     "test/ui-select-field.test.tsx",
+    "test/ui-toolbar-history-keys.test.tsx",
     "test/select-field-driver.ts",
     "test/quick-search-ui.test.tsx",
     "test/ui-list-reveal.test.tsx",
