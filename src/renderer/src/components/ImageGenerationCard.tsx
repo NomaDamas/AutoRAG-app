@@ -25,17 +25,24 @@ function fileBasename(filePath: string): string {
 	return parts[parts.length - 1] || filePath;
 }
 
-async function copyImageToClipboard(previewDataUrl: string | undefined, outputPath: string | undefined): Promise<void> {
+async function copyImageToClipboard(previewDataUrl: string | undefined, outputPath: string | undefined): Promise<boolean> {
+	const nativeCopy = window.autorag?.fs?.copyImageToClipboard;
+	if (nativeCopy) {
+		const ok = await nativeCopy({
+			...(outputPath ? { path: outputPath } : {}),
+			...(previewDataUrl ? { dataUrl: previewDataUrl } : {}),
+		});
+		if (ok) return true;
+	}
 	if (previewDataUrl && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
 		const res = await fetch(previewDataUrl);
 		const blob = await res.blob();
-		const pngBlob = blob.type === "image/png" ? blob : new Blob([await blob.arrayBuffer()], { type: "image/png" });
-		await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
-		return;
+		if (blob.type === "image/png") {
+			await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+			return true;
+		}
 	}
-	if (outputPath && navigator.clipboard?.writeText) {
-		await navigator.clipboard.writeText(outputPath);
-	}
+	return false;
 }
 
 export interface ImageGenerationCardProps {
@@ -56,11 +63,21 @@ export function ImageGenerationCard({ generation, onOpenPath, onRevealPath }: Im
 
 	const handleCopy = async (): Promise<void> => {
 		try {
-			await copyImageToClipboard(generation.previewDataUrl, generation.outputPath);
+			const ok = await copyImageToClipboard(generation.previewDataUrl, generation.outputPath);
+			if (!ok) return;
 			setCopied(true);
 			setTimeout(() => setCopied(false), 1600);
 		} catch {
 			return;
+		}
+	};
+
+	const handleOpen = (): void => {
+		if (!generation.outputPath) return;
+		if (onOpenPath) {
+			onOpenPath(generation.outputPath);
+		} else {
+			void window.autorag?.fs?.open?.(generation.outputPath);
 		}
 	};
 
@@ -69,7 +86,7 @@ export function ImageGenerationCard({ generation, onOpenPath, onRevealPath }: Im
 		if (onRevealPath) {
 			onRevealPath(generation.outputPath);
 		} else {
-			onOpenPath?.(generation.outputPath);
+			void window.autorag?.fs?.reveal?.(generation.outputPath);
 		}
 	};
 
@@ -85,18 +102,14 @@ export function ImageGenerationCard({ generation, onOpenPath, onRevealPath }: Im
 						data-testid="image-gen-preview"
 						src={generation.previewDataUrl}
 						alt={generation.prompt}
-						onClick={
-							isCompleted && generation.outputPath && onOpenPath
-								? () => onOpenPath(generation.outputPath!)
-								: undefined
-						}
+						onClick={isCompleted && generation.outputPath ? handleOpen : undefined}
 						style={{
 							filter: blurForStage(generation),
 							transform: scaleForStage(generation),
 							transition: "filter 600ms ease-out, transform 600ms ease-out, opacity 350ms ease",
 						}}
 						className={`h-full w-full object-cover ${
-							isCompleted && generation.outputPath && onOpenPath ? "cursor-pointer" : ""
+							isCompleted && generation.outputPath ? "cursor-pointer" : ""
 						}`}
 					/>
 				) : (

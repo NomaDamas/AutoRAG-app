@@ -4,6 +4,7 @@ import { summaryRequest, type SummaryLanguage } from "../state/ai-summary";
 import {
 	addSteer,
 	addTurnRevision,
+	applyTurnImageGeneration,
 	deliverTurnSteers,
 	EMPTY_INSPECTOR_CHAT_TAB,
 	heldSteer,
@@ -113,6 +114,9 @@ export function useInspectorChats(language: SummaryLanguage): InspectorChats {
 					break;
 				case "revision":
 					changeChat(tabId, (chat) => addTurnRevision(chat, event.revision));
+					break;
+				case "image-generation":
+					changeChat(tabId, (chat) => applyTurnImageGeneration(chat, event.generation));
 					break;
 				case "quick-draft":
 					changeChat(tabId, (chat) => updateLastTurn(chat, (turn) => ({ ...turn, quickDraft: event.text })));

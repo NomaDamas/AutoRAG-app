@@ -22,6 +22,8 @@ export const FS_CHANNELS = {
 	startDrag: "fs:startDrag",
 	/** Renderer → main: summarize a version diff in 1–2 short sentences with the query-decomposition sLLM. */
 	summarizeVersionDiff: "fs:summarizeVersionDiff",
+	/** Renderer → main: copy an image file or data URL into the OS clipboard as a native image. */
+	copyImageToClipboard: "fs:copyImageToClipboard",
 } as const;
 
 /** Finder/Spotlight metadata used by Sort By and Group By. */
@@ -536,6 +538,8 @@ export interface FsVersionFamilyBridge {
 	 * model/auth is available.
 	 */
 	summarizeVersionDiff?(request: FsVersionDiffSummaryRequest): Promise<FsVersionDiffSummaryResult>;
+	/** Copy an image (by local path or data URL) to the OS clipboard as a native bitmap image. */
+	copyImageToClipboard?(input: { readonly path?: string; readonly dataUrl?: string }): Promise<boolean>;
 }
 
 export interface FsIndexBridge {

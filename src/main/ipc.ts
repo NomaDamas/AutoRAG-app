@@ -1,5 +1,5 @@
 import { extname, isAbsolute } from "node:path";
-import { app, BrowserWindow, ipcMain, nativeImage, type WebContents } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, ipcMain, nativeImage, type WebContents } from "electron";
 import {
 	ACTIONS_CHANNELS,
 	isActionAnchor,
@@ -118,6 +118,27 @@ export function registerDragOutIpcHandlers(): void {
 		const valid = dragOutPaths(paths);
 		if (valid === null) return;
 		void startNativeDrag(event.sender, valid);
+	});
+	ipcMain.handle(FS_CHANNELS.copyImageToClipboard, async (_event, input: unknown): Promise<boolean> => {
+		if (typeof input !== "object" || input === null) return false;
+		const { path, dataUrl } = input as { path?: unknown; dataUrl?: unknown };
+		if (typeof path === "string" && path.length > 0) {
+			const img = nativeImage.createFromPath(path);
+			if (!img.isEmpty()) {
+				const png = new Blob([new Uint8Array(img.toPNG())], { type: "image/png" });
+				await clipboard.write([new ClipboardItem({ "image/png": png })]);
+				return true;
+			}
+		}
+		if (typeof dataUrl === "string" && dataUrl.startsWith("data:")) {
+			const img = nativeImage.createFromDataURL(dataUrl);
+			if (!img.isEmpty()) {
+				const png = new Blob([new Uint8Array(img.toPNG())], { type: "image/png" });
+				await clipboard.write([new ClipboardItem({ "image/png": png })]);
+				return true;
+			}
+		}
+		return false;
 	});
 }
 

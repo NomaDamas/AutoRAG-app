@@ -23,7 +23,7 @@
  */
 
 import type { AnswerRevision } from "../../../shared/answer-revision";
-import type { AnswerPhase, ChatAttachment, ChatMessage, CitationEvidence, SteerTiming } from "../../../shared/search-contract";
+import type { AnswerPhase, ChatAttachment, ChatMessage, CitationEvidence, ImageGenerationUpdate, SteerTiming } from "../../../shared/search-contract";
 import { mergePhaseEvidence } from "./evidence";
 import { deliverSteers, restoreChat, settleSteers, type SteerItem } from "./steering";
 
@@ -51,6 +51,8 @@ export interface InspectorTurn {
 	readonly steers: readonly SteerItem[];
 	/** The corrections the verification made to the Quick answer, in the order they arrived (see `state/answer-revisions.ts`). */
 	readonly revisions: readonly AnswerRevision[];
+	/** Live/completed image generations emitted during this turn. */
+	readonly imageGenerations?: readonly ImageGenerationUpdate[];
 }
 
 export interface InspectorChat {
@@ -142,6 +144,19 @@ export function newTurn(question: string, attachments: readonly ChatAttachment[]
 /** The verification corrected the running turn's Quick answer. */
 export function addTurnRevision(chat: InspectorChat, revision: AnswerRevision): InspectorChat {
 	return updateLastTurn(chat, (turn) => ({ ...turn, revisions: [...turn.revisions, revision] }));
+}
+
+/** Update or remove an image generation progress/result entry on the running turn. */
+export function applyTurnImageGeneration(chat: InspectorChat, generation: ImageGenerationUpdate): InspectorChat {
+	return updateLastTurn(chat, (turn) => {
+		const list = turn.imageGenerations ?? [];
+		if (generation.stage === "error") {
+			return { ...turn, imageGenerations: list.filter((item) => item.generationId !== generation.generationId) };
+		}
+		const idx = list.findIndex((item) => item.generationId === generation.generationId);
+		const next = idx === -1 ? [...list, generation] : list.map((item, i) => (i === idx ? generation : item));
+		return { ...turn, imageGenerations: next };
+	});
 }
 
 /** What a turn shows of the Quick answer: its landed phase, else the text streamed so far. */

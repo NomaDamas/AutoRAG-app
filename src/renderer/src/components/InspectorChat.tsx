@@ -30,6 +30,7 @@ import { drawQuickAnswer } from "../state/answer-revisions";
 import { useVoiceInput } from "../state/useVoiceInput";
 import { MicrophonePermissionDialog } from "./MicrophonePermissionDialog";
 import { ProseBlocks, formatElapsed, type RevisionDraw } from "./AiSearchPanel";
+import { ImageGenerationCard } from "./ImageGenerationCard";
 import { QueuedBubble, SentActions, SteerBubble } from "./FollowUpBubbles";
 import { ScrollToBottomButton } from "./ScrollToBottomButton";
 import { SeedLoader } from "./SeedLoader";
@@ -510,6 +511,7 @@ function PhaseAnswer({
 	onPreview,
 	revisions,
 	unresolved,
+	suppressedImagePaths,
 }: {
 	readonly text: string;
 	/** The sources this phase cites: a number outside it has nothing to open and is dropped, as in an AI Search tab. */
@@ -520,6 +522,7 @@ function PhaseAnswer({
 	/** A Quick answer the librarian corrected: `text` holds the marks of these corrections, and `unresolved` is what its citations lack. */
 	readonly revisions?: RevisionDraw;
 	readonly unresolved?: readonly number[];
+	readonly suppressedImagePaths?: ReadonlySet<string>;
 }): ReactElement {
 	const answerRef = useRef<HTMLDivElement>(null);
 	const [hovered, setHovered] = useState<HoveredCitation | null>(null);
@@ -569,6 +572,7 @@ function PhaseAnswer({
 				unresolved={unresolved ?? unresolvedCitationNumbers(text, evidence)}
 				onCitation={(number) => setHovered((current) => (current?.number === number ? null : current))}
 				imageActions={imageActions}
+				{...(suppressedImagePaths === undefined ? {} : { suppressedImagePaths })}
 			/>
 			{card === null || hovered === null ? null : (
 				<div className="absolute right-0 left-0 z-20" style={{ top: hovered.top }} onMouseEnter={keep}>
@@ -601,6 +605,10 @@ function TurnView({
 	const quickText = quickTextOf(turn);
 	const deepText = deepTextOf(turn);
 	const quickDraw = drawQuickAnswer(turn.quick, turn.deep, turn.revisions);
+	const suppressedImagePaths =
+		turn.imageGenerations && turn.imageGenerations.length > 0
+			? new Set(turn.imageGenerations.filter((g) => g.stage === "completed" && g.outputPath).map((g) => g.outputPath!))
+			: undefined;
 	return (
 		<>
 			<div className="group/bubble flex max-w-[90%] min-w-0 flex-col items-end gap-4 self-end">
@@ -616,6 +624,14 @@ function TurnView({
 					<SteerBubble key={steer.id} steer={steer} compact onPostpone={onPostpone} onCancel={onCancelSteer} />
 				))}
 			<div className="flex min-w-0 flex-col gap-8">
+				{turn.imageGenerations?.map((gen) => (
+					<ImageGenerationCard
+						key={gen.generationId}
+						generation={gen}
+						onOpenPath={(path) => void window.autorag?.fs?.open?.(path)}
+						onRevealPath={(path) => void window.autorag?.fs?.reveal?.(path)}
+					/>
+				))}
 				{quickText === "" ? null : (
 					<PhaseAnswer
 						text={quickDraw?.text ?? quickText}
@@ -623,6 +639,7 @@ function TurnView({
 						imageActions={imageActions}
 						onReveal={onReveal}
 						onPreview={onPreview}
+						{...(suppressedImagePaths === undefined ? {} : { suppressedImagePaths })}
 						{...(quickDraw === null ? {} : { revisions: { changes: quickDraw.changes, animate: turn.startedAt !== 0, fresh: turn.startedAt !== 0 ? quickDraw.fresh : [] }, unresolved: quickDraw.unresolved })}
 					/>
 				)}
@@ -638,7 +655,14 @@ function TurnView({
 								<span>{t("aiSearch.workedFor", { time: formatElapsed(turn.deepElapsed) })}</span>
 							</div>
 						)}
-						<PhaseAnswer text={deepText} evidence={turn.deep?.evidence ?? []} imageActions={imageActions} onReveal={onReveal} onPreview={onPreview} />
+						<PhaseAnswer
+							text={deepText}
+							evidence={turn.deep?.evidence ?? []}
+							imageActions={imageActions}
+							onReveal={onReveal}
+							onPreview={onPreview}
+							{...(suppressedImagePaths === undefined ? {} : { suppressedImagePaths })}
+						/>
 					</div>
 				)}
 				{live ? (

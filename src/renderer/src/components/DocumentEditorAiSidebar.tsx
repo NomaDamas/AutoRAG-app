@@ -269,7 +269,12 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 								role="status"
 							>
 								{turn.imageGenerations?.map((gen) => (
-									<ImageGenerationCard key={gen.generationId} generation={gen} />
+									<ImageGenerationCard
+										key={gen.generationId}
+										generation={gen}
+										onOpenPath={(path) => void window.autorag?.fs?.open?.(path)}
+										onRevealPath={(path) => void window.autorag?.fs?.reveal?.(path)}
+									/>
 								))}
 								{turn.status === "running" ? (
 									<>

@@ -6,6 +6,7 @@ import "../src/shared/i18n";
 import { i18n } from "../src/shared/i18n/core";
 import { DEFAULT_IMAGE_GEN_MODEL, imageGenModelsFor } from "../src/shared/ai-roles";
 import { ImageGenerationCard } from "../src/renderer/src/components/ImageGenerationCard";
+import { applyTurnImageGeneration, newTurn, type InspectorChat } from "../src/renderer/src/state/inspector-chat";
 import type { ProviderSummary } from "../src/shared/settings-contract";
 
 vi.hoisted(() => {
@@ -228,5 +229,88 @@ describe("ImageGenerationCard progressive diffusion loading", () => {
 			);
 		});
 		expect(container!.querySelector("[data-testid='image-gen-card']")).toBeNull();
+	});
+
+	it("uses native fs.copyImageToClipboard and fs.reveal when copy and reveal actions are clicked", async () => {
+		const copyImageToClipboard = vi.fn(async () => true);
+		const reveal = vi.fn(async () => {});
+		(window as unknown as { autorag?: { fs?: Record<string, unknown> } }).autorag = {
+			fs: { copyImageToClipboard, reveal },
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+
+		act(() => {
+			root!.render(
+				<ImageGenerationCard
+					generation={{
+						generationId: "g3",
+						stage: "completed",
+						prompt: "A skunk dancing",
+						model: "gpt-image-2.6-flare",
+						totalPartials: 3,
+						previewDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+						outputPath: "/tmp/skunk.png",
+					}}
+				/>,
+			);
+		});
+
+		const copyBtn = container.querySelector<HTMLButtonElement>("[data-action='copy-image']");
+		const revealBtn = container.querySelector<HTMLButtonElement>("[data-action='reveal-image']");
+		expect(copyBtn).not.toBeNull();
+		expect(revealBtn).not.toBeNull();
+
+		await act(async () => {
+			copyBtn!.click();
+		});
+		expect(copyImageToClipboard).toHaveBeenCalledWith({
+			path: "/tmp/skunk.png",
+			dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+		});
+
+		act(() => {
+			revealBtn!.click();
+		});
+		expect(reveal).toHaveBeenCalledWith("/tmp/skunk.png");
+	});
+
+	it("tracks live image generation updates in right-sidebar InspectorChat state and hides errored retries", () => {
+		let chat: InspectorChat = {
+			chatId: "chat-1",
+			updatedAt: 1,
+			turns: [newTurn("draw a cat", [], 1)],
+		};
+		chat = applyTurnImageGeneration(chat, {
+			generationId: "img-1",
+			stage: "starting",
+			prompt: "draw a cat",
+			model: "gpt-image-2.6-flare",
+			totalPartials: 3,
+		});
+		expect(chat.turns[0]!.imageGenerations).toHaveLength(1);
+		expect(chat.turns[0]!.imageGenerations![0]!.stage).toBe("starting");
+
+		chat = applyTurnImageGeneration(chat, {
+			generationId: "img-1",
+			stage: "error",
+			prompt: "draw a cat",
+			model: "gpt-image-2.6-flare",
+			totalPartials: 3,
+			error: "bad param",
+		});
+		expect(chat.turns[0]!.imageGenerations).toHaveLength(0);
+
+		chat = applyTurnImageGeneration(chat, {
+			generationId: "img-2",
+			stage: "completed",
+			prompt: "draw a cat",
+			model: "gpt-image-2.6-flare",
+			totalPartials: 3,
+			outputPath: "/tmp/cat.png",
+		});
+		expect(chat.turns[0]!.imageGenerations).toHaveLength(1);
+		expect(chat.turns[0]!.imageGenerations![0]!.outputPath).toBe("/tmp/cat.png");
 	});
 });

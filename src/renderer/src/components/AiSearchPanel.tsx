@@ -1422,12 +1422,8 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 								<ImageGenerationCard
 									key={gen.generationId}
 									generation={gen}
-									onOpenPath={(path) => void onOpenSource?.(path)}
-									onRevealPath={(path) => {
-										const reveal = (window.autorag?.fs as { revealInFinder?: (p: string) => Promise<void> } | undefined)?.revealInFinder;
-										if (reveal) void reveal(path);
-										else void onOpenSource?.(path);
-									}}
+									onOpenPath={(path) => void window.autorag?.fs?.open?.(path)}
+									onRevealPath={(path) => void window.autorag?.fs?.reveal?.(path)}
 								/>
 							))}
 							{quickReady ? (

@@ -66,5 +66,7 @@ export function createFsBridge(ipcRenderer: IpcRenderer, worker: WorkerClient): 
 		versionHistory: (members: readonly FsVersionHistoryMemberInput[]) => call<FsVersionHistoryResult>("versionHistory", members),
 		summarizeVersionDiff: (request: FsVersionDiffSummaryRequest) =>
 			ipcRenderer.invoke(FS_CHANNELS.summarizeVersionDiff, request) as Promise<FsVersionDiffSummaryResult>,
+		copyImageToClipboard: (input) =>
+			ipcRenderer.invoke(FS_CHANNELS.copyImageToClipboard, input) as Promise<boolean>,
 	};
 }
