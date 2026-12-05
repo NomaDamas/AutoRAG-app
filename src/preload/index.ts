@@ -9,6 +9,7 @@ import { createLtrBridge } from "./ltr-bridge";
 import { createConversionBridge } from "./conversion-bridge";
 import { createDefaultFileManagerBridge } from "./default-file-manager-bridge";
 import { contextBridge, ipcRenderer, webUtils, type IpcRenderer, type IpcRendererEvent } from "electron";
+import { WINDOW_DRAG_CHANNELS, type WindowDragBridge } from "../shared/window-drag-contract";
 import { createBridge } from "../shared/bridge";
 import type { DevLabel } from "../shared/app-info";
 import { isAppLanguage, LANGUAGE_FLAG } from "../shared/language-contract";
@@ -89,6 +90,11 @@ contextBridge.exposeInMainWorld("autorag", {
 	services: createServicesBridge(ipcRenderer),
 	remote: createRemoteBridge(ipcRenderer),
 	remoteRelay: createRemoteRelayBridge(ipcRenderer),
+	windowDrag: {
+		start: () => ipcRenderer.send(WINDOW_DRAG_CHANNELS.start),
+		end: () => ipcRenderer.send(WINDOW_DRAG_CHANNELS.end),
+		zoom: () => ipcRenderer.send(WINDOW_DRAG_CHANNELS.zoom),
+	} satisfies WindowDragBridge,
 	quickSearch: {
 		status: () => ipcRenderer.invoke(QUICK_SEARCH_CHANNELS.status),
 		setRecording: (recording: boolean) => ipcRenderer.invoke(QUICK_SEARCH_CHANNELS.recording, recording),

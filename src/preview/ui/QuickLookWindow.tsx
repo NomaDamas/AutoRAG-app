@@ -7,6 +7,7 @@ import type { QuickLookFit, Size } from "../shared/fit";
 import { extensionOf, formatBytes } from "../shared/format";
 import { describeExtension, viewerForExtension, type ViewerKind } from "../shared/registry";
 import { ZOOM_IDENTITY, zoomTransform, type ZoomDirection } from "../shared/zoom";
+import { SeedLoader } from "../../renderer/src/components/SeedLoader";
 import { PreviewBody } from "./body";
 import { BundleView } from "./bundle";
 import { ChromeProvider, TOOL_BUTTON, type QuickLookChrome } from "./chrome";
@@ -375,9 +376,9 @@ function QuickLookWindow({ bridge }: { readonly bridge: QuickLookWindowBridge })
 					onLoadedMetadataCapture={onMediaEvent}
 				>
 					{load.loading === true ? (
-						<div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-ql-muted" data-testid="quicklook-loading">
-							<div className="h-6 w-6 animate-spin rounded-full border-2 border-ql-button border-t-ql-ink" />
-							<span className="max-w-[320px] truncate text-[13px]">{load.name}</span>
+						<div className="water-wave-thinking flex flex-1 items-center justify-center gap-6 p-8 text-body text-ink-muted" role="status" data-testid="quicklook-loading">
+							<SeedLoader />
+							<span className="shimmer max-w-[320px] min-w-0 truncate">{load.name}</span>
 						</div>
 					) : bundle !== null ? (
 						<BundleView bundle={bundle} />

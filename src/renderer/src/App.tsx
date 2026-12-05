@@ -1132,6 +1132,20 @@ export function App(): ReactElement {
 			// The remote frame's Finder copies to and pastes from this machine's clipboard, its paths named per machine.
 			const frame = remoteFrameRef.current?.contentWindow ?? null;
 			const viewerId = relayStatus?.deviceId ?? "";
+			if (frame !== null && event.source === frame) {
+				if (data?.type === "dazzi:window-drag-start") {
+					window.autorag.windowDrag?.start();
+					return;
+				}
+				if (data?.type === "dazzi:window-drag-end") {
+					window.autorag.windowDrag?.end();
+					return;
+				}
+				if (data?.type === "dazzi:window-zoom") {
+					window.autorag.windowDrag?.zoom();
+					return;
+				}
+			}
 			if (frame !== null && event.source === frame && activeMachine?.kind === "remote" && viewerId !== "") {
 				if (data?.type === "dazzi:clipboard-set" && Array.isArray(data.clipboard?.paths)) {
 					void window.autorag.fs.clipboardSet(clipboardFromMachine(data.clipboard, activeMachine.id, viewerId)).catch(() => undefined);

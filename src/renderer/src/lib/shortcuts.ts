@@ -31,8 +31,24 @@ export function inputPlatform(): string {
 			const viewer = bridge.viewerPlatform;
 			if (typeof viewer === "string" && viewer.length > 0) return viewer;
 		}
+		// A remote page served by a host that predates `viewerPlatform` still runs on the viewer's own keyboard.
+		if ("autoragIsRemote" in host && host.autoragIsRemote === true) {
+			const detected = navigatorPlatform();
+			if (detected !== null) return detected;
+		}
 	}
 	return hostPlatform();
+}
+
+function navigatorPlatform(): string | null {
+	if (typeof navigator === "undefined") return null;
+	const agentData: unknown = Reflect.get(navigator, "userAgentData");
+	const hinted = typeof agentData === "object" && agentData !== null ? Reflect.get(agentData, "platform") : undefined;
+	const raw = `${typeof hinted === "string" ? hinted : ""} ${navigator.platform} ${navigator.userAgent}`.toLowerCase();
+	if (raw.includes("mac") || raw.includes("iphone") || raw.includes("ipad")) return "darwin";
+	if (raw.includes("win")) return "win32";
+	if (raw.includes("linux")) return "linux";
+	return null;
 }
 
 export interface ShortcutSpec {

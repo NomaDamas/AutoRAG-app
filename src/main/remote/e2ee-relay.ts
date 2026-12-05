@@ -222,6 +222,8 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let connectionState: RemoteRelayStatus["state"] = "off";
 	let lastError: string | null = null;
 	let accountToken: string | null = null;
+	/** The account token the current socket was opened with. */
+	let socketToken: string | null = null;
 	let pingTimer: NodeJS.Timeout | null = null;
 	let reconnectTimer: NodeJS.Timeout | null = null;
 	let reconnectDelay = RECONNECT_BASE_MS;
@@ -1281,6 +1283,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		clearConnection();
+		socketToken = token;
 		const mine = ++generation;
 		connectionState = "connecting";
 		lastError = null;
@@ -1683,6 +1686,9 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		},
 		async handleAccountChanged() {
 			const current = await load();
+			const token = await deps.readAccountToken();
+			// A guest-key change fires this too; the same signed-in account keeps its connection and the remote screens on it.
+			if (token !== null && token === socketToken && socket !== null) return;
 			accountToken = null;
 			cancelReconnect();
 			generation += 1;
@@ -1690,7 +1696,6 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			for (const peerId of [...peerUiServers.keys()]) closePeerUiServer(peerId);
 			for (const peerId of [...lanSockets.keys()]) closeLanSocket(peerId);
 			peers.clear();
-			const token = await deps.readAccountToken();
 			if (token === null) {
 				connectionState = "off";
 				lastError = "login_required";

@@ -627,6 +627,7 @@ export function isQuickLookTarget(value: unknown): value is QuickLookTarget {
 	if (!isRecord(value)) return false;
 	if (value.anchor !== undefined && !isAnchor(value.anchor)) return false;
 	if (value.kind !== undefined && value.kind !== "file" && value.kind !== "folder") return false;
+	if (value.loading !== undefined && typeof value.loading !== "boolean") return false;
 	return typeof value.path === "string" && value.path.length > 0 && typeof value.name === "string";
 }
 

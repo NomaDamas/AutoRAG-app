@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { deleteKeyLabel, enterKeyLabel, formatShortcut, hostPlatform, inputPlatform } from "../src/renderer/src/lib/shortcuts";
 import { chordFromKeyEvent } from "../src/shared/shortcuts-contract";
 
@@ -37,6 +37,20 @@ describe("cross-OS remote keyboard shortcuts (inputPlatform vs hostPlatform)", (
 			chord: "Mod+C",
 		});
 		expect(chordFromKeyEvent({ key: "c", code: "KeyC", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, inputPlatform()).kind).not.toBe("valid");
+	});
+
+	it("reads the viewer's own keyboard when an older host's remote page gives no viewerPlatform", () => {
+		Reflect.set(globalThis, "autorag", { platform: "win32" });
+		Reflect.set(globalThis, "autoragIsRemote", true);
+		const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+		try {
+			expect(hostPlatform()).toBe("win32");
+			expect(inputPlatform()).toBe("darwin");
+			expect(formatShortcut({ key: "C" })).toBe("⌘C");
+		} finally {
+			platform.mockRestore();
+			Reflect.deleteProperty(globalThis, "autoragIsRemote");
+		}
 	});
 
 	it("falls back to hostPlatform when viewerPlatform is absent (local desktop)", () => {

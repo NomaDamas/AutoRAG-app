@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { errorReason } from "../../../../shared/error-reason";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { DEFAULT_RELAY_URL, type RemoteRelayStatus } from "../../../../shared/remote-relay-contract";
 import { QrCode } from "./QrCode";
