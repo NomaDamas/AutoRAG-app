@@ -314,9 +314,10 @@ describe("AutoRAG plan provider: live catalog", () => {
 
 	it("gives up on a hung server after the timeout and lists the last catalog", async () => {
 		const plan = server(["vendor/main"]);
-		// The service reads these options on every call: the first sync keeps the default wait, so a busy
-		// machine cannot time it out, and only the hung listing runs against the short limit.
-		const catalog: { minIntervalMs: number; timeoutMs?: number } = { minIntervalMs: 0 };
+		// The service reads these options on every call: the first sync gets a wide limit (the 4 s default timed
+		// it out under the full suite on the Windows runner, leaving no catalog to fall back on), and only the hung
+		// listing runs against the short limit.
+		const catalog: { minIntervalMs: number; timeoutMs?: number } = { minIntervalMs: 0, timeoutMs: 60_000 };
 		const { service } = await build(plan.fetchImpl, catalog);
 		await service.syncAutoragCatalog();
 
