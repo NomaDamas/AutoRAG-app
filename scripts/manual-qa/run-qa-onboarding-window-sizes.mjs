@@ -148,7 +148,17 @@ try {
 	// the tour, at 820×560: the right sidebar does not fit beside the chat there
 	await setSize(app, [820, 560]);
 	await page.waitForTimeout(600);
-	await page.locator('[data-action="first-run-start"]').click();
+	await page.locator('[data-action="first-run-start"]').click({ timeout: 30_000 }).catch(async (error) => {
+		const state = await page.evaluate(() => ({
+			screen: document.querySelector(".fr-root")?.getAttribute("data-screen"),
+			viewport: [innerWidth, innerHeight],
+			buttons: [...document.querySelectorAll('[data-action="first-run-start"]')].map((b) => { const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); return { cls: b.className, box: [r.x, r.y, r.width, r.height], disabled: b.disabled, display: cs.display, visibility: cs.visibility, opacity: cs.opacity, anims: b.getAnimations({ subtree: true }).map((x) => [x.animationName ?? x.constructor.name, x.playState, x.effect?.getComputedTiming().iterations]) }; }),
+			allAnims: document.getAnimations().filter((x) => x.playState === "running").map((x) => [x.animationName ?? x.constructor.name, x.effect?.target?.className?.toString?.().slice(0, 60)]).slice(0, 10),
+		}));
+		console.log(`DIAG start click: ${JSON.stringify(state)}`);
+		await page.screenshot({ path: join(EVIDENCE, "diag-start-click.png") }).catch(() => undefined);
+		throw error;
+	});
 	await page.waitForSelector('.fr-root[data-screen="tour"]', { timeout: 20_000 });
 	await page.waitForTimeout(1200);
 	await page.screenshot({ path: join(EVIDENCE, "05-tour-start-820x560.png") });
