@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../../shared/error-reason";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, CornerLeftUp, File, Folder } from "lucide-react";
@@ -312,7 +313,7 @@ export function IndexMapPanel({ searchPaths, excludePaths, busy, refreshedKey = 
 							<strong>{percent}</strong><small>{focus === null ? t("settingsSources.scope.allFolders") : <><CornerLeftUp size={11} aria-hidden="true" />{t("settingsSources.indexMap.upShort")}</>}</small>
 						</button> : null}
 						{map === null && error === null ? <div className="index-map-overlay">{t("settingsSources.indexMap.loading")}</div> : null}
-						{map === null && error !== null ? <div className="index-map-overlay" role="alert">{t("settingsSources.indexMap.error", { message: error })}</div> : null}
+						{map === null && error !== null ? <div className="index-map-overlay" role="alert">{t("settingsSources.indexMap.error", { message: errorReason(error) })}</div> : null}
 						{map !== null && targets === 0 && sectors.length === 0 ? <div className="index-map-overlay">{t("settingsSources.indexMap.empty")}</div> : null}
 					</div>
 					<aside className="index-map-sidebar">

@@ -29,6 +29,7 @@ import type {
 	MagicActionRequest,
 	Question,
 	QuestionRequest,
+	SendRequest,
 } from "../../../shared/interaction-contract";
 import {
 	allowOnceAnswer,
@@ -45,6 +46,7 @@ import {
 	draftAt,
 	initialQuestionState,
 	selectOption,
+	sendAnswer,
 	sessionAllowKey,
 	setFreeform,
 	setFreeformOpen,
@@ -77,6 +79,13 @@ const DOCK_CARD =
 const BUTTON = "inline-flex h-28 items-center justify-center gap-4 rounded-6 px-10 text-meta font-medium leading-[16px] cursor-pointer transition-opacity duration-(--dur-color) ease-out";
 const PRIMARY_BUTTON = `${BUTTON} flex-none border-0 bg-accent text-on-accent enabled:hover:opacity-80 disabled:cursor-default disabled:opacity-50`;
 const SECONDARY_BUTTON = `${BUTTON} border border-border bg-window text-ink-body enabled:hover:opacity-80`;
+/** The send card's two answers: taller than the dock's other buttons, so the one that cannot be undone is easy to hit and to read. */
+const DECISION_BUTTON =
+	"inline-flex h-32 min-w-[88px] items-center justify-center rounded-6 px-16 text-[13px] font-medium leading-[16px] cursor-pointer transition-opacity duration-(--dur-color) ease-out hover:opacity-80";
+const DECISION_PRIMARY = `${DECISION_BUTTON} border-0 bg-accent text-on-accent`;
+const DECISION_SECONDARY = `${DECISION_BUTTON} border border-border bg-window text-ink-body`;
+/** A clear keyboard focus: a 2px ring set off from the control, so it never doubles the control's own border. */
+const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 /** 건너뛰기 and 중단: muted text, no box. */
 const LINK_BUTTON =
 	"inline-flex h-28 flex-none items-center border-0 bg-transparent p-0 text-meta font-medium leading-[16px] text-ink-muted whitespace-nowrap cursor-pointer hover:text-ink";
@@ -127,7 +136,7 @@ export function InteractionDock({ request, onStop }: InteractionDockProps): Reac
 			if (event.key !== "Escape" || event.isComposing) return;
 			event.preventDefault();
 			event.stopPropagation();
-			answerRequest(request.id, request.kind === "approval" ? denyAnswer() : cancelAnswer());
+			answerRequest(request.id, request.kind === "approval" ? denyAnswer() : request.kind === "send" ? sendAnswer("deny") : cancelAnswer());
 		};
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);
@@ -135,6 +144,7 @@ export function InteractionDock({ request, onStop }: InteractionDockProps): Reac
 
 	if (request.kind === "automation") return <AutomationRequestCard request={request} />;
 	if (request.kind === "magic-action") return <MagicActionRequestCard request={request} />;
+	if (request.kind === "send") return <SendCard request={request} />;
 	return request.kind === "approval" ? (
 		<ApprovalCard request={request} />
 	) : (
@@ -363,6 +373,60 @@ function QuestionCard({ request, onStop }: { readonly request: QuestionRequest; 
 		</div>
 	);
 }
+
+/**
+ * A message the agent wants to send out of this machine. It cannot be taken back, so the whole draft is shown (never a
+ * cut of it) and nothing else: no title, no icon, no second box. The person reads it and picks one of two buttons.
+ * The focus starts on "don't send", so a stray Enter sends nothing, and only the send button sends. Escape refuses.
+ */
+function SendCard({ request }: { readonly request: SendRequest }): ReactElement {
+	const { t } = useTranslation();
+	const hasTo = request.to !== undefined && request.to.length > 0;
+	const hasSubject = request.subject !== undefined && request.subject !== "";
+
+	return (
+		<div className={DOCK_CARD} role="alertdialog" aria-label={t("interaction.send.headline")}>
+			<div className="flex flex-col gap-12" data-send-draft>
+				<dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-12 gap-y-4 border-b border-divider pb-12 select-text">
+					<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.channel")}</dt>
+					<dd className="m-0 text-[12px] leading-[20px] text-ink-muted">
+						{request.where?.kind === "gmail"
+							? t(request.where.mode === "draft" ? "interaction.send.whereGmailDraft" : "interaction.send.whereGmail", { account: request.where.account })
+							: (request.destination ?? request.channel)}
+					</dd>
+					{hasTo ? (
+						<>
+							<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.to")}</dt>
+							<dd className="m-0 text-[13px] leading-[20px] text-ink">{request.to?.join(", ")}</dd>
+						</>
+					) : null}
+					{hasSubject ? (
+						<>
+							<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.subject")}</dt>
+							<dd className="m-0 text-[13px] font-medium leading-[20px] text-ink">{request.subject}</dd>
+						</>
+					) : null}
+				</dl>
+				<pre
+					className="m-0 max-h-[260px] select-text overflow-auto whitespace-pre-wrap break-words font-sans text-[13px] leading-[20px] text-ink"
+					data-send-body
+				>
+					{request.text}
+				</pre>
+			</div>
+
+			<div className="flex items-center justify-end gap-8" data-send-actions>
+				<button type="button" autoFocus className={`${DECISION_SECONDARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("deny"))}>
+					{t("interaction.send.dontSend")}
+				</button>
+				<button type="button" className={`${DECISION_PRIMARY} ${FOCUS_RING}`} onClick={() => answerRequest(request.id, sendAnswer("send"))}>
+					{t("interaction.send.send")}
+				</button>
+			</div>
+		</div>
+	);
+}
+
 
 /**
  * The file-change approval (Figma 625:6871): a shield, the question and under it what the gate flagged and why; the

@@ -19,7 +19,7 @@ import type {
 import { DEFAULT_SETTINGS, normalizeAutomationNames } from "../shared/settings-contract";
 import { isApprovalMode, normalizeApprovalMode } from "../shared/interaction-contract";
 import { t } from "../shared/i18n/core";
-import { normalizeSidebarSettings } from "../shared/sidebar-contract";
+import { normalizeMobileBrowseSettings, normalizeSidebarSettings } from "../shared/sidebar-contract";
 import { normalizeContextMenuSettings } from "../shared/context-menu-contract";
 import { normalizeShortcutSettings } from "../shared/shortcuts-contract";
 import { normalizeTunnelHostname } from "../shared/remote-contract";
@@ -31,6 +31,7 @@ import type { ProviderCredentialService } from "./provider-credentials";
 import type { RefreshScheduler } from "./refresh-scheduler";
 import type { McpSettingsService } from "./mcp-settings-service";
 import type { ProviderAuthService } from "./provider-auth-service";
+import type { ChatSourcesService } from "./chat-sources";
 
 interface SettingsState {
 	settings: AppSettings;
@@ -60,6 +61,7 @@ export interface SettingsServiceDeps {
 	readonly mcp?: McpSettingsService;
 	/** How another agent starts Dazzi's own MCP server. */
 	readonly mcpConnect?: () => McpConnectInfo;
+	readonly chats?: ChatSourcesService;
 	readonly onProviderLoginEvent?: (event: ProviderLoginEvent) => void;
 	readonly onSettingsChanged?: (settings: AppSettings) => void;
 	/** The interface language a profile without a stored choice starts in (the OS language); Korean when omitted. */
@@ -84,6 +86,7 @@ async function loadState(path: string, defaults: AppSettings): Promise<SettingsS
 				appearance: persisted.appearance === "dark" ? "dark" : "light",
 				approvalMode: normalizeApprovalMode(persisted.approvalMode, defaults.approvalMode),
 				sidebar: persisted.sidebar === undefined ? defaults.sidebar : normalizeSidebarSettings(persisted.sidebar),
+				mobileBrowse: normalizeMobileBrowseSettings(persisted.mobileBrowse),
 				contextMenu: persisted.contextMenu === undefined ? defaults.contextMenu : normalizeContextMenuSettings(persisted.contextMenu),
 				shortcuts: persisted.shortcuts === undefined ? defaults.shortcuts : normalizeShortcutSettings(persisted.shortcuts),
 				quickSearch: persisted.quickSearch === undefined ? defaults.quickSearch : normalizeQuickSearchSettings(persisted.quickSearch),
@@ -150,6 +153,10 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 		if (deps.mcpConnect === undefined) throw new Error("MCP connection info is unavailable");
 		return deps.mcpConnect;
 	};
+	const requireChats = (): ChatSourcesService => {
+		if (deps.chats === undefined) throw new Error("Chat lists are unavailable");
+		return deps.chats;
+	};
 
 	return {
 		get: async () => (await statePromise).settings,
@@ -165,6 +172,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 				const appearance = patch.appearance === "dark" || patch.appearance === "light" ? patch.appearance : current.settings.appearance;
 				const approvalMode = isApprovalMode(patch.approvalMode) ? patch.approvalMode : current.settings.approvalMode;
 				const sidebar = patch.sidebar === undefined ? current.settings.sidebar : normalizeSidebarSettings(patch.sidebar);
+				const mobileBrowse = patch.mobileBrowse === undefined ? current.settings.mobileBrowse : normalizeMobileBrowseSettings(patch.mobileBrowse);
 				const contextMenu = patch.contextMenu === undefined ? current.settings.contextMenu : normalizeContextMenuSettings(patch.contextMenu);
 				const shortcuts = patch.shortcuts === undefined ? current.settings.shortcuts : normalizeShortcutSettings(patch.shortcuts);
 				let remoteTunnelHostname = current.settings.remoteTunnelHostname;
@@ -177,7 +185,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 				}
 				const quickSearch = patch.quickSearch === undefined ? current.settings.quickSearch : normalizeQuickSearchSettings(patch.quickSearch);
 				const automationNames = patch.automationNames === undefined ? current.settings.automationNames : normalizeAutomationNames(patch.automationNames);
-				current.settings = { ...current.settings, ...patch, appearance, approvalMode, sidebar, contextMenu, shortcuts, quickSearch, remoteTunnelHostname, automationNames };
+				current.settings = { ...current.settings, ...patch, appearance, approvalMode, sidebar, mobileBrowse, contextMenu, shortcuts, quickSearch, remoteTunnelHostname, automationNames };
 				return current;
 			});
 			deps.onSettingsChanged?.(state.settings);
@@ -242,6 +250,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 		providersUpsert: (input: ProviderServerInput) => requireProviders().upsert(input),
 		providersRemove: (id: string) => requireProviders().remove(id),
 		providersTest: (id: string) => requireProviders().test(id),
+		providersDetectDecision: (id: string) => requireProviders().detectDecision(id),
 		embeddingGet: () => requireEmbedding().get(),
 		embeddingPlan: (request: EmbeddingChangeRequest) => requireEmbedding().plan(request),
 		embeddingApply: (request: EmbeddingChangeRequest) => requireEmbedding().apply(request),
@@ -249,5 +258,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsBridge
 		mcpUpsert: (input: McpServerInput) => requireMcp().upsert(input),
 		mcpRemove: (name: string) => requireMcp().remove(name),
 		mcpConnectInfo: async () => requireMcpConnect()(),
+		chatProbe: (type: string) => requireChats().probe(type),
+		chatList: (type: string) => requireChats().list(type),
 	};
 }

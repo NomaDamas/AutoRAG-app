@@ -8,7 +8,7 @@
  *
  *   bun run qa script --host --skip-build scripts/manual-qa/run-qa-live-pdf-locale.mjs
  */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -268,11 +268,7 @@ try {
 	for (const page of app.windows()) await page.screenshot({ path: join(EVIDENCE, "failure.png") }).catch(() => undefined);
 } finally {
 	await app.close().catch(() => undefined);
-	try {
-		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
-	}
+	rmRetry(WORK);
 }
 
 async function countImages() {

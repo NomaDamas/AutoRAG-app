@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -52,8 +53,8 @@ export function RunErrorNotice({ message, action, onOpenSettings, onOpenSource, 
 		<>
 		<NoticeCard
 			tone={warnTone ? "warning" : "error"}
-			title={view.title ?? message}
-			footer={view.title === null ? undefined : <ErrorDetails message={message} className="mt-0" quiet />}
+			title={view.title ?? errorReason(message)}
+			footer={(view.title ?? errorReason(message)) === message ? undefined : <ErrorDetails message={message} className="mt-0" quiet />}
 			actions={entries.map((entry) => ({
 				label: entry.id === "fix" && isFixingThis ? t("appError.fix.sidebar.running") : entry.label,
 				primary: entry.primary,

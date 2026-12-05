@@ -5,6 +5,7 @@
  * draft show, in the interface language.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import type { AutomationEventType, AutomationRule, AutomationRun } from "../../../shared/automation-contract";
 import { i18n, t } from "../../../shared/i18n/core";
 
@@ -265,7 +266,7 @@ export function failReason(run: AutomationRun): string {
 	if (run.timedOut) return t("automations.fail.timeout");
 	if (run.error !== undefined) {
 		const missing = /spawn (\S+) ENOENT/.exec(run.error)?.[1];
-		return missing === undefined ? run.error : t("automations.fail.missing", { name: missing });
+		return missing === undefined ? errorReason(run.error) : t("automations.fail.missing", { name: missing });
 	}
 	if (run.signal !== null) return t("automations.fail.signal", { signal: run.signal });
 	if (run.exitCode !== null) return t("automations.fail.code", { code: run.exitCode });

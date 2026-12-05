@@ -14,6 +14,7 @@ import type { DevLabel } from "../shared/app-info";
 import { isAppLanguage, LANGUAGE_FLAG } from "../shared/language-contract";
 import type { AppSettings } from "../shared/settings-contract";
 import { createPreviewBridge } from "../preview/node/bridge";
+import { createPlayerBridge } from "../player/node/bridge";
 import { REMOTE_CHANNELS, type RemoteAccessBridge, type RemoteAccessStatus } from "../shared/remote-contract";
 import { REMOTE_RELAY_CHANNELS, type RemoteRelayBridge, type RemoteRelayStatus } from "../shared/remote-relay-contract";
 import { QUICK_SEARCH_CHANNELS, type QuickSearchSettingsBridge } from "../shared/quick-search-contract";
@@ -24,6 +25,7 @@ import { createDocumentEditorBridge } from "./document-editor-bridge";
 import { createMagicActionBridge } from "./magic-action-bridge";
 import { createFsBridge } from "./fs-bridge";
 import { createIndexActivityBridge } from "./index-activity-bridge";
+import { createGmailBridge } from "./gmail-bridge";
 import { createInteractionBridge } from "./interaction-bridge";
 import { createIndexProblemBridge } from "./index-problem-bridge";
 import { createLiveBridge } from "./live-bridge";
@@ -72,6 +74,7 @@ contextBridge.exposeInMainWorld("autorag", {
 	conversion: createConversionBridge(ipcRenderer),
 	defaultFileManager: createDefaultFileManagerBridge(ipcRenderer),
 	indexActivity: createIndexActivityBridge(ipcRenderer),
+	gmail: createGmailBridge(ipcRenderer),
 	interaction: createInteractionBridge(ipcRenderer),
 	indexProblem: createIndexProblemBridge(ipcRenderer),
 	errorFix: createErrorFixBridge(ipcRenderer),
@@ -82,6 +85,7 @@ contextBridge.exposeInMainWorld("autorag", {
 	onboarding: createOnboardingBridge(ipcRenderer),
 	osRequests: createOsRequestBridge(ipcRenderer),
 	preview: createPreviewBridge(ipcRenderer),
+	player: createPlayerBridge(ipcRenderer),
 	search: createSearchBridge(ipcRenderer),
 	settings: createSettingsBridge(ipcRenderer),
 	services: createServicesBridge(ipcRenderer),
@@ -109,6 +113,7 @@ function createRemoteRelayBridge(ipcRenderer: IpcRenderer): RemoteRelayBridge {
 		openPeerUi: (peerDeviceId) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.openPeerUi, peerDeviceId),
 		createAgentToken: (mode, label) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.createAgentToken, mode, label),
 		revokeAgentToken: (id) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.revokeAgentToken, id),
+		setAiAppMode: (mode) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.setAiAppMode, mode),
 		onChange: (listener) => {
 			const handler = (_event: IpcRendererEvent, status: RemoteRelayStatus): void => listener(status);
 			ipcRenderer.on(REMOTE_RELAY_CHANNELS.changed, handler);

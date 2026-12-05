@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { PreviewDocument } from "../shared/contract";
@@ -76,7 +77,7 @@ function usePageDraw(draw: DrawPage, index: number, width: number | null, holder
 				setDrawn(true);
 			})
 			.catch((caught: unknown) => {
-				if (!cancelled) onError(caught instanceof Error ? caught.message : t("quickLook.paged.drawFailed"));
+				if (!cancelled) onError(errorReason(caught, t("quickLook.paged.drawFailed")));
 			});
 		return () => {
 			cancelled = true;

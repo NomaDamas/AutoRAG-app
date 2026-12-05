@@ -34,7 +34,7 @@
 // Prerequisites: `bun run build`.
 
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { finderWindow, launchFinder } from "./launch-finder.mjs";
@@ -51,6 +51,16 @@ const REVEAL_FILE = join(REVEAL_DIR, "find-me-in-dazzi.txt");
 const EXTRA_FILE = join(TARGET_DIR, "opened-via-default-manager.txt");
 const DESKTOP_FOLDER = isMac ? join(homedir(), "Desktop", `dazzi-qa-desktop-${Date.now()}`) : null;
 const DESKTOP_FILE = DESKTOP_FOLDER ? join(DESKTOP_FOLDER, "opened-from-desktop.txt") : null;
+const MAC_DMG_VOL_NAME = `DazziQaDmg${Date.now()}`;
+const MAC_DMG_MOUNT = isMac ? `/Volumes/${MAC_DMG_VOL_NAME}` : null;
+const MAC_DMG_FILE = isMac ? join(WORK, `${MAC_DMG_VOL_NAME}.dmg`) : null;
+const MAC_DMG_MARKER = "inside-dmg-installer.txt";
+const MAC_PACKAGE_DIR = isMac ? join(WORK, "SampleDoc.pages") : null;
+const MAC_PACKAGE_INNER = MAC_PACKAGE_DIR ? join(MAC_PACKAGE_DIR, "package-inner.txt") : null;
+const WIN_ZIP_FILE = isWindows ? join(WORK, "sample-archive.zip") : null;
+const WIN_GODMODE_DIR = isWindows ? join(WORK, "GodMode.{ED7BA470-8E54-465E-825C-99712043E01C}") : null;
+const WIN_BAT_FILE = isWindows ? join(WORK, "native-exec-test.bat") : null;
+const WIN_BAT_PROOF = isWindows ? join(WORK, "native-exec-proof.txt") : null;
 
 for (const dir of [USER_DATA, TARGET_DIR, REVEAL_DIR]) mkdirSync(dir, { recursive: true });
 writeFileSync(REVEAL_FILE, "reveal target\n");
@@ -58,6 +68,32 @@ writeFileSync(EXTRA_FILE, "folder open target\n");
 if (DESKTOP_FOLDER && DESKTOP_FILE) {
 	mkdirSync(DESKTOP_FOLDER, { recursive: true });
 	writeFileSync(DESKTOP_FILE, "desktop folder intercept target\n");
+}
+if (isMac && MAC_DMG_FILE && MAC_PACKAGE_DIR && MAC_PACKAGE_INNER) {
+	const dmgSrc = join(WORK, "dmg-src");
+	mkdirSync(dmgSrc, { recursive: true });
+	writeFileSync(join(dmgSrc, MAC_DMG_MARKER), "dmg payload\n");
+	execFileSync("/usr/bin/hdiutil", ["create", "-volname", MAC_DMG_VOL_NAME, "-srcfolder", dmgSrc, "-ov", "-format", "UDZO", MAC_DMG_FILE], {
+		timeout: 30_000,
+	});
+	mkdirSync(MAC_PACKAGE_DIR, { recursive: true });
+	writeFileSync(MAC_PACKAGE_INNER, "opaque pages package\n");
+}
+if (isWindows && WIN_ZIP_FILE && WIN_GODMODE_DIR && WIN_BAT_FILE && WIN_BAT_PROOF) {
+	const zipSrc = join(WORK, "zip-src");
+	mkdirSync(zipSrc, { recursive: true });
+	writeFileSync(join(zipSrc, "archived.txt"), "zip payload\n");
+	execFileSync(
+		"powershell.exe",
+		[
+			"-NoProfile",
+			"-Command",
+			`Compress-Archive -Path '${zipSrc.replaceAll("'", "''")}\\*' -DestinationPath '${WIN_ZIP_FILE.replaceAll("'", "''")}' -Force`,
+		],
+		{ timeout: 15_000, windowsHide: true },
+	);
+	mkdirSync(WIN_GODMODE_DIR, { recursive: true });
+	writeFileSync(WIN_BAT_FILE, `@echo off\r\necho EXECUTED> "${WIN_BAT_PROOF}"\r\n`);
 }
 
 let failures = 0;
@@ -103,7 +139,7 @@ try {
 
 	// Open Settings → General (Default File Manager is now the top section and defaults to ON).
 	await page.locator(".sidebar__item--settings").click();
-	const dfmSwitch = page.getByRole("switch", { name: /Use as Default File Manager|기본 파일 관리자로 사용/u });
+	const dfmSwitch = page.getByRole("switch", { name: /Use as Default File Manager|Always open folders in Dazzi|기본 파일 관리자로 사용|폴더를 Dazzi로 항상 열기/u });
 	await dfmSwitch.waitFor({ timeout: 20_000 });
 	check("default file manager switch defaults to ON at top of General", (await dfmSwitch.getAttribute("aria-checked")) === "true");
 
@@ -123,7 +159,7 @@ try {
 		check("macOS native AppleEvent misc/mvis hook loaded", initialStatus.macRevealHookLoaded === true);
 
 		const macInterceptSwitch = page.getByRole("switch", {
-			name: /Open Desktop folders and new Finder windows in Dazzi|바탕화면 폴더·새 Finder 창도 Dazzi로 열기/u,
+			name: /Open Desktop folders and new Finder windows in Dazzi|Also open new Finder windows in Dazzi|바탕화면 폴더·새 Finder 창도 Dazzi로 열기|새 Finder 창도 Dazzi로 열기/u,
 		});
 		await macInterceptSwitch.waitFor({ timeout: 10_000 });
 		check("macOS Finder window intercept sub-switch is ON by default when enabled", (await macInterceptSwitch.getAttribute("aria-checked")) === "true");
@@ -193,6 +229,58 @@ function run(argv) {
 		}, 10_000);
 		check("macOS intercepted Finder window is closed automatically", remainingFinderWindows === true);
 		await page.screenshot({ path: join(OUT, "02b-mac-desktop-folder-intercepted.png") });
+
+		// DMG & mounted disk-image exception QA:
+		// 1. Opening a .dmg via `--autorag-default-open` hands off to native macOS (DiskImageMounter) instead of opening in Dazzi.
+		const macExecPath = await app.evaluate(() => process.execPath);
+		const macAppPath = await app.evaluate(({ app: electronApp }) => electronApp.getAppPath());
+		const macIsPackaged = await app.evaluate(({ app: electronApp }) => electronApp.isPackaged);
+		const dmgHelperArgs = [
+			...(macIsPackaged ? [] : [macAppPath]),
+			`--user-data-dir=${USER_DATA}`,
+			"--autorag-default-open",
+			MAC_DMG_FILE,
+		];
+		execFileSync(macExecPath, dmgHelperArgs, { timeout: 20_000 });
+		const dmgMounted = await until(async () => {
+			try {
+				const hdi = execFileSync("/usr/bin/hdiutil", ["info", "-plist"], { encoding: "utf8" });
+				return hdi.includes(`<string>${MAC_DMG_MOUNT}</string>`);
+			} catch {
+				return false;
+			}
+		}, 20_000);
+		check("macOS .dmg handed off via --autorag-default-open mounts natively instead of hijacking into Dazzi", dmgMounted === true, MAC_DMG_MOUNT);
+
+		// 2. Opening the mounted DMG volume in Finder stays open in Finder (NOT closed/intercepted by mac-finder-watcher).
+		execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", openDesktopInFinderJxa, MAC_DMG_MOUNT], { encoding: "utf8" });
+		await sleep(1200);
+		const dmgFinderStillOpen = Number(
+			execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", 'const F = Application("Finder"); String(F.finderWindows().length)'], {
+				encoding: "utf8",
+			}).trim(),
+		);
+		const dmgRowInDazzi = await page.locator(`[data-path="${join(MAC_DMG_MOUNT, MAC_DMG_MARKER)}"]`).count();
+		check("macOS mounted DMG Finder window is NOT closed by mac-finder-watcher", dmgFinderStillOpen >= 1, `finderWindows=${dmgFinderStillOpen}`);
+		check("macOS mounted DMG contents are NOT hijacked into Dazzi", dmgRowInDazzi === 0, `dmgRowInDazzi=${dmgRowInDazzi}`);
+
+		// 3. Sending AppleEvent misc/mvis for the mounted DMG root (simulating DiskImageMounter -> NSFileViewer) does NOT open it in Dazzi.
+		execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", sendAeJxa, String(mainPid), MAC_DMG_MOUNT], { encoding: "utf8" });
+		await sleep(800);
+		const dmgRowAfterReveal = await page.locator(`[data-path="${join(MAC_DMG_MOUNT, MAC_DMG_MARKER)}"]`).count();
+		check("macOS AppleEvent misc/mvis for mounted DMG volume is NOT hijacked into Dazzi", dmgRowAfterReveal === 0);
+
+		// 4. Opening an opaque macOS package (.pages directory) via `--autorag-default-open` does NOT open its internals as a folder in Dazzi.
+		execFileSync(macExecPath, [
+			...(macIsPackaged ? [] : [macAppPath]),
+			`--user-data-dir=${USER_DATA}`,
+			"--autorag-default-open",
+			MAC_PACKAGE_DIR,
+		], { timeout: 20_000 });
+		await sleep(800);
+		const pkgRowInDazzi = await page.locator(`[data-path="${MAC_PACKAGE_INNER}"]`).count();
+		check("macOS package (.pages) is NOT opened as a folder in Dazzi", pkgRowInDazzi === 0);
+		await page.screenshot({ path: join(OUT, "02c-mac-dmg-and-package-not-hijacked.png") });
 	}
 
 	if (isWindows) {
@@ -256,6 +344,44 @@ function run(argv) {
 	check("--autorag-default-open hands folder to running Dazzi window", opened !== false, EXTRA_FILE);
 	await page.screenshot({ path: join(OUT, "03-folder-opened-via-handoff.png") });
 
+	if (isWindows && WIN_BAT_FILE && WIN_BAT_PROOF && WIN_ZIP_FILE && WIN_GODMODE_DIR) {
+		// 1. Executable / batch file passed to `--autorag-default-open` runs natively (never hijacked into Dazzi).
+		execFileSync(execPath, [...(isPackaged ? [] : [appPath]), `--user-data-dir=${USER_DATA}`, "--autorag-default-open", WIN_BAT_FILE], {
+			timeout: 20_000,
+			windowsHide: true,
+		});
+		const batExecuted = await until(() => existsSync(WIN_BAT_PROOF), 10_000);
+		check("Windows executable (.bat) handed to --autorag-default-open runs natively", batExecuted === true, WIN_BAT_PROOF);
+
+		// 2. Real OS Start-Process on .bat while HKCU Folder key is active still runs natively (never intercepted by Dazzi).
+		rmSync(WIN_BAT_PROOF, { force: true });
+		execFileSync("powershell.exe", ["-NoProfile", "-Command", `Start-Process -FilePath '${WIN_BAT_FILE.replaceAll("'", "''")}' -WindowStyle Hidden`], {
+			timeout: 15_000,
+			windowsHide: true,
+		});
+		const batShellExec = await until(() => existsSync(WIN_BAT_PROOF), 10_000);
+		check("Windows ShellExecute on executable while Dazzi is default manager runs natively", batShellExec === true);
+
+		// 3. Real .exe (`hostname.exe`), .zip CompressedFolder, and GodMode .{GUID} folder handed to --autorag-default-open are NOT hijacked into Dazzi.
+		const winExePath = "C:\\Windows\\System32\\hostname.exe";
+		execFileSync(execPath, [...(isPackaged ? [] : [appPath]), `--user-data-dir=${USER_DATA}`, "--autorag-default-open", winExePath], {
+			timeout: 20_000,
+			windowsHide: true,
+		});
+		execFileSync(execPath, [...(isPackaged ? [] : [appPath]), `--user-data-dir=${USER_DATA}`, "--autorag-default-open", WIN_ZIP_FILE], {
+			timeout: 20_000,
+			windowsHide: true,
+		});
+		execFileSync(execPath, [...(isPackaged ? [] : [appPath]), `--user-data-dir=${USER_DATA}`, "--autorag-default-open", WIN_GODMODE_DIR], {
+			timeout: 20_000,
+			windowsHide: true,
+		});
+		await sleep(800);
+		const stillOnTargetDir = (await openedRow.count()) > 0;
+		check("Windows .exe, .zip, and GodMode .{GUID} do NOT hijack active Dazzi tab", stillOnTargetDir === true);
+		await page.screenshot({ path: join(OUT, "03b-win-exceptions-not-hijacked.png") });
+	}
+
 	// Turn OFF and verify clean OS restore
 	await page.locator(".sidebar__item--settings").click();
 	await dfmSwitch.waitFor({ timeout: 15_000 });
@@ -279,6 +405,13 @@ function run(argv) {
 	failures += 1;
 } finally {
 	if (app !== undefined) await app.close().catch(() => {});
+	if (isMac && MAC_DMG_MOUNT) {
+		try {
+			execFileSync("/usr/bin/hdiutil", ["detach", "-force", MAC_DMG_MOUNT], { timeout: 10_000 });
+		} catch {
+			// Already detached or never mounted.
+		}
+	}
 	rmSync(WORK, { recursive: true, force: true });
 	if (DESKTOP_FOLDER) rmSync(DESKTOP_FOLDER, { recursive: true, force: true });
 }

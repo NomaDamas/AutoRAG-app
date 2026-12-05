@@ -93,6 +93,12 @@
   --ql-hud-pill: rgba(255,255,255,0.16);
   --ql-hud-track: rgba(255,255,255,0.25);
   --ql-hud-badge: rgba(20,20,22,0.5);
+  /* The playlist player is a dark media window in both appearances, like the HUD it shares. */
+  --ql-player-sidebar: #18181A;
+  --ql-player-row-hover: rgba(255,255,255,0.07);
+  --ql-player-row-current: rgba(10,132,255,0.30);
+  --ql-player-accent: #0A84FF;
+  --ql-player-menu: rgba(38,38,40,0.97);
   --ql-font: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --ql-font-mono: "SF Mono", ui-monospace, Menlo, Consolas, "Cascadia Mono", "JetBrains Mono", "D2Coding", "Noto Sans KR", monospace;
   --backdrop-ql-hud: blur(24px) saturate(180%);
@@ -433,6 +439,18 @@
    * the disclosure triangle turns over the same time. useDisclosureMotion reads both values. */
   --dur-disclosure: 220ms;
   --ease-disclosure: var(--ease-pane);
+  /* A tab opening or closing in its strip: it grows in from nothing while its neighbours give up the room, and
+   * shrinks away the same way. 0.25s with ease-in-ease-out is AppKit's default animation timing, chosen to sit
+   * close to Finder's tab bar; Finder's own curve was not measured. The curve must stay symmetric: a tab closed
+   * while it is still opening turns around where it is (closeHeadStart, state/tab-strip-motion.ts). TabStrip
+   * reads --dur-tab. */
+  --dur-tab: 250ms;
+  --ease-tab: cubic-bezier(0.42, 0, 0.58, 1);
+  /* A sidebar (left, or the inspector on the right) shown or hidden: the window grid slides its column to or
+   * from zero and the content takes or gives the room. The same AppKit default timing as a tab, as an
+   * approximation of Finder's sidebar; Finder's own curve was not measured. */
+  --dur-sidebar: 250ms;
+  --ease-sidebar: cubic-bezier(0.42, 0, 0.58, 1);
   --dur-color: 150ms;
   --dur-color-slow: 200ms;
   --dur-knob: 200ms;

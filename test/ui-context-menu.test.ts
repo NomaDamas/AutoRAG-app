@@ -211,6 +211,52 @@ describe("buildContextMenu row actions", () => {
 	});
 });
 
+describe("buildContextMenu video playlist", () => {
+	const videos = [
+		{ name: "a.mp4", kind: "file" as const },
+		{ name: "b.MKV", kind: "file" as const },
+		{ name: "notes.pdf", kind: "file" as const },
+		{ name: "c.avi", kind: "file" as const },
+	];
+	const selection = { ...file, target: videos[0] ?? file.target, selectionCount: videos.length, targets: videos };
+	const actions = (input: ContextMenuInput): string[] => items(buildContextMenu(input)).map((i) => i.action);
+
+	it("offers Play as Playlist for the selection's videos, in its own group after the open group", () => {
+		const menu = buildContextMenu({ ...selection, player: "closed" });
+		const play = items(menu).find((i) => i.action === "playVideos");
+		expect(play?.label).toContain("3");
+		const at = menu.findIndex((entry) => entry.kind === "item" && entry.action === "playVideos");
+		expect(menu[at - 1]?.kind).toBe("separator");
+		expect(actions({ ...selection, player: "closed" }).slice(0, 3)).toEqual(["quickLook", "openWith", "playVideos"]);
+	});
+
+	it("offers Add to Playlist only while the player is open", () => {
+		expect(actions({ ...selection, player: "closed" })).not.toContain("addToPlaylist");
+		expect(actions({ ...selection, player: "open" })).toEqual(expect.arrayContaining(["playVideos", "addToPlaylist"]));
+	});
+
+	it("offers a single video too, and nothing for a selection without videos", () => {
+		const single = { ...file, target: { name: "clip.mov", kind: "file" as const }, targets: [{ name: "clip.mov", kind: "file" as const }] };
+		expect(actions({ ...single, player: "closed" })).toContain("playVideos");
+		expect(actions({ ...file, targets: [file.target], player: "open" })).not.toEqual(expect.arrayContaining(["playVideos"]));
+		expect(actions({ ...file, targets: [file.target], player: "open" })).not.toContain("addToPlaylist");
+	});
+
+	it("offers nothing where there is no player, in the Trash, or when the item is hidden", () => {
+		expect(actions(selection)).not.toContain("playVideos");
+		expect(actions({ ...selection, player: "open", inTrash: true })).not.toContain("playVideos");
+		const hidden = normalizeContextMenuSettings({ hiddenItems: ["builtin:playVideos"] });
+		const menu = actions({ ...selection, player: "open", contextMenu: hidden });
+		expect(menu).not.toContain("playVideos");
+		expect(menu).not.toContain("addToPlaylist");
+	});
+
+	it("never counts a folder named like a video", () => {
+		const folder = { name: "Trip.mp4", kind: "folder" as const };
+		expect(actions({ ...file, target: folder, targets: [folder], player: "open" })).not.toContain("playVideos");
+	});
+});
+
 describe("buildContextMenu in the Recents view", () => {
 	const recentFile = { ...file, inRecents: true };
 

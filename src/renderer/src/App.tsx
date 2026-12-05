@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { QuickLookTarget } from "../../preview/shared/contract";
@@ -76,8 +77,10 @@ import { basename, dirname } from "./state/paths";
 import { requestSettingsCategory } from "./state/settings-navigation";
 import { aiPanelTabs, AI_SEARCH_PATH, AUTOMATIONS_PATH, editorFilePathOf, SETTINGS_PATH } from "./state/tabs";
 import { allTabs, canCloseWorkspaceTab, closeSettingsInWorkspace, createWorkspace, focusAiSearchInWorkspace, focusPane, moveTab, resizeSplit, type Workspace } from "./state/workspace";
-import { windowColumns } from "./state/window-layout";
+import { CONTENT_MIN_WIDTH, sameWindowColumns, windowColumns, windowColumnsSlide, type WindowColumnsInput } from "./state/window-layout";
+import { useWindowPanels } from "./hooks/useWindowPanels";
 import { FirstRun, type FirstRunHost } from "./first-run/FirstRun";
+import { FirstIndexDone } from "./first-run/FirstIndexDone";
 import { showAiSearchAlone } from "./first-run/tour";
 import { Tutorials } from "./first-run/Tutorials";
 import type { TutorialEffect, TutorialFacts } from "./first-run/tutorial-steps";
@@ -85,6 +88,8 @@ import { cn } from "./lib/cn";
 
 const autorag = window.autorag;
 
+/** The content's cell in the window grid (sidebar | content | inspector). */
+const CONTENT_CELL: CSSProperties = { gridColumn: 2, gridRow: 1 };
 /**
  * The Finder chrome (left sidebar, toolbar and panes) stays mounted while Settings takes over, so tabs, AI chats and
  * scroll positions survive. A utility class such as `flex` beats the `hidden` attribute, so it hides with a style.
@@ -169,10 +174,12 @@ function iconRect(path: string): Bounds | null {
 
 /** Vertical pane resize grip: an invisible 6px hit strip with a hover wash. */
 function PaneGrip({
+	grip,
 	position,
 	label,
 	onDelta,
 }: {
+	readonly grip: "sidebar" | "inspector";
 	readonly position: { readonly left: number } | { readonly right: number };
 	readonly label: string;
 	/** Incremental horizontal delta (px) since the last move event. */
@@ -184,6 +191,7 @@ function PaneGrip({
 			role="separator"
 			aria-label={label}
 			aria-orientation="vertical"
+			data-grip={grip}
 			className="absolute top-0 bottom-0 z-20 w-6 cursor-col-resize [-webkit-app-region:no-drag] hover:bg-accent-soft"
 			style={position}
 			onPointerDown={(event) => {
@@ -252,6 +260,15 @@ export function App(): ReactElement {
 	const [automationStarter, setAutomationStarter] = useState<number | null>(null);
 	const [sidebarWidth, setSidebarWidth] = useState(() => loadNumber(SIDEBAR_WIDTH_KEY, SIDEBAR_MIN));
 	const [inspectorWidth, setInspectorWidth] = useState(() => loadNumber(INSPECTOR_WIDTH_KEY, INSPECTOR_MIN));
+	/**
+	 * Where each sidebar is at the window's width: `sidebarVisible` / `inspectorVisible` are the person's choice, and a
+	 * sidebar the window has no room for folds (and opens over the content from its show button). See `useWindowPanels`.
+	 */
+	const panels = useWindowPanels({ sidebarVisible, setSidebarVisible, inspectorVisible, setInspectorVisible, sidebarWidth, inspectorWidth });
+	const sidebarDocked = panels.sidebar === "docked";
+	const inspectorDocked = panels.inspector === "docked";
+	const sidebarShown = sidebarDocked || panels.sidebar === "overlay";
+	const inspectorShown = inspectorDocked || panels.inspector === "overlay";
 	const [listColumns, setListColumns] = useState<ListColumnsState>(loadListColumns);
 	const [sourceStatus, setSourceStatus] = useState<SourceStatusMap>({});
 	/** The sidebar AI Search item is under an attachment drag. */
@@ -279,7 +296,7 @@ export function App(): ReactElement {
 			.catch(() => setTutorialsAllowed(false));
 	}, []);
 	const [tagColorsFdaOpen, setTagColorsFdaOpen] = useState(false);
-	const reportTagError = useCallback((error: unknown) => showErrorToast(error instanceof Error ? error.message : String(error)), [showErrorToast]);
+	const reportTagError = useCallback((error: unknown) => showErrorToast(errorReason(error)), [showErrorToast]);
 	const grantTagColors = useCallback(() => setTagColorsFdaOpen(true), []);
 	const tagCatalog = useTagCatalogLoader(source, reportTagError);
 
@@ -452,6 +469,8 @@ export function App(): ReactElement {
 				if (aiTab !== undefined) aiHandlesRef.current.get(aiTab.id)?.newChat();
 			},
 			setCovered: setFirstRunCovered,
+			showInspector: () => panels.showInspector(),
+			releaseInspector: () => panels.closeOverlay(),
 		}),
 		[],
 	);
@@ -472,6 +491,8 @@ export function App(): ReactElement {
 	/** While Settings is open the Finder's search box is hidden, so the focus-search shortcut goes to Settings' own. */
 	const settingsSearchRef = useRef<HTMLInputElement | null>(null);
 	const settingsOpenRef = useRef(false);
+	/** ⌘[ and the toolbar's Back share this: the Automations tab keeps its own history, so it steps back before the tab's does. */
+	const automationsStepBackRef = useRef<() => boolean>(() => false);
 
 	/** The window-level callbacks every pane shares: one stable object, so panes re-render only for their own state. */
 	const shell = useMemo<PaneShell>(
@@ -483,10 +504,13 @@ export function App(): ReactElement {
 			update: (change) => setWorkspace((current) => change(current)),
 			onFocusSearch: () => {
 				if (settingsOpenRef.current) settingsSearchRef.current?.focus();
-				else setSidebarVisible(true);
+				else panels.showSidebar();
 			},
 			// ⌘K: the controller adopts the nearest AI Search tab (or opens one); focus its composer.
 			onFocusComposer: () => deliverToAi({}),
+			onToggleSidebar: () => panels.toggleSidebar(),
+			onToggleInspector: () => panels.toggleInspector(),
+			onStepBack: () => automationsStepBackRef.current(),
 			onToast: setToast,
 			onErrorToast: showErrorToast,
 			deliverToAi,
@@ -614,7 +638,7 @@ export function App(): ReactElement {
 				return;
 			}
 			setSelectedEvidence(number);
-			setInspectorVisible(true);
+			panels.showInspector();
 		},
 		[t],
 	);
@@ -649,7 +673,7 @@ export function App(): ReactElement {
 			const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 			if (code === REMOTE_PREVIEW_FOLDER_CODE) showErrorToast(translate("finderComponents.remotePreviewFolderUnsupported"));
 			else if (code === REMOTE_PREVIEW_UNSUPPORTED_CODE) showErrorToast(translate("finderComponents.remotePreviewUnsupported"));
-			else showErrorToast(error instanceof Error ? error.message : String(error));
+			else showErrorToast(errorReason(error));
 		});
 	}, [preview]);
 
@@ -734,10 +758,12 @@ export function App(): ReactElement {
 	/** While the focused tab is Settings it takes over the window: its own sidebar, no tab strip or toolbar. */
 	const settingsOpen = path === SETTINGS_PATH;
 	settingsOpenRef.current = settingsOpen;
+	const columnsInputRef = useRef<WindowColumnsInput>({ sidebarVisible: sidebarDocked, sidebarWidth, inspectorVisible: inspectorDocked, inspectorWidth, settingsOpen });
+	const columnsSlideRef = useRef(false);
 	/** On a customizable Settings section the right sidebar is that section's AI assistant instead of the Inspector. */
 	const { host: settingsAssistant, dock: settingsAssistantDock } = useSettingsAssistantHost({
-		rightSidebarVisible: inspectorVisible,
-		setRightSidebarVisible: setInspectorVisible,
+		rightSidebarVisible: inspectorShown,
+		setRightSidebarVisible: panels.setInspectorShown,
 		settingsFocused: path === SETTINGS_PATH,
 	});
 	const tutorialTriggers = useMemo(() => ({ automations: automationsTabActive }), [automationsTabActive]);
@@ -759,7 +785,7 @@ export function App(): ReactElement {
 	// The 자동화 tab has a chat of its own, apart from the one the same tab had while it showed a folder: its key is the
 	// tab's id mirrored below zero (-id - 1), so a folder's conversation never shows beside the automations, or back.
 	const chatTabId = focusedTab === null || focusedTab.path === AI_SEARCH_PATH ? null : focusedTab.path === AUTOMATIONS_PATH ? -focusedTab.id - 1 : focusedTab.id;
-	const chatNow = useNow(chatTabId !== null && inspectorVisible, 30_000);
+	const chatNow = useNow(chatTabId !== null && inspectorShown, 30_000);
 	const chatTab = chatTabId === null ? EMPTY_INSPECTOR_CHAT_TAB : inspectorChats.tab(chatTabId);
 	/** One inspector run at a time across the window; this tab's chat is the one streaming. */
 	const chatRunning = inspectorChats.runningTab !== null;
@@ -797,8 +823,8 @@ export function App(): ReactElement {
 	const chatMode = chatTab.chat === null ? "info" : chatTab.mode;
 	// A question asked in the AI Search tab showing the same chat shows here once the inspector is back on screen.
 	useEffect(() => {
-		if (chatTabId !== null && inspectorVisible) refreshInspectorChat(chatTabId);
-	}, [chatTabId, inspectorVisible, chatMode, refreshInspectorChat]);
+		if (chatTabId !== null && inspectorShown) refreshInspectorChat(chatTabId);
+	}, [chatTabId, inspectorShown, chatMode, refreshInspectorChat]);
 	useEffect(() => {
 		pruneInspectorChats(tabs.flatMap((tab) => [tab.id, -tab.id - 1]));
 	}, [tabs, pruneInspectorChats]);
@@ -819,13 +845,13 @@ export function App(): ReactElement {
 	}, [activeAiTabId, deliverToAi]);
 	const automationsChatKey = automationsTabActive && chatTabId !== null && chatTabId < 0 ? chatTabId : null;
 	useEffect(() => {
-		if (automationsChatKey === null || !inspectorVisible) return;
+		if (automationsChatKey === null || !inspectorShown) return;
 		// A chat this column moved on to that the AI tab has not taken yet stays; otherwise follow the AI tab's.
 		if (sharedChatRef.current !== null) return;
 		const lastAi = lastAiTabRef.current;
 		const aiChat = lastAi === null ? null : (aiHandlesRef.current.get(lastAi)?.currentChatId() ?? null);
 		if (aiChat !== null && inspectorChats.tab(automationsChatKey).chat?.chatId !== aiChat) inspectorChats.open(automationsChatKey, aiChat);
-	}, [automationsChatKey, inspectorVisible]);
+	}, [automationsChatKey, inspectorShown]);
 	const automationsChatId = automationsChatKey === null ? null : (chatTab.chat?.chatId ?? null);
 	useEffect(() => {
 		if (automationsChatId !== null) sharedChatRef.current = automationsChatId;
@@ -891,11 +917,11 @@ export function App(): ReactElement {
 						return {};
 				}
 			} catch (error) {
-				setToast(error instanceof Error ? error.message : String(error));
+				showErrorToast(errorReason(error));
 				return null;
 			}
 		},
-		[finder, openAiDraft],
+		[finder, openAiDraft, showErrorToast],
 	);
 	const automations = useAutomationsShell({
 		store: automationsStore,
@@ -914,7 +940,7 @@ export function App(): ReactElement {
 		},
 		// The column opens (or stays open) and starts a rule: 새 자동화 만들기, the reply, and an empty card, each press anew.
 		talk: () => {
-			setInspectorVisible(true);
+			panels.showInspector();
 			setAutomationStarter(Date.now());
 		},
 		renameRule: async (id, name) => {
@@ -925,6 +951,11 @@ export function App(): ReactElement {
 			await autorag.settings.set({ automationNames: next });
 		},
 	});
+	automationsStepBackRef.current = () => {
+		if (!automationsTabActive || !automations.canGoBack) return false;
+		automations.goBack();
+		return true;
+	};
 	const editedDocPath = editorFilePathOf(path);
 	const toolbarTitle =
 		path === SETTINGS_PATH
@@ -1071,7 +1102,16 @@ export function App(): ReactElement {
 
 	const sidebarRowMenu = useSidebarRowMenu((id) => finder?.sidebarPins.unpin(id));
 	/** Window grid: left sidebar, the content column (toolbar over the workspace), right sidebar (the inspector). */
-	const columns = windowColumns({ sidebarVisible, sidebarWidth, inspectorVisible, inspectorWidth, settingsOpen });
+	// A folded or overlaid sidebar takes no column: the grid lays out the docked ones only.
+	const columnsInput: WindowColumnsInput = { sidebarVisible: sidebarDocked, sidebarWidth, inspectorVisible: inspectorDocked, inspectorWidth, settingsOpen };
+	const columns = windowColumns(columnsInput);
+	// The grid slides only when a sidebar was shown or hidden (`windowColumnsSlide`). The choice is made in the render
+	// that changes the columns, because a transition is read from the style that carries the change.
+	if (!sameWindowColumns(columnsInputRef.current, columnsInput)) {
+		columnsSlideRef.current = windowColumnsSlide(columnsInputRef.current, columnsInput);
+		columnsInputRef.current = columnsInput;
+	}
+	const columnsSlide = columnsSlideRef.current;
 	const canCloseTabs = canCloseWorkspaceTab(workspace);
 	const split = workspace.panes.length > 1;
 
@@ -1082,7 +1122,7 @@ export function App(): ReactElement {
 		<ShortcutSettingsContext value={shortcutSettings}>
 		<AutomationsContext value={automations}>
 		<SettingsAssistantContext value={settingsAssistant}>
-		<DocumentEditorSidebarProvider onOpenRightSidebar={() => setInspectorVisible(true)}>
+		<DocumentEditorSidebarProvider onOpenRightSidebar={panels.showInspector}>
 		<div className="desk relative flex h-full bg-window">
 			{isRemoteMachineActive && peerUiUrl !== null ? (
 				<div className="relative h-full w-full flex-1" data-testid="remote-machine-host-frame">
@@ -1103,16 +1143,44 @@ export function App(): ReactElement {
 				</div>
 			) : null}
 			<div
-				className="window relative grid flex-1 min-w-0 bg-window overflow-hidden"
+				className={cn(
+					"window relative grid flex-1 min-w-0 bg-window overflow-hidden",
+					columnsSlide && "transition-[grid-template-columns] duration-(--dur-sidebar) ease-(--ease-sidebar) motion-reduce:transition-none",
+				)}
+				data-columns-slide={columnsSlide ? "" : undefined}
 				style={{ gridTemplateColumns: columns, gridTemplateRows: "minmax(0, 1fr)", ...(isRemoteMachineActive && peerUiUrl !== null ? HIDDEN_STYLE : {}) }}
 				inert={firstRunCovered || (isRemoteMachineActive && peerUiUrl !== null)}
 			>
-				<div className="min-w-0 min-h-0 overflow-hidden" style={settingsOpen ? HIDDEN_STYLE : undefined} inert={!sidebarVisible} aria-hidden={!sidebarVisible}><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
+				{/* `overflow-clip`, not `hidden`: a column that is still sliding open must not scroll sideways to show what gets focus inside it. */}
+				{/* A folded sidebar opened from its show button lies over the content (`overlay`), out of the grid's flow. */}
+				<div
+					className={cn(
+						"min-w-0 min-h-0 overflow-clip",
+						panels.sidebar === "overlay" && "absolute inset-y-0 left-0 z-40 bg-window shadow-[0_12px_40px_rgba(20,20,40,0.22)] animate-[dropIn_var(--dur-menu)_var(--ease-out)]",
+					)}
+					style={settingsOpen ? HIDDEN_STYLE : panels.sidebar === "overlay" ? { width: sidebarWidth } : undefined}
+					data-window-panel="sidebar"
+					data-panel-state={panels.sidebar}
+					inert={!sidebarShown}
+					aria-hidden={!sidebarShown}
+				><div className="h-full" style={{ width: sidebarWidth }}><Sidebar
 						groups={finder?.navGroups ?? []}
 						activePath={aiTabActive || automationsTabActive ? AI_SEARCH_PATH : (finder?.activeNavPath ?? null)}
 						settingsActive={path === SETTINGS_PATH}
 						showHotkeys={SHOW_HOTKEYS}
-						onNavigate={(item) => (item.view === "aiSearch" ? (agentSide.current === "automations" ? finder?.showAutomations() : showAiSearch()) : item.view === "automations" ? finder?.showAutomations() : finder?.navigateNav(item))}
+						onNavigate={(item) => {
+							// A sidebar opened over the content closes once it has taken the person somewhere.
+							panels.closeOverlay();
+							if (item.view === "aiSearch") {
+								if (agentSide.current === "automations") finder?.showAutomations();
+								else showAiSearch();
+							} else if (item.view === "automations") finder?.showAutomations();
+							else finder?.navigateNav(item);
+						}}
+						onOpenInNewTab={(item) => {
+							panels.closeOverlay();
+							finder?.openNavInNewTab(item);
+						}}
 						machines={machines}
 						activeMachineId={activeMachine?.id ?? LOCAL_MACHINE_ID}
 						onSelectMachine={(id) => setActiveMachineId(id)}
@@ -1122,7 +1190,7 @@ export function App(): ReactElement {
 							requestSettingsCategory("plan");
 							finder?.openSettings();
 						}}
-						onHideSidebar={() => setSidebarVisible(false)}
+						onHideSidebar={panels.hideSidebar}
 						onOpenIndexing={() => {
 							requestSettingsCategory("indexing");
 							finder?.openSettings();
@@ -1165,26 +1233,25 @@ export function App(): ReactElement {
 								onSettingsChanged={onSettingsChanged}
 								navWidth={sidebarWidth}
 								onBack={() => setWorkspace((current) => closeSettingsInWorkspace(current))}
-								inspectorHidden={!inspectorVisible}
-								onShowInspector={() => setInspectorVisible(true)}
-								sidebarHidden={!sidebarVisible}
-								onHideSidebar={() => setSidebarVisible(false)}
-								onShowSidebar={() => setSidebarVisible(true)}
+								inspectorHidden={!inspectorShown}
+								onShowInspector={panels.showInspector}
+								sidebarHidden={!sidebarShown}
+								sidebarOverlay={panels.sidebar === "overlay"}
+								onHideSidebar={panels.hideSidebar}
+								onShowSidebar={panels.showSidebar}
 								searchRef={settingsSearchRef}
 							/>
 						</Suspense>
 					</div>
 				) : null}
-				<div className="flex min-w-0 min-h-0 flex-col" style={settingsOpen ? HIDDEN_STYLE : undefined}>
+				{/* Placed by column, not by order: a sidebar opened over the content leaves the grid's flow, and the content must not slide into its column. */}
+				<div className="flex min-w-0 min-h-0 flex-col" style={settingsOpen ? HIDDEN_STYLE : CONTENT_CELL}>
 					<Toolbar
 						title={toolbarTitle}
 						canGoBack={automationsTabActive && automations.canGoBack ? true : (finder?.canGoBack ?? false)}
 						canGoForward={finder?.canGoForward ?? false}
 						onBack={() => {
-							if (automationsTabActive && automations.canGoBack) {
-								automations.goBack();
-								return;
-							}
+							if (automationsStepBackRef.current()) return;
 							finder?.back();
 						}}
 						onForward={() => finder?.forward()}
@@ -1194,8 +1261,8 @@ export function App(): ReactElement {
 						grouping={finder?.grouping ?? "none"}
 						onApplySort={(key, direction) => finder?.applySort(key, direction)}
 						onSetGrouping={(key) => finder?.setGrouping(key)}
-						inspectorHidden={!inspectorVisible}
-						onShowInspector={() => setInspectorVisible(true)}
+						inspectorHidden={!inspectorDocked}
+						onShowInspector={panels.showInspector}
 						shareAvailable={shareControl.shown}
 						canShare={shareControl.enabled}
 						onShare={(anchor) => {
@@ -1205,11 +1272,11 @@ export function App(): ReactElement {
 						canPutBack={(finder?.selection.keys.length ?? 0) > 0}
 						onPutBack={() => finder?.putBackSelection()}
 						onEmptyTrash={() => finder?.requestEmptyTrash()}
-						sidebarHidden={!sidebarVisible}
-						onShowSidebar={() => setSidebarVisible(true)}
+						sidebarHidden={!sidebarDocked}
+						onShowSidebar={panels.showSidebar}
 						fileControls={!aiTabActive && !automationsTabActive}
 					/>
-					<div className="flex min-h-0 flex-1" style={{ "--pane-min-width": `calc((100vw - ${sidebarWidth + inspectorWidth}px) / 2)` } as CSSProperties}>
+					<div className="flex min-h-0 flex-1" style={{ "--pane-min-width": `calc((100vw - ${(sidebarDocked ? sidebarWidth : 0) + (inspectorDocked ? inspectorWidth : 0)}px) / 2)` } as CSSProperties}>
 						<WorkspaceView
 							workspace={workspace}
 							draggingTabId={draggingTabId}
@@ -1283,7 +1350,7 @@ export function App(): ReactElement {
 						/>
 					</div>
 				</div>
-				<InspectorColumn visible={inspectorVisible} width={inspectorWidth} onHide={() => setInspectorVisible(false)} surface={settingsAssistantDock !== null || editedDocPath !== null ? "window" : "subtle"}>
+				<InspectorColumn visible={inspectorShown} state={panels.inspector} width={inspectorWidth} onHide={panels.hideInspector} surface={settingsAssistantDock !== null || editedDocPath !== null ? "window" : "subtle"}>
 						{settingsAssistantDock !== null ? (
 							<SettingsAssistantSlot dock={settingsAssistantDock} />
 						) : settingsOpen ? (
@@ -1362,6 +1429,7 @@ export function App(): ReactElement {
 								onToggleIndex={(entry) => finder?.toggleIndex(entry)}
 								onTrash={(entry) => finder?.trashEntry(entry)}
 								onCopyPath={(entry) => finder?.copyEntryPath(entry)}
+								onEditDocument={(entry) => finder?.openDocumentEditor(entry.path)}
 								onAskAi={(entry) => {
 									if (chatTabId === null) askAi(entry);
 									else {
@@ -1473,18 +1541,30 @@ export function App(): ReactElement {
 						}}
 					/>
 				)}
-				{sidebarVisible || settingsOpen ? (
+				<FirstIndexDone
+					covered={firstRunCovered}
+					hold={firstRun}
+					onAsk={() => {
+						// Another screen opens the AI 에이전트 tab; on that tab the composer takes the focus.
+						finder?.focusAiSearch();
+						deliverToAi({});
+					}}
+				/>
+				{sidebarDocked ? (
 					<PaneGrip
+						grip="sidebar"
 						position={{ left: sidebarWidth - 3 }}
 						label={t("finderComponents.resizeSidebar")}
-						onDelta={(dx) => setSidebarWidth((width) => clampWidth(width + dx, SIDEBAR_MIN, SIDEBAR_MAX))}
+						// Never wider than leaves the content its minimum: a drag must not fold the sidebar it is widening.
+						onDelta={(dx) => setSidebarWidth((width) => clampWidth(width + dx, SIDEBAR_MIN, Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, panels.windowWidth - (inspectorDocked ? inspectorWidth : 0) - CONTENT_MIN_WIDTH))))}
 					/>
 				) : null}
-				{inspectorVisible ? (
+				{inspectorDocked ? (
 					<PaneGrip
+						grip="inspector"
 						position={{ right: inspectorWidth - 3 }}
 						label={t("finderComponents.resizeInspector")}
-						onDelta={(dx) => setInspectorWidth((width) => clampWidth(width - dx, INSPECTOR_MIN, INSPECTOR_MAX))}
+						onDelta={(dx) => setInspectorWidth((width) => clampWidth(width - dx, INSPECTOR_MIN, Math.max(INSPECTOR_MIN, Math.min(INSPECTOR_MAX, panels.windowWidth - (sidebarDocked ? sidebarWidth : 0) - CONTENT_MIN_WIDTH))))}
 					/>
 				) : null}
 			</div>

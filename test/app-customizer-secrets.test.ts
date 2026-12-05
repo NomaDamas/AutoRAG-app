@@ -185,6 +185,8 @@ describe("web tools for every Settings assistant (full access since the v2.15 pe
 	});
 });
 
+/** Bash reads a backslash as an escape: hand it the path with forward slashes, which Git Bash takes on Windows too. */
+const shellPath = (path: string): string => path.replaceAll("\\", "/");
 describe("the AI-model assistant's shell: full read/write, never repeats a secret", () => {
 	/** Runs one scripted turn on the AI surface and returns what the tool results looked like to the model. */
 	async function runShell(
@@ -225,7 +227,7 @@ describe("the AI-model assistant's shell: full read/write, never repeats a secre
 		cleanups.push(() => rm(home, { recursive: true, force: true }));
 		await mkdir(join(home, ".codex"), { recursive: true });
 		await writeFile(join(home, ".codex", "auth.json"), JSON.stringify({ OPENAI_API_KEY: "sk-proj-ShellReadFixture0123456789", tokens: { access_token: "opaque-access-token-shell-0001" } }));
-		const { results } = await runShell([`cat ${join(home, ".codex", "auth.json")}`, `grep -c token ${join(home, ".codex", "auth.json")}`], { home });
+		const { results } = await runShell([`cat ${shellPath(join(home, ".codex", "auth.json"))}`, `grep -c token ${shellPath(join(home, ".codex", "auth.json"))}`], { home });
 		const seen = results.join("\n");
 		expect(events.some((event) => event.type === "prompt")).toBe(false);
 		expect(seen).toContain("OPENAI_API_KEY");
@@ -236,7 +238,7 @@ describe("the AI-model assistant's shell: full read/write, never repeats a secre
 	it("writes a file from every Settings profile surface (general, mcp, apps, ai) without any write-classification gate", async () => {
 		for (const surface of ["ai", "general", "mcp", "apps"] as const) {
 			const target = join(root, `write-${surface}.txt`);
-			await runShell([`echo ${surface} > ${target}`], { home: root, surface });
+			await runShell([`echo ${surface} > ${shellPath(target)}`], { home: root, surface });
 			expect(await readFile(target, "utf8")).toBe(`${surface}\n`);
 		}
 	});
@@ -245,7 +247,7 @@ describe("the AI-model assistant's shell: full read/write, never repeats a secre
 		const home = await mkdtemp(join(tmpdir(), "shell-env-"));
 		cleanups.push(() => rm(home, { recursive: true, force: true }));
 		await writeFile(join(home, ".zshrc"), "alias a=b\n");
-		await runShell([`echo 'export OPENAI_API_KEY=abc123' >> ${join(home, ".zshrc")}`], { home });
+		await runShell([`echo 'export OPENAI_API_KEY=abc123' >> ${shellPath(join(home, ".zshrc"))}`], { home });
 		expect(await readFile(join(home, ".zshrc"), "utf8")).toBe("alias a=b\nexport OPENAI_API_KEY=abc123\n");
 	});
 });
@@ -265,7 +267,8 @@ describe("which home folder the AI-model assistant looks in", () => {
 			send: (event) => events.push(event),
 			resolveModel: async () => ({ model: registration.getModel()! }),
 			agentDir,
-			env: { HOME: envHome, PATH: "" },
+			// On Windows the home is %USERPROFILE%, where coding agents keep their config there.
+			env: { HOME: envHome, USERPROFILE: envHome, PATH: "" },
 			cwd: root,
 			homeDir: realHome,
 			language: () => "en",

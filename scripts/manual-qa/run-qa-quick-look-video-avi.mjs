@@ -184,6 +184,8 @@ try {
 			8000,
 		);
 		check("closing the panel stops ffmpeg", leftover === "", `pids ${leftover}`);
+		// The partial goes once ffmpeg has exited; Windows can hold its handle a moment longer, and the app retries.
+		await poll(() => readdirSync(cacheDir), (entries) => entries.every((entry) => !entry.endsWith(".part")), 10_000);
 		check("no partial output or copy of the abandoned file is left", readdirSync(cacheDir).every((entry) => !entry.endsWith(".part")) && cached().length === 4, readdirSync(cacheDir).join(", "));
 
 		// Not a video at all: the usual failure card, not a hang on the progress screen.

@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useSyncExternalStore } from "react";
 import type { MagicAction } from "../../../shared/context-menu-contract";
 import type { MagicActionBridge, MagicActionEvent } from "../../../shared/magic-actions-contract";
@@ -79,7 +80,7 @@ export function startMagicActionRun(action: MagicAction, paths: readonly string[
 	const bridge = getBridge();
 	if (bridge === undefined) return;
 	bridge.start(runId, { actionId: action.id, paths }).catch((error: unknown) => {
-		const reason = error instanceof Error ? error.message : String(error);
+		const reason = errorReason(error);
 		publish(
 			reduceMagicActionStore(current, {
 				type: "error",

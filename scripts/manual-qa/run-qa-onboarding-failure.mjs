@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeFirstRunFixtures } from "./first-run-fixtures.mjs";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
-import { rmRetry } from "./platform.mjs";
+import { killUnder, rmRetry } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/onboarding-failure");
 mkdirSync(EVIDENCE, { recursive: true });
@@ -66,7 +66,10 @@ try {
 	});
 
 	await page.waitForSelector(".fr-root[data-screen]", { timeout: 30_000 });
-	// The folder screen comes first (a profile with no folder to offer skips it); the lane takes the default folders.
+	// The AI choice comes first (the cloud, by default), then the folder screen (a profile with no folder to offer skips it);
+	// the lane takes the defaults.
+	await page.waitForSelector('[data-action="ai-continue"]', { timeout: 60_000 });
+	await page.locator('[data-action="ai-continue"]').click();
 	await page.waitForSelector('[data-action="folders-start"]:not([disabled]), .fr-root[data-screen="setup"]', { timeout: 60_000 });
 	if ((await page.locator('[data-action="folders-start"]').count()) > 0) await page.locator('[data-action="folders-start"]').click();
 	// setup starts once the folders are taken. This fixture fails the run within milliseconds, so the setup
@@ -125,7 +128,7 @@ try {
 		// Already writable or gone.
 	}
 	const killHelpers = () => {
-		if (process.platform !== "win32") spawnSync("pkill", ["-9", "-f", WORK]);
+		killUnder(WORK);
 	};
 	killHelpers();
 	if (app !== undefined) {

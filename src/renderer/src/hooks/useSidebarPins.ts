@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useMemo } from "react";
 import type { FsLocation } from "../../../shared/fs-contract";
 import type { SidebarSettings } from "../../../shared/sidebar-contract";
@@ -37,7 +38,7 @@ export function useSidebarPins(locations: readonly FsLocation[], onError: (messa
 	const write = useLatestCallback((next: SidebarSettings): void => {
 		if (next === sidebar) return;
 		window.autorag.settings.set({ sidebar: next }).catch((cause: unknown) => {
-			onError(cause instanceof Error ? cause.message : String(cause));
+			onError(errorReason(cause));
 		});
 	});
 	const stateOf = useLatestCallback((path: string) => folderPinState(sidebar, locations, path));

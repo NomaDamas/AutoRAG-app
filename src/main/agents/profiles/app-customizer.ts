@@ -76,6 +76,14 @@ function expandHome(rawPath: string, home: string): string {
 	return trimmed;
 }
 
+/** The Favorites section by the names it carries in each interface language; other names pass through lowercased. */
+const FAVORITES_SECTION_NAMES: ReadonlySet<string> = new Set(["favorites", "즐겨찾기", "よく使う項目", "お気に入り", "个人收藏"]);
+
+function sectionIdFromName(raw: string): string {
+	const name = raw.trim().toLowerCase();
+	return FAVORITES_SECTION_NAMES.has(name) ? "favorites" : name;
+}
+
 function resolveCandidateItemId(
 	raw: string,
 	locations: readonly FsLocation[],
@@ -314,14 +322,14 @@ export function createAppCustomizerToolkit(deps: AppCustomizerToolkitDeps): AppC
 			scriptShell: isWindows ? "powershell.exe" : "/bin/sh",
 			sidebar: {
 				lockedFavorites: [
-					{ id: "app:aiSearch", label: "AI Agent (AI 에이전트)", visible: true, locked: true, note: "Always shown at top of Favorites; cannot be hidden." },
-					{ id: "app:automations", label: "Automations (자동화)", visible: true, locked: true, note: "Always shown at top of Favorites; cannot be hidden." },
+					{ id: "app:aiSearch", label: "AI Agent (AI 에이전트)", visible: true, locked: true, note: "Always shown at the top of the sidebar; cannot be hidden, and stays even when the Favorites section is hidden." },
+					{ id: "app:automations", label: "Automations (자동화)", visible: true, locked: true, note: "Always shown at the top of the sidebar; cannot be hidden, and stays even when the Favorites section is hidden." },
 				],
 				favorites: orderedFavorites,
 				sections: sidebar.sectionOrder.map((sectionId) => ({
 					id: sectionId,
-					visible: sectionId === "favorites" ? true : !hiddenSections.has(sectionId),
-					locked: sectionId === "favorites",
+					visible: !hiddenSections.has(sectionId),
+					locked: false,
 					items:
 						sectionId === "cloud"
 							? locations
@@ -436,13 +444,13 @@ export function createAppCustomizerToolkit(deps: AppCustomizerToolkitDeps): AppC
 				}),
 			),
 			showSections: Type.Optional(
-				Type.Array(Type.Union([Type.Literal("cloud"), Type.Literal("connections"), Type.Literal("locations"), Type.Literal("tags")]), {
-					description: "Sidebar sections to show as a whole ('cloud', 'connections', 'locations', 'tags').",
+				Type.Array(Type.Union([Type.Literal("favorites"), Type.Literal("cloud"), Type.Literal("connections"), Type.Literal("locations"), Type.Literal("tags")]), {
+					description: "Sidebar sections to show as a whole ('favorites', 'cloud', 'connections', 'locations', 'tags').",
 				}),
 			),
 			hideSections: Type.Optional(
 				Type.Array(Type.String(), {
-					description: "Sidebar sections to hide as a whole ('cloud', 'connections', 'locations', 'tags'). 'favorites' cannot be hidden.",
+					description: "Sidebar sections to hide as a whole ('favorites', 'cloud', 'connections', 'locations', 'tags'). Hiding 'favorites' hides its heading and folder rows; 'AI Agent' stays at the top of the sidebar.",
 				}),
 			),
 			sectionOrder: Type.Optional(
@@ -600,19 +608,7 @@ export function createAppCustomizerToolkit(deps: AppCustomizerToolkitDeps): AppC
 			const hiddenSections = new Set<HideableSidebarSectionId>(current.hiddenSections);
 			if (params.hideSections !== undefined && params.hideSections.length > 0) {
 				for (const section of params.hideSections) {
-					const normalizedSection = section.trim().toLowerCase();
-					if (
-						normalizedSection === "favorites" ||
-						normalizedSection === "즐겨찾기" ||
-						normalizedSection === "よく使う項目" ||
-						normalizedSection === "お気に入り" ||
-						normalizedSection === "个人收藏"
-					) {
-						warnings.push(
-							"The 'Favorites' section cannot be hidden because 'AI Agent' and 'Automations' live in it and must always remain visible.",
-						);
-						continue;
-					}
+					const normalizedSection = sectionIdFromName(section);
 					if (isHideableSidebarSectionId(normalizedSection)) {
 						hiddenSections.add(normalizedSection);
 						touchedFields.add("sidebar.hiddenSections");
@@ -621,8 +617,9 @@ export function createAppCustomizerToolkit(deps: AppCustomizerToolkitDeps): AppC
 			}
 			if (params.showSections !== undefined && params.showSections.length > 0) {
 				for (const section of params.showSections) {
-					if (isHideableSidebarSectionId(section)) {
-						hiddenSections.delete(section);
+					const normalizedSection = sectionIdFromName(section);
+					if (isHideableSidebarSectionId(normalizedSection)) {
+						hiddenSections.delete(normalizedSection);
 						touchedFields.add("sidebar.hiddenSections");
 					}
 				}
@@ -688,7 +685,7 @@ export function createAppCustomizerToolkit(deps: AppCustomizerToolkitDeps): AppC
 			showItems: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"Built-in context menu item IDs or names to show (e.g. 'builtin:quickLook', 'builtin:openWith', 'builtin:toggleIndex', 'builtin:copy', 'builtin:paste', 'builtin:cut', 'builtin:duplicate', 'builtin:rename', 'builtin:copyPath', 'builtin:newFolder', 'builtin:pinToSidebar', 'builtin:extract', 'builtin:compress', 'builtin:compress7z', 'builtin:share', 'builtin:services', 'builtin:trash').",
+						"Built-in context menu item IDs or names to show (e.g. 'builtin:quickLook', 'builtin:openWith', 'builtin:playVideos', 'builtin:toggleIndex', 'builtin:copy', 'builtin:paste', 'builtin:cut', 'builtin:duplicate', 'builtin:rename', 'builtin:copyPath', 'builtin:newFolder', 'builtin:pinToSidebar', 'builtin:extract', 'builtin:compress', 'builtin:compress7z', 'builtin:share', 'builtin:services', 'builtin:trash').",
 				}),
 			),
 			hideItems: Type.Optional(

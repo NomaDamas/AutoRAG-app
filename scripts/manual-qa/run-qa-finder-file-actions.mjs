@@ -45,8 +45,8 @@ mkdirSync(EVIDENCE, { recursive: true });
 const HOME = join(tmpdir(), "ulw-actions-home");
 const QA_ROOT = join(HOME, "ActionsQA");
 const USER_DATA = join(tmpdir(), "ulw-actions-data");
-rmSync(HOME, { recursive: true, force: true });
-rmSync(USER_DATA, { recursive: true, force: true });
+rmRetry(HOME);
+rmRetry(USER_DATA);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -177,8 +177,14 @@ try {
 	// 1. Text file: the base set. Share only appears where the OS has a share sheet.
 	//    Open and AI Summary left the row on purpose; Trash and copy path are always in it.
 	await selectFile(page, "notes.txt");
-	const textActions = await typeActions(page);
-	const expectedTextActions = canShare ? ["openWith", "compress", "share"] : ["openWith", "compress"];
+	// The type's actions arrive with main's capability probe (ffmpeg, image and size engines), which can answer after the
+	// row first draws on a cold start; Open with is always offered, so its arrival is the probe's. A probe that never
+	// answers fails here, by name.
+	let textActions = await typeActions(page);
+	for (const deadline = Date.now() + 20_000; !textActions.includes("openWith") && Date.now() < deadline; textActions = await typeActions(page)) await sleep(500);
+	check("the capability probe answered (Open with is offered)", textActions.includes("openWith"), true);
+	// 편집하기 (#668) leads the row for a file the document editor opens.
+	const expectedTextActions = canShare ? ["edit", "openWith", "compress", "share"] : ["edit", "openWith", "compress"];
 	check("text actions", JSON.stringify(textActions), JSON.stringify(expectedTextActions));
 	const textRow = await actionIds(page);
 	check("row has Trash and copy path", textRow.includes("trash") && textRow.includes("copyPath"), true);

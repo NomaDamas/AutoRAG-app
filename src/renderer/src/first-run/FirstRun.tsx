@@ -1,29 +1,36 @@
 /**
- * The first-run layer over the Finder window (DESIGN.md §3a). It asks one
- * thing first: the folders it is about to read, which the person can switch on
- * or off (Figma 156:1125). Then one progress bar while the main process sets
+ * The first-run layer over the Finder window (DESIGN.md §3a). It asks where
+ * answers are made first (Dazzi's cloud, or a local server on this computer and
+ * one of its models: Figma 762:138, 762:181, 762:224), then the folders it is
+ * about to read, which the person can switch on or off (Figma 156:1125, 762:271).
+ * Then one progress bar while the main process sets
  * everything up (macOS prompts per folder as each folder is read), then
  * "파일을 다 읽었어요" and a guided tour over the real Finder, and the sign-in
- * sheet last.
+ * sheet last (skipped when a local model was chosen: nothing then needs an account).
  *
  * The Finder is mounted (and usable) behind the layer the whole time; the
  * layer drives it only through {@link FirstRunHost}.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactElement } from "react";
 import { accountLegalUrl, type AccountLegalRoute, type AccountStatus } from "../../../shared/account-contract";
 import { APP_NAME } from "../../../shared/app-info";
+import { modelConfigUpdates } from "../../../shared/model-config";
 import type { FirstRunFolder, FirstRunFolderKind, SetupStatus } from "../../../shared/onboarding-contract";
+import type { ModelCatalogEntry, ProviderSummary } from "../../../shared/settings-contract";
 import { useTranslation } from "../../../shared/i18n";
 import dazziLogo from "../assets/dazzi-logo.png";
 import dazziMark from "../assets/dazzi-mark.png";
-import { CheckIcon, CloudFolderIcon, DesktopFolderIcon, DocumentsFolderIcon, DownloadsFolderIcon, DriveFolderIcon } from "../components/icons";
+import { AiCloudIcon, AiLocalIcon, CheckIcon, CloudFolderIcon, DesktopFolderIcon, DocumentsFolderIcon, DownloadsFolderIcon, DriveFolderIcon, ModelSearchIcon } from "../components/icons";
 import { cn } from "../lib/cn";
 import { hostPlatform } from "../lib/shortcuts";
+import { indexedFileCount } from "./FirstIndexDone";
 import { MineGame } from "./MineGame";
 import { Reveal, cancelPrewarm, prewarmReveal } from "./reveal";
+import { StageLight } from "./StageLight";
 import { CoachCard, CoachMarker } from "./coach";
-import { ACTION_REQUIRED_STEPS, AI_HOST, canStartEarly, initialScreen, nextStep, placeBubble, tourSteps, type FirstRunScreen, type Rect, type TourStepId } from "./tour";
+import { ACTION_REQUIRED_STEPS, AI_HOST, canStartEarly, initialScreen, nextStep, placeBubble, revealTarget, tourSteps, type FirstRunScreen, type Rect, type TourStepId } from "./tour";
 
 /** What the layer needs from the Finder window it sits on. */
 export interface FirstRunHost {
@@ -37,6 +44,13 @@ export interface FirstRunHost {
 	resetAi(): void;
 	/** True while the layer covers the Finder completely (the Finder is inert meanwhile). */
 	setCovered(covered: boolean): void;
+	/**
+	 * Bring the inspector into view for the evidence step: docked when the window has room for it, else opened over
+	 * the content, since a window narrower than the sidebars folds it (`useWindowPanels`).
+	 */
+	showInspector(): void;
+	/** Close the inspector `showInspector` opened over the content, once the step that needed it is over; a docked one stays. */
+	releaseInspector(): void;
 }
 
 const onboarding = (): typeof window.autorag.onboarding => window.autorag.onboarding;
@@ -56,18 +70,13 @@ function setDeskMode(mode: DeskMode): void {
 	else document.documentElement.dataset.firstRun = mode;
 }
 
-/**
- * The files the first index covers: the folders' own files minus what smart indexing left out. `processedFiles` also counts
- * every file the scan looked at and skipped (the left-out folders' included), so it overstates what can be searched.
- */
-function indexedFileCount(status: SetupStatus | null): number {
-	return status === null ? 0 : status.totalFiles > 0 ? status.totalFiles : status.processedFiles;
-}
-
 function isTextTarget(target: EventTarget | null): boolean {
 	if (!(target instanceof HTMLElement)) return false;
 	return target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.tagName === "SELECT";
 }
+
+/** How long the ready panel takes to arrive (`fr-panel-in`, 700ms) before a reveal started for the person may measure it. */
+const READY_SETTLE_MS = 760;
 
 export function FirstRun({
 	host,
@@ -110,7 +119,18 @@ export function FirstRun({
 		};
 	}, [onDone]);
 
-	const covering = screen === "folders" || screen === "setup" || screen === "ready";
+	/** Where answers are made; `localModel` turns true once a local model is written to the config. */
+	const [aiChoice, setAiChoice] = useState<AiChoice>("cloud");
+	const [server, setServer] = useState<ServerDraft | null>(null);
+	const [localModel, setLocalModel] = useState(false);
+	const chooseAi = useCallback((choice: AiChoice) => {
+		setAiChoice(choice);
+		setScreen(choice === "local" ? "server" : "folders");
+	}, []);
+
+	/** Every screen before the ready one sits on the intro's light, laid thin; the ready screen draws the same light over the reveal's background (below). */
+	const lit = screen === "ai" || screen === "server" || screen === "model" || screen === "folders" || screen === "setup";
+	const covering = screen === "ai" || screen === "server" || screen === "model" || screen === "folders" || screen === "setup" || screen === "ready";
 	useEffect(() => {
 		hostRef.current.setCovered(covering);
 		if (covering) setDeskMode("cover");
@@ -181,6 +201,27 @@ export function FirstRun({
 		setRevealing(true);
 	}, [leaving, revealing, begin]);
 	const releaseDesk = useCallback(() => setDeskMode(null), []);
+	/**
+	 * The start under the game board: the game closes onto the ready screen, which plays the reveal by itself once its
+	 * panel has settled (the reveal measures where the sunflower sits), so both starts end in the same intro.
+	 */
+	const revealAfterGame = useRef(false);
+	const beginFromGame = useCallback(() => {
+		if (leaving) return;
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			begin();
+			return;
+		}
+		revealAfterGame.current = true;
+		setPlaying(false);
+		setScreen("ready");
+	}, [leaving, begin]);
+	useEffect(() => {
+		if (screen !== "ready" || !revealAfterGame.current) return;
+		revealAfterGame.current = false;
+		const timer = window.setTimeout(() => setRevealing(true), READY_SETTLE_MS);
+		return () => window.clearTimeout(timer);
+	}, [screen]);
 	/** At the mockup's dim: the Finder is fully in, the tour's first bubble takes over (the reveal already said hello, so no cinema). */
 	const revealToTour = useCallback(() => {
 		hostRef.current.setCovered(false);
@@ -200,15 +241,40 @@ export function FirstRun({
 	return (
 		<div className="fr-root" data-screen={screen}>
 			{covering ? (
-				<div className={cn("fr-stage", leaving && "fr-stage--leaving", (screen === "ready" || revealing) && !leaving && "fr-stage--reveal")}>
+				<div className={cn("fr-stage", lit && "fr-stage--lit", leaving && "fr-stage--leaving", (screen === "ready" || revealing) && !leaving && "fr-stage--reveal")}>
+					{lit ? <StageLight /> : null}
 					<div className="fr-drag" />
-					{screen === "folders" ? <FoldersScreen onStart={startWith} /> : null}
-					{screen === "setup" ? <SetupScreen status={status} playing={playing} onPlay={startGame} onStop={stopGame} onStart={begin} /> : null}
+					{screen === "ai" ? <AiChoiceScreen initial={aiChoice} onChoose={chooseAi} /> : null}
+					{screen === "server" ? (
+						<ServerScreen
+							draft={server}
+							onBack={() => setScreen("ai")}
+							onLater={() => setScreen("folders")}
+							onConnected={(next) => {
+								setServer(next);
+								setScreen("model");
+							}}
+						/>
+					) : null}
+					{screen === "model" && server?.provider ? (
+						<ModelScreen
+							provider={server.provider}
+							onBack={() => setScreen("server")}
+							onDone={() => {
+								setLocalModel(true);
+								setScreen("folders");
+							}}
+						/>
+					) : null}
+					{screen === "folders" ? <FoldersScreen onStart={startWith} onBack={() => setScreen(aiChoice === "local" && server?.provider ? "model" : aiChoice === "local" ? "server" : "ai")} /> : null}
+					{screen === "setup" ? <SetupScreen status={status} playing={playing} onPlay={startGame} onStop={stopGame} onStart={beginFromGame} /> : null}
 					{screen === "ready" ? <ReadyScreen status={status} onStart={beginReveal} /> : null}
 					{screen === "ready" && !leaving ? <Reveal playing={revealing} onTour={revealToTour} onEnd={revealToTour} onRelease={releaseDesk} /> : null}
+					{/* After the reveal in the document, so the ready screen's light paints over the reveal's background and under the panel. */}
+					{screen === "ready" && !leaving ? <StageLight /> : null}
 				</div>
 			) : null}
-			{screen === "tour" ? <Tour host={host} demo={status?.demo ?? null} platform={platform} skipCinema={cinemaSkipped} onEnd={() => setScreen("signin")} /> : null}
+			{screen === "tour" ? <Tour host={host} demo={status?.demo ?? null} platform={platform} skipCinema={cinemaSkipped} onEnd={() => (localModel ? finish() : setScreen("signin"))} /> : null}
 			{screen === "signin" ? <SignInSheet platform={platform} onFinish={finish} /> : null}
 			{screen === "tour" || screen === "signin" ? <BackgroundReading status={status} /> : null}
 		</div>
@@ -218,6 +284,240 @@ export function FirstRun({
 /** The app-icon tile, or (`mark`) the bare sunflower the folder, reading and ready screens draw (Figma 156:1125, 162:1244, 162:1308). */
 function Logo({ className, mark = false }: { readonly className?: string; readonly mark?: boolean }): ReactElement {
 	return <img className={cn("fr-logo", className)} src={mark ? dazziMark : dazziLogo} alt="" draggable={false} />;
+}
+
+/** The stage screens' secondary action (Figma 762:224): plain text with a faint Del key, a step below the blue button. */
+function BackButton({ onBack }: { readonly onBack: () => void }): ReactElement {
+	const { t } = useTranslation();
+	useDeleteToGoBack(onBack);
+	return (
+		<button type="button" className="fr-btn fr-btn--back fr-btn--stage" data-action="first-run-back" onClick={onBack}>
+			{t("firstRun.back")}
+			<kbd className="fr-kbd fr-kbd--faint">Del</kbd>
+		</button>
+	);
+}
+
+/** Delete (or Backspace) outside a text field goes back a screen, as the faint Del key on the back button says. */
+function useDeleteToGoBack(onBack: () => void): void {
+	const backRef = useRef(onBack);
+	backRef.current = onBack;
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent): void => {
+			if ((event.key !== "Delete" && event.key !== "Backspace") || event.isComposing || isTextTarget(event.target)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			backRef.current();
+		};
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
+	}, []);
+}
+
+/* -------------------------------------------------------------- AI choice */
+
+type AiChoice = "cloud" | "local";
+
+/** What the server screen keeps when the person goes on or comes back: the form, and the provider it saved. */
+interface ServerDraft {
+	readonly label: string;
+	readonly baseUrl: string;
+	readonly provider: ProviderSummary | null;
+}
+
+/** The message alone: Electron wraps a handler's error as "Error invoking remote method 'x': Error: <message>". */
+function errorText(error: unknown): string {
+	const text = error instanceof Error ? error.message : String(error);
+	return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/u, "");
+}
+
+/** Ollama's own address; LM Studio users change the port. */
+const DEFAULT_LOCAL_SERVER_URL = "http://localhost:11434";
+
+/** Where answers are made (Figma 762:138): Dazzi's cloud, the default, or a local server on this computer. */
+function AiChoiceScreen({ initial, onChoose }: { readonly initial: AiChoice; readonly onChoose: (choice: AiChoice) => void }): ReactElement {
+	const { t } = useTranslation();
+	const [choice, setChoice] = useState<AiChoice>(initial);
+	const go = useCallback(() => onChoose(choice), [onChoose, choice]);
+	useEnterToStart(go, true);
+	const tile = (value: AiChoice, icon: ReactElement, badge: boolean): ReactElement => (
+		<button type="button" role="radio" aria-checked={choice === value} className="fr-ai-tile" data-choice={value} data-state={choice === value ? "on" : "off"} onClick={() => setChoice(value)}>
+			<span className="fr-ai-tile-icon">{icon}</span>
+			<span className="fr-ai-tile-radio" aria-hidden="true" />
+			<span className="fr-ai-tile-title">
+				{t(`firstRun.ai.${value}.title`, { app: APP_NAME })}
+				{badge ? <em className="fr-ai-tile-badge">{t("firstRun.ai.recommended")}</em> : null}
+			</span>
+			<span className="fr-ai-tile-body">{t(`firstRun.ai.${value}.body`, { app: APP_NAME })}</span>
+		</button>
+	);
+	return (
+		<section className="fr-panel fr-ai">
+			<Logo className="fr-logo--stage" mark />
+			<h1 className="fr-title fr-title--stage">{t("firstRun.ai.title")}</h1>
+			<p className="fr-lead fr-lead--stage">{t("firstRun.ai.lead")}</p>
+			<div className="fr-ai-tiles" role="radiogroup" aria-label={t("firstRun.ai.title")}>
+				{tile("cloud", <AiCloudIcon />, true)}
+				{tile("local", <AiLocalIcon />, false)}
+			</div>
+			<div className="fr-actions fr-actions--stage">
+				<button type="button" className="fr-btn fr-btn--primary fr-btn--stage" data-action="ai-continue" onClick={go}>
+					{t("firstRun.ai.continue")}
+					<kbd className="fr-kbd">↵</kbd>
+				</button>
+			</div>
+		</section>
+	);
+}
+
+/** A local server's address (Figma 762:181): one card of label-left rows, saved and probed with the same call Settings uses. */
+function ServerScreen({
+	draft,
+	onBack,
+	onLater,
+	onConnected,
+}: {
+	readonly draft: ServerDraft | null;
+	readonly onBack: () => void;
+	readonly onLater: () => void;
+	readonly onConnected: (draft: ServerDraft) => void;
+}): ReactElement {
+	const { t } = useTranslation();
+	const [label, setLabel] = useState(draft?.label ?? t("settingsCore.ai.server.defaultLocal"));
+	const [baseUrl, setBaseUrl] = useState(draft?.baseUrl ?? DEFAULT_LOCAL_SERVER_URL);
+	const [apiKey, setApiKey] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const ready = label.trim().length > 0 && /^https?:\/\/[^\s/]+/iu.test(baseUrl.trim());
+	const connect = useCallback(() => {
+		if (!ready || busy) return;
+		setBusy(true);
+		setError(null);
+		const settings = window.autorag.settings;
+		const editing = draft?.provider?.id;
+		void (async () => {
+			try {
+				const before = new Set((await settings.providersList()).map((provider) => provider.id));
+				const providers = await settings.providersUpsert({
+					...(editing === undefined ? {} : { id: editing }),
+					kind: "local",
+					label: label.trim(),
+					baseUrl: baseUrl.trim(),
+					...(apiKey.trim().length > 0 ? { apiKey: apiKey.trim() } : {}),
+				});
+				const provider = providers.find((entry) => (editing === undefined ? entry.kind === "local" && !before.has(entry.id) : entry.id === editing)) ?? null;
+				if (provider === null) throw new Error(t("main.errors.provider.serverUnreachable"));
+				onConnected({ label: label.trim(), baseUrl: baseUrl.trim(), provider });
+			} catch (cause) {
+				setError(errorText(cause));
+				setBusy(false);
+			}
+		})();
+	}, [ready, busy, draft, label, baseUrl, apiKey, onConnected, t]);
+	useEnterToStart(connect, ready && !busy);
+	return (
+		<section className="fr-panel fr-server">
+			<Logo className="fr-logo--stage" mark />
+			<h1 className="fr-title fr-title--stage">{t("firstRun.server.title")}</h1>
+			<p className="fr-lead fr-lead--stage">{t("firstRun.server.lead")}</p>
+			<div className="fr-rows">
+				<label className="fr-row">
+					<span className="fr-row-label">{t("settingsCore.ai.server.name")}</span>
+					<input className="fr-row-input" value={label} disabled={busy} onChange={(event) => setLabel(event.target.value)} />
+				</label>
+				<label className="fr-row">
+					<span className="fr-row-label">{t("settingsCore.ai.server.baseUrl")}</span>
+					<input className="fr-row-input" value={baseUrl} disabled={busy} spellCheck={false} onChange={(event) => setBaseUrl(event.target.value)} />
+				</label>
+				<label className="fr-row">
+					<span className="fr-row-label">{t("settingsCore.ai.server.apiKeyOptional")}</span>
+					<input className="fr-row-input" type="password" value={apiKey} disabled={busy} placeholder={t("settingsCore.ai.server.optionalPlaceholder")} onChange={(event) => setApiKey(event.target.value)} />
+				</label>
+			</div>
+			{error !== null ? (
+				<p className="fr-row-error" role="alert">
+					{error}
+				</p>
+			) : null}
+			<button type="button" className="fr-link" data-action="server-later" onClick={onLater}>
+				{t("firstRun.server.later")}
+			</button>
+			<div className="fr-actions fr-actions--stage">
+				<BackButton onBack={onBack} />
+				<button type="button" className="fr-btn fr-btn--primary fr-btn--stage" data-action="server-connect" disabled={!ready || busy} onClick={connect}>
+					{busy ? t("firstRun.server.connecting") : t("firstRun.server.connect")}
+					{busy ? null : <kbd className="fr-kbd">↵</kbd>}
+				</button>
+			</div>
+		</section>
+	);
+}
+
+/** One of the connected server's models (Figma 762:224), written to the config as the answer model the way Settings writes it. */
+function ModelScreen({ provider, onBack, onDone }: { readonly provider: ProviderSummary; readonly onBack: () => void; readonly onDone: () => void }): ReactElement {
+	const { t } = useTranslation();
+	const [query, setQuery] = useState("");
+	const [picked, setPicked] = useState<string | null>(provider.models[0]?.id ?? null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const needle = query.trim().toLowerCase();
+	const shown = needle.length === 0 ? provider.models : provider.models.filter((model) => `${model.id} ${model.name}`.toLowerCase().includes(needle));
+	const entry: ModelCatalogEntry | null = provider.models.find((model) => model.id === picked) ?? null;
+	const done = useCallback(() => {
+		if (entry === null || busy) return;
+		setBusy(true);
+		setError(null);
+		void window.autorag.settings
+			.configPatch(modelConfigUpdates(entry))
+			.then(onDone)
+			.catch((cause: unknown) => {
+				setError(errorText(cause));
+				setBusy(false);
+			});
+	}, [entry, busy, onDone]);
+	useEnterToStart(done, entry !== null && !busy);
+	return (
+		<section className="fr-panel fr-model">
+			<Logo className="fr-logo--stage" mark />
+			<h1 className="fr-title fr-title--stage">{t("firstRun.model.title")}</h1>
+			<p className="fr-lead fr-lead--stage fr-lead--ok">{t("firstRun.model.connected", { name: provider.name })}</p>
+			<div className="fr-rows" role="radiogroup" aria-label={t("firstRun.model.title")}>
+				<label className="fr-row fr-row--search">
+					<ModelSearchIcon className="fr-row-icon" />
+					<input className="fr-row-input" value={query} placeholder={t("firstRun.model.search")} onChange={(event) => setQuery(event.target.value)} />
+				</label>
+				{shown.map((model) => (
+					<button
+						key={model.id}
+						type="button"
+						role="radio"
+						aria-checked={model.id === picked}
+						className="fr-row fr-row--model"
+						data-state={model.id === picked ? "on" : "off"}
+						onClick={() => setPicked(model.id)}
+					>
+						<span className="fr-row-radio" aria-hidden="true" />
+						<span className="fr-row-model">{model.name}</span>
+					</button>
+				))}
+				{shown.length === 0 ? <p className="fr-row fr-row--empty">{t("firstRun.model.none")}</p> : null}
+			</div>
+			{error !== null ? (
+				<p className="fr-row-error" role="alert">
+					{error}
+				</p>
+			) : (
+				<p className="fr-row-hint">{t("firstRun.model.hint")}</p>
+			)}
+			<div className="fr-actions fr-actions--stage">
+				<BackButton onBack={onBack} />
+				<button type="button" className="fr-btn fr-btn--primary fr-btn--stage" data-action="model-done" disabled={entry === null || busy} onClick={done}>
+					{t("firstRun.model.done")}
+					<kbd className="fr-kbd">↵</kbd>
+				</button>
+			</div>
+		</section>
+	);
 }
 
 /* ---------------------------------------------------------------- folders */
@@ -246,7 +546,7 @@ function FolderIcon({ kind }: { readonly kind: FirstRunFolderKind }): ReactEleme
 }
 
 /** Before anything is read: the folders the first run will read, each one a chip that switches it on or off. */
-function FoldersScreen({ onStart }: { readonly onStart: (folders: readonly string[]) => void }): ReactElement {
+function FoldersScreen({ onStart, onBack }: { readonly onStart: (folders: readonly string[]) => void; readonly onBack: () => void }): ReactElement {
 	const { t } = useTranslation();
 	const [folders, setFolders] = useState<readonly FirstRunFolder[] | null>(null);
 	const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
@@ -312,10 +612,13 @@ function FoldersScreen({ onStart }: { readonly onStart: (folders: readonly strin
 					);
 				})}
 			</div>
-			<button type="button" className="fr-btn fr-btn--primary fr-btn--hero fr-btn--stage" data-action="folders-start" disabled={count === 0} onClick={start}>
-				{count > 0 ? t("firstRun.folders.start", { count }) : t("firstRun.folders.startNone")}
-				{count > 0 ? <kbd className="fr-kbd">↵</kbd> : null}
-			</button>
+			<div className="fr-actions fr-actions--stage">
+				<BackButton onBack={onBack} />
+				<button type="button" className="fr-btn fr-btn--primary fr-btn--hero fr-btn--stage" data-action="folders-start" disabled={count === 0} onClick={start}>
+					{count > 0 ? t("firstRun.folders.start", { count }) : t("firstRun.folders.startNone")}
+					{count > 0 ? <kbd className="fr-kbd">↵</kbd> : null}
+				</button>
+			</div>
 		</section>
 	);
 }
@@ -623,6 +926,14 @@ function Tour({
 	const stepRef = useRef(step);
 	stepRef.current = step;
 
+	// The evidence step frames the inspector, which a narrow window has folded: open it for the step, and fold it again
+	// after, so it does not cover the chat the next step points at.
+	useEffect(() => {
+		if (step !== "evidence") return;
+		hostRef.current.showInspector();
+		return () => hostRef.current.releaseInspector();
+	}, [step]);
+
 	// After the reveal there is no cinema timer to wait on, so the first step opens at once. A tour with nothing to show ends rather than sit empty.
 	useEffect(() => {
 		if (!skipCinemaRef.current || stepRef.current !== null) return;
@@ -844,6 +1155,13 @@ function Coach({
 	const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
 	const bubbleRef = useRef<HTMLDivElement>(null);
 
+	// A target the cursor will point at is brought into the window once, when it appears (a long answer in a short
+	// window leaves the first citation chip above the chat's top).
+	useEffect(() => {
+		const element = clickSelector === null ? null : document.querySelector<HTMLElement>(clickSelector);
+		if (element !== null) revealTarget(element, window.innerHeight);
+	}, [clickSelector]);
+
 	// Track the spotlight anchor, click target, and drag source/destination against the live Finder layout every frame.
 	useEffect(() => {
 		let frame = 0;
@@ -922,7 +1240,7 @@ function openLegal(baseUrl: string | undefined, route: AccountLegalRoute): void 
 }
 
 /** The end of the first run: Google, GitHub, or an in-app email code, or "나중에 할게요". No plan choice here; plans live in Settings. */
-function SignInSheet({ platform, onFinish }: { readonly platform: string; readonly onFinish: () => void }): ReactElement {
+export function SignInSheet({ platform, onFinish }: { readonly platform: string; readonly onFinish: () => void }): ReactElement {
 	const { t } = useTranslation();
 	const [account, setAccount] = useState<AccountStatus | null>(null);
 	const [email, setEmail] = useState("");
@@ -931,6 +1249,9 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [resendIn, setResendIn] = useState(0);
+	// Marketing email is opt-in: the box starts empty and only a tick is sent to the account.
+	const [marketingOptIn, setMarketingOptIn] = useState(false);
+	const marketingRecorded = useRef(false);
 	const account$ = window.autorag.account;
 	useEffect(() => {
 		let live = true;
@@ -956,12 +1277,18 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 
 	const signedIn = account?.state === "signedIn";
 	const signingIn = account?.state === "signingIn";
+	// Whichever way the sign-in finished (Google, GitHub, email code), the account now exists.
+	useEffect(() => {
+		if (!signedIn || !marketingOptIn || marketingRecorded.current) return;
+		marketingRecorded.current = true;
+		void account$.setMarketingConsent(true, "app-signup").catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+	}, [account$, marketingOptIn, signedIn]);
 	const signIn = (provider: "google" | "github"): void => {
 		setError(null);
 		void account$
 			.signIn({ provider })
 			.then(setAccount)
-			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+			.catch((reason: unknown) => setError(errorReason(reason)));
 	};
 	const requestCode = async (address: string): Promise<void> => {
 		const trimmed = address.trim();
@@ -978,7 +1305,7 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 			setCode("");
 			setResendIn(RESEND_COOLDOWN_SECONDS);
 		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : String(reason));
+			setError(errorReason(reason));
 		} finally {
 			setBusy(false);
 		}
@@ -998,7 +1325,7 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 				setAccount(next);
 				if (next.state !== "signedIn" && next.error !== null) setError(next.error);
 			})
-			.catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+			.catch((reason: unknown) => setError(errorReason(reason)))
 			.finally(() => setBusy(false));
 	};
 	const resetEmail = (): void => {
@@ -1008,7 +1335,6 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 		setResendIn(0);
 	};
 	const visibleError = error ?? account?.error ?? null;
-	const lead = platform === "darwin" ? t("firstRun.signin.lead") : t("firstRun.signin.leadPc");
 
 	return (
 		<div className="fr-sheet-scrim">
@@ -1025,7 +1351,16 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 						</div>
 						<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.signedIn")}</h2>
 						{account?.account?.email ? <p className="fr-signin-email">{account.account.email}</p> : null}
-						{account?.offline === true ? <p className="fr-signin-note">{t("firstRun.signin.offline")}</p> : null}
+						{account?.offline === true ? (
+							<p className="fr-signin-note fr-signin-offline">
+								<svg width={14} height={14} viewBox="0 0 14 14" aria-hidden="true">
+									<circle cx="7" cy="7" r="7" fill="var(--notice-warn-badge)" />
+									<rect x="6.1" y="3.2" width="1.8" height="5" rx="0.9" fill="#fff" />
+									<circle cx="7" cy="10.4" r="1.1" fill="#fff" />
+								</svg>
+								{t("firstRun.signin.offline")}
+							</p>
+						) : null}
 						<button type="button" className="fr-btn fr-btn--primary fr-btn--wide" data-action="signin-continue" autoFocus onClick={onFinish}>
 							{t("firstRun.signin.continue")}
 						</button>
@@ -1035,21 +1370,23 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 					</div>
 				) : (
 					<>
-						<div className="fr-signin-head">
-							<Logo className="fr-logo--sm" />
-							<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.title", { app: APP_NAME })}</h2>
-							<p className="fr-signin-lead">{lead}</p>
-						</div>
+						{signingIn ? null : (
+							<div className="fr-signin-head">
+								<Logo className="fr-logo--sm" />
+								<h2 className="fr-title fr-title--sheet">{t("firstRun.signin.title", { app: APP_NAME })}</h2>
+							</div>
+						)}
 						{signingIn ? (
 							<div className="fr-signin-busy">
-								<p className="fr-waiting">
-									<span className="fr-dot" />
-									<span>
-										<strong>{t("firstRun.signin.busy")}</strong>
-										<small>{t("firstRun.signin.busyNote")}</small>
-									</span>
+								{/* A true circle centred in its box, so turning it does not wobble. */}
+								<svg className="fr-signin-spinner" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+									<circle cx="17" cy="17" r="12.87" pathLength="100" stroke="currentColor" strokeWidth="3.75" strokeLinecap="round" strokeDasharray="79.4 20.6" />
+								</svg>
+								<p className="fr-signin-busy-words" role="status">
+									<strong>{t("firstRun.signin.busy")}</strong>
+									<small>{t("firstRun.signin.busyNote")}</small>
 								</p>
-								<button type="button" className="fr-btn fr-btn--secondary fr-btn--wide" onClick={() => void account$.cancelSignIn().then(setAccount)}>
+								<button type="button" className="fr-signin-cancel" onClick={() => void account$.cancelSignIn().then(setAccount)}>
 									{t("firstRun.signin.cancel")}
 								</button>
 							</div>
@@ -1074,6 +1411,11 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 								<button type="submit" className="fr-btn fr-btn--primary fr-btn--wide" disabled={busy || code.length !== OTP_LENGTH}>
 									{busy ? t("firstRun.signin.verifyingCode") : t("firstRun.signin.verifyCode")}
 								</button>
+								{visibleError !== null ? (
+									<p className="fr-signin-error" role="alert">
+										{visibleError}
+									</p>
+								) : null}
 								<p className="fr-signin-links">
 									<button type="button" className="fr-link" disabled={busy || resendIn > 0} onClick={() => void requestCode(sentTo)}>
 										{resendIn > 0 ? t("firstRun.signin.resendIn", { seconds: resendIn }) : t("firstRun.signin.resendCode")}
@@ -1111,23 +1453,16 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 										{busy ? t("firstRun.signin.sendingCode") : t("firstRun.signin.continueEmail")}
 									</button>
 								</form>
-								<p className="fr-signin-legal">
-									{t("firstRun.signin.agreeLead")}{" "}
-									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "terms")}>
-										{t("firstRun.signin.agreeTerms")}
-									</button>
-									{" · "}
-									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "privacy")}>
-										{t("firstRun.signin.agreePrivacy")}
-									</button>
-									{" · "}
-									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "acceptableUse")}>
-										{t("firstRun.signin.agreeUse")}
-									</button>
-								</p>
+								<label className="fr-consent">
+									<input type="checkbox" data-consent="marketing" checked={marketingOptIn} disabled={busy} onChange={(event) => setMarketingOptIn(event.target.checked)} />
+									<span>
+										<strong>{t("firstRun.signin.marketingOptIn")}</strong>
+										<small>{t("firstRun.signin.marketingOptInHint")}</small>
+									</span>
+								</label>
 							</div>
 						)}
-						{visibleError !== null ? (
+						{visibleError !== null && (signingIn || sentTo === null) ? (
 							<p className="fr-signin-error" role="alert">
 								{visibleError}
 							</p>
@@ -1136,6 +1471,24 @@ function SignInSheet({ platform, onFinish }: { readonly platform: string; readon
 							<button type="button" className="fr-link fr-signin-later" data-action="signin-later" onClick={onFinish}>
 								{t("firstRun.signin.later")}
 							</button>
+						)}
+						{signingIn || sentTo !== null ? null : (
+							<div className="fr-signin-legal">
+								<p>{t("firstRun.signin.agreeLead")}</p>
+								<p className="fr-signin-legal-links">
+									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "terms")}>
+										{t("firstRun.signin.agreeTerms")}
+									</button>
+									<span className="fr-signin-legal-rule" aria-hidden="true" />
+									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "privacy")}>
+										{t("firstRun.signin.agreePrivacy")}
+									</button>
+									<span className="fr-signin-legal-rule" aria-hidden="true" />
+									<button type="button" className="fr-link fr-link--inline" onClick={() => openLegal(account?.baseUrl, "acceptableUse")}>
+										{t("firstRun.signin.agreeUse")}
+									</button>
+								</p>
+							</div>
 						)}
 					</>
 				)}

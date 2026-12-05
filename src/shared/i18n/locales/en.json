@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "Back",
     "forward": "Forward",
+    "backKey": "Back ({{shortcut}})",
+    "forwardKey": "Forward ({{shortcut}})",
     "showSidebar": "Show sidebar",
     "hideSidebar": "Hide sidebar",
     "viewAs": "as {{label}} ({{shortcut}})",
@@ -62,6 +64,7 @@
     "group": "Group",
     "showInspector": "Show inspector",
     "hideInspector": "Hide inspector",
+    "withShortcut": "{{label}} ({{shortcut}})",
     "share": "Share",
     "putBack": "Put Back",
     "emptyTrash": "Empty Trash"
@@ -202,6 +205,8 @@
     "open": "Open",
     "quickLook": "Quick Look",
     "openWith": "Open With",
+    "playVideos": "Play as Playlist ({{count}})",
+    "addToPlaylist": "Add to Playlist ({{count}})",
     "showInEnclosingFolder": "Show in Enclosing Folder",
     "tags": "Tags",
     "tagsMenu": "Tags…",
@@ -281,6 +286,7 @@
     },
     "actions": {
       "open": "Open",
+      "edit": "Edit",
       "openWith": "Open With",
       "compress": "Compress",
       "compressZip": "Compress as ZIP",
@@ -581,7 +587,17 @@
     "notePlaceholder": "What should it do instead? (e.g. work on a copy)",
     "sendNote": "Send",
     "prevQuestion": "Previous question",
-    "nextQuestion": "Next question"
+    "nextQuestion": "Next question",
+    "send": {
+      "headline": "Send this message?",
+      "channel": "Channel",
+      "whereGmail": "Your Gmail ({{account}})",
+      "whereGmailDraft": "A draft in your Gmail ({{account}}), not sent",
+      "to": "To",
+      "subject": "Subject",
+      "dontSend": "Don't send",
+      "send": "Send"
+    }
   },
   "automations": {
     "list": "Automation rules",
@@ -844,7 +860,8 @@
       "yesterday": "Yesterday"
     },
     "assistant": {
-      "caption": "Ask the AI to create or change an automation"
+      "title": "How can I help?",
+      "desc": "Create or change automations in your own words, or ask anything about them."
     },
     "recs": {
       "section": "More to try",
@@ -1444,7 +1461,7 @@
       "preflightMissingKey": "The embedder {{id}} needs an API key, but {{env}} is not set. Set it before indexing.",
       "preflightKeyEnvIgnored": "The embedder {{id}} sets apiKeyEnv to {{configured}}, but the indexer reads its key only from {{env}}, and {{env}} is not set. Put the key in {{env}}.",
       "preflightBaseUrlV1": "The embedder answered 404 at {{url}}. The indexer adds /v1/embeddings itself, so a base URL ending in /v1 doubles it. Use {{suggested}} instead.",
-      "preflightStatus": "The embedder at {{url}} refused the test request: HTTP {{status}} {{detail}}",
+      "preflightStatus": "The embedder at {{url}} refused the test request: {{detail}}",
       "preflightUnreachable": "Cannot reach the embedder at {{url}}: {{reason}}",
       "preflightTimeout": "The embedder at {{url}} did not answer the test request within {{seconds}} s.",
       "preflightNoVector": "The embedder at {{url}} answered the test request without a usable vector.",
@@ -1478,8 +1495,8 @@
           "description": "Analyzes documents on this computer; they are not sent anywhere."
         },
         "localMultimodal": {
-          "label": "This computer — Multimodal: images, audio, video + text (EmbeddingGemma 2)",
-          "description": "Runs EmbeddingGemma 2 locally to embed documents, standalone images (PNG/JPG/WebP), and audio and video files (searched by time range) into one shared semantic search space.",
+          "label": "This computer — documents and images",
+          "description": "Analyzes documents and photos (PNG, JPG, WebP) together on this computer, so photos can be found by what's in them too. Nothing is sent outside. (Uses EmbeddingGemma 2)",
           "needsFfmpeg": "Audio and video need ffmpeg, which was not found. Install it (for example `brew install ffmpeg`) and restart Dazzi; images and text work without it."
         },
         "dazzi": {
@@ -2044,9 +2061,11 @@
         "duplicates": "duplicate files versions cleanup dupey",
         "ltr": "learning to rank ltr ranking model train reorder xgboost log search history training data reranker",
         "apps": "connections apps data sources messenger mail cloud",
-        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy"
+        "mcp": "mcp server tools connect extension external tools codemode agent claude codex gemini cursor copy",
+        "privacy": "privacy secrets mask redact api key password token one-time code otp mcp remote agent"
       },
-      "mcp": "MCP Servers"
+      "mcp": "MCP Servers",
+      "privacy": "Privacy"
     },
     "view": {
       "navAria": "Settings navigation",
@@ -2064,8 +2083,7 @@
       "presetCustomEmpty": "Your own setup is saved here once you change something",
       "favoritesTitle": "Favorites Items",
       "favoritesDesc": "Toggle and reorder your favorite places. AI Agent and Automations can't be hidden.",
-      "lockedBadge": "Always shown",
-      "lockedHint": "AI Agent and Automations can't be hidden.",
+      "lockedHint": "AI Agent can't be hidden. It stays at the top of the sidebar even with Favorites turned off.",
       "customBadge": "Custom folder",
       "removeCustom": "Remove {{name}}",
       "addCustomFolder": "Add folder",
@@ -2074,7 +2092,6 @@
       "addCustomPathLabel": "Folder Path",
       "addCustomPathPlaceholder": "~/Projects or /Users/me/Work",
       "addCustomConfirm": "Add",
-      "sectionAlwaysShown": "Favorites section is always shown",
       "sectionCount": "{{visible}}/{{total}} shown",
       "emptyCloud": "No cloud drives connected.",
       "emptyConnections": "No connected app attachment folders.",
@@ -2143,6 +2160,7 @@
         "open": "Open (Folder)",
         "openWith": "Open With",
         "showInEnclosingFolder": "Show in Enclosing Folder (Recents)",
+        "playVideos": "Video playlist (Play as Playlist · Add)",
         "toggleIndex": "Include / Exclude from Index",
         "copy": "Copy",
         "paste": "Paste",
@@ -2175,12 +2193,13 @@
         "commandHint": "Selected paths are passed as positional arguments (\"$@\") and in env vars DAZZI_FILES_JSON, DAZZI_FILE, and DAZZI_FILE_COUNT.",
         "save": "Save",
         "test": "Test in temp folder",
-        "testing": "Testing in temp folder…",
-        "testPassed": "Temp folder test passed",
-        "testFailed": "Temp folder test failed — fix and re-test",
-        "testCreated": "Created: {{files}}",
-        "testModified": "Modified: {{files}}",
-        "testDeleted": "Deleted: {{files}}",
+        "testing": "Testing…",
+        "testPassed": "Test passed",
+        "testFailed": "Test failed",
+        "testCreated": "{{count}} new · {{files}}",
+        "testModified": "{{count}} changed · {{files}}",
+        "testDeleted": "{{count}} deleted · {{files}}",
+        "testShowResult": "Show result",
         "commandPlaceholderWindows": "e.g. Get-FileHash -Algorithm SHA256 -LiteralPath $args or python ~\\scripts\\process.py @args",
         "commandHintWindows": "Runs in Windows PowerShell with selected paths passed in $args and env vars $env:DAZZI_FILES_JSON, $env:DAZZI_FILE, and $env:DAZZI_FILE_COUNT.",
         "modeReadShort": "Read only",
@@ -2260,7 +2279,13 @@
         "selectMachine1": "Switch to Machine 1",
         "selectMachine2": "Switch to Machine 2",
         "selectMachine3": "Switch to Machine 3",
-        "selectMachine4": "Switch to Machine 4"
+        "selectMachine4": "Switch to Machine 4",
+        "prevTab": "Show Previous Tab",
+        "nextTab": "Show Next Tab",
+        "goBack": "Go Back",
+        "goForward": "Go Forward",
+        "toggleSidebar": "Show or Hide Sidebar",
+        "toggleInspector": "Show or Hide Inspector"
       },
       "assistant": {
         "title": "AI Shortcut Customizer",
@@ -2285,8 +2310,7 @@
       "appearanceHint": "Choose the light or the dark theme.",
       "appearanceLight": "Light",
       "appearanceDark": "Dark",
-      "appLanguage": "App Language",
-      "appLanguageHint": "Choose the language for menus and settings.",
+      "appLanguage": "Display Language",
       "finderTitle": "Files",
       "showHiddenFiles": "Show Hidden Files",
       "showHiddenFilesHint": "Show files and folders whose names start with a period (.) in the file list.",
@@ -2296,13 +2320,13 @@
       "osMenu": "Add to File Right-Click Menu",
       "osMenuHint": "Right-click a file in Finder (macOS) or File Explorer (Windows) to see ‘Ask Dazzi’ and ‘Show in Dazzi’.",
       "defaultFileManagerSection": "Default File Manager",
-      "defaultFileManager": "Use as Default File Manager",
-      "defaultFileManagerHintMac": "Open folders and ‘Reveal in Finder’ requests from other apps in Dazzi instead of Finder. Turning this off restores Finder.",
-      "defaultFileManagerHintWin": "Open folders and Win+E in Dazzi instead of File Explorer. System virtual folders like Control Panel safely fall back to Explorer.",
-      "defaultFileManagerInterceptReveal": "Also intercept ‘Show in folder’ from other apps",
-      "defaultFileManagerInterceptRevealHint": "Detect File Explorer windows opened by apps like Chrome or VS Code and reveal the selected file in Dazzi instead.",
-      "defaultFileManagerInterceptMac": "Open Desktop folders and new Finder windows in Dazzi",
-      "defaultFileManagerInterceptMacHint": "Detect newly opened Finder windows (such as double-clicking a Desktop folder), close them, and open the folder in Dazzi. Requires macOS Automation permission for Finder.",
+      "defaultFileManager": "Always open folders in Dazzi",
+      "defaultFileManagerHintMac": "Opening a folder or choosing ‘Show in Finder’ in another app opens Dazzi instead of Finder. Turning this off returns to Finder.",
+      "defaultFileManagerHintWin": "Opening a folder or pressing Win+E opens Dazzi instead of File Explorer. System folders such as Control Panel still open in File Explorer.",
+      "defaultFileManagerInterceptReveal": "Also open ‘Open file location’ from other apps in Dazzi",
+      "defaultFileManagerInterceptRevealHint": "Opening a file’s location from Chrome, VS Code and other apps opens Dazzi with that file selected.",
+      "defaultFileManagerInterceptMac": "Also open new Finder windows in Dazzi",
+      "defaultFileManagerInterceptMacHint": "Double-clicking a folder on the Desktop or opening a new Finder window opens Dazzi. Requires Finder automation permission.",
       "defaultFileManagerError": "Could not update the default file manager setting: {{error}}",
       "autoUpdates": "Install Updates Automatically",
       "autoUpdatesHint": "Download new versions in the background and install them when you quit the app.",
@@ -2446,7 +2470,13 @@
         "qrCopyLink": "Copy link",
         "qrExpires": "Expires at {{time}} (one-time)",
         "piiRiskConsent": "PII redaction is best-effort and cannot guarantee 100% removal. I understand sensitive information may still reach the external AI agent and accept this risk.",
-        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk."
+        "fullRiskConsent": "Unredacted file contents and personal data will be sent directly to the external AI agent. I will only use trusted agents and accept this risk.",
+        "aiAppTitle": "AI apps (Claude, ChatGPT, Grok)",
+        "aiAppHint": "Add this MCP server URL in the AI app, sign in with your Dazzi account, and pick this computer. No token or pairing code is needed.",
+        "aiAppUrl": "MCP server URL",
+        "aiAppMask": "Mask personal data",
+        "aiAppMaskHint": "Hides emails, phone numbers, national IDs, card numbers, and API keys on this computer before a reply leaves it.",
+        "aiAppUnmaskedWarning": "Personal data masking is off. File names and paths on this computer are sent to connected AI apps unmasked."
       },
       "deviceNever": "never",
       "deviceRename": "Rename {{name}}",
@@ -2529,7 +2559,11 @@
       "resetInMinutes": "{{minutes}}m",
       "planManage": "Manage plan",
       "resetIn": "Resets in {{time}}",
-      "usedPercent": "{{percent}}% used"
+      "usedPercent": "{{percent}}% used",
+      "marketingName": "Product news and offers by email",
+      "marketingHint": "Optional. Sign-in codes and billing emails are sent either way.",
+      "marketingRecordedOn": "NomaDamas recorded your consent on {{date}}: you will receive Dazzi product news and offers by email.",
+      "marketingRecordedOff": "NomaDamas recorded your choice on {{date}}: you will no longer receive Dazzi marketing email."
     },
     "ai": {
       "kind": {
@@ -2579,19 +2613,19 @@
       "jevSllm": "None",
       "rerankModel": "Search result ordering",
       "rerankHint": "Puts the documents most relevant to the question at the top.",
-      "visualParseModel": "Advanced visual parsing (VLM)",
-      "visualParseHint": "Keeps base mirrors intact; parses pages routed as charts, diagrams, or complex tables with a VLM into a supplementary mirror.",
-      "visualParseOcrModel": "OCR model",
-      "visualParseOcrHint": "Reads scanned pages, handwriting, or text missed by the base parser. Shows local OCR engines plus official provider OCR APIs (Mistral OCR, Nemotron Parse, Upstage Document Parse, GLM-OCR).",
+      "visualParseModel": "Read charts and tables",
+      "visualParseHint": "AI takes a second look at pages with charts, diagrams, or complex tables so their content can be found accurately. The original results stay as they are.",
+      "visualParseOcrModel": "Read text in scans",
+      "visualParseOcrHint": "Recognizes text on pages where it can't be read directly, such as scanned documents, handwriting, or photographed pages.",
       "visualParseOcrAuto": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseOcrKordoc": "Local PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "Local Tesseract",
       "visualParseOcr": "Auto (Local PP-OCRv5 / Tesseract)",
       "visualParseRunBtn": "Run now",
       "visualParseRunningBtn": "Running…",
-      "visualParseRunning": "Running advanced visual parsing (VLM/OCR)…",
-      "visualParseDone": "Advanced visual parsing finished ({{written}} file(s) updated).",
-      "visualParseFailed": "Advanced visual parsing failed.",
+      "visualParseRunning": "Reading charts, tables, and scans…",
+      "visualParseDone": "Finished reading charts, tables, and scans ({{written}} file(s) updated).",
+      "visualParseFailed": "Couldn't read charts, tables, and scans.",
       "subDocUnderstanding": "Document Understanding",
       "selectRole": "Select {{label}}",
       "login": {
@@ -2630,6 +2664,10 @@
         "discover": "Refresh Models"
       },
       "searchModels": "Search models",
+      "detectDecision": "Detect decision models",
+      "detectingDecision": "Detecting…",
+      "detectFound": "Found {{count}} decision model(s)",
+      "detectNone": "No decision models found on your servers",
       "emptySearchModels": "No matching models.",
       "emptyRoleModels": "No supported models are available for this role. Connect the service first.",
       "emptyModels": "No models are available from connected services.",
@@ -2910,180 +2948,74 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "Search Telegram messages from the telecrawl archive."
+        "summary": "Search your Telegram chats."
       },
       "whatsapp": {
-        "summary": "Search WhatsApp messages from the wacrawl archive."
+        "summary": "Search your WhatsApp chats."
       },
       "slack": {
-        "summary": "Search Slack messages from the slacrawl archive."
+        "summary": "Search channels and conversations from the Slack app."
+      },
+      "teams": {
+        "summary": "Search Microsoft Teams messages from the local teamscrawl archive."
       },
       "discord": {
-        "summary": "Search Discord messages from the discrawl archive."
+        "summary": "Searches messages in the channels you choose, from the Discord app on this computer."
       },
       "clawgallery": {
-        "summary": "Search the clawgallery image archive."
+        "summary": "Search your ClawGallery image library."
       },
       "notion": {
-        "summary": "Search Notion documents from the notcrawl archive."
+        "summary": "Search Notion pages and documents."
       },
       "lark": {
-        "summary": "Search Lark messages and documents with lark-cli."
+        "summary": "Search Lark messages and documents."
       },
       "kakao": {
-        "summary": "Search KakaoTalk messages from the lazykatok archive."
+        "summary": "Search your KakaoTalk chats."
       },
       "github": {
-        "summary": "Index GitHub issues and PRs over the REST API."
+        "summary": "Search issues and pull requests in your repositories."
       },
       "githubGist": {
-        "summary": "Index GitHub Gists from the authenticated account."
+        "summary": "Search your GitHub Gists."
       },
       "cloudDrive": {
-        "summary": "Index an rclone remote by incremental mirroring."
+        "summary": "Search files in a cloud drive."
       },
       "mailcrawl": {
-        "summary": "Search mail and local .eml / .mbox archives with mailcrawl."
+        "summary": "Search your mailbox and .eml / .mbox mail files."
       },
       "obsidian": {
-        "summary": "Search an Obsidian vault, indexed by MinSync."
+        "summary": "Search the notes in an Obsidian vault."
       },
       "rss": {
-        "summary": "Index RSS 2.0 / Atom feeds by polling."
+        "summary": "Search new posts from the RSS and Atom feeds you follow."
       },
       "nogon": {
         "name": "Browser history",
         "summary": "Search the web pages you visited in your browser."
       },
       "calendar": {
-        "summary": "Query macOS Calendar events and Reminders live via EventKit MCP."
+        "summary": "Look up macOS Calendar events and Reminders as you ask."
       },
       "spotlight": {
-        "summary": "Query local files live with macOS Spotlight (mdfind)."
+        "summary": "Find files on this Mac with macOS Spotlight as you ask."
       },
       "wombat": {
-        "summary": "Search your past conversations with AI coding agents such as Claude Code and Codex, through wombat."
+        "summary": "Search past conversations with AI coding agents such as Claude Code and Codex."
       }
     },
-    "groups": {
-      "advancedRuntime": "Advanced · Runtime",
-      "advanced": "Advanced",
-      "contentScope": "Content scope",
-      "parserLanguages": "Parser (document languages)",
-      "telegram": "Telegram (telecrawl)",
-      "whatsapp": "WhatsApp (wacrawl)",
-      "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
-      "clawGallery": "ClawGallery",
-      "notion": "Notion (notcrawl)",
-      "lark": "Lark (lark-cli)",
-      "kakao": "KakaoTalk (lazykatok)",
-      "github": "GitHub",
-      "githubGist": "GitHub Gist",
-      "cloudDrive": "Cloud Drive (rclone)",
-      "mail": "Mail",
-      "obsidian": "Obsidian",
-      "rss": "RSS / News",
-      "nogon": "Browser history",
-      "calendar": "Apple Calendar & Reminders (EventKit MCP)",
-      "spotlight": "Spotlight (mdfind)",
-      "aiSessions": "AI sessions"
-    },
     "fields": {
-      "binaryPath": "Executable path",
-      "databasePath": "Database path",
-      "sourcePath": "Source path",
-      "configPath": "Config file path",
-      "syncSource": "Sync source",
-      "searchTimeoutMs": "Search timeout (ms)",
-      "indexTimeoutMs": "Indexing timeout (ms)",
-      "maxBufferBytes": "Max buffer (bytes)",
-      "env": "Environment variables",
-      "workspaceId": "Workspace id",
-      "guildId": "Guild id",
-      "defaultMode": "Default search mode",
-      "embeddingProvider": "Embedding provider",
-      "embeddingModel": "Embedding model",
-      "embedLimit": "Max embeddings",
-      "root": "Root path",
-      "workspacePath": "Working directory",
-      "timeoutMs": "Timeout (ms)",
       "vaultPath": "Archive path",
-      "configDir": "Config directory",
-      "vdrBackend": "VDR backend",
-      "syncVisual": "Sync visual data",
-      "embedderBaseUrl": "Embedder base URL",
-      "dataDir": "Data directory",
-      "sourceAdapter": "Source adapter",
       "repos": "Repositories (owner/repo)",
-      "tokenEnv": "Token env var name",
-      "baseUrl": "REST base URL",
-      "maxPages": "Max pages",
-      "maxDocuments": "Max documents",
-      "ghCliFallback": "Fall back to gh CLI token",
-      "statePath": "Incremental cursor path",
-      "maxGists": "Max Gists",
-      "provider": "Provider",
-      "remote": "Remote name",
-      "rcloneConfigPath": "rclone config path",
-      "extensions": "Include extensions",
-      "includeGlob": "Include globs",
-      "excludeGlob": "Exclude globs",
-      "exportFormats": "Export formats",
-      "maxBytesPerFile": "Max bytes per file",
-      "maxContentChars": "Max characters per document",
-      "concurrency": "Concurrency",
-      "bandwidthLimit": "Bandwidth limit",
-      "dryRun": "Dry run",
       "docLanguages": "Document languages",
-      "kordocOcr": "kordoc OCR",
-      "rcloneBinaryPath": "rclone executable path",
       "mailPaths": "Mail file/directory paths",
-      "account": "Account",
-      "mailbox": "Mailbox",
-      "backend": "Backend",
-      "source": "Source",
-      "fixture": "Fixture",
-      "himalayaConfig": "himalaya config",
       "feeds": "Feeds",
-      "maxItemsPerFeed": "Max items per feed",
-      "queries": "Queries",
-      "onlyIn": "Search directory (-onlyin)",
-      "maxResultsPerQuery": "Max results per query",
-      "semantic": "Enable semantic search",
       "requireWriteConfirmation": "Require confirmation before writes",
-      "mcpExposure": "MCP tool exposure",
-      "command": "MCP command",
-      "args": "MCP arguments",
-      "defaultOption": "(Default)",
-      "envAria": "Environment variables (JSON)",
-      "envEditorHint": "Environment variables injected into the child process. Keep secret tokens/passwords in OS env vars instead.",
       "hint": {
-        "binaryPathEmpty": "Leave empty to find it on PATH.",
-        "nativeConfig": "Dazzi never rewrites a native config you set yourself.",
-        "env": "Environment variables injected into the child process. Keep secrets in OS env vars.",
-        "workspace": "slacrawl search returns results only when a workspace is set.",
-        "embeddingProvider": "Provider used in the discrawl native config.",
-        "embeddingModel": "Model used in the discrawl native config.",
-        "envSimple": "Keep secrets in OS env vars.",
-        "defaultOn": "Default: on.",
-        "defaultOff": "Default: off.",
-        "tokenEnv": "This is the env var name that holds the token, not the token itself.",
-        "rcloneConfig": "A rclone.conf you set yourself is used read-only.",
-        "nogonSemantic": "Requires semantic search to be turned on for your browser history.",
         "requireWriteConfirmation": "When on, calendar and reminder writes require confirmation (--require-write-confirmation).",
-        "mcpExposure": "direct exposes tools directly to the model; codemode calls them through a script.",
-        "calendarCommand": "Leave empty to launch mcp-server-apple-events with npx.",
-        "agents": "Leave empty to read every installed agent (Claude Code, Codex, OpenCode, Gemini, Kiro and 15 more). Example: claude-code, codex",
-        "includeSubagents": "Also index subagent and sidechain conversations. Off by default.",
-        "includeEphemeral": "Also index sessions run headless, in benchmarks or in temporary folders. Off by default.",
-        "wombatDataDir": "The folder where wombat keeps its copy of the conversations and the index. Empty uses ~/.wombat."
-      },
-      "envError": {
-        "object": "Environment variables must be a JSON object.",
-        "string": "The value of '{{name}}' must be a string.",
-        "secret": "The value of '{{name}}' looks like a plaintext secret, so saving is refused. Move it to an OS env var.",
-        "json": "Not valid JSON."
+        "agents": "Leave empty to read every installed agent (Claude Code, Codex, OpenCode, Gemini, Kiro and 15 more). Example: claude-code, codex"
       },
       "list": {
         "removeItem": "Remove item",
@@ -3100,9 +3032,7 @@
         "addAria": "Add feed",
         "addLabel": "+ Add feed"
       },
-      "agents": "Agents",
-      "includeSubagents": "Include subagent sessions",
-      "includeEphemeral": "Include temporary sessions"
+      "agents": "Agents"
     },
     "cadence": {
       "min5": "5 min",
@@ -3195,21 +3125,23 @@
         "cloudDev": "Cloud & dev",
         "newsOther": "News & other"
       },
-      "empty": "No apps connected. Add one below.",
-      "connectApps": "Connect an app",
-      "connect": "Connect",
-      "promptTitle": "Connect {{name}}",
-      "promptDesc": "Enter a connection id. Leave it empty to use the template name.",
-      "promptLabel": "Connection id",
-      "promptConfirm": "Add connection",
       "macOnlyCalendar": "Only available on macOS (EventKit).",
       "macOnlySpotlight": "Only available on macOS (Spotlight).",
       "macOnlyWhatsapp": "Only available on macOS (WhatsApp).",
-      "disconnect": "Disconnect"
+      "search": "Search apps",
+      "noMatch": "No apps match “{{query}}”.",
+      "connected": "Connected",
+      "groupDescriptions": {
+        "messengers": "Search messages from chats and channels.",
+        "docsNotes": "Search documents, notes and image libraries.",
+        "aiSessions": "Search your conversations with AI coding agents.",
+        "mail": "Search the mail in your mailbox.",
+        "cloudDev": "Search files from cloud drives and developer tools.",
+        "newsOther": "Browser history, calendars, news and the rest."
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "Manage the settings for this connection.",
-      "statusSection": "Connection status",
       "enabledName": "Enabled",
       "enabledHint": "Turn off to temporarily exclude this connection from search.",
       "appRow": "{{name}} desktop app",
@@ -3339,6 +3271,65 @@
         "hour12": "Every 12 hours",
         "day1": "Every day"
       }
+    },
+    "chats": {
+      "connectChannels": "Connect {{count}} channels",
+      "save": "Save",
+      "retry": "Try again",
+      "searchChannels": "Search channels",
+      "selectAll": "Select all",
+      "unnamedServer": "Server · {{channels}}",
+      "unnamedServerEmpty": "Unnamed server",
+      "directMessages": "Direct messages",
+      "thread": "Thread",
+      "messages": "{{count}} messages",
+      "channelsRow": "Channels to read",
+      "channelsSome": "Reads only the channels you chose. Read-only.",
+      "channelsAll": "Reads every channel. Read-only.",
+      "unnamedChannel": "Unnamed channel",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "channelCount": "{{count}} channels",
+      "channelsPicked": "{{picked}} of {{count}} chosen",
+      "descServers": "Only messages in the channels you choose are searched. Choosing a server chooses every channel in it.",
+      "detected": "{{name}} app found",
+      "appMissing": "Needs the {{name}} app",
+      "connectChats": "Connect {{count}} chats",
+      "loading": "Loading from the {{name}} app…",
+      "emptyChannels": "Nothing from the {{name}} app yet. Connect now to read every channel, or open the channels you want in the app once and try again to pick them here.",
+      "emptyChats": "Nothing from the {{name}} app yet. Connect now to read every chat; once conversations arrive you can pick them here.",
+      "errorAppMissing": "The {{name}} app wasn't found on this computer. Install it, then try again.",
+      "errorToolMissing": "The tool that reads {{name}} wasn't found. Try reinstalling Dazzi.",
+      "errorFailed": "Couldn't load the list: {{detail}}",
+      "searchChats": "Search chats",
+      "unnamedWorkspace": "Workspace · {{channels}}",
+      "unnamedWorkspaceEmpty": "Unnamed workspace",
+      "chatsRow": "Chats to read",
+      "chatsSome": "Reads only the chats you picked. Read-only.",
+      "chatsAll": "Reads every chat. Read-only.",
+      "unnamedChat": "Unnamed chat",
+      "descWorkspaces": "Only messages in the channels you pick are searched. Picking a workspace picks every channel in it.",
+      "descChats": "Only messages in the chats you pick are searched."
+    },
+    "connect": {
+      "crumbAria": "Location",
+      "connect": "Connect",
+      "install": "Install {{name}}",
+      "needsName": "Needs",
+      "needsApp": "The {{name}} app on this computer",
+      "appInstalled": "installed",
+      "appMissing": "not installed",
+      "readName": "Access",
+      "readOnly": "Read-only. Dazzi reads what search needs and never sends or changes anything.",
+      "availabilityName": "This computer",
+      "notHere": "This app can't be connected on this computer."
+    },
+    "gmail": {
+      "title": "Send mail with Gmail",
+      "connect": "Connect",
+      "disconnect": "Disconnect",
+      "waiting": "Waiting for Google…",
+      "noClient": "This build has no Google sign-in set up."
     }
   },
   "localSpec": {
@@ -3348,7 +3339,7 @@
       "appleMemory": "Requires at least {{minMemoryGb}} GB of unified memory. (Currently {{memoryGb}} GB)",
       "appleSiliconRequired": "You need Apple silicon (a Pro, Max or Ultra chip with at least {{minMemoryGb}} GB of unified memory).",
       "noCudaGpu": "No CUDA-capable NVIDIA GPU with at least {{minVramGb}} GB of VRAM was found.",
-      "gpuVram": "Requires at least {{minVramGb}} GB of graphics memory. (Currently {{vramGb}} GB)",
+      "gpuVram": "Needs a computer with at least {{minVramGb}} GB of graphics memory. This one has {{vramGb}} GB.",
       "unsupportedPlatform": "Local embedding isn't supported on this operating system.",
       "hardwareUnreadable": "Couldn't read this computer's hardware."
     }
@@ -3455,7 +3446,6 @@
     "connectedTo": "Connected to {{name}}",
     "back": "Back",
     "more": "More",
-    "moreFor": "Menu for {{name}}",
     "add": "Add",
     "settings": "Settings",
     "collapse": "Collapse {{name}}",
@@ -3471,7 +3461,24 @@
       "name": "Name",
       "date": "Date modified",
       "size": "Size",
-      "kind": "Kind"
+      "kind": "Kind",
+      "ascending": "Ascending ↑",
+      "descending": "Descending ↓"
+    },
+    "askSheet": {
+      "folderSummary": "Summarize this folder",
+      "folderLatest": "What's the latest document?",
+      "fileSummary": "Summarize this file",
+      "fileKeyPoints": "Give me the key points in three lines",
+      "selectionCommon": "What do these have in common?",
+      "selectionDiff": "How do these differ?"
+    },
+    "askBar": {
+      "folder": "Ask about this folder",
+      "file": "Ask about this file",
+      "selection": "Ask about the {{count}} selected",
+      "expand": "Open in full screen",
+      "collapse": "Show smaller"
     },
     "view": {
       "options": "View options",
@@ -3479,8 +3486,6 @@
       "list": "List",
       "select": "Select"
     },
-    "folderInfo": "Folder info",
-    "askFolder": "Ask about this folder",
     "pathMenu": "Go to an enclosing folder",
     "select": {
       "all": "Select all",
@@ -3490,9 +3495,12 @@
       "count": "{{count}} selected",
       "move": "Move",
       "copy": "Copy",
-      "ask": "Ask AI",
       "trash": "Trash",
       "restore": "Restore"
+    },
+    "index": {
+      "ready": "AI searchable",
+      "reading": "Reading"
     },
     "swipe": {
       "trash": "Trash",
@@ -3502,17 +3510,10 @@
       "copy": "Copy",
       "move": "Move",
       "download": "Download",
-      "quickLook": "Quick Look",
       "info": "Get Info",
       "reveal": "Show in Enclosing Folder",
-      "askOne": "AI summary",
-      "askFolder": "Ask about this folder",
-      "askMany": "Ask AI about {{count}} items",
-      "magic": "Automations",
       "tools": "Quick actions",
-      "toolsHint": "Compress · Indexing · Duplicate",
-      "agent": "AI agent",
-      "script": "Script"
+      "toolsHint": "Indexing · Duplicate · Copy Path"
     },
     "picker": {
       "move": "Move {{count}} items",
@@ -3548,16 +3549,10 @@
       "uploaded": "Uploaded ‘{{name}}’",
       "uploadFailed": "Couldn't upload ‘{{name}}’.",
       "uploadedMany": "Uploaded {{count}} files",
-      "magicStarted": "Running ‘{{name}}’",
       "failed": "Failed: {{message}}"
     },
     "info": {
       "title": "Info",
-      "quickLook": "Quick Look",
-      "download": "Download",
-      "ask": "AI summary",
-      "askFolder": "Ask",
-      "move": "Move",
       "indexed": "Include in AI Agent",
       "indexedOn": "Its contents can be found",
       "indexedOff": "Only its name can be found",
@@ -3605,9 +3600,9 @@
       "open": "Running and queued tasks"
     },
     "rules": {
-      "add": "Create a rule with AI Agent",
-      "section": "Rules",
-      "foot": "Tell Dazzi what to do when files appear or change. You can set up rules through AI Agent.",
+      "section": "Automations ({{count}})",
+      "foot": "To create or change an automation, open Dazzi on your {{machine}}.",
+      "daemonHint": "Runs while the computer is on",
       "daemonToggle": "Run in background"
     },
     "ai": {
@@ -3619,15 +3614,44 @@
       "suggest2": "Tidy up my Downloads folder",
       "suggest3": "Summarize my latest meeting notes"
     },
+    "set": {
+      "loading": "Loading settings…",
+      "email": "Email",
+      "machine": "Connected {{machine}}",
+      "currentPlan": "Current plan",
+      "usage": "Usage this week",
+      "renewsOn": "Next payment",
+      "endsOn": "Ends on",
+      "language": "Language",
+      "hiddenFiles": "Show hidden files",
+      "answerModel": "Answer model",
+      "webSearch": "Web search",
+      "webSearchHint": "Also searches the web when answering",
+      "acOnly": "Only when plugged in",
+      "indexTime": "Indexing hours",
+      "timeAlways": "Always",
+      "timeNight": "Midnight to 6 AM",
+      "timeOffHours": "Outside work hours",
+      "exclude": "Excluded paths",
+      "excludeNone": "None",
+      "excludeHint": "Enter the paths to leave out of indexing, separated by commas.",
+      "signOutTitle": "Sign out?",
+      "signOutBody": "This also signs out Dazzi on your {{machine}}."
+    },
     "settingsHub": {
       "title": "Settings",
-      "connection": "Remote access · {{address}} · Dazzi {{version}}",
+      "plan": "Plan",
+      "ai": "AI",
       "signedOut": "Not signed in"
+    },
+    "browseSettings": {
+      "hint": "Choose what the Browse tab shows. Hiding an item here leaves the sidebar on your {{machine}} as it is.",
+      "sections": "Sections",
+      "showAll": "Show {{count}} hidden again",
+      "note": "A folder you add to the sidebar on your {{machine}} appears here too. The order follows the {{machine}} sidebar."
     },
     "create": {
       "newFolder": "New folder",
-      "newText": "New text document",
-      "newMarkdown": "New Markdown document",
       "upload": "Upload from this device",
       "uploadHint": "Photos · Files"
     },
@@ -3670,9 +3694,39 @@
     "defaultFileManagerOpenSettings": "Open Settings"
   },
   "firstRun": {
+    "back": "Back",
+    "ai": {
+      "title": "Where should AI run?",
+      "lead": "Choose where answers are made. You can change this later in Settings.",
+      "recommended": "Recommended",
+      "continue": "Continue",
+      "cloud": {
+        "title": "{{app}} Cloud",
+        "body": "Only the parts an answer needs are processed on {{app}}'s servers. Files it reads are never collected."
+      },
+      "local": {
+        "title": "This computer",
+        "body": "Connect a local AI such as Ollama or LM Studio. Everything is processed on this computer."
+      }
+    },
+    "server": {
+      "title": "Connect your server",
+      "lead": "Only a server running on this computer, such as Ollama or LM Studio, can be connected.",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "later": "Connect later"
+    },
+    "model": {
+      "title": "Choose a model",
+      "connected": "✓ Connected to {{name}}.",
+      "search": "Search models",
+      "none": "No models found.",
+      "hint": "You can change this later in Settings.",
+      "done": "Done"
+    },
     "folders": {
       "title": "{{app}} will read these folders",
-      "lead": "Their files will be searchable right away. Click a folder to leave it out.",
+      "lead": "Once they're read, you can find files by what's in them. Click a folder you don't need to leave it out.",
       "groupLabel": "Folders to read",
       "kind": {
         "desktop": "Desktop",
@@ -3726,6 +3780,12 @@
       "counts": "Reading your files in the background · {{processed}} of {{total}}",
       "reading": "Reading your files in the background"
     },
+    "indexDone": {
+      "title": "All your files are read",
+      "body": "Read {{files}} files. Now you can ask anything about them.",
+      "bodyNoCount": "Now you can ask anything about your files.",
+      "ask": "Ask"
+    },
     "cinema": {
       "title": "Welcome to {{name}}",
       "subtitleMac": "the AI Finder",
@@ -3762,8 +3822,6 @@
     },
     "signin": {
       "title": "Get started with {{app}}",
-      "lead": "Your plan and usage are tied to your account. Your files and search index are stored on this Mac.",
-      "leadPc": "Your plan and usage are tied to your account. Your files and search index are stored on this PC.",
       "busy": "Signing in in your browser…",
       "busyNote": "You'll return here automatically once authentication finishes.",
       "cancel": "Cancel",
@@ -3778,18 +3836,20 @@
       "verifyingCode": "Checking…",
       "resendCode": "Send a new code",
       "resendIn": "Resend in {{seconds}}s",
-      "useDifferentEmail": "Use a different email",
+      "useDifferentEmail": "Sign in with a different email",
       "signedIn": "You're signed in",
       "otherAccount": "Sign in with another account",
-      "offline": "Can't reach the server, so this is the last information we confirmed.",
-      "agreeLead": "By continuing, you agree to Dazzi's:",
+      "offline": "Can't reach the server.\nShowing the last information we confirmed.",
+      "agreeLead": "By continuing, you agree to Dazzi's",
       "agreeTerms": "Terms of Service",
       "agreePrivacy": "Privacy Policy",
       "agreeUse": "Acceptable Use",
       "google": "Continue with Google",
       "github": "Continue with GitHub",
-      "later": "Maybe later",
-      "continue": "Get started"
+      "later": "Continue as guest",
+      "continue": "Get started",
+      "marketingOptIn": "Email me Dazzi product news and offers (optional)",
+      "marketingOptInHint": "You can unsubscribe at any time. Sign-in codes and billing emails are sent either way."
     }
   },
   "tutorials": {
@@ -3839,6 +3899,11 @@
     "rowName": "Full Disk Access"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "clearCount": "Clear {{count}} marks"
+    },
     "errors": {
       "fileLocked": "Another program is using this file, so the change couldn't be saved. Close the program that has it open, then try again.",
       "noPermission": "You don't have permission to change this file, so it couldn't be saved. Check that it isn't read-only.",
@@ -3913,7 +3978,8 @@
       "undo": "Undo AI edit",
       "undone": "AI edit undone.",
       "cancelled": "AI edit cancelled.",
-      "failed": "AI edit failed: {{message}}"
+      "failed": "AI couldn’t edit the document. Please try again.",
+      "undoBlocked": "The document changed after this edit, so it can’t be undone."
     },
     "package": {
       "hint": "Draw with pen, box, or underline on the document and tell AI what to change.",
@@ -4006,8 +4072,8 @@
       "textBoxPlaceholder": "Type text…",
       "textBoxMove": "Drag to move",
       "textBoxResize": "Resize text box width",
-      "redactHint": "Drag to cover sensitive content in solid black.",
-      "whiteoutHint": "Drag to cover an area in solid white.",
+      "redactHint": "Drag to permanently delete the text and images under the box from the file and replace them with a black box and a placeholder (redacted-1).",
+      "whiteoutHint": "Drag to permanently delete the text and images under the box from the file and fill it with white.",
       "drawHint": "Draw freely on the page. Release to save.",
       "shapeHint": "Drag on the page to draw the selected shape.",
       "textColor": "Color",
@@ -4118,6 +4184,99 @@
       "words": "{{count}} words",
       "chars": "{{count}} chars",
       "pages": "{{count}} pages"
+    },
+    "image": {
+      "brush": {
+        "size": "Thickness",
+        "value": "{{size}} px"
+      },
+      "tools": {
+        "select": "Select",
+        "crop": "Crop",
+        "pen": "Pen",
+        "highlighter": "Highlighter",
+        "line": "Line",
+        "arrow": "Arrow",
+        "rect": "Rectangle",
+        "ellipse": "Ellipse",
+        "text": "Text",
+        "mosaic": "Mosaic Redact"
+      },
+      "actions": {
+        "rotateLeft": "Rotate Left 90°",
+        "rotateRight": "Rotate Right 90°",
+        "flipH": "Flip Horizontal",
+        "flipV": "Flip Vertical",
+        "resize": "Adjust Size",
+        "adjust": "Adjust Color",
+        "color": "Color",
+        "fill": "Fill Shape",
+        "deleteSelected": "Delete Selected",
+        "revert": "Revert to Original",
+        "save": "Save",
+        "saveAs": "Save As…",
+        "zoomIn": "Zoom In",
+        "zoomOut": "Zoom Out",
+        "zoomFit": "Zoom to Fit",
+        "zoomActual": "Actual Size (100%)"
+      },
+      "crop": {
+        "free": "Free",
+        "apply": "Apply Crop",
+        "cancel": "Cancel",
+        "hint": "Drag on the image to select a crop area"
+      },
+      "resize": {
+        "title": "Adjust Size",
+        "width": "Width (px)",
+        "height": "Height (px)",
+        "lockAspect": "Lock aspect ratio",
+        "apply": "Apply"
+      },
+      "adjust": {
+        "title": "Adjust Color",
+        "brightness": "Brightness",
+        "contrast": "Contrast",
+        "saturation": "Saturation",
+        "blur": "Blur",
+        "grayscale": "Grayscale",
+        "sepia": "Sepia",
+        "reset": "Reset"
+      },
+      "saveAs": {
+        "title": "Export Image",
+        "format": "Format",
+        "quality": "Quality",
+        "export": "Export…",
+        "readOnlyHint": "This format cannot be overwritten directly and will be saved as a new copy.",
+        "savedCopy": "Saved copy: {{name}}"
+      },
+      "text": {
+        "placeholder": "Type text and press Enter…",
+        "defaultText": "Text",
+        "font": "Font",
+        "size": "Font size",
+        "fonts": {
+          "sans": "Sans",
+          "serif": "Serif",
+          "mono": "Monospace",
+          "rounded": "Rounded"
+        }
+      },
+      "sidebarTitle": "Image Editor",
+      "sidebarDesc": "Use the toolbar above to crop, rotate, flip, resize, annotate with pen, arrows, shapes, text, or mosaic redaction, adjust colors, and save.",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "How would you like to edit this image?",
+      "aiEmptyDesc": "Ask to rotate, crop, resize, adjust colors, add arrows, shapes, text, or mosaic redaction. Every AI edit can be undone.",
+      "aiPlaceholder": "Tell AI how to edit this image… (Enter to run)",
+      "suggestions": {
+        "enhance": "Enhance brightness and contrast cleanly",
+        "squareCrop": "Crop to a centered 1:1 square",
+        "rotateRight": "Rotate the image 90 degrees clockwise",
+        "mosaic": "Blur out the bottom-right corner with mosaic"
+      }
     }
   },
   "rightClickWhen": {
@@ -4165,5 +4324,98 @@
     "automationsEmpty": "No automation rules on this machine.",
     "automationsDaemonOn": "Automations daemon running",
     "automationsDaemonOff": "Automations daemon stopped"
+  },
+  "player": {
+    "title": "Video Player",
+    "empty": "Drop videos on this window or add them to start playing.",
+    "addVideos": "Add Videos…",
+    "playlist": "Playlist",
+    "itemCount": "{{count}} items",
+    "shuffle": "Shuffle",
+    "shuffleOn": "Shuffle on",
+    "shuffleOff": "Shuffle off",
+    "repeatOff": "Repeat off",
+    "repeatAll": "Repeat all",
+    "repeatOne": "Repeat one",
+    "remove": "Remove {{name}} from the playlist",
+    "togglePlaylist": "Show playlist",
+    "hidePlaylist": "Hide Playlist",
+    "playPause": "Play/Pause",
+    "previous": "Previous video",
+    "next": "Next video",
+    "muteToggle": "Mute",
+    "volume": "Volume",
+    "volumeValue": "Volume {{percent}}%",
+    "position": "Playback position",
+    "speed": "Playback speed",
+    "speedFine": "Fine-tune playback speed",
+    "speedReset": "Reset to normal speed",
+    "speedValue": "Speed {{value}}",
+    "subtitles": "Subtitles",
+    "subtitlesOff": "Subtitles off",
+    "subtitlesShown": "Subtitles shown",
+    "subtitlesHidden": "Subtitles hidden",
+    "subtitleLoad": "Load Subtitle File…",
+    "subtitleEmbedded": "Embedded subtitle {{number}}",
+    "subtitleDelay": "Subtitle sync",
+    "subtitleEarlier": "Show subtitles 0.1 s earlier",
+    "subtitleLater": "Show subtitles 0.1 s later",
+    "subtitleDelayValue": "Subtitle sync {{value}} s",
+    "seconds": "{{value}} s",
+    "reset": "Reset",
+    "subtitleSize": "Subtitle size",
+    "subtitleSizeSmall": "Small",
+    "subtitleSizeMedium": "Medium",
+    "subtitleSizeLarge": "Large",
+    "subtitleLoadFailed": "Couldn't load the subtitles.",
+    "abLoop": "A-B loop",
+    "abLoopA": "Point A {{time}}",
+    "abLoopSet": "A-B loop {{a}} – {{b}}",
+    "abLoopCleared": "A-B loop cleared",
+    "screenshot": "Screenshot",
+    "screenshotSaved": "Screenshot saved to the Desktop and copied.",
+    "screenshotFailed": "Couldn't save the screenshot.",
+    "pip": "Picture in Picture",
+    "fullscreen": "Full Screen",
+    "preparing": "Preparing video… {{percent}}%",
+    "failed": "This video can't be played.",
+    "resumed": "Resuming from {{time}}",
+    "addedCount": "Added {{count}} to the playlist.",
+    "dropHint": "Drop to add to the playlist"
+  },
+  "errors": {
+    "reason": {
+      "permission": "You don’t have permission.",
+      "busy": "Another program is using it.",
+      "notFound": "The file or folder can’t be found.",
+      "noSpace": "There isn’t enough disk space.",
+      "exists": "Something with the same name already exists.",
+      "notEmpty": "The folder isn’t empty.",
+      "readOnly": "The location is read-only.",
+      "nameTooLong": "The name is too long.",
+      "auth": "Check your sign-in or API key.",
+      "rateLimit": "Too many requests. Try again in a moment.",
+      "timeout": "It took too long to respond. Try again in a moment.",
+      "network": "Couldn’t reach the internet or the server.",
+      "server": "The server had a problem. Try again in a moment.",
+      "missingTool": "A program it needs isn’t installed.",
+      "notAvailable": "The address or model can’t be found.",
+      "billing": "Check your billing or remaining credits.",
+      "badFile": "The file is damaged or in a format that isn’t supported.",
+      "unknown": "Something unexpected went wrong. Try again in a moment."
+    }
+  },
+  "settingsPrivacy": {
+    "title": "Privacy",
+    "desc": "Hide API keys, passwords and one-time codes so they do not end up in the index or in what an AI model reads.",
+    "redact": {
+      "name": "Mask secrets",
+      "hint": "Replaces API keys, passwords and one-time codes with [REDACTED] in what is indexed and in what goes to an AI model. Off by default because scanning slows indexing and search a little. Turning it on or off reads your documents again once."
+    },
+    "mcp": {
+      "name": "Mask secrets for remote agents (MCP)",
+      "hint": "Hides the same secrets in the answers the MCP server gives a remote AI agent. On by default. Turn it off to send the original text."
+    },
+    "imageNote": "Only text is masked. Text inside images is not, and a page image sent to a vision model for visual parsing leaves as is. Use a local vision model if the images themselves must stay on this Mac."
   }
 }
