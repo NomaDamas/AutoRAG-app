@@ -5,6 +5,11 @@
 		"ref": "fee8c2d4035597cd2cdd36ab90d7026fafb01929",
 		"version": "2.16.3"
 	},
+	"ieumoffice": {
+		"repo": "pblsketch/ieumoffice",
+		"ref": "03f45e7b156101549e55cddf371a84b9a86c92e4",
+		"version": "0.10.0"
+	},
 	"daemon": {
 		"owner": "minsync serve",
 		"engine": "inl",
