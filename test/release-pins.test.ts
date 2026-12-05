@@ -16,7 +16,7 @@ describe("readLibrarianRequirements", () => {
 		expect(requirements.jikji).toMatch(/^\d+\.\d+\.\d+$/u);
 		// Must not lag behind the librarian's actual constants.
 		expect(compareVersions(requirements.minsync, "0.7.4")).toBeGreaterThanOrEqual(0);
-		expect(compareVersions(requirements.dupey, "0.3.1")).toBeGreaterThanOrEqual(0);
+		expect(compareVersions(requirements.dupey, "0.3.2")).toBeGreaterThanOrEqual(0);
 	});
 });
 
