@@ -209,5 +209,8 @@ describe("ImageGenerationCard progressive diffusion loading", () => {
 		const imgFinal = container!.querySelector("[data-testid='image-gen-preview']") as HTMLImageElement | null;
 		expect(imgFinal!.style.filter).toBe("blur(0px)");
 		expect(container!.querySelector("[data-testid='image-gen-card']")?.getAttribute("data-stage")).toBe("completed");
+		expect(container!.textContent).not.toContain("gpt-image-2.6-sunburst");
+		expect(container!.querySelector("[data-action='copy-image']")).not.toBeNull();
+		expect(container!.querySelector("[data-action='reveal-image']")?.textContent).toContain("fox.png");
 	});
 });

@@ -344,8 +344,8 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 		>
 			{/* Top editor header bar: the same for every kind of file (name and state, then the file's own actions). */}
 			{(
-				<header className="doc-editor__header flex h-36 flex-none items-center gap-8 border-b border-divider bg-chrome px-12">
-					<div className="flex min-w-0 items-center gap-6">
+				<header className="doc-editor__header @container flex h-36 flex-none items-center gap-8 border-b border-divider bg-chrome px-12">
+					<div className="flex min-w-0 flex-1 items-center gap-6">
 						{loaded?.surface === "code" ? (
 							<FileCode2 size={15} className="flex-none text-ink-muted" />
 						) : loaded?.surface === "image" ? (
@@ -353,13 +353,13 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						) : (
 							<FileText size={15} className="flex-none text-ink-muted" />
 						)}
-						<span className="truncate text-body font-medium text-ink" title={filePath}>
+						<span className="min-w-0 truncate text-body font-medium text-ink" title={filePath}>
 							{loaded?.name ?? filePath.split(/[\\/]/).at(-1) ?? filePath}
 						</span>
 						{isText && statusLabel !== null ? (
 							<span
 								className={cn(
-									"inline-flex flex-none items-center gap-4 rounded-full px-8 py-2 text-badge font-medium",
+									"inline-flex shrink-0 items-center gap-4 whitespace-nowrap rounded-full px-8 py-2 text-badge font-medium",
 									saveState === "saved" && "bg-subtle text-ink-muted",
 									saveState === "saving" && "bg-accent-soft text-accent",
 									saveState === "unsaved" && "bg-warning-soft text-warning",
@@ -374,7 +374,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						) : loaded?.kind === "image" && imageMeta !== null ? (
 							<span
 								className={cn(
-									"inline-flex flex-none items-center gap-4 rounded-full px-8 py-2 text-badge font-medium",
+									"inline-flex shrink-0 items-center gap-4 whitespace-nowrap rounded-full px-8 py-2 text-badge font-medium",
 									imageMeta.saveState === "saved" && "bg-subtle text-ink-muted",
 									imageMeta.saveState === "saving" && "bg-accent-soft text-accent",
 									imageMeta.saveState === "unsaved" && "bg-warning-soft text-warning",
@@ -387,19 +387,17 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								{t(`documentEditor.status.${imageMeta.saveState === "conflict" ? "error" : imageMeta.saveState}`)}
 							</span>
 						) : loaded?.kind === "pdf" ? (
-							<span className="inline-flex flex-none items-center gap-4 rounded-full bg-subtle px-8 py-2 text-badge font-medium text-ink-muted" data-save-state="saved">
+							<span className="inline-flex shrink-0 items-center gap-4 whitespace-nowrap rounded-full bg-subtle px-8 py-2 text-badge font-medium text-ink-muted" data-save-state="saved">
 								<Check size={10} />
 								{t("documentEditor.status.saved")}
 							</span>
 						) : null}
 					</div>
 
-					<div className="flex-1" />
-
 					{/* Rich / Source segmented switch for WYSIWYG text files */}
 					{canRich ? (
 						<div
-							className="inline-flex h-24 items-center rounded-6 bg-segment-track p-2"
+							className="inline-flex h-24 shrink-0 items-center rounded-6 bg-segment-track p-2"
 							role="group"
 							aria-label={t("quickLook.markdown.viewMode")}
 						>
@@ -407,7 +405,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								type="button"
 								aria-pressed={viewMode === "rich"}
 								className={cn(
-									"h-20 rounded-4 border-0 px-10 text-meta font-medium transition-colors",
+									"h-20 whitespace-nowrap rounded-4 border-0 px-10 text-meta font-medium transition-colors",
 									viewMode === "rich" ? "bg-segment-thumb text-ink shadow-xs" : "bg-transparent text-ink-muted hover:text-ink",
 								)}
 								onClick={() => setViewMode("rich")}
@@ -418,7 +416,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								type="button"
 								aria-pressed={viewMode === "source"}
 								className={cn(
-									"h-20 rounded-4 border-0 px-10 text-meta font-medium transition-colors",
+									"h-20 whitespace-nowrap rounded-4 border-0 px-10 text-meta font-medium transition-colors",
 									viewMode === "source" ? "bg-segment-thumb text-ink shadow-xs" : "bg-transparent text-ink-muted hover:text-ink",
 								)}
 								onClick={() => setViewMode("source")}
@@ -434,11 +432,12 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 							type="button"
 							disabled={textPayload?.truncated === true || (!dirty && saveState === "saved") || saveState === "saving"}
 							onClick={() => void saveNow(false)}
-							className="inline-flex h-26 items-center gap-5 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink hover:bg-hover disabled:opacity-40"
+							className="inline-flex h-26 shrink-0 items-center gap-5 whitespace-nowrap rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink hover:bg-hover disabled:opacity-40"
 							title={`${t("documentEditor.toolbar.save")} (${hostPlatform() === "darwin" ? "⌘S" : "Ctrl+S"})`}
+							aria-label={t("documentEditor.toolbar.save")}
 						>
-							<Save size={14} strokeWidth={1.65} />
-							{t("documentEditor.toolbar.save")}
+							<Save size={14} strokeWidth={1.65} className="shrink-0" />
+							<span className="hidden @[520px]:inline">{t("documentEditor.toolbar.save")}</span>
 						</button>
 					) : null}
 
@@ -446,10 +445,12 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						<button
 							type="button"
 							onClick={() => onOpenExternal(filePath)}
-							className="inline-flex h-26 items-center gap-5 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover hover:text-ink"
+							title={t("documentEditor.package.openExternal")}
+							aria-label={t("documentEditor.package.openExternal")}
+							className="inline-flex h-26 shrink-0 items-center gap-5 whitespace-nowrap rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink-body hover:bg-hover hover:text-ink"
 						>
-							<ExternalLink size={14} strokeWidth={1.65} />
-							{t("documentEditor.package.openExternal")}
+							<ExternalLink size={14} strokeWidth={1.65} className="shrink-0" />
+							<span className="hidden @[560px]:inline">{t("documentEditor.package.openExternal")}</span>
 						</button>
 					) : null}
 
@@ -462,7 +463,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 								sidebar.openRightSidebar();
 								sidebar.requestSuggestions(filePath);
 							}}
-							className="inline-flex h-26 items-center rounded-6 border-0 bg-accent px-10 text-meta font-medium text-on-accent transition-colors duration-(--dur-color) ease-out hover:bg-accent-hover"
+							className="inline-flex h-26 shrink-0 items-center whitespace-nowrap rounded-6 border-0 bg-accent px-10 text-meta font-medium text-on-accent transition-colors duration-(--dur-color) ease-out hover:bg-accent-hover"
 						>
 							{t("documentEditor.toolbar.aiToggle")}
 						</button>

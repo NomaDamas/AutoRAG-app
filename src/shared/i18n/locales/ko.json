@@ -4226,7 +4226,9 @@
       "generating": "이미지 생성 중…",
       "refining": "이미지 완성 중 ({{step}}/{{total}})…",
       "completed": "이미지 생성 완료",
-      "failed": "이미지 생성 실패"
+      "failed": "이미지 생성 실패",
+      "copyImage": "이미지 복사",
+      "copied": "복사됨"
     }
   }
 }

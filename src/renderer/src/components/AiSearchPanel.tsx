@@ -233,6 +233,13 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 	/** The corrections the verification made to the Quick answer, in the order they arrived. */
 	const [revisions, setRevisions] = useState<readonly AnswerRevision[]>([]);
 	const [imageGenerations, setImageGenerations] = useState<readonly ImageGenerationUpdate[]>([]);
+	const generatedImagePathSet = useMemo(() => {
+		const set = new Set<string>();
+		for (const gen of imageGenerations) {
+			if (gen.outputPath) set.add(gen.outputPath.replace(/^file:\/\//u, ""));
+		}
+		return set;
+	}, [imageGenerations]);
 	/** They arrived while this panel watched, so they move; a chat read back from history shows them settled. */
 	const [revisionsMove, setRevisionsMove] = useState(false);
 	const { mode: approvalMode, setMode: changeMode } = useApprovalMode();
@@ -1413,6 +1420,11 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 									key={gen.generationId}
 									generation={gen}
 									onOpenPath={(path) => void onOpenSource?.(path)}
+									onRevealPath={(path) => {
+										const reveal = (window.autorag?.fs as { revealInFinder?: (p: string) => Promise<void> } | undefined)?.revealInFinder;
+										if (reveal) void reveal(path);
+										else void onOpenSource?.(path);
+									}}
 								/>
 							))}
 							{quickReady ? (
@@ -1428,6 +1440,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 										unresolved={quickDraw?.unresolved ?? quickUnresolved}
 										onCitation={(number) => selectPhaseCitation(pastTurns.length, "quick", number)}
 										imageActions={imageActions}
+										suppressedImagePaths={generatedImagePathSet}
 										{...(quickDraw === null ? {} : { revisions: { changes: quickDraw.changes, animate: revisionsMove, fresh: quickDraw.fresh.filter((number) => !seenFresh.includes(number)) } })}
 									/>
 								</div>
@@ -1459,6 +1472,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 											unresolved={deepUnresolved}
 											onCitation={(number) => selectPhaseCitation(pastTurns.length, "deep", number)}
 											imageActions={imageActions}
+											suppressedImagePaths={generatedImagePathSet}
 										/>
 									</div>
 								</div>
@@ -1884,6 +1898,7 @@ export function ProseBlocks({
 	onCitation,
 	imageActions,
 	revisions,
+	suppressedImagePaths,
 }: {
 	readonly text: string;
 	readonly selected: number | null;
@@ -1893,11 +1908,21 @@ export function ProseBlocks({
 	readonly imageActions: ImageActions;
 	/** The corrections whose marks `text` holds (see `state/answer-revisions.ts`); absent for an answer that was not corrected. */
 	readonly revisions?: RevisionDraw;
+	readonly suppressedImagePaths?: ReadonlySet<string>;
 }): ReactElement {
 	return (
 		<>
 			{parseAnswerBlocks(text).map((block, index) => (
-				<AnswerBlockView key={`${index}`} block={block} selected={selected} unresolved={unresolved} onCitation={onCitation} imageActions={imageActions} revisions={revisions} />
+				<AnswerBlockView
+					key={`${index}`}
+					block={block}
+					selected={selected}
+					unresolved={unresolved}
+					onCitation={onCitation}
+					imageActions={imageActions}
+					revisions={revisions}
+					suppressedImagePaths={suppressedImagePaths}
+				/>
 			))}
 		</>
 	);
@@ -2042,6 +2067,7 @@ function AnswerBlockView({
 	onCitation,
 	imageActions,
 	revisions,
+	suppressedImagePaths,
 }: {
 	readonly block: AnswerBlock;
 	readonly selected: number | null;
@@ -2049,6 +2075,7 @@ function AnswerBlockView({
 	readonly onCitation: (number: number) => void;
 	readonly imageActions: ImageActions;
 	readonly revisions: RevisionDraw | undefined;
+	readonly suppressedImagePaths?: ReadonlySet<string> | undefined;
 }): ReactElement {
 	if (block.kind === "code") {
 		return <CodeBlock text={block.text} language={block.language} className="m-0 overflow-auto whitespace-pre rounded-6 border border-border bg-code px-10 py-8 font-mono text-caption text-ink-body" />;
@@ -2064,7 +2091,11 @@ function AnswerBlockView({
 	}
 	const parsed = parseInline(block.text);
 	const segments = <AnswerInline segments={parsed} selected={selected} unresolved={unresolved} onCitation={onCitation} onOpenUrl={imageActions.onOpenUrl} revisions={revisions} />;
-	const images = lineImages(parsed);
+	const images = lineImages(parsed).filter((img) => {
+		if (!suppressedImagePaths || suppressedImagePaths.size === 0) return true;
+		const normalized = img.target.replace(/^file:\/\//u, "");
+		return !suppressedImagePaths.has(normalized);
+	});
 	let line: ReactElement;
 	switch (block.kind) {
 		case "heading":

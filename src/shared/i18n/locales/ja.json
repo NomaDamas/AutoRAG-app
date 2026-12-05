@@ -4226,7 +4226,9 @@
       "generating": "画像を生成中…",
       "refining": "画像を仕上げています ({{step}}/{{total}})…",
       "completed": "画像を生成しました",
-      "failed": "画像の生成に失敗しました"
+      "failed": "画像の生成に失敗しました",
+      "copyImage": "画像をコピー",
+      "copied": "コピー済み"
     }
   }
 }

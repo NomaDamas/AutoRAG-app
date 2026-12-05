@@ -4226,7 +4226,9 @@
       "generating": "Generating image…",
       "refining": "Refining image ({{step}}/{{total}})…",
       "completed": "Image generated",
-      "failed": "Image generation failed"
+      "failed": "Image generation failed",
+      "copyImage": "Copy image",
+      "copied": "Copied"
     }
   }
 }
