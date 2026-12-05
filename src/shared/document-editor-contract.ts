@@ -42,6 +42,7 @@ export const DOCUMENT_EDITOR_CHANNELS = {
 	aiStart: "documentEditor:aiStart",
 	aiCancel: "documentEditor:aiCancel",
 	aiUndo: "documentEditor:aiUndo",
+	aiReset: "documentEditor:aiReset",
 	aiEvent: "documentEditor:aiEvent",
 } as const;
 
@@ -711,6 +712,7 @@ export interface DocumentEditorBridge {
 	aiStart(runId: string, request: DocumentEditRequest, capture?: DocumentEditorAiCapture): Promise<{ readonly changed: boolean }>;
 	aiCancel(runId: string): Promise<void>;
 	aiUndo(runId: string): Promise<boolean>;
+	aiReset?(path: string): Promise<void>;
 	onAiEvent(listener: (event: DocumentEditEvent) => void): () => void;
 }
 

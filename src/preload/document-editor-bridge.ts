@@ -69,6 +69,7 @@ export function createDocumentEditorBridge(ipcRenderer: IpcRenderer): DocumentEd
 		aiStart: (runId, request, capture) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.aiStart, runId, request, capture),
 		aiCancel: (runId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.aiCancel, runId),
 		aiUndo: (runId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.aiUndo, runId),
+		aiReset: (path) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.aiReset, path),
 		onAiEvent: (listener) => {
 			const handler = (_event: IpcRendererEvent, event: unknown): void => {
 				if (isDocumentEditEvent(event)) listener(event);

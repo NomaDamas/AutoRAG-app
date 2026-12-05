@@ -146,6 +146,7 @@ export function DocumentEditorSidebarProvider({
 			next.delete(filePath);
 			return next;
 		});
+		void window.autorag?.documentEditor?.aiReset?.(filePath);
 	}, []);
 
 	const getTab = useCallback((filePath: string): DocumentEditorTabRegistration | null => tabs.get(filePath) ?? null, [tabs]);
@@ -164,6 +165,7 @@ export function DocumentEditorSidebarProvider({
 			next.delete(filePath);
 			return next;
 		});
+		void window.autorag?.documentEditor?.aiReset?.(filePath);
 	}, []);
 
 	const sendInstruction = useCallback(

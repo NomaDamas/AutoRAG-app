@@ -1589,6 +1589,18 @@ app.whenReady().then(async () => {
 	app.once("will-quit", stopPdfChanged);
 	const documentEditService = createDocumentEditService({
 		resolveModel: () => resolveConfiguredSessionModel(process.env, process.cwd(), getAgentDir()),
+		resolveImageGenerationConfig: async () => {
+			try {
+				const snap = await autoRagConfig.get();
+				const raw = snap.config.imageGeneration;
+				if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+					return raw as import("@autorag/librarian").ImageGenerationConfig;
+				}
+			} catch {
+				return undefined;
+			}
+			return undefined;
+		},
 		agentDir: getAgentDir(),
 		env: process.env,
 		homeDir: home,

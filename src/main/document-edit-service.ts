@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { ImageGenerationConfig, ImageGenerationProgressEvent } from "@autorag/librarian";
 import { createProfileSession, type ProfileModel } from "@autorag/librarian/profiles";
 import { documentEditMode, type DocumentEditEvent, type DocumentEditRequest } from "../preview/shared/annotation";
 import { documentEditMessage, documentEditProfile } from "./agents/profiles/document-edit";
@@ -24,6 +25,10 @@ const MAX_REPLY_CHARS = 16 * 1024;
 
 export interface DocumentEditServiceDeps {
 	readonly resolveModel: () => Promise<ProfileModel>;
+	readonly resolveImageGenerationConfig?: () =>
+		| Promise<ImageGenerationConfig | undefined>
+		| ImageGenerationConfig
+		| undefined;
 	readonly agentDir: string;
 	readonly env: NodeJS.ProcessEnv;
 	readonly language: () => ReplyLanguage;
@@ -58,6 +63,7 @@ export interface DocumentEditService {
 	cancel(runId: string): Promise<void>;
 	/** Puts the bytes back that the file had before run `runId`; false when there is nothing to undo. */
 	undo(runId: string, send: (event: DocumentEditEvent) => void): Promise<boolean>;
+	reset(path: string): Promise<void>;
 	dispose(): Promise<void>;
 }
 
@@ -105,9 +111,36 @@ function digest(bytes: Buffer): string {
 	return createHash("sha256").update(bytes).digest("hex");
 }
 
+interface TurnHookState {
+	cancelled: () => boolean;
+	renderAsset?: (request: PdfAssetRequest) => Promise<PdfAssetResult>;
+	renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
+	onImageApplied?: () => void;
+	onImageGenerationProgress?: (event: ImageGenerationProgressEvent) => void;
+}
+
+interface PersistedSession {
+	readonly session: AgentSession;
+	readonly scratchDir: string;
+	readonly mode: string;
+	readonly modelKey: string;
+	readonly imageGenKey: string;
+	readonly language: ReplyLanguage;
+	readonly hook: { current: TurnHookState };
+}
+
 export function createDocumentEditService(deps: DocumentEditServiceDeps): DocumentEditService {
 	const runs = new Map<string, ActiveRun>();
 	const backups = new Map<string, Backup>();
+	const sessions = new Map<string, PersistedSession>();
+
+	async function disposeSessionFor(path: string): Promise<void> {
+		const existing = sessions.get(path);
+		if (existing === undefined) return;
+		sessions.delete(path);
+		existing.session.dispose();
+		await rm(existing.scratchDir, { recursive: true, force: true }).catch(() => undefined);
+	}
 
 	async function run(runId: string, active: ActiveRun, request: DocumentEditRequest, io: DocumentEditIo): Promise<DocumentEditOutcome> {
 		const { send } = io;
@@ -118,9 +151,14 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 		if (info.size > MAX_EDIT_BYTES) throw new Error(`${request.path} is too large to edit here.`);
 
 		const before = await readFile(request.path);
-		const [model, screenshot] = await Promise.all([deps.resolveModel(), io.screenshot().catch(() => null)]);
-		const scratchDir = await mkdtemp(join(tmpdir(), "dazzi-document-edit-"));
-		let session: AgentSession | undefined;
+		const [model, screenshot, imageGenerationConfig] = await Promise.all([
+			deps.resolveModel(),
+			io.screenshot().catch(() => null),
+			Promise.resolve(deps.resolveImageGenerationConfig?.()).catch(() => undefined),
+		]);
+		const language = deps.language();
+		const modelKey = `${model.model.provider}/${model.model.id}`;
+		const imageGenKey = JSON.stringify(imageGenerationConfig ?? null);
 		const unsubscribe: Array<() => void> = [];
 		const aiPdfSnapshotIds: string[] = [];
 		let humanPdfEditedDuringRun = false;
@@ -137,41 +175,92 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 				}),
 			);
 		}
+		let entry = sessions.get(request.path);
+		if (
+			entry !== undefined &&
+			(entry.mode !== mode ||
+				entry.modelKey !== modelKey ||
+				entry.imageGenKey !== imageGenKey ||
+				entry.language !== language)
+		) {
+			await disposeSessionFor(request.path);
+			entry = undefined;
+		}
+		const currentHook: TurnHookState = {
+			cancelled: () => active.cancelled,
+			...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
+			...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
+			...(mode === "image"
+				? {
+						onImageApplied: () => {
+							aiImageApplied = true;
+						},
+						onImageGenerationProgress: (generation) => {
+							if (!active.cancelled) send({ type: "image-generation", runId, generation });
+						},
+					}
+				: {}),
+		};
 		try {
-			session = await createProfileSession({
-				profile: documentEditProfile({
-					language: deps.language(),
-					path: request.path,
-					mode,
-					scratchDir,
+			if (entry === undefined) {
+				const scratchDir = await mkdtemp(join(tmpdir(), "dazzi-document-edit-"));
+				const hook: { current: TurnHookState } = { current: currentHook };
+				const created = await createProfileSession({
+					profile: documentEditProfile({
+						language,
+						path: request.path,
+						mode,
+						scratchDir,
+						agentDir: deps.agentDir,
+						env: deps.env,
+						...(deps.platform === undefined ? {} : { platform: deps.platform }),
+						...(deps.homeDir === undefined ? {} : { homeDir: deps.homeDir }),
+						...(deps.writeJudge === undefined ? {} : { writeJudge: deps.writeJudge }),
+						...(deps.pdfIo === undefined ? {} : { pdfIo: deps.pdfIo }),
+						supportsImage: model.model.input.includes("image"),
+						...(io.renderAsset === undefined
+							? {}
+							: {
+									renderAsset: (req) => {
+										const fn = hook.current.renderAsset;
+										if (fn === undefined) throw new Error("PDF renderer bridge is not available.");
+										return fn(req);
+									},
+								}),
+						...(io.renderImageAsset === undefined
+							? {}
+							: {
+									renderImageAsset: (req) => {
+										const fn = hook.current.renderImageAsset;
+										if (fn === undefined) throw new Error("Image renderer bridge is not available.");
+										return fn(req);
+									},
+								}),
+						...(imageGenerationConfig === undefined ? {} : { imageGenerationConfig }),
+						...(mode === "image"
+							? {
+									onImageApplied: () => hook.current.onImageApplied?.(),
+									onImageGenerationProgress: (generation) => hook.current.onImageGenerationProgress?.(generation),
+								}
+							: {}),
+						cancelled: () => hook.current.cancelled(),
+					}),
+					cwd: scratchDir,
 					agentDir: deps.agentDir,
 					env: deps.env,
-					...(deps.platform === undefined ? {} : { platform: deps.platform }),
-					...(deps.homeDir === undefined ? {} : { homeDir: deps.homeDir }),
-					...(deps.writeJudge === undefined ? {} : { writeJudge: deps.writeJudge }),
-					...(deps.pdfIo === undefined ? {} : { pdfIo: deps.pdfIo }),
-					supportsImage: model.model.input.includes("image"),
-					...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
-					...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
-					...(mode === "image"
-						? {
-								onImageApplied: () => {
-									aiImageApplied = true;
-								},
-								onImageGenerationProgress: (generation) => {
-									if (!active.cancelled) send({ type: "image-generation", runId, generation });
-								},
-							}
-						: {}),
-					cancelled: () => active.cancelled,
-				}),
-				cwd: scratchDir,
-				agentDir: deps.agentDir,
-				env: deps.env,
-				model,
-			});
-			const opened = session;
-			active.abort.signal.addEventListener("abort", () => void opened.abort(), { once: true });
+					model,
+				});
+				entry = { session: created, scratchDir, mode, modelKey, imageGenKey, language, hook };
+				sessions.set(request.path, entry);
+			} else {
+				entry.hook.current = currentHook;
+			}
+			const opened = entry.session;
+			const onAbort = (): void => {
+				void opened.abort();
+			};
+			active.abort.signal.addEventListener("abort", onAbort, { once: true });
+			unsubscribe.push(() => active.abort.signal.removeEventListener("abort", onAbort));
 			unsubscribe.push(
 				subscribeProfileProgress(opened, (text) => {
 					if (!active.cancelled) send({ type: "progress", runId, text });
@@ -206,10 +295,6 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			console.log(`[document-edit] ${runId} ${mode} tools: ${toolsUsed.length === 0 ? "(none)" : toolsUsed.join(", ")}`);
 
 			const after = await readFile(request.path).catch(() => null);
-			// In PDF co-editing mode, only count edits performed by the AI (never let a
-			// concurrent human edit falsely mark a failed/no-op AI turn as changed, and
-			// back up the snapshot captured right before the AI's own first mutation so
-			// Undo preserves earlier human edits).
 			const pdfToolMutated = mode === "pdf" && deps.pdfIo !== undefined && aiPdfSnapshotIds.length > 0;
 			const diskChanged =
 				mode === "pdf" && deps.pdfIo !== undefined
@@ -236,8 +321,6 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			return { changed };
 		} finally {
 			for (const stop of unsubscribe) stop();
-			session?.dispose();
-			await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
 		}
 	}
 
@@ -281,12 +364,18 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			}
 			return backupWrite();
 		},
+		reset: async (path) => {
+			await disposeSessionFor(path);
+		},
 		dispose: async () => {
 			for (const active of runs.values()) {
 				active.cancelled = true;
 				active.abort.abort();
 			}
 			runs.clear();
+			for (const path of [...sessions.keys()]) {
+				await disposeSessionFor(path);
+			}
 			await rm(deps.backupDir, { recursive: true, force: true }).catch(() => undefined);
 			backups.clear();
 		},

@@ -771,4 +771,8 @@ export function registerDocumentEditorIpcHandlers(
 		if (typeof runId !== "string" || runId === "") return false;
 		return service.undo(runId, sendEvent);
 	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.aiReset, async (_event, filePath: unknown) => {
+		if (typeof filePath !== "string" || filePath === "") return;
+		await service.reset(filePath);
+	});
 }
