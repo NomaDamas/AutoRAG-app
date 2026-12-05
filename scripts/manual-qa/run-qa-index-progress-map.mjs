@@ -242,7 +242,7 @@ async function runPass({ name, filesPerFolder, untilFinished }) {
 	app = undefined;
 	if (!finished && process.platform === "win32") {
 		// Closing the app mid-run must not leave its MinSync working on this corpus while the next pass runs.
-		spawnSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${WORK}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`], { stdio: "ignore", windowsHide: true });
+		spawnSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*${WORK}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`], { stdio: "ignore", windowsHide: true });
 	}
 	return { name, total: TOTAL, docs: DOCS, before, samples, finished, after };
 }

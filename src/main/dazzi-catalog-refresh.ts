@@ -78,12 +78,15 @@ export async function refreshDazziCatalog(
 	const timeoutMs = options.timeoutMs ?? DAZZI_CATALOG_TIMEOUT_MS;
 	const request = (async (): Promise<void> => {
 		try {
-			await runtime.refresh({
+			const result = await runtime.refresh({
 				allowNetwork: true,
 				providers: [AUTORAG_PROVIDER_ID],
 				force: true,
 				signal: AbortSignal.timeout(timeoutMs),
 			});
+			// Pi drops the provider's list when it recomposes it, and a wait that ran out before the request was sent
+			// never asks the provider again, so the list stays empty. Read the persisted catalog back without the network.
+			if (result.aborted) await runtime.refresh({ allowNetwork: false, providers: [AUTORAG_PROVIDER_ID] });
 		} catch (error) {
 			console.warn("[providers] could not refresh the AutoRAG catalog:", error);
 		}
