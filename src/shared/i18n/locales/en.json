@@ -4041,6 +4041,7 @@
       "aiEmptyTitle": "AI Office Editing",
       "aiEmptyDesc": "Edit Hangul, Word, Excel, and PowerPoint files in place while preserving original formatting.",
       "fallbackBanner": "Office editor runtime is unavailable; showing preview mode.",
+      "dropHint": "Drop image files here to insert them into the document.",
       "suggestions": {
         "polish": "Fix spelling and polish awkward phrasing",
         "summarize": "Add a concise executive summary at the top",

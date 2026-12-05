@@ -4041,6 +4041,7 @@
       "aiEmptyTitle": "オフィス文書 AI 編集",
       "aiEmptyDesc": "HWP・Word・Excel・PowerPoint 文書を元の書式を保ったまま編集します。",
       "fallbackBanner": "オフィス編集ランタイムが利用できないためプレビュー表示しています。",
+      "dropHint": "ここに画像ファイルをドロップすると文書に挿入されます。",
       "suggestions": {
         "polish": "誤字脱字を直し、自然な表現に整えてください",
         "summarize": "冒頭に要点をまとめた要約を追加してください",

@@ -86,6 +86,7 @@ export function createDocumentEditorBridge(ipcRenderer: IpcRenderer): DocumentEd
 		officeSetVisible: (viewId, visible) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeSetVisible, viewId, visible),
 		officeSave: (viewId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeSave, viewId),
 		officeReload: (viewId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeReload, viewId),
+		officeInsertFiles: (viewId, filePaths) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeInsertFiles, viewId, filePaths),
 		officeClose: (viewId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeClose, viewId),
 		onOfficeChanged: (listener) => {
 			const handler = (_event: IpcRendererEvent, event: unknown): void => {

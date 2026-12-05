@@ -116,4 +116,69 @@ describe("OfficeDocumentEditor", () => {
 		root = null;
 		expect(officeClose).toHaveBeenCalledWith("ov-1");
 	});
+
+	it("suspends embedded view during split-pane tab drag and shows drop zone during Finder row drag", async () => {
+		const officeOpen = vi.fn(async () => ({ ok: true as const, viewId: "ov-drag", kind: "slides" as const }));
+		const officeSetVisible = vi.fn(async () => {});
+		const officeClose = vi.fn(async () => {});
+		(window as unknown as { autorag: unknown }).autorag = {
+			documentEditor: {
+				officeAvailable: vi.fn(async () => true),
+				officeOpen,
+				officeSetVisible,
+				officeSetBounds: vi.fn(async () => {}),
+				officeClose,
+				officeInsertFiles: vi.fn(async () => true),
+			},
+		};
+
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+			x: 0,
+			y: 40,
+			left: 0,
+			top: 40,
+			right: 800,
+			bottom: 640,
+			width: 800,
+			height: 600,
+			toJSON: () => ({}),
+		});
+
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		await act(async () => {
+			root!.render(
+				<OfficeDocumentEditor
+					filePath="/tmp/deck.pptx"
+					hidden={false}
+					renderFallback={() => <div />}
+				/>,
+			);
+		});
+		await flush();
+
+		await act(async () => {
+			document.documentElement.dataset.officeOverlaySuspend = "tab-drag";
+			await Promise.resolve();
+		});
+		await flush();
+		expect(officeSetVisible).toHaveBeenCalledWith("ov-drag", false);
+
+		await act(async () => {
+			delete document.documentElement.dataset.officeOverlaySuspend;
+			document.documentElement.dataset.rowDrag = "copy";
+			await Promise.resolve();
+		});
+		await flush();
+		expect(container.querySelector('[data-office-drop-zone="true"]')).not.toBeNull();
+
+		await act(async () => {
+			delete document.documentElement.dataset.rowDrag;
+			await Promise.resolve();
+		});
+		await flush();
+		expect(container.querySelector('[data-office-drop-zone="true"]')).toBeNull();
+		expect(officeSetVisible).toHaveBeenCalledWith("ov-drag", true);
+	});
 });

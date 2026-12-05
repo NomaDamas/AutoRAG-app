@@ -727,6 +727,7 @@ export interface DocumentEditorBridge {
 	officeSetVisible?: (viewId: string, visible: boolean) => Promise<void>;
 	officeSave?: (viewId: string) => Promise<OfficeSaveResult>;
 	officeReload?: (viewId: string) => Promise<boolean>;
+	officeInsertFiles?: (viewId: string, filePaths: readonly string[]) => Promise<boolean>;
 	officeClose?: (viewId: string) => Promise<void>;
 	onOfficeChanged?: (listener: (event: OfficeChangedEvent) => void) => () => void;
 	onOfficeState?: (listener: (event: OfficeHostStateEvent) => void) => () => void;

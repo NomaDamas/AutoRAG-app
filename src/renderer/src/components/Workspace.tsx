@@ -135,7 +135,19 @@ export function WorkspaceView({
 	/* ------------------------------------------------------ tab drag overlay */
 	const [drop, setDrop] = useState<DropState | null>(null);
 	useEffect(() => {
-		if (draggingTabId === null) setDrop(null);
+		if (draggingTabId === null) {
+			setDrop(null);
+			if (document.documentElement.dataset.officeOverlaySuspend === "tab-drag") {
+				delete document.documentElement.dataset.officeOverlaySuspend;
+			}
+			return;
+		}
+		document.documentElement.dataset.officeOverlaySuspend = "tab-drag";
+		return () => {
+			if (document.documentElement.dataset.officeOverlaySuspend === "tab-drag") {
+				delete document.documentElement.dataset.officeOverlaySuspend;
+			}
+		};
 	}, [draggingTabId]);
 
 	/** Map a pointer (client px) to the drop target under it, with its preview. */
@@ -343,6 +355,7 @@ function SplitGrip({
 			onPointerDown={(event) => {
 				event.preventDefault();
 				drag.current = row ? event.clientX : event.clientY;
+				document.documentElement.dataset.officeOverlaySuspend = "split-resize";
 				event.currentTarget.setPointerCapture(event.pointerId);
 			}}
 			onPointerMove={(event) => {
@@ -353,10 +366,16 @@ function SplitGrip({
 			}}
 			onPointerUp={(event) => {
 				drag.current = null;
+				if (document.documentElement.dataset.officeOverlaySuspend === "split-resize") {
+					delete document.documentElement.dataset.officeOverlaySuspend;
+				}
 				event.currentTarget.releasePointerCapture(event.pointerId);
 			}}
 			onPointerCancel={() => {
 				drag.current = null;
+				if (document.documentElement.dataset.officeOverlaySuspend === "split-resize") {
+					delete document.documentElement.dataset.officeOverlaySuspend;
+				}
 			}}
 		/>
 	);

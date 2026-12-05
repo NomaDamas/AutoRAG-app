@@ -7,6 +7,7 @@ export const OFFICE_EDITOR_CHANNELS = {
 	officeSetVisible: "documentEditor:officeSetVisible",
 	officeSave: "documentEditor:officeSave",
 	officeReload: "documentEditor:officeReload",
+	officeInsertFiles: "documentEditor:officeInsertFiles",
 	officeClose: "documentEditor:officeClose",
 	officeChanged: "documentEditor:officeChanged",
 	officeState: "documentEditor:officeState",

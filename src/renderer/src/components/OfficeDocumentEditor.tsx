@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import type { OfficeEditorKind, OfficeHostBounds } from "../../../shared/office-editor-contract";
+import { isFileTransferDrag, readDropPaths } from "../state/attachments";
 
 export interface OfficeEditorController {
 	save(): Promise<boolean>;
@@ -45,6 +47,13 @@ function sameBounds(a: OfficeHostBounds | null, b: OfficeHostBounds | null): boo
 	return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
+function readDomSuspendState(): { readonly suspended: boolean; readonly rowDrag: boolean } {
+	const ds = document.documentElement.dataset;
+	const rowDrag = Boolean(ds.rowDrag);
+	const suspended = Boolean(ds.officeOverlaySuspend) || rowDrag;
+	return { suspended, rowDrag };
+}
+
 export function OfficeDocumentEditor({
 	filePath,
 	hidden,
@@ -52,12 +61,29 @@ export function OfficeDocumentEditor({
 	onController,
 	onKindChange,
 }: OfficeDocumentEditorProps): ReactElement {
+	const { t } = useTranslation();
 	const editorApi = window.autorag?.documentEditor;
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const viewIdRef = useRef<string | null>(null);
 	const lastBoundsRef = useRef<OfficeHostBounds | null>(null);
 	const lastVisibleRef = useRef<boolean | null>(null);
 	const [mode, setMode] = useState<"checking" | "embedded" | "fallback">("checking");
+	const [domState, setDomState] = useState(() => readDomSuspendState());
+	const [dropHover, setDropHover] = useState(false);
+
+	const effectiveHidden = hidden || domState.suspended;
+
+	useEffect(() => {
+		const root = document.documentElement;
+		const sync = (): void => {
+			const next = readDomSuspendState();
+			setDomState((cur) => (cur.suspended === next.suspended && cur.rowDrag === next.rowDrag ? cur : next));
+			if (!next.rowDrag) setDropHover(false);
+		};
+		const observer = new MutationObserver(sync);
+		observer.observe(root, { attributes: true, attributeFilter: ["data-office-overlay-suspend", "data-row-drag"] });
+		return () => observer.disconnect();
+	}, []);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -85,9 +111,9 @@ export function OfficeDocumentEditor({
 			}
 			viewIdRef.current = opened.viewId;
 			lastBoundsRef.current = bounds;
-			lastVisibleRef.current = !hidden;
+			lastVisibleRef.current = !effectiveHidden;
 			onKindChange?.(opened.kind);
-			if (hidden) {
+			if (effectiveHidden) {
 				void editorApi.officeSetVisible?.(opened.viewId, false);
 			}
 			onController?.({
@@ -123,7 +149,7 @@ export function OfficeDocumentEditor({
 		const id = viewIdRef.current;
 		if (id === null || editorApi?.officeSetVisible === undefined) return;
 		const bounds = measureBounds(containerRef.current);
-		const shouldShow = !hidden && bounds !== null;
+		const shouldShow = !effectiveHidden && bounds !== null;
 		if (lastVisibleRef.current !== shouldShow) {
 			lastVisibleRef.current = shouldShow;
 			void editorApi.officeSetVisible(id, shouldShow);
@@ -132,7 +158,7 @@ export function OfficeDocumentEditor({
 			lastBoundsRef.current = bounds;
 			void editorApi.officeSetBounds?.(id, bounds);
 		}
-	}, [editorApi, hidden, mode]);
+	}, [editorApi, effectiveHidden, mode]);
 
 	useEffect(() => {
 		if (mode !== "embedded") return;
@@ -145,7 +171,7 @@ export function OfficeDocumentEditor({
 			const id = viewIdRef.current;
 			if (id === null) return;
 			const bounds = measureBounds(el);
-			const shouldShow = !hidden && bounds !== null;
+			const shouldShow = !effectiveHidden && bounds !== null;
 			if (lastVisibleRef.current !== shouldShow) {
 				lastVisibleRef.current = shouldShow;
 				void editorApi?.officeSetVisible?.(id, shouldShow);
@@ -163,13 +189,43 @@ export function OfficeDocumentEditor({
 
 		const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleSync) : null;
 		observer?.observe(el);
+
+		const paneEl = el.closest<HTMLElement>("[data-workspace-pane]");
+		const paneObserver = paneEl ? new MutationObserver(scheduleSync) : null;
+		paneObserver?.observe(paneEl!, { attributes: true, attributeFilter: ["style", "class"] });
+		paneEl?.addEventListener("transitionend", scheduleSync);
 		window.addEventListener("resize", scheduleSync);
+
 		return () => {
 			if (rafId !== null) cancelAnimationFrame(rafId);
 			observer?.disconnect();
+			paneObserver?.disconnect();
+			paneEl?.removeEventListener("transitionend", scheduleSync);
 			window.removeEventListener("resize", scheduleSync);
 		};
-	}, [editorApi, hidden, mode]);
+	}, [editorApi, effectiveHidden, mode]);
+
+	const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
+		if (!domState.rowDrag || !isFileTransferDrag(event.dataTransfer.types)) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = "copy";
+		if (!dropHover) setDropHover(true);
+	};
+
+	const onDragLeave = (): void => {
+		if (dropHover) setDropHover(false);
+	};
+
+	const onDrop = (event: DragEvent<HTMLDivElement>): void => {
+		if (!isFileTransferDrag(event.dataTransfer.types)) return;
+		setDropHover(false);
+		const paths = readDropPaths(event.dataTransfer, window.autorag?.pathForFile);
+		const id = viewIdRef.current;
+		if (paths.length === 0 || id === null || editorApi?.officeInsertFiles === undefined) return;
+		event.preventDefault();
+		event.stopPropagation();
+		void editorApi.officeInsertFiles(id, paths);
+	};
 
 	if (mode === "fallback") {
 		return renderFallback();
@@ -181,6 +237,22 @@ export function OfficeDocumentEditor({
 			className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-window"
 			data-office-editor-host={filePath}
 			data-office-editor-mode={mode}
-		/>
+			onDragOver={onDragOver}
+			onDragLeave={onDragLeave}
+			onDrop={onDrop}
+		>
+			{domState.rowDrag ? (
+				<div
+					className={
+						dropHover
+							? "pointer-events-none flex flex-1 items-center justify-center border-2 border-dashed border-accent bg-accent-soft text-body font-medium text-accent"
+							: "pointer-events-none flex flex-1 items-center justify-center border-2 border-dashed border-divider bg-subtle text-body text-ink-muted"
+					}
+					data-office-drop-zone="true"
+				>
+					{t("documentEditor.office.dropHint")}
+				</div>
+			) : null}
+		</div>
 	);
 }

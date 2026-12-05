@@ -144,9 +144,9 @@ const hostOutPath = join(runtimeDir, "host.cjs");
 
 if (!cliOnly) {
 	const hostEntrySource = `
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { ipcMain, type BrowserWindow, type WebContents, type WebContentsView } from "electron";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, extname, join } from "node:path";
+import { ipcMain, nativeTheme, type BrowserWindow, type WebContents, type WebContentsView } from "electron";
 import { installRendererProtocol } from "@genoffice/electron-utils";
 import { APP_CHOICE_CHANNELS, setAppChoiceSource } from "@genoffice/electron-utils/app-choice";
 import { setUiLang, type Lang } from "@genoffice/i18n";
@@ -201,17 +201,34 @@ function mapLang(lang?: string): Lang {
   return "ko";
 }
 
+const IMAGE_MIME_BY_EXT: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".bmp": "image/bmp",
+  ".svg": "image/svg+xml",
+};
+
 export function registerIeumOfficeHost(options: RegisterHostOptions): void {
   if (registered) return;
   registered = true;
 
-  // Disable IeumOffice's built-in AI sidebars so Dazzi's right-sidebar AI chat is the sole AI surface.
   const aiOffChoice = { aiFeatures: false, off: [], locked: false as const };
   setAppChoiceSource(() => aiOffChoice);
   ipcMain.removeHandler(APP_CHOICE_CHANNELS.get);
   ipcMain.handle(APP_CHOICE_CHANNELS.get, () => aiOffChoice);
   ipcMain.removeHandler(APP_CHOICE_CHANNELS.set);
   ipcMain.handle(APP_CHOICE_CHANNELS.set, () => aiOffChoice);
+
+  ipcMain.removeHandler("app:get-theme");
+  ipcMain.handle("app:get-theme", () => (nativeTheme.shouldUseDarkColors ? "dark" : "light"));
+  ipcMain.removeHandler("app:get-auto-save-default");
+  ipcMain.handle("app:get-auto-save-default", () => true);
+  ipcMain.removeHandler("app:get-ai-panel-prefs");
+  ipcMain.handle("app:get-ai-panel-prefs", () => ({ open: false, width: 320 }));
+
   setUiLang(mapLang(options.language));
 
   const appsRoot = join(options.runtimeDir, "apps");
@@ -270,6 +287,11 @@ export function setHostLanguage(lang: string): void {
   setUiLang(mapLang(lang));
 }
 
+export async function refreshClipboardFromOs(): Promise<void> {
+  const fn = (globalThis as { __dazziRefreshElectronClipboard?: () => Promise<void> }).__dazziRefreshElectronClipboard;
+  if (typeof fn === "function") await fn();
+}
+
 export function createOfficeView(kind: OfficeEditorKind, filePath: string): WebContentsView {
   if (!existsSync(filePath)) {
     throw new Error(\`Office document does not exist: \${filePath}\`);
@@ -310,12 +332,73 @@ export async function saveOfficeView(kind: OfficeEditorKind, wc: WebContents): P
     if (!hwpIsDirty(wc.id)) return true;
     return requestHwpSave(wc, "save");
   }
-  // Trigger standard Cmd/Ctrl+S save inside the focused editor view.
   const isMac = process.platform === "darwin";
   const modifiers: Array<"meta" | "control"> = [isMac ? "meta" : "control"];
   wc.sendInputEvent({ type: "keyDown", keyCode: "S", modifiers });
   wc.sendInputEvent({ type: "keyUp", keyCode: "S", modifiers });
   return true;
+}
+
+export async function insertFilesIntoOfficeView(
+  kind: OfficeEditorKind,
+  wc: WebContents,
+  filePaths: readonly string[],
+): Promise<boolean> {
+  if (wc.isDestroyed() || filePaths.length === 0) return false;
+  const payloads: Array<{ name: string; mime: string; base64: string }> = [];
+  for (const filePath of filePaths) {
+    if (!existsSync(filePath)) continue;
+    const mime = IMAGE_MIME_BY_EXT[extname(filePath).toLowerCase()];
+    if (!mime) continue;
+    const bytes = readFileSync(filePath);
+    if (bytes.byteLength === 0 || bytes.byteLength > 25 * 1024 * 1024) continue;
+    payloads.push({ name: basename(filePath), mime, base64: bytes.toString("base64") });
+  }
+  if (payloads.length === 0) return false;
+
+  const serialized = JSON.stringify(payloads);
+  const script = \`(function() {
+    const items = \${serialized};
+    function buildTransfer(win) {
+      const dt = new win.DataTransfer();
+      for (const item of items) {
+        const bin = win.atob(item.base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        const file = new win.File([bytes], item.name, { type: item.mime });
+        dt.items.add(file);
+      }
+      return dt;
+    }
+    function dispatchDrop(win, target) {
+      const dt = buildTransfer(win);
+      const rect = target.getBoundingClientRect ? target.getBoundingClientRect() : { left: 200, top: 200, width: 400, height: 300 };
+      const init = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+      target.dispatchEvent(new win.DragEvent("dragenter", init));
+      target.dispatchEvent(new win.DragEvent("dragover", init));
+      target.dispatchEvent(new win.DragEvent("drop", init));
+    }
+    const kind = \${JSON.stringify(kind)};
+    if (kind === "hwp") {
+      const frame = document.querySelector("iframe");
+      if (frame && frame.contentWindow && frame.contentDocument) {
+        const innerTarget = frame.contentDocument.querySelector("[contenteditable='true'], canvas, body") || frame.contentDocument.body;
+        if (innerTarget) {
+          dispatchDrop(frame.contentWindow, innerTarget);
+          return true;
+        }
+      }
+    }
+    const target =
+      document.querySelector(".ProseMirror") ||
+      document.querySelector("canvas") ||
+      document.querySelector("[role='main']") ||
+      document.body;
+    if (!target) return false;
+    dispatchDrop(window, target);
+    return true;
+  })()\`;
+  return Boolean(await wc.executeJavaScript(script, true).catch(() => false));
 }
 
 export function disposeOfficeView(kind: OfficeEditorKind, wc: WebContents): void {
@@ -440,6 +523,188 @@ if (!cliOnly) {
 			});
 		},
 	};
+	const electronCompatPlugin = {
+		name: "dazzi-electron45-clipboard-compat",
+		setup(b) {
+			b.onResolve({ filter: /^electron$/ }, (args) => {
+				if (args.namespace === "electron-compat") return null;
+				return { path: "electron", namespace: "electron-compat" };
+			});
+			b.onLoad({ filter: /.*/, namespace: "electron-compat" }, () => ({
+				contents: `
+const realElectron = require("electron");
+const realClipboard = realElectron.clipboard;
+const realNativeImage = realElectron.nativeImage;
+const RealClipboardItem = realElectron.ClipboardItem;
+
+const buffers = new Map();
+let cachedText = "";
+let cachedHtml = "";
+let cachedPng = null;
+let cachedFormats = [];
+
+async function refreshFromOs() {
+  if (!realClipboard) return;
+  try {
+    if (typeof realClipboard.read === "function") {
+      const items = await realClipboard.read();
+      const formats = [];
+      let nextText = "";
+      let nextHtml = "";
+      let nextPng = null;
+      for (const item of items) {
+        for (const type of item.types || []) {
+          if (!formats.includes(type)) formats.push(type);
+          if (type === "text/plain" && !nextText) {
+            const blob = await item.getType(type);
+            nextText = await blob.text();
+          } else if (type === "text/html" && !nextHtml) {
+            const blob = await item.getType(type);
+            nextHtml = await blob.text();
+          } else if (type === "image/png" && !nextPng) {
+            const blob = await item.getType(type);
+            nextPng = Buffer.from(await blob.arrayBuffer());
+          }
+        }
+      }
+      cachedFormats = formats;
+      cachedText = nextText;
+      cachedHtml = nextHtml;
+      cachedPng = nextPng;
+    } else if (typeof realClipboard.readText === "function") {
+      cachedText = await realClipboard.readText();
+    }
+  } catch {}
+}
+
+globalThis.__dazziRefreshElectronClipboard = refreshFromOs;
+
+function writeOsItem(entries) {
+  if (!realClipboard || typeof realClipboard.write !== "function" || typeof RealClipboardItem !== "function") return;
+  try {
+    const payload = {};
+    for (const [mime, data] of Object.entries(entries)) {
+      payload[mime] = new Blob([data], { type: mime });
+    }
+    void realClipboard.write([new RealClipboardItem(payload)]).catch(() => {});
+  } catch {}
+}
+
+const compatClipboard = {
+  clear() {
+    buffers.clear();
+    cachedText = "";
+    cachedHtml = "";
+    cachedPng = null;
+    cachedFormats = [];
+    realClipboard?.clear?.();
+  },
+  readText() {
+    if (realClipboard && typeof realClipboard.readText === "function") {
+      const r = realClipboard.readText();
+      if (typeof r === "string") return r;
+      void r.then((t) => { cachedText = t; }).catch(() => {});
+    }
+    return cachedText;
+  },
+  writeText(text) {
+    cachedText = String(text ?? "");
+    buffers.clear();
+    cachedFormats = cachedText ? ["text/plain"] : [];
+    void realClipboard?.writeText?.(cachedText)?.catch?.(() => {});
+  },
+  readHTML() {
+    if (realClipboard && typeof realClipboard.readHTML === "function") {
+      const r = realClipboard.readHTML();
+      if (typeof r === "string") return r;
+    }
+    return cachedHtml;
+  },
+  writeHTML(html) {
+    cachedHtml = String(html ?? "");
+    if (!cachedFormats.includes("text/html")) cachedFormats.push("text/html");
+    writeOsItem({ "text/html": cachedHtml });
+  },
+  readImage() {
+    if (realClipboard && typeof realClipboard.readImage === "function") {
+      return realClipboard.readImage();
+    }
+    if (cachedPng && cachedPng.length > 0 && realNativeImage) {
+      return realNativeImage.createFromBuffer(cachedPng);
+    }
+    return realNativeImage ? realNativeImage.createEmpty() : { isEmpty: () => true, toPNG: () => Buffer.alloc(0) };
+  },
+  writeImage(img) {
+    if (realClipboard && typeof realClipboard.writeImage === "function") {
+      realClipboard.writeImage(img);
+      return;
+    }
+    const png = img && typeof img.toPNG === "function" ? img.toPNG() : Buffer.alloc(0);
+    cachedPng = png.length > 0 ? png : null;
+    if (cachedPng) {
+      if (!cachedFormats.includes("image/png")) cachedFormats.push("image/png");
+      writeOsItem({ "image/png": cachedPng });
+    }
+  },
+  readBuffer(format) {
+    if (realClipboard && typeof realClipboard.readBuffer === "function") {
+      return realClipboard.readBuffer(format);
+    }
+    return buffers.get(format) || Buffer.alloc(0);
+  },
+  writeBuffer(format, buffer) {
+    if (realClipboard && typeof realClipboard.writeBuffer === "function") {
+      realClipboard.writeBuffer(format, buffer);
+      return;
+    }
+    const copy = Buffer.isBuffer(buffer) ? Buffer.from(buffer) : Buffer.from(buffer);
+    buffers.set(format, copy);
+    if (!cachedFormats.includes(format)) cachedFormats.push(format);
+  },
+  availableFormats() {
+    if (realClipboard && typeof realClipboard.availableFormats === "function") {
+      return realClipboard.availableFormats();
+    }
+    return [...new Set([...cachedFormats, ...buffers.keys()])];
+  },
+  write(data) {
+    if (Array.isArray(data)) {
+      return realClipboard?.write?.(data);
+    }
+    const entries = {};
+    if (data && typeof data.text === "string") {
+      cachedText = data.text;
+      entries["text/plain"] = data.text;
+    }
+    if (data && typeof data.html === "string") {
+      cachedHtml = data.html;
+      entries["text/html"] = data.html;
+    }
+    if (data && data.image && typeof data.image.toPNG === "function") {
+      const png = data.image.toPNG();
+      if (png.length > 0) {
+        cachedPng = png;
+        entries["image/png"] = png;
+      }
+    }
+    cachedFormats = Object.keys(entries);
+    if (cachedFormats.length > 0) writeOsItem(entries);
+  },
+  has: (...args) => realClipboard?.has?.(...args),
+  read: (...args) => realClipboard?.read?.(...args),
+};
+
+module.exports = new Proxy(realElectron, {
+  get(target, prop, receiver) {
+    if (prop === "clipboard") return compatClipboard;
+    return Reflect.get(target, prop, receiver);
+  },
+});
+`,
+				loader: "js",
+			}));
+		},
+	};
 	await esbuild({
 		entryPoints: [hostEntryPath],
 		bundle: true,
@@ -450,7 +715,7 @@ if (!cliOnly) {
 		external: ["electron", "node:sqlite", "original-fs"],
 		define: { "import.meta.url": "__hostImportMetaUrl" },
 		banner: { js: "const __hostImportMetaUrl = require('node:url').pathToFileURL(__filename).href;" },
-		plugins: [viteQueryPlugin],
+		plugins: [electronCompatPlugin, viteQueryPlugin],
 		outfile: hostOutPath,
 		logLevel: "warning",
 	});

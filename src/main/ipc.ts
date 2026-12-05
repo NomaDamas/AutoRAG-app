@@ -84,6 +84,7 @@ import {
 	isImagePickSavePathRequest,
 	isOfficeHostBounds,
 	isOfficeOpenRequest,
+	officeEditorKind,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
 	isPdfFormSaveRequest,
@@ -760,6 +761,9 @@ export function registerDocumentEditorIpcHandlers(
 		// so its edits look exactly like the toolbar's.
 		const renderAsset = (asset: PdfAssetRequest): Promise<PdfAssetResult> => assets.request(sender, asset, runId);
 		const renderImageAsset = (asset: ImageAssetRequest): Promise<ImageAssetResult> => imageAssets.request(sender, asset, runId);
+		if (officeHost !== undefined && officeEditorKind(extname(request.path)) !== null) {
+			await officeHost.flushPath(request.path);
+		}
 		return service.start(runId, request, {
 			send: sendEvent,
 			screenshot,
@@ -794,6 +798,12 @@ export function registerDocumentEditorIpcHandlers(
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeReload, (_event, viewId: unknown) => {
 		if (typeof viewId !== "string" || officeHost === undefined) return false;
 		return officeHost.reload(viewId);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeInsertFiles, (_event, viewId: unknown, filePaths: unknown) => {
+		if (typeof viewId !== "string" || officeHost === undefined || !Array.isArray(filePaths)) return false;
+		const validPaths = filePaths.filter((p): p is string => typeof p === "string" && isAbsolute(p) && !p.includes("\0"));
+		if (validPaths.length === 0) return false;
+		return officeHost.insertFiles(viewId, validPaths);
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeClose, (_event, viewId: unknown) => {
 		if (typeof viewId !== "string") return;

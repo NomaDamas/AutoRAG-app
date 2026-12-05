@@ -126,11 +126,70 @@ describe("createOfficeEditorHost", () => {
 		expect(createdViews[1]?.visible).toBe(false);
 
 		host.close(opened.viewId);
+		await new Promise((r) => setTimeout(r, 10));
 		expect(createdViews[1]?.closed).toBe(true);
 		expect(win.views.size).toBe(0);
 
 		host.disposeAll();
 		expect(mod.stopOfficeRuntime).toHaveBeenCalledTimes(1);
+	});
+
+	it("pins dirty views across tab switches, flushes before AI edits, reloads after AI, and forwards dropped files", async () => {
+		const createdViews: Array<ReturnType<typeof makeFakeView>> = [];
+		let dirty = true;
+		const insertFilesIntoOfficeView = vi.fn(async () => true);
+		const mod: OfficeHostModule = {
+			registerIeumOfficeHost: vi.fn(),
+			setHostShellWindow: vi.fn(),
+			setHostLanguage: vi.fn(),
+			createOfficeView: vi.fn(() => {
+				const v = makeFakeView();
+				createdViews.push(v);
+				return v;
+			}),
+			isOfficeViewDirty: vi.fn(async () => dirty),
+			saveOfficeView: vi.fn(async () => {
+				dirty = false;
+				return true;
+			}),
+			insertFilesIntoOfficeView,
+			disposeOfficeView: vi.fn(),
+			stopOfficeRuntime: vi.fn(),
+		};
+
+		const win = makeFakeWindow();
+		const host = createOfficeEditorHost({
+			runtimeDir: () => "/tmp/ieumoffice-runtime",
+			loadHostModule: () => mod,
+			getShellWindow: () => win,
+			getLanguage: () => "ko",
+			maxCachedViews: 0,
+		});
+
+		const bounds = { x: 0, y: 36, width: 900, height: 600 };
+		const opened = await host.open(win, { path: "/tmp/deck.pptx", bounds });
+		expect(opened.ok).toBe(true);
+		if (!opened.ok) return;
+
+		expect(await host.insertFiles(opened.viewId, ["/tmp/photo.png"])).toBe(true);
+		expect(insertFilesIntoOfficeView).toHaveBeenCalledWith("slides", createdViews[0]?.webContents, ["/tmp/photo.png"]);
+
+		host.close(opened.viewId);
+		await new Promise((r) => setTimeout(r, 10));
+		expect(createdViews[0]?.closed).toBe(false);
+		expect(mod.saveOfficeView).toHaveBeenCalledTimes(1);
+
+		const reopened = await host.open(win, { path: "/tmp/deck.pptx", bounds });
+		expect(reopened.ok).toBe(true);
+		expect(mod.createOfficeView).toHaveBeenCalledTimes(1);
+
+		dirty = true;
+		await host.flushPath("/tmp/deck.pptx");
+		expect(mod.saveOfficeView).toHaveBeenCalledTimes(2);
+
+		await host.reloadPath("/tmp/deck.pptx");
+		expect(createdViews[0]?.closed).toBe(true);
+		expect(createdViews).toHaveLength(2);
 	});
 
 	it("reuses warm cached views on tab switch and evicts LRU views when exceeding low-spec limit", async () => {
@@ -164,6 +223,7 @@ describe("createOfficeEditorHost", () => {
 		expect(a1.ok).toBe(true);
 		if (!a1.ok) return;
 		host.close(a1.viewId);
+		await new Promise((r) => setTimeout(r, 10));
 		expect(createdViews[0]?.visible).toBe(false);
 		expect(createdViews[0]?.throttled).toBe(true);
 
@@ -174,14 +234,17 @@ describe("createOfficeEditorHost", () => {
 		expect(createdViews[0]?.throttled).toBe(false);
 		if (!a2.ok) return;
 		host.close(a2.viewId);
+		await new Promise((r) => setTimeout(r, 10));
 
 		const b = await host.open(win, { path: "/tmp/b.xlsx", bounds });
 		expect(b.ok).toBe(true);
 		if (b.ok) host.close(b.viewId);
+		await new Promise((r) => setTimeout(r, 10));
 
 		const c = await host.open(win, { path: "/tmp/c.pptx", bounds });
 		expect(c.ok).toBe(true);
 		if (c.ok) host.close(c.viewId);
+		await new Promise((r) => setTimeout(r, 10));
 
 		expect(createdViews[0]?.closed).toBe(true);
 		expect(createdViews[1]?.closed).toBe(false);

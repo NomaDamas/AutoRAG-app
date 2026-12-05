@@ -4041,6 +4041,7 @@
       "aiEmptyTitle": "办公文档 AI 编辑",
       "aiEmptyDesc": "在保留原始格式的前提下直接编辑 HWP、Word、Excel 和 PowerPoint 文档。",
       "fallbackBanner": "办公编辑器运行时不可用，当前以预览模式显示。",
+      "dropHint": "将图片文件拖放到此处即可插入文档。",
       "suggestions": {
         "polish": "修正错别字并润色不通顺的语句",
         "summarize": "在开头添加简明的核心摘要",
