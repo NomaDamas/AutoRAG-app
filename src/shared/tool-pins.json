@@ -2,7 +2,7 @@
 	"schema": 1,
 	"librarian": {
 		"repo": "Marker-Inc-Korea/AutoRAG",
-		"ref": "d1b82ee495038b0db76c5412d1713b66f22d4edc",
+		"ref": "fee8c2d4035597cd2cdd36ab90d7026fafb01929",
 		"version": "2.16.3"
 	},
 	"daemon": {
@@ -196,8 +196,8 @@
 		"dupey": {
 			"source": "cargo",
 			"crate": "dupey",
-			"version": "0.3.2",
-			"checksum": "2e13d95750a4360859869640cf424519bbf69377ab68b94208f2563258063038"
+			"version": "0.3.3",
+			"checksum": "04122777f0873a727650558fd351f33c506ff86a1381ac750955b24f1561879e"
 		},
 		"jikji": {
 			"source": "cargo",
