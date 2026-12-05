@@ -30,6 +30,7 @@ import { ErrorFixDialog } from "./components/ErrorFixDialog";
 import { MagicActionDialog } from "./components/MagicActionDialog";
 import { ReduceSizeDialog } from "./components/primitives/ReduceSizeDialog";
 import { SidebarMachineDropdown } from "./components/SidebarMachineSwitcher";
+import { SeedLoader } from "./components/SeedLoader";
 import {
 	buildMachineSpaces,
 	LOCAL_MACHINE_ID,
@@ -108,6 +109,8 @@ const CONTENT_CELL: CSSProperties = { gridColumn: 2, gridRow: 1 };
  * scroll positions survive. A utility class such as `flex` beats the `hidden` attribute, so it hides with a style.
  */
 const HIDDEN_STYLE = { display: "none" } as const;
+/** How long a remote screen that never reports itself drawn keeps the loading motion. */
+const REMOTE_READY_FALLBACK_MS = 15_000;
 
 /** How long a toast stays (--time-toast). */
 const TOAST_MS = 2400;
@@ -1022,7 +1025,16 @@ export function App(): ReactElement {
 	const [relayStatus, setRelayStatus] = useState<RemoteRelayStatus | null>(null);
 	const [activeMachineId, setActiveMachineId] = useState<string>(LOCAL_MACHINE_ID);
 	const [mountedFrames, setMountedFrames] = useState<readonly MountedPeerFrame[]>([]);
-	const [loadedFrameIds, setLoadedFrameIds] = useState<ReadonlySet<string>>(() => new Set());
+	// A remote screen stays behind the loading motion until it has drawn (its viewer adapter says so), not just loaded its page.
+	const [readyFrameIds, setReadyFrameIds] = useState<ReadonlySet<string>>(() => new Set());
+	const markFrameReady = useCallback((id: string) => {
+		setReadyFrameIds((prev) => {
+			if (prev.has(id)) return prev;
+			const next = new Set(prev);
+			next.add(id);
+			return next;
+		});
+	}, []);
 	const [remoteStreamPreview, setRemoteStreamPreview] = useState<{
 		readonly peerId: string;
 		readonly remotePath: string;
@@ -1132,6 +1144,10 @@ export function App(): ReactElement {
 			// The remote frame's Finder copies to and pastes from this machine's clipboard, its paths named per machine.
 			const frame = remoteFrameRef.current?.contentWindow ?? null;
 			const viewerId = relayStatus?.deviceId ?? "";
+			if (data?.type === "dazzi:remote-ready") {
+				for (const [id, node] of remoteFrameRefs.current) if (node.contentWindow === event.source) markFrameReady(id);
+				return;
+			}
 			if (frame !== null && event.source === frame) {
 				if (data?.type === "dazzi:window-drag-start") {
 					window.autorag.windowDrag?.start();
@@ -1243,7 +1259,13 @@ export function App(): ReactElement {
 			window.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("message", onMessage);
 		};
-	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, relayStatus?.deviceId, shortcutSettings]);
+	}, [activeMachine, handleMachineChord, isEmbeddedRemoteFrame, markFrameReady, relayStatus?.deviceId, shortcutSettings]);
+
+	// Shortcuts on another machine's screen follow this machine's bindings: its viewer adapter translates them by action.
+	useEffect(() => {
+		const chords = resolveEffectiveShortcuts(shortcutSettings);
+		for (const node of remoteFrameRefs.current.values()) node.contentWindow?.postMessage({ type: "dazzi:viewer-shortcuts", chords }, "*");
+	}, [shortcutSettings]);
 
 	const remoteMachineId = isRemoteMachineActive ? activeMachine?.id : undefined;
 	const activeRemoteFrame = remoteMachineId !== undefined ? mountedFrames.find((entry) => entry.id === remoteMachineId) : undefined;
@@ -1428,13 +1450,10 @@ export function App(): ReactElement {
 								data-peer-id={frame.id}
 								title={machineName}
 								src={frame.url}
-								onLoad={() => {
-									setLoadedFrameIds((prev) => {
-										if (prev.has(frame.id)) return prev;
-										const next = new Set(prev);
-										next.add(frame.id);
-										return next;
-									});
+								onLoad={(event) => {
+									event.currentTarget.contentWindow?.postMessage({ type: "dazzi:viewer-shortcuts", chords: resolveEffectiveShortcuts(shortcutSettings) }, "*");
+									// A machine whose screen never reports (an adapter that could not load) still leaves the motion in time.
+									setTimeout(() => markFrameReady(frame.id), REMOTE_READY_FALLBACK_MS);
 								}}
 								className="h-full w-full border-0 bg-window"
 								style={isActiveFrame ? undefined : HIDDEN_STYLE}
@@ -1442,14 +1461,14 @@ export function App(): ReactElement {
 							/>
 						);
 					})}
-					{isRemoteMachineActive && (activeRemoteFrame === undefined || !loadedFrameIds.has(activeRemoteFrame.id)) ? (
+					{isRemoteMachineActive && (activeRemoteFrame === undefined || !readyFrameIds.has(activeRemoteFrame.id)) ? (
 						<div
-							className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-window/85 backdrop-blur-xs"
+							className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-window"
 							data-testid="remote-machine-loading"
 						>
-							<div className="flex items-center gap-2.5 rounded-full border border-border bg-sidebar px-4 py-2 text-[13px] text-ink-soft shadow-sm">
-								<span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
-								<span>{activeMachine?.name ?? "Remote"}</span>
+							<div className="water-wave-thinking flex items-center gap-6 text-body leading-[1.55] text-ink-muted" role="status">
+								<SeedLoader />
+								<span className="shimmer min-w-0 truncate">{t("machines.connecting", { name: activeMachine?.name ?? "" })}</span>
 							</div>
 						</div>
 					) : null}

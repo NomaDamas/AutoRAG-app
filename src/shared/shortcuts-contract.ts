@@ -672,7 +672,7 @@ const ARROW_KEYS: Readonly<Record<string, true>> = {
 	ArrowRight: true,
 };
 
-const CODE_PUNCTUATION_MAP: Readonly<Record<string, string>> = {
+export const CODE_PUNCTUATION_MAP: Readonly<Record<string, string>> = {
 	Comma: ",",
 	Period: ".",
 	Slash: "/",

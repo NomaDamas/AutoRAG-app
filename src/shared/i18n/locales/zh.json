@@ -4408,6 +4408,7 @@
     "imageNote": "仅遮蔽文本。图片中的文字不会被遮蔽,用于视觉解析而发送给视觉模型的页面图片会原样发出。如果图片本身不能离开这台 Mac,请使用本地视觉模型。"
   },
   "machines": {
+    "connecting": "正在连接 {{name}}…",
     "thisComputer": "这台电脑",
     "closePreview": "关闭预览",
     "fileTooLarge": "此文件较大（{{sizeMb}} MB）。是否下载后预览？",

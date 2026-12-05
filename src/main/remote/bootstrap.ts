@@ -293,35 +293,6 @@ export function buildRemoteBootstrapScript(config: RemoteBootstrapConfig): strin
 			}
 		});
 	}
-	// Electron reads drag areas only from the window's own page, so this frame's toolbar asks the parent to move the window.
-	if (window.parent !== window) {
-		const appRegionAt = (node) => {
-			for (let el = node instanceof Element ? node : null; el !== null; el = el.parentElement) {
-				const style = getComputedStyle(el);
-				const region = String(style.getPropertyValue("-webkit-app-region") || style.webkitAppRegion || style.getPropertyValue("app-region") || "").trim();
-				if (region === "drag" || region === "no-drag") return region;
-			}
-			return "none";
-		};
-		let windowDragging = false;
-		const endWindowDrag = () => {
-			if (!windowDragging) return;
-			windowDragging = false;
-			window.parent.postMessage({ type: "dazzi:window-drag-end" }, "*");
-		};
-		window.addEventListener("pointerdown", (event) => {
-			if (event.button !== 0 || event.detail > 1 || appRegionAt(event.target) !== "drag") return;
-			windowDragging = true;
-			try { event.target.setPointerCapture(event.pointerId); } catch {}
-			window.parent.postMessage({ type: "dazzi:window-drag-start" }, "*");
-		}, true);
-		window.addEventListener("pointerup", endWindowDrag, true);
-		window.addEventListener("pointercancel", endWindowDrag, true);
-		window.addEventListener("blur", endWindowDrag);
-		window.addEventListener("dblclick", (event) => {
-			if (appRegionAt(event.target) === "drag") window.parent.postMessage({ type: "dazzi:window-zoom" }, "*");
-		}, true);
-	}
 	const preview = {
 		show: async (target) => {
 			const close = () => {

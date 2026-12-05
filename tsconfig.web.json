@@ -165,7 +165,7 @@
     "test/ui-sidebar-slide.test.tsx",
     "test/ui-gmail-send-section.test.tsx",
     "test/teams-datasource-ui.test.tsx",
-    "test/ui-sidebar-machine-switcher.test.tsx"
+    "test/ui-sidebar-machine-switcher.test.tsx","test/viewer-shim.test.ts"
   ],
   "exclude": [
     "node_modules",

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer, type ServerResponse } from "node:http";
+import { buildViewerShimScript, injectViewerShim, VIEWER_SHIM_PATH } from "./viewer-shim";
 import { createConnection, createServer as createTcpServer, type Server as TcpServer, type Socket as TcpSocket } from "node:net";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -1514,6 +1515,11 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		let boundPort = 0;
 		const server = createServer((req, res) => {
 			const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${boundPort || 80}`);
+			if (reqUrl.pathname === VIEWER_SHIM_PATH) {
+				res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
+				res.end(buildViewerShimScript({ viewerPlatform: process.platform }));
+				return;
+			}
 			if (reqUrl.pathname === "/remote/events") {
 				const sessionId = reqUrl.searchParams.get("session") ?? "default";
 				const sseKey = `${peerId}:${sessionId}`;
@@ -1598,7 +1604,10 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 							if (Array.isArray(reply.setCookies) && reply.setCookies.every((x) => typeof x === "string")) {
 								outHeaders["set-cookie"] = reply.setCookies as string[];
 							}
-							const bodyBuf = Buffer.from(asString(reply.bodyBase64), "base64");
+							const peerBody = Buffer.from(asString(reply.bodyBase64), "base64");
+							const contentType = outHeaders["content-type"];
+							const isHtml = typeof contentType === "string" && contentType.includes("text/html");
+							const bodyBuf = isHtml ? Buffer.from(injectViewerShim(peerBody.toString("utf8")), "utf8") : peerBody;
 							res.writeHead(status, outHeaders);
 							res.end(status === 204 || status === 304 ? undefined : bodyBuf);
 						})

@@ -4408,6 +4408,7 @@
     "imageNote": "Only text is masked. Text inside images is not, and a page image sent to a vision model for visual parsing leaves as is. Use a local vision model if the images themselves must stay on this Mac."
   },
   "machines": {
+    "connecting": "Connecting to {{name}}…",
     "thisComputer": "This computer",
     "closePreview": "Close preview",
     "fileTooLarge": "This file is large ({{sizeMb}} MB). Download it to preview?",

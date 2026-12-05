@@ -188,6 +188,6 @@
 		"test/tutorial-blocker.test.ts",
 		"test/ui-gmail-send-section.test.tsx",
 		"test/ui-toolbar-history-keys.test.tsx",
-		"test/ui-sidebar-machine-switcher.test.tsx"
+		"test/ui-sidebar-machine-switcher.test.tsx","test/viewer-shim.test.ts"
 	]
 }
