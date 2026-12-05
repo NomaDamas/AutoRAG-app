@@ -4036,6 +4036,18 @@
       "hint": "用画笔、方框或下划线在文档上标记，并让 AI 进行修改。",
       "openExternal": "使用默认应用打开"
     },
+    "office": {
+      "aiPlaceholder": "说明要修改的段落、表格、单元格或幻灯片。",
+      "aiEmptyTitle": "办公文档 AI 编辑",
+      "aiEmptyDesc": "在保留原始格式的前提下直接编辑 HWP、Word、Excel 和 PowerPoint 文档。",
+      "fallbackBanner": "办公编辑器运行时不可用，当前以预览模式显示。",
+      "suggestions": {
+        "polish": "修正错别字并润色不通顺的语句",
+        "summarize": "在开头添加简明的核心摘要",
+        "fixFormatting": "检查并修复表格、单元格或幻灯片的排版问题",
+        "translateEn": "将文档内容翻译为自然的英文"
+      }
+    },
     "pdf": {
       "addSignature": "添加签名",
       "addText": "添加文字",

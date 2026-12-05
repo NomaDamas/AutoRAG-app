@@ -4036,6 +4036,18 @@
       "hint": "문서 위에 펜·상자·밑줄로 표시하고 AI에게 수정을 요청하세요.",
       "openExternal": "기본 앱으로 열기"
     },
+    "office": {
+      "aiPlaceholder": "수정할 문단, 표, 셀, 슬라이드를 알려 주세요.",
+      "aiEmptyTitle": "오피스 문서 AI 편집",
+      "aiEmptyDesc": "한글·워드·엑셀·파워포인트 문서를 원본 서식을 유지한 채 바로 고칩니다.",
+      "fallbackBanner": "오피스 편집기 런타임이 준비되지 않아 미리보기 모드로 표시합니다.",
+      "suggestions": {
+        "polish": "맞춤법과 어색한 문장을 자연스럽게 다듬어 주세요",
+        "summarize": "핵심 내용을 앞쪽에 요약 문단으로 정리해 주세요",
+        "fixFormatting": "표·셀·슬라이드 서식과 정렬 오류를 점검하고 고쳐 주세요",
+        "translateEn": "문서 내용을 자연스러운 영어로 번역해 주세요"
+      }
+    },
     "pdf": {
       "addSignature": "서명 추가",
       "addText": "텍스트 추가",

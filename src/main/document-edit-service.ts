@@ -9,11 +9,13 @@ import { documentEditMessage, documentEditProfile } from "./agents/profiles/docu
 import { subscribeProfileProgress, type ReplyLanguage } from "./agents/profile-progress";
 import { errorText, modelFailure } from "./agents/session-failure";
 import type { WriteJudge } from "./agents/write-gate";
+import type { OfficeCli } from "./office-cli";
 import type { PdfEditorIo } from "./pdf-editor-io";
 import type {
 	ImageAssetRequest,
 	ImageAssetResult,
 	ImageChangedEvent,
+	OfficeChangedEvent,
 	PdfAssetRequest,
 	PdfAssetResult,
 } from "../shared/document-editor-contract";
@@ -34,6 +36,8 @@ export interface DocumentEditServiceDeps {
 	readonly writeJudge?: WriteJudge;
 	/** Shared PDF editor engine for `pdf` mode so AI and human edits share one mutex & live-sync. */
 	readonly pdfIo?: PdfEditorIo;
+	/** Headless IeumOffice CLI engine for structured Office AI editing (.docx, .xlsx, .pptx, .hwp, .hwpx, .odt, .ods). */
+	readonly officeCli?: OfficeCli;
 }
 
 /** The Quick Look window a run belongs to: its event sink and a capture of what it shows. */
@@ -47,6 +51,8 @@ export interface DocumentEditIo {
 	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
 	/** Pushes a live-reload notification when an AI image tool saves to disk. */
 	readonly onImageChanged?: (event: ImageChangedEvent) => void;
+	/** Pushes a live-reload notification when a structured Office AI tool updates the document on disk. */
+	readonly onOfficeChanged?: (event: OfficeChangedEvent) => void;
 }
 
 export interface DocumentEditOutcome {
@@ -150,6 +156,8 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 					...(deps.homeDir === undefined ? {} : { homeDir: deps.homeDir }),
 					...(deps.writeJudge === undefined ? {} : { writeJudge: deps.writeJudge }),
 					...(deps.pdfIo === undefined ? {} : { pdfIo: deps.pdfIo }),
+					...(deps.officeCli === undefined ? {} : { officeCli: deps.officeCli }),
+					...(io.onOfficeChanged === undefined ? {} : { onOfficeChanged: io.onOfficeChanged }),
 					supportsImage: model.model.input.includes("image"),
 					...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
 					...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
