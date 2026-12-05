@@ -47,7 +47,15 @@ try {
 	assert.equal(after.serving, true, "host still serving after a settings save");
 	assert.equal(after.origin, before.origin, "token unchanged after a settings save");
 
-	// 3. Drag reporting from a remote screen frame: the frame is the app's own UI served by the remote host.
+	// 3. Drag reporting from a remote screen frame: the frame is the app's own UI served by the remote host. In the app a
+	// relay peer's proxy adds the access token to every request (the frame's cookie is cross-site); do the same here.
+	const hostToken = new URL(after.origin).searchParams.get("token") ?? "";
+	const hostBase = new URL(after.origin).origin;
+	await win.route(`${hostBase}/**`, (route) => route.continue({ headers: { ...route.request().headers(), "x-remote-token": hostToken } }));
+	win.on("console", (message) => {
+		if (message.type() === "error") log(`CONSOLE ${message.text().slice(0, 300)}`);
+	});
+	win.on("pageerror", (error) => log(`PAGEERROR ${String(error).slice(0, 300)}`));
 	await win.evaluate((origin) => {
 		window.__dragMessages = [];
 		window.addEventListener("message", (event) => {
@@ -59,11 +67,21 @@ try {
 		frame.style.cssText = "position:fixed;left:0;top:0;width:1000px;height:640px;border:0;z-index:2147483647;background:white";
 		document.body.append(frame);
 	}, after.origin);
-	const frame = win.frameLocator("#qa-remote-frame");
-	await frame.locator(".toolbar").first().waitFor({ timeout: 30_000 });
-	await sleep(1500);
-	const handle = await win.$("#qa-remote-frame");
-	const inner = await handle.contentFrame();
+	const handle = await win.waitForSelector("#qa-remote-frame");
+	let inner = null;
+	let toolbarFound = false;
+	for (let i = 0; i < 60 && !toolbarFound; i++) {
+		await sleep(1000);
+		inner = await handle.contentFrame();
+		toolbarFound = inner !== null && (await inner.evaluate(() => document.querySelector(".toolbar") !== null).catch(() => false));
+	}
+	if (!toolbarFound) {
+		await win.screenshot({ path: join(evidence, "00-remote-frame-missing-toolbar.png") });
+		const dump = inner === null ? "(no frame)" : await inner.evaluate(() => `${location.href} :: ${document.title} :: ${(document.body?.innerText ?? "").slice(0, 600)}`).catch((error) => String(error));
+		log(`FRAME_DUMP ${dump}`);
+		throw new Error("remote screen frame never drew its toolbar");
+	}
+	await sleep(1000);
 	const spot = await inner.evaluate(() => {
 		const regionAt = (node) => {
 			for (let el = node; el !== null; el = el.parentElement) {
