@@ -338,6 +338,23 @@ describe("InteractionDock send card", () => {
 		expect(host.textContent).toContain("start");
 	});
 
+	it("says where a Gmail draft goes in the interface language, not in the librarian's English line", async () => {
+		for (const language of ["ko", "en", "ja", "zh"] as const) {
+			await setAppLanguage(language);
+			render(sendRequest({ where: { kind: "gmail", account: "me@gmail.com", mode: "send" } }));
+			expect(host.textContent).toContain(t("interaction.send.whereGmail", { account: "me@gmail.com" }));
+			if (language !== "en") expect(host.textContent).not.toContain("your own Gmail");
+			render(sendRequest({ where: { kind: "gmail", account: "me@gmail.com", mode: "draft" } }));
+			expect(host.textContent).toContain(t("interaction.send.whereGmailDraft", { account: "me@gmail.com" }));
+		}
+		await setAppLanguage("ko");
+	});
+
+	it("keeps the librarian's line for a channel it sent no place for", () => {
+		render(sendRequest({ destination: "the echo room" }));
+		expect(host.textContent).toContain("the echo room");
+	});
+
 	it("leaves out what a chat has no use for: no recipients and no subject lines when there are none", () => {
 		const { to: _to, subject: _subject, ...chat } = sendRequest({ channel: "tg", destination: "Telegram chat -100123" });
 		render(chat);

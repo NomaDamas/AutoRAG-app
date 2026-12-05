@@ -54,6 +54,7 @@ interface BuiltinRowSpec {
 		| "settingsCore.contextMenu.items.open"
 		| "settingsCore.contextMenu.items.openWith"
 		| "settingsCore.contextMenu.items.showInEnclosingFolder"
+		| "settingsCore.contextMenu.items.playVideos"
 		| "settingsCore.contextMenu.items.toggleIndex"
 		| "settingsCore.contextMenu.items.copy"
 		| "settingsCore.contextMenu.items.paste"
@@ -80,6 +81,7 @@ const SECTION_ITEMS: Readonly<Record<Exclude<ContextMenuSectionId, "magic">, rea
 		{ id: "builtin:open", labelKey: "settingsCore.contextMenu.items.open", shortcutId: "openItem" },
 		{ id: "builtin:openWith", labelKey: "settingsCore.contextMenu.items.openWith" },
 		{ id: "builtin:showInEnclosingFolder", labelKey: "settingsCore.contextMenu.items.showInEnclosingFolder" },
+		{ id: "builtin:playVideos", labelKey: "settingsCore.contextMenu.items.playVideos" },
 	],
 	index: [
 		{ id: "builtin:toggleIndex", labelKey: "settingsCore.contextMenu.items.toggleIndex" },

@@ -40,6 +40,7 @@
     "test/ui-notification-center.test.tsx",
     "test/ui-reading-duplicates-pages.test.tsx",
     "test/ui-select-field.test.tsx",
+    "test/ui-toolbar-history-keys.test.tsx",
     "test/select-field-driver.ts",
     "test/quick-search-ui.test.tsx",
     "test/ui-list-reveal.test.tsx",
@@ -47,6 +48,8 @@
     "src/renderer",
     "src/shared",
     "src/preview/shared",
+    "src/player/ui",
+    "src/player/shared",
     "src/preview/ui",
     "test/preview-markdown-html.test.ts",
     "test/preview-dom-marks.test.ts",
@@ -161,7 +164,8 @@
     "test/ui-tab-strip-motion.test.tsx",
     "test/ui-sidebar-slide.test.tsx",
     "test/ui-gmail-send-section.test.tsx",
-    "test/teams-datasource-ui.test.tsx"
+    "test/teams-datasource-ui.test.tsx",
+    "test/ui-sidebar-machine-switcher.test.tsx"
   ],
   "exclude": [
     "node_modules",

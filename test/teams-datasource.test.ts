@@ -96,7 +96,8 @@ describe("Microsoft Teams datasource (main process)", () => {
 		});
 	});
 
-	it("probes teams archive index counts and last_sync_at via teamscrawl status", async () => {
+	// The fake `teamscrawl` is a node shebang script, which Windows cannot start (execFile runs no script).
+	it.skipIf(process.platform === "win32")("probes teams archive index counts and last_sync_at via teamscrawl status", async () => {
 		const root = mkdtempSync(join(tmpdir(), "dazzi-teams-probe-"));
 		tempRoots.push(root);
 		const bin = join(root, "teamscrawl");

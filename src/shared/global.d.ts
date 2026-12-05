@@ -1,4 +1,5 @@
 import type { PreviewBridge } from "../preview/shared/contract";
+import type { PlayerBridge } from "../player/shared/contract";
 import type { AccountBridge } from "./account-contract";
 import type { AnalyticsBridge } from "./analytics-contract";
 import type { ActionsBridge } from "./actions-contract";
@@ -59,6 +60,8 @@ declare global {
 			readonly voice: VoiceBridge;
 			readonly osRequests: OsRequestBridge;
 			readonly preview: PreviewBridge;
+			/** The playlist video player window; absent in a remote browser session. */
+			readonly player?: PlayerBridge;
 			readonly search: SearchBridge;
 			readonly settings: SettingsBridge;
 			readonly services: ServicesBridge;

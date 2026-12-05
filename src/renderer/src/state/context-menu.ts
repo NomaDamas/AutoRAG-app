@@ -23,6 +23,7 @@ import { archiveFormatOf } from "../../../shared/archive-formats";
 import type { ServiceEntry } from "../../../shared/services-contract";
 import type { FsTagCatalog, FsTagColor } from "../../../shared/fs-contract";
 import { TAG_MENU_COLORS, tagKey } from "./tags";
+import { isPlayableVideoName } from "../../../player/shared/subtitles";
 import {
 	DEFAULT_CONTEXT_MENU_SETTINGS,
 	matchesMagicAction,
@@ -45,6 +46,8 @@ export type FinderMenuAction =
 	| "open"
 	| "openWith"
 	| "showInEnclosingFolder"
+	| "playVideos"
+	| "addToPlaylist"
 	| "toggleIndex"
 	| "retryIndex"
 	| "copy"
@@ -167,6 +170,11 @@ export interface ContextMenuInput {
 	readonly shortcuts?: ShortcutSettings;
 	/** Host platform override for deterministic cross-platform tests (`hostPlatform()` by default). */
 	readonly platform?: string;
+	/**
+	 * The playlist video player: "closed" offers 재생목록으로 재생 for the selection's videos, "open" adds
+	 * 재생목록에 추가 as well. Absent where there is no player (a remote browser session).
+	 */
+	readonly player?: "open" | "closed";
 }
 
 export function formatContextMenuKeycap(
@@ -306,6 +314,13 @@ export function buildContextMenu(input: ContextMenuInput): FinderMenuEntry[] {
 
 		if (input.inRecents === true && !hiddenItems.has("builtin:showInEnclosingFolder")) {
 			sectionGroups.open.push([item("showInEnclosingFolder", t("finderState.contextMenu.showInEnclosingFolder"))]);
+		}
+
+		const videoCount = targetDescriptors.filter((target) => target.kind === "file" && isPlayableVideoName(target.name)).length;
+		if (input.player !== undefined && videoCount > 0 && input.inTrash !== true && !hiddenItems.has("builtin:playVideos")) {
+			const playlist: FinderMenuEntry[] = [item("playVideos", t("contextMenu.playVideos", { count: videoCount }))];
+			if (input.player === "open") playlist.push(item("addToPlaylist", t("contextMenu.addToPlaylist", { count: videoCount })));
+			sectionGroups.open.push(playlist);
 		}
 	}
 

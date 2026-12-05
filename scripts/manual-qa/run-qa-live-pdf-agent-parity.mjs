@@ -9,7 +9,7 @@
  *
  *   bun run qa script --host --skip-build scripts/manual-qa/run-qa-live-pdf-agent-parity.mjs
  */
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -388,11 +388,7 @@ try {
 } finally {
 	await app.close().catch(() => undefined);
 	service?.close();
-	try {
-		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
-	}
+	rmRetry(WORK);
 }
 
 if (failures.length > 0) {

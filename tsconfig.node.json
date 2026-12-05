@@ -26,6 +26,8 @@
 		"src/preload",
 		"src/shared",
 		"src/preview/shared",
+		"src/player/node",
+		"src/player/shared",
 		"src/preview/node",
 		"src/preview/ui/utif.d.ts",
 		"test",
@@ -185,6 +187,7 @@
 		"test/list-empty.test.tsx",
 		"test/tutorial-blocker.test.ts",
 		"test/ui-gmail-send-section.test.tsx",
-		"test/ui-toolbar-history-keys.test.tsx"
+		"test/ui-toolbar-history-keys.test.tsx",
+		"test/ui-sidebar-machine-switcher.test.tsx"
 	]
 }

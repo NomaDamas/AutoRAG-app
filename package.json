@@ -84,6 +84,7 @@
 		"i18next": "^26.5.11",
 		"lucide-react": "^1.64.0",
 		"marked": "^18.1.2",
+		"media-captions": "0.0.18",
 		"pdfjs-dist": "^6.4.299",
 		"radix-ui": "^1.8.1",
 		"react": "^19.3.1",

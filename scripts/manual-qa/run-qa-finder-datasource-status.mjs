@@ -119,12 +119,10 @@ try {
 	await page.screenshot({ path: join(EVIDENCE, "01-sources-expanded.png") });
 
 	await openConnection("slack");
-	const description = row("slack").locator('textarea[aria-label="Description"]');
-	await description.fill("Release and incident chatter");
-	await description.press("Tab");
-	await page.waitForTimeout(900);
+	// The connection page no longer shows a description box (#599); the Settings bridge and assistant still write one.
+	await page.evaluate(() => window.autorag.settings.sourcesSetDescription("slack", "Release and incident chatter"));
 	const described = JSON.parse(readFileSync(configPath, "utf8"));
-	check("datasource fields autosave into the shared config", described.datasources.slack.description === "Release and incident chatter", JSON.stringify(described.datasources.slack));
+	check("a description set through Settings lands in the shared config", described.datasources.slack.description === "Release and incident chatter", JSON.stringify(described.datasources.slack));
 	const agentDescription = (buildAgentOptions(resolveConfigReadOnly({ flags: {}, env: { ...process.env, ...env }, cwd: root })).datasourceSkills ?? [])
 		.find((skill) => skill.describe().name === "slack")?.describe().description;
 	check("a fresh AutoRAG agent reads the new description", agentDescription === "Release and incident chatter", agentDescription);

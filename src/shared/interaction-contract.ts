@@ -132,10 +132,15 @@ export interface MagicActionRequest extends RequestBase {
  * the person sees the whole draft and decides; nothing is sent before that answer. `destination` is the channel's own
  * one-line description (whose mailbox, which chat); `text` is never cut.
  */
+/** Where a send goes, as data (the librarian's `SendDestination`), so the card says it in the interface language. */
+export type SendDestination = { readonly kind: "gmail"; readonly account: string; readonly mode: "send" | "draft" };
+
 export interface SendRequest extends RequestBase {
 	readonly kind: "send";
 	readonly channel: string;
+	/** The librarian's English line: shown only when there is no `where`. */
 	readonly destination?: string;
+	readonly where?: SendDestination;
 	readonly to?: readonly string[];
 	readonly subject?: string;
 	readonly text: string;

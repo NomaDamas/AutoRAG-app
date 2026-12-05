@@ -175,8 +175,8 @@ async function pushHostTools(ip, job, signal) {
 	} catch {
 		// optional
 	}
-	// The golden image's dupey (0.2.0) is older than the floor the librarian requires (0.3.1), so every duplicate scan in a
-	// VM logs "dupey ... is older than the 0.3.1 AutoRAG requires". The host's dupey is the one this checkout was built against.
+	// The golden image's dupey (0.2.0) is older than the floor the librarian requires (0.3.3), so every duplicate scan in a
+	// VM logs "dupey ... is older than the 0.3.3 AutoRAG requires". The host's dupey is the one this checkout was built against.
 	try {
 		const dupey = execFileSync("which", ["dupey"], { encoding: "utf8" }).trim();
 		if (dupey) {
