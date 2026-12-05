@@ -212,5 +212,21 @@ describe("ImageGenerationCard progressive diffusion loading", () => {
 		expect(container!.textContent).not.toContain("gpt-image-2.6-sunburst");
 		expect(container!.querySelector("[data-action='copy-image']")).not.toBeNull();
 		expect(container!.querySelector("[data-action='reveal-image']")?.textContent).toContain("fox.png");
+
+		act(() => {
+			root!.render(
+				<ImageGenerationCard
+					generation={{
+						generationId: "g2",
+						stage: "error",
+						prompt: "A red fox in snow",
+						model: "black-forest-labs/flux-3-image",
+						totalPartials: 3,
+						error: "does not support: quality",
+					}}
+				/>,
+			);
+		});
+		expect(container!.querySelector("[data-testid='image-gen-card']")).toBeNull();
 	});
 });

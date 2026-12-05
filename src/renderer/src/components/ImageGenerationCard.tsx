@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, Check, Copy, FolderOpen, Sparkles } from "lucide-react";
+import { Check, Copy, FolderOpen, Sparkles } from "lucide-react";
 import type { ImageGenerationUpdate } from "../../../shared/search-contract";
 
 function blurForStage(generation: ImageGenerationUpdate): string {
@@ -44,24 +44,14 @@ export interface ImageGenerationCardProps {
 	readonly onRevealPath?: (path: string) => void;
 }
 
-export function ImageGenerationCard({ generation, onOpenPath, onRevealPath }: ImageGenerationCardProps): ReactElement {
+export function ImageGenerationCard({ generation, onOpenPath, onRevealPath }: ImageGenerationCardProps): ReactElement | null {
 	const { t } = useTranslation();
 	const [copied, setCopied] = useState(false);
 	const isInProgress = generation.stage === "starting" || generation.stage === "partial";
 	const isCompleted = generation.stage === "completed";
 
 	if (generation.stage === "error") {
-		return (
-			<div
-				data-testid="image-gen-card"
-				data-stage="error"
-				className="my-6 flex max-w-[420px] items-start gap-8 rounded-[10px] border border-divider bg-surface px-12 py-10 text-meta text-danger"
-				role="alert"
-			>
-				<AlertCircle size={15} className="mt-1 shrink-0" aria-hidden="true" />
-				<span className="min-w-0 break-words">{generation.error ?? t("search.imageGen.failed")}</span>
-			</div>
-		);
+		return null;
 	}
 
 	const handleCopy = async (): Promise<void> => {

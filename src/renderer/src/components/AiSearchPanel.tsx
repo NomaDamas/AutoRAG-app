@@ -429,6 +429,9 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 					break;
 				case "image-generation":
 					setImageGenerations((current) => {
+						if (event.generation.stage === "error") {
+							return current.filter((item) => item.generationId !== event.generation.generationId);
+						}
 						const idx = current.findIndex((item) => item.generationId === event.generation.generationId);
 						if (idx === -1) return [...current, event.generation];
 						const next = [...current];

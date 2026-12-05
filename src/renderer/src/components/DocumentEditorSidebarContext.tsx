@@ -100,6 +100,9 @@ export function DocumentEditorSidebarProvider({
 						return turn.status === "running" ? { ...turn, progress: event.text } : turn;
 					case "image-generation": {
 						const list = turn.imageGenerations ?? [];
+						if (event.generation.stage === "error") {
+							return { ...turn, imageGenerations: list.filter((item) => item.generationId !== event.generation.generationId) };
+						}
 						const idx = list.findIndex((item) => item.generationId === event.generation.generationId);
 						const next = idx === -1 ? [...list, event.generation] : list.map((item, i) => (i === idx ? event.generation : item));
 						return { ...turn, imageGenerations: next };
