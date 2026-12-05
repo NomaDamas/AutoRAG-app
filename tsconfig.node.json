@@ -35,6 +35,7 @@
 	],
 	"exclude": [
 		"test/ui-document-editor.test.tsx",
+		"test/ui-office-editor.test.tsx",
 		"test/ui-pdf-editor.test.tsx",
 		"test/ui-image-editor.test.tsx",
 		"test/ui-markup.test.tsx",

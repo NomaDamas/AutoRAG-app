@@ -18,6 +18,15 @@
 import { documentEditMode, type DocumentEditEvent, type DocumentEditMode, type DocumentEditRequest } from "../preview/shared/annotation";
 import type { PreviewDocument } from "../preview/shared/contract";
 import { viewerForExtension } from "../preview/shared/registry";
+import {
+	OFFICE_EDITOR_CHANNELS,
+	type OfficeChangedEvent,
+	type OfficeHostBounds,
+	type OfficeHostStateEvent,
+	type OfficeOpenRequest,
+	type OfficeOpenResult,
+	type OfficeSaveResult,
+} from "./office-editor-contract";
 
 export const DOCUMENT_EDITOR_CHANNELS = {
 	open: "documentEditor:open",
@@ -39,6 +48,7 @@ export const DOCUMENT_EDITOR_CHANNELS = {
 	pdfAssetRequest: "documentEditor:pdfAssetRequest",
 	pdfAssetReply: "documentEditor:pdfAssetReply",
 	pdfChanged: "documentEditor:pdfChanged",
+	...OFFICE_EDITOR_CHANNELS,
 	aiStart: "documentEditor:aiStart",
 	aiCancel: "documentEditor:aiCancel",
 	aiUndo: "documentEditor:aiUndo",
@@ -711,6 +721,15 @@ export interface DocumentEditorBridge {
 	aiCancel(runId: string): Promise<void>;
 	aiUndo(runId: string): Promise<boolean>;
 	onAiEvent(listener: (event: DocumentEditEvent) => void): () => void;
+	officeAvailable?: () => Promise<boolean>;
+	officeOpen?: (request: OfficeOpenRequest) => Promise<OfficeOpenResult>;
+	officeSetBounds?: (viewId: string, bounds: OfficeHostBounds) => Promise<void>;
+	officeSetVisible?: (viewId: string, visible: boolean) => Promise<void>;
+	officeSave?: (viewId: string) => Promise<OfficeSaveResult>;
+	officeReload?: (viewId: string) => Promise<boolean>;
+	officeClose?: (viewId: string) => Promise<void>;
+	onOfficeChanged?: (listener: (event: OfficeChangedEvent) => void) => () => void;
+	onOfficeState?: (listener: (event: OfficeHostStateEvent) => void) => () => void;
 }
 
 export function isDocumentEditorSaveRequest(value: unknown): value is DocumentEditorSaveRequest {

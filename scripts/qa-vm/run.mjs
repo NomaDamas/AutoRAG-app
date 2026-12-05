@@ -31,8 +31,18 @@ import { createTart, destroyVm, listVms, tartAvailable, vmExists } from "./tart.
 
 const log = (message) => process.stdout.write(`[qa:vm] ${message}\n`);
 
-/** What the checkout sync leaves out: release artifacts, evidence, and the upstream clone. */
-const SYNC_EXCLUDES = ["/.upstream", "/.omo/evidence", "/.autorag", "/build/stage", "/build/.cache", "/dist", ".DS_Store"];
+/** What the checkout sync leaves out: release artifacts, evidence, and raw upstream clones (keeping built ieumoffice-runtime). */
+const SYNC_EXCLUDES = [
+	"/.upstream/autorag",
+	"/.upstream/librarian-package",
+	"/.upstream/ieumoffice",
+	"/.omo/evidence",
+	"/.autorag",
+	"/build/stage",
+	"/build/.cache",
+	"/dist",
+	".DS_Store",
+];
 
 function git(root, ...args) {
 	try {

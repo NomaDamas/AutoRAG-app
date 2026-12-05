@@ -74,6 +74,7 @@ import type { PdfEditorIo } from "./pdf-editor-io";
 import { decodeImageForPdf, MAIN_DECODED_IMAGE_EXTENSIONS } from "./pdf-image-decode";
 import { createPdfAssetBridge, type PdfAssetBridge } from "./pdf-asset-bridge";
 import { createImageAssetBridge, type ImageAssetBridge } from "./image-asset-bridge";
+import { wrapBrowserWindow, type OfficeEditorHost } from "./office-editor-host";
 import { isDocumentEditRequest, type DocumentEditEvent } from "../preview/shared/annotation";
 import {
 	DOCUMENT_EDITOR_CHANNELS,
@@ -81,6 +82,8 @@ import {
 	isDocumentEditorSaveRequest,
 	isImageEditorSaveRequest,
 	isImagePickSavePathRequest,
+	isOfficeHostBounds,
+	isOfficeOpenRequest,
 	isPdfApplyRequest,
 	isPdfExtractRequest,
 	isPdfFormSaveRequest,
@@ -89,6 +92,7 @@ import {
 	type ImageAssetResult,
 	type ImageChangedEvent,
 	type ImagePickSavePathRequest,
+	type OfficeChangedEvent,
 	type PdfAssetRequest,
 	type PdfAssetResult,
 } from "../shared/document-editor-contract";
@@ -667,6 +671,8 @@ export function registerDocumentEditorIpcHandlers(
 	imageAssets: ImageAssetBridge = createImageAssetBridge(),
 	sendImageChanged?: (event: ImageChangedEvent) => void,
 	onImageSavedCopy?: (sourcePath: string, savedPath: string) => void | Promise<void>,
+	officeHost?: OfficeEditorHost,
+	sendOfficeChanged?: (event: OfficeChangedEvent) => void,
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
@@ -760,7 +766,38 @@ export function registerDocumentEditorIpcHandlers(
 			renderAsset,
 			renderImageAsset,
 			...(sendImageChanged === undefined ? {} : { onImageChanged: sendImageChanged }),
+			...(sendOfficeChanged === undefined ? {} : { onOfficeChanged: sendOfficeChanged }),
 		});
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeAvailable, () => {
+		return officeHost?.isAvailable() ?? false;
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeOpen, (event, request: unknown) => {
+		if (!isOfficeOpenRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));
+		if (officeHost === undefined) return { ok: false, reason: "unavailable" };
+		const win = BrowserWindow.fromWebContents(event.sender);
+		if (win === null || win.isDestroyed()) return { ok: false, reason: "no_window" };
+		return officeHost.open(wrapBrowserWindow(win), request);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeSetBounds, (_event, viewId: unknown, bounds: unknown) => {
+		if (typeof viewId !== "string" || !isOfficeHostBounds(bounds)) return;
+		officeHost?.setBounds(viewId, bounds);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeSetVisible, (_event, viewId: unknown, visible: unknown) => {
+		if (typeof viewId !== "string" || typeof visible !== "boolean") return;
+		officeHost?.setVisible(viewId, visible);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeSave, (_event, viewId: unknown) => {
+		if (typeof viewId !== "string" || officeHost === undefined) return { ok: false, dirty: false };
+		return officeHost.save(viewId);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeReload, (_event, viewId: unknown) => {
+		if (typeof viewId !== "string" || officeHost === undefined) return false;
+		return officeHost.reload(viewId);
+	});
+	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.officeClose, (_event, viewId: unknown) => {
+		if (typeof viewId !== "string") return;
+		officeHost?.close(viewId);
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.pdfAssetReply, (_event, id: unknown, reply: unknown) => assets.reply(id, reply));
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.imageAssetReply, (_event, id: unknown, reply: unknown) => imageAssets.reply(id, reply));

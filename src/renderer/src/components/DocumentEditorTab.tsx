@@ -15,6 +15,7 @@ import { cn } from "../lib/cn";
 import { hostPlatform } from "../lib/shortcuts";
 import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
 import { EditorMarkupOverlay } from "./EditorMarkupOverlay";
+import { OfficeDocumentEditor, type OfficeEditorController } from "./OfficeDocumentEditor";
 import { WysiwygDocumentEditor } from "./WysiwygDocumentEditor";
 import { editErrorMessage } from "../lib/edit-error";
 import type { ImageEditorStatusMeta } from "./ImageDocumentEditor";
@@ -154,6 +155,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 	const [markupRevision, setMarkupRevision] = useState(0);
 
 	const stageRef = useRef<HTMLDivElement | null>(null);
+	const officeControllerRef = useRef<OfficeEditorController | null>(null);
 	const savingRef = useRef(false);
 	const textRef = useRef(text);
 	textRef.current = text;
@@ -186,7 +188,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 				setViewMode(next.surface === "wysiwyg" ? "rich" : "source");
 				setMarkupActive(false);
 			} else if (next.kind === "package") {
-				setMarkupActive(true);
+				setMarkupActive(false);
 				setMarkupRevision((r) => r + 1);
 			} else if (next.kind === "image") {
 				setMarkupActive(false);
@@ -210,7 +212,12 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 	const saveNow = useCallback(
 		async (force = false): Promise<boolean> => {
 			const current = loadedRef.current;
-			if (current === null || current.kind !== "text" || current.truncated) return true;
+			if (current === null) return true;
+			if (current.kind === "package") {
+				if (officeControllerRef.current === null) return true;
+				return officeControllerRef.current.save();
+			}
+			if (current.kind !== "text" || current.truncated) return true;
 			const contentToSave = textRef.current;
 			if (!force && contentToSave === savedTextRef.current) {
 				setSaveState("saved");
@@ -272,6 +279,16 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 	const unregisterTab = sidebar?.unregisterTab;
 	const openRightSidebar = sidebar?.openRightSidebar;
 
+	const reloadAfterAi = useCallback(async (): Promise<void> => {
+		const current = loadedRef.current;
+		if (current?.kind === "image") return;
+		if (current?.kind === "package" && officeControllerRef.current !== null) {
+			await officeControllerRef.current.reload();
+			return;
+		}
+		await reloadFile();
+	}, [reloadFile]);
+
 	useEffect(() => {
 		if (registerTab === undefined || loaded === null) return;
 		registerTab({
@@ -287,10 +304,10 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 			},
 			clearMarks,
 			flushUnsaved: () => saveNow(false),
-			reloadAfterAi: loaded.kind === "image" ? async () => {} : reloadFile,
+			reloadAfterAi,
 			captureRect,
 		});
-	}, [registerTab, openRightSidebar, loaded, filePath, marks, selectedText, markupActive, clearMarks, saveNow, reloadFile, captureRect]);
+	}, [registerTab, openRightSidebar, loaded, filePath, marks, selectedText, markupActive, clearMarks, saveNow, reloadAfterAi, captureRect]);
 
 	useEffect(
 		() => () => {
@@ -560,7 +577,14 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 						/>
 					</Suspense>
 				) : loaded?.kind === "package" ? (
-					<EmbeddedPackagePreview document={loaded.document} />
+					<OfficeDocumentEditor
+						filePath={filePath}
+						hidden={markupActive}
+						renderFallback={() => <EmbeddedPackagePreview document={loaded.document} />}
+						onController={(controller) => {
+							officeControllerRef.current = controller;
+						}}
+					/>
 				) : textPayload !== null ? (
 					canRich && viewMode === "rich" ? (
 						<WysiwygDocumentEditor

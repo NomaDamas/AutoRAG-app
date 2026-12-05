@@ -4,6 +4,8 @@ import {
 	DOCUMENT_EDITOR_CHANNELS,
 	isImageAssetRequest,
 	isImageChangedEvent,
+	isOfficeChangedEvent,
+	isOfficeHostStateEvent,
 	isPdfAssetRequest,
 	isPdfChangedEvent,
 	type DocumentEditorBridge,
@@ -76,6 +78,31 @@ export function createDocumentEditorBridge(ipcRenderer: IpcRenderer): DocumentEd
 			ipcRenderer.on(DOCUMENT_EDITOR_CHANNELS.aiEvent, handler);
 			return () => {
 				ipcRenderer.removeListener(DOCUMENT_EDITOR_CHANNELS.aiEvent, handler);
+			};
+		},
+		officeAvailable: () => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeAvailable),
+		officeOpen: (request) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeOpen, request),
+		officeSetBounds: (viewId, bounds) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeSetBounds, viewId, bounds),
+		officeSetVisible: (viewId, visible) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeSetVisible, viewId, visible),
+		officeSave: (viewId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeSave, viewId),
+		officeReload: (viewId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeReload, viewId),
+		officeClose: (viewId) => ipcRenderer.invoke(DOCUMENT_EDITOR_CHANNELS.officeClose, viewId),
+		onOfficeChanged: (listener) => {
+			const handler = (_event: IpcRendererEvent, event: unknown): void => {
+				if (isOfficeChangedEvent(event)) listener(event);
+			};
+			ipcRenderer.on(DOCUMENT_EDITOR_CHANNELS.officeChanged, handler);
+			return () => {
+				ipcRenderer.removeListener(DOCUMENT_EDITOR_CHANNELS.officeChanged, handler);
+			};
+		},
+		onOfficeState: (listener) => {
+			const handler = (_event: IpcRendererEvent, event: unknown): void => {
+				if (isOfficeHostStateEvent(event)) listener(event);
+			};
+			ipcRenderer.on(DOCUMENT_EDITOR_CHANNELS.officeState, handler);
+			return () => {
+				ipcRenderer.removeListener(DOCUMENT_EDITOR_CHANNELS.officeState, handler);
 			};
 		},
 	};

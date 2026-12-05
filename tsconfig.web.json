@@ -29,6 +29,7 @@
     "test/list-empty.test.tsx",
     "test/tutorial-blocker.test.ts",
     "test/ui-document-editor.test.tsx",
+    "test/ui-office-editor.test.tsx",
     "test/ui-pdf-editor.test.tsx",
     "test/ui-markup.test.tsx",
     "test/first-run-reveal.test.ts",
