@@ -98,12 +98,12 @@ export async function scrollFinderList(page) {
 /**
  * Force-end every process whose command line names `path` (a lane's temp work folder): an app the lane started, its
  * helpers, and anything they spawned. Killing the launched process alone leaves the Electron app running on Windows.
- * On Windows the PowerShell that does the killing names the path too; it skips itself, or it would stop before the rest.
+ * On Windows the PowerShell that does the killing names the path too; it skips itself (or it would stop before the rest), and the caller.
  */
 export function killUnder(path) {
 	if (isWindows) {
 		const literal = path.replaceAll("'", "''");
-		execFileSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains('${literal}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: "ignore", windowsHide: true });
+		execFileSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.ProcessId -ne ${process.pid} -and $_.CommandLine -and $_.CommandLine.Contains('${literal}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: "ignore", windowsHide: true });
 		return;
 	}
 	try {
