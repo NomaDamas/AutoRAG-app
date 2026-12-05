@@ -47,6 +47,7 @@
     "src/renderer",
     "src/shared",
     "src/preview/shared",
+    "src/player/ui",
     "src/player/shared",
     "src/preview/ui",
     "test/preview-markdown-html.test.ts",

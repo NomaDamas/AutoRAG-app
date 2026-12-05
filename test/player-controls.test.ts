@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { playerKeyAction, type PlayerKey } from "../src/player/shared/keys";
-import { abLoopTarget, clampSpeed, formatSpeed, nextAbLoop, resumePosition, SPEED_STEPS, stepSpeed, NO_AB_LOOP } from "../src/player/shared/playback";
+import { abLoopTarget, clampSpeed, formatSpeed, nextAbLoop, pictureRect, resumePosition, SPEED_STEPS, stepSpeed, NO_AB_LOOP } from "../src/player/shared/playback";
 
 function key(value: string, modifiers: Partial<Omit<PlayerKey, "key">> = {}): PlayerKey {
 	return { key: value, shift: false, meta: false, ctrl: false, alt: false, ...modifiers };
@@ -58,6 +58,17 @@ describe("resumePosition", () => {
 		expect(resumePosition(1195, 1200)).toBeNull();
 		expect(resumePosition(1150, 1200)).toBeNull();
 		expect(resumePosition(100, 0)).toBeNull();
+	});
+});
+
+describe("pictureRect", () => {
+	it("finds the picture inside a letterboxed element", () => {
+		expect(pictureRect({ x: 0, y: 0, width: 1000, height: 1000 }, 1920, 1080)).toEqual({ x: 0, y: 218.75, width: 1000, height: 562.5 });
+		expect(pictureRect({ x: 10, y: 20, width: 800, height: 300 }, 400, 300)).toEqual({ x: 210, y: 20, width: 400, height: 300 });
+	});
+
+	it("has no picture before the video reports its size", () => {
+		expect(pictureRect({ x: 0, y: 0, width: 800, height: 600 }, 0, 0)).toBeNull();
 	});
 });
 

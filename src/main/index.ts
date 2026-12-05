@@ -45,6 +45,8 @@ import { createMagicActionRunLog } from "./magic-action-runs";
 import { ACTIONS_CHANNELS } from "../shared/actions-contract";
 import type { AppAppearance, AppSettings, ConfigRefreshResult } from "../shared/settings-contract";
 import { resolveEffectiveShortcuts } from "../shared/shortcuts-contract";
+import { registerPlayer } from "../player/node/window";
+import { PLAYER_CHANNELS } from "../player/shared/contract";
 import { attachQuickLook, hideQuickLookOf, PREVIEW_PRIVILEGED_SCHEME, registerPreviewProtocol, registerQuickLookIpc, setQuickLookDocumentEdit, setQuickLookEditHandoff, type QuickLookWindowOptions } from "../preview/node/register";
 import { PREVIEW_CHANNELS } from "../preview/shared/contract";
 import { AutoRAGLite, connectGmail, createDefaultParserRegistry, DEFAULT_MAX_SOURCE_BYTES, gmailLoginStatus, resolveGoogleClient, writeDefaultConfig } from "@autorag/librarian";
@@ -626,6 +628,12 @@ app.whenReady().then(async () => {
 	const iconProvider = createIconProvider();
 	registerIconProtocol(iconProvider);
 	registerQuickLookIpc(iconProvider);
+	registerPlayer({
+		preload: join(import.meta.dirname, "../preload/player.mjs"),
+		loadPage: (window) => loadRendererPage(window, "player.html"),
+		language: () => currentLanguage,
+		notifyOpen: (open) => sendToMainWindow(PLAYER_CHANNELS.openChanged, open),
+	});
 	// Packaged builds carry the dependency CLIs: they go first on PATH before anything reads the environment.
 	// The on-device embedding model is not bundled; `modelDownload` below fetches it when the user picks local embedding.
 	applyBundledTools({ resourcesPath: process.resourcesPath, env: process.env, augmentUserPaths: true });

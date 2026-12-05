@@ -93,6 +93,12 @@
   --ql-hud-pill: rgba(255,255,255,0.16);
   --ql-hud-track: rgba(255,255,255,0.25);
   --ql-hud-badge: rgba(20,20,22,0.5);
+  /* The playlist player is a dark media window in both appearances, like the HUD it shares. */
+  --ql-player-sidebar: #18181A;
+  --ql-player-row-hover: rgba(255,255,255,0.07);
+  --ql-player-row-current: rgba(10,132,255,0.30);
+  --ql-player-accent: #0A84FF;
+  --ql-player-menu: rgba(38,38,40,0.97);
   --ql-font: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --ql-font-mono: "SF Mono", ui-monospace, Menlo, Consolas, "Cascadia Mono", "JetBrains Mono", "D2Coding", "Noto Sans KR", monospace;
   --backdrop-ql-hud: blur(24px) saturate(180%);
