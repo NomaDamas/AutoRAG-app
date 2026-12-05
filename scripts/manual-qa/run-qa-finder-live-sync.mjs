@@ -947,7 +947,11 @@ async function runS14(page) {
 		const listCall = await waitFor(
 			async () => (await readS14ListCalls()).find((call) => call.path === FIXTURE_DIR && call.timestampMs >= sentAt),
 			{ timeoutMs: LIVE_BOUND_MS, label: "S14 fixture fs:listDir call" },
-		);
+		).catch(async (error) => {
+			const { recent } = await fsWorkerDiagnostics(app);
+			console.log(`DIAG S14 want=${JSON.stringify(FIXTURE_DIR)} sentAt=${sentAt} recent=${JSON.stringify(recent.slice(-15).map((call) => [call.op, call.path, call.at]))}`);
+			throw error;
+		});
 		const listCallDelayMs = listCall.timestampMs - sentAt;
 		if (listCallDelayMs > LIVE_BOUND_MS) {
 			throw new Error(`S14 fixture fs:listDir call took ${listCallDelayMs}ms > ${LIVE_BOUND_MS}ms`);
