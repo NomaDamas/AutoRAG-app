@@ -2063,10 +2063,12 @@
         "ltr": "順位学習 ltr ランキング モデル 学習 並べ替え xgboost ログ 検索履歴 学習データ reranker",
         "apps": "接続 アプリ データソース メッセンジャー メール クラウド",
         "mcp": "mcp サーバー ツール 接続 拡張 外部ツール codemode エージェント claude codex gemini cursor コピー",
-        "privacy": "プライバシー シークレット マスク 伏せ字 api キー パスワード トークン ワンタイムコード otp mcp リモートエージェント"
+        "privacy": "プライバシー シークレット マスク 伏せ字 api キー パスワード トークン ワンタイムコード otp mcp リモートエージェント",
+        "externalAgent": "外部 エージェント リモート mcp api トークン アクセス pii external agent"
       },
       "mcp": "MCP サーバー",
-      "privacy": "プライバシー"
+      "privacy": "プライバシー",
+      "externalAgent": "外部エージェントアクセス"
     },
     "view": {
       "navAria": "設定のナビゲーション",
@@ -2422,7 +2424,7 @@
       "deviceHoursAgo": "{{count}}時間前",
       "relay": {
         "title": "Dazzi E2EE リレー",
-        "description": "同じアカウントの他のコンピュータをエンドツーエンド暗号化で接続し、リモート Finder で閲覧できます。AI エージェントにこのコンピュータの検索を許可することもできます。",
+        "description": "同じアカウントの他のコンピュータと暗号化接続します。",
         "connect": "リレーに接続",
         "connectHint": "リレーは暗号化されたデータを中継するだけで、内容は読めません。",
         "url": "リレー URL",
@@ -2450,7 +2452,7 @@
         "finderNoResults": "結果がありません。",
         "finderError": "リモートコンピュータにアクセスできませんでした: {{error}}",
         "agentTitle": "外部エージェントのアクセス (MCP / API)",
-        "agentHint": "トークンを持つエージェントがリレー経由でこのコンピュータのファイルを検索します。応答はこのコンピュータで処理されてから送信されます。",
+        "agentHint": "外部AIエージェントがトークンでこのコンピュータを検索できるようにします。",
         "mcpEndpoint": "MCP エンドポイント",
         "searchEndpoint": "検索 API",
         "mode": "アクセスモード",
@@ -2477,7 +2479,12 @@
         "aiAppUrl": "MCPサーバーURL",
         "aiAppMask": "個人情報をマスク",
         "aiAppMaskHint": "応答がこのコンピュータを出る前に、メールアドレス、電話番号、マイナンバー、カード番号、APIキーなどの個人情報を隠します。",
-        "aiAppUnmaskedWarning": "個人情報のマスクがオフです。このコンピュータのファイル名とパスがそのまま連携中のAIアプリに送られます。"
+        "aiAppUnmaskedWarning": "個人情報のマスクがオフです。このコンピュータのファイル名とパスがそのまま連携中のAIアプリに送られます。",
+        "aliasEdit": "ニックネームを編集",
+        "aliasPlaceholder": "ニックネーム",
+        "aliasSave": "保存",
+        "aliasCancel": "キャンセル",
+        "removePeer": "マシンを削除"
       },
       "deviceNever": "記録なし",
       "deviceRename": "{{name}} の名前を変更",
@@ -2492,7 +2499,7 @@
       "viaDevice": "接続済みの端末として接続中です。",
       "accessHint": "オンにすると、同じネットワークの他の端末からアクセスアドレスで入れます。",
       "keepAwake": "このコンピュータをスリープさせない",
-      "keepAwakeHint": "スリープ中のコンピュータにはリモート端末から接続できません。リモートアクセスがオンの間、Dazzi はアイドル時もこのコンピュータをスリープさせません。画面は消灯することがあります。ノートパソコンの蓋を閉じるとスリープする場合があります。",
+      "keepAwakeHint": "リモート接続中のスリープを防ぎます。",
       "starting": "リモートアクセスサーバーを起動しています…",
       "connectTitle": "端末を接続",
       "connectHint": "新しい端末のブラウザでアドレスを開き、接続コードを入力してください。",
@@ -4307,28 +4314,6 @@
       "any": "{{kind}}を{{count}}{{event}}とき"
     }
   },
-  "machines": {
-    "thisComputer": "このコンピュータ",
-    "closePreview": "プレビューを閉じる",
-    "fileTooLarge": "このファイルは大容量です（{{sizeMb}} MB）。ダウンロードしてプレビューしますか？",
-    "downloadAndPreview": "ダウンロードしてプレビュー",
-    "localBadge": "ローカル",
-    "remoteBadge": "リモート",
-    "remoteE2eeHint": "エンドツーエンド暗号化",
-    "switcherLabel": "マシンを切り替え",
-    "previous": "前のマシン",
-    "next": "次のマシン",
-    "refresh": "更新",
-    "filesTab": "ファイル",
-    "automationsTab": "自動化",
-    "previewTitle": "プレビュー",
-    "previewClose": "プレビューを閉じる",
-    "previewLoading": "プレビューを読み込み中…",
-    "previewBinary": "バイナリファイル（{{mime}}、{{size}} バイト）",
-    "automationsEmpty": "このマシンに自動化ルールはありません。",
-    "automationsDaemonOn": "自動化デーモン実行中",
-    "automationsDaemonOff": "自動化デーモン停止中"
-  },
   "player": {
     "title": "ビデオプレーヤー",
     "empty": "ビデオをこのウインドウにドロップするか、追加して再生します。",
@@ -4421,5 +4406,27 @@
       "hint": "MCPサーバーがリモートのAIエージェントに返す回答で、同じシークレットを伏せます。初期設定はオンで、オフにすると原文のまま送ります。"
     },
     "imageNote": "伏せるのはテキストだけです。画像の中の文字は伏せられず、視覚解析でビジョンモデルに送るページ画像はそのまま送信されます。画像自体をこのMacの外に出したくない場合は、ローカルのビジョンモデルを使ってください。"
+  },
+  "machines": {
+    "thisComputer": "このコンピュータ",
+    "closePreview": "プレビューを閉じる",
+    "fileTooLarge": "このファイルは大容量です（{{sizeMb}} MB）。ダウンロードしてプレビューしますか？",
+    "downloadAndPreview": "ダウンロードしてプレビュー",
+    "localBadge": "ローカル",
+    "remoteBadge": "リモート",
+    "remoteE2eeHint": "エンドツーエンド暗号化",
+    "switcherLabel": "マシンを切り替え",
+    "previous": "前のマシン",
+    "next": "次のマシン",
+    "refresh": "更新",
+    "filesTab": "ファイル",
+    "automationsTab": "自動化",
+    "previewTitle": "プレビュー",
+    "previewClose": "プレビューを閉じる",
+    "previewLoading": "プレビューを読み込み中…",
+    "previewBinary": "バイナリファイル（{{mime}}、{{size}} バイト）",
+    "automationsEmpty": "このマシンに自動化ルールはありません。",
+    "automationsDaemonOn": "自動化デーモン実行中",
+    "automationsDaemonOff": "自動化デーモン停止中"
   }
 }

@@ -209,6 +209,8 @@ export interface QuickLookTarget {
 	 * viewer scrolls to the first one it finds. Absent for a plain preview.
 	 */
 	readonly anchor?: readonly string[];
+	/** True while a remote file is being fetched so the native Quick Look window opens immediately with a loading indicator. */
+	readonly loading?: boolean;
 }
 
 /** One child of a previewed folder. */
@@ -255,6 +257,8 @@ export interface QuickLookLoad {
 	readonly app: string | null;
 	/** The target's excerpts to highlight, null for a plain preview. */
 	readonly anchor: readonly string[] | null;
+	/** True while a remote file is being fetched before its document is ready. */
+	readonly loading?: boolean;
 }
 
 export interface QuickLookApp {
@@ -623,6 +627,7 @@ export function isQuickLookTarget(value: unknown): value is QuickLookTarget {
 	if (!isRecord(value)) return false;
 	if (value.anchor !== undefined && !isAnchor(value.anchor)) return false;
 	if (value.kind !== undefined && value.kind !== "file" && value.kind !== "folder") return false;
+	if (value.loading !== undefined && typeof value.loading !== "boolean") return false;
 	return typeof value.path === "string" && value.path.length > 0 && typeof value.name === "string";
 }
 

@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createServer, type Server as HttpServer } from "node:http";
+import { createServer, type Server as HttpServer, type ServerResponse } from "node:http";
+import { createConnection, createServer as createTcpServer, type Server as TcpServer, type Socket as TcpSocket } from "node:net";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { hostname, platform as osPlatform, tmpdir } from "node:os";
+import { hostname, networkInterfaces, platform as osPlatform, tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { isJsonObject } from "../../shared/settings-contract";
 import type { DirListing, FsBatchResult, FsEntry, FsOpError } from "../../shared/fs-contract";
@@ -107,6 +108,12 @@ export interface E2eeRelayDeps {
 	 * ships (the 11.8 MB HWP engine among them); those are answered from here instead of crossing the relay.
 	 */
 	readonly localRendererRoot?: string;
+	/** Subscribes to live desktop & worker push events for a peer's remote UI session (SSE over E2EE). */
+	readonly subscribeUiEvents?: (sessionId: string, listener: (push: { readonly channel: string; readonly payload: unknown }) => void) => () => void;
+	/** Optional override for LAN candidate IPv4 addresses advertised over E2EE (primarily for deterministic tests). */
+	readonly lanCandidateIps?: readonly string[];
+	/** Disable LAN direct TCP listener/probing when explicitly false. Defaults to true. */
+	readonly enableLanDirect?: boolean;
 	/**
 	 * This machine's own Finder copy or move (conflict names, undo history). Files pasted from another machine are
 	 * pulled into a staging folder first and then go through it, as a local copy would.
@@ -141,6 +148,8 @@ interface StoredState {
 	readonly relayUrl: string;
 	readonly enabled: boolean;
 	readonly agentTokens: readonly StoredToken[];
+	readonly peerAliases?: Readonly<Record<string, string>>;
+	readonly removedPeers?: readonly string[];
 	/** What AI apps connected through the relay's `/mcp` receive; personal data is masked unless turned off. */
 	readonly aiAppMode: RelayAgentAccessMode;
 }
@@ -171,12 +180,19 @@ export interface E2eeRelayService {
 	previewPeer(peerDeviceId: string, path: string): Promise<RemoteFilePreview>;
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	openPeerUi(peerDeviceId: string): Promise<string>;
+	closePeerUi(peerDeviceId: string): Promise<void>;
+	/** Reconciles relay connection on sign-in, sign-out, or account switch (clears stale peers and reconnects with fresh token). */
+	handleAccountChanged(): Promise<void>;
+	/** Forces an immediate reconnect after OS sleep/wake instead of waiting on a dead TCP socket or backoff timer. */
+	handleNetworkResume(): Promise<void>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	/**
 	 * Pastes into `destDir` on this machine. Each item is a peer reference (`dazzi-peer://`) or a plain path of this
 	 * machine; a referenced file or folder is pulled from its machine, and a move puts the original in that machine's Trash.
 	 */
 	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;
+	renamePeer(peerDeviceId: string, alias: string): Promise<RemoteRelayStatus>;
+	removePeer(peerDeviceId: string): Promise<RemoteRelayStatus>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	setAiAppMode(mode: RelayAgentAccessMode): Promise<RemoteRelayStatus>;
@@ -206,14 +222,21 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 	let connectionState: RemoteRelayStatus["state"] = "off";
 	let lastError: string | null = null;
 	let accountToken: string | null = null;
+	/** The account token the current socket was opened with. */
+	let socketToken: string | null = null;
 	let pingTimer: NodeJS.Timeout | null = null;
 	let reconnectTimer: NodeJS.Timeout | null = null;
 	let reconnectDelay = RECONNECT_BASE_MS;
 	let generation = 0;
 	let activePairing: { code: string; url: string; expiresAtMs: number; attempts: number } | null = null;
-	let peerUiServer: HttpServer | null = null;
-	let peerUiPort = 0;
-	let activeUiPeerId: string | null = null;
+	const peerUiServers = new Map<string, { readonly server: HttpServer; readonly port: number }>();
+	const peerSseClients = new Map<string, Set<ServerResponse>>();
+	const hostUiEventUnsubs = new Map<string, () => void>();
+	const lanSockets = new Map<string, TcpSocket>();
+	const lanProbing = new Set<string>();
+	let lanServer: TcpServer | null = null;
+	let lanPort = 0;
+	const lanEnabled = deps.enableLanDirect !== false;
 	const quickLookCache = createRemoteQuickLookCache({
 		rootDir: join(tmpdir(), `dazzi-remote-ql-${process.pid}`),
 	});
@@ -293,7 +316,18 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			deviceName,
 			fingerprint: fingerprint(state.idPub),
 			gatewayId: state.gatewayId,
-			peers: [...peers.values()].map((peer) => ({ ...peer, fingerprint: fingerprint(peer.idPub), secure: sessions.has(peer.deviceId) })),
+			peers: [...peers.values()]
+				.filter((peer) => !(state?.removedPeers ?? []).includes(peer.deviceId))
+				.map((peer) => {
+					const alias = state?.peerAliases?.[peer.deviceId]?.trim();
+					return {
+						...peer,
+						...(alias ? { alias } : {}),
+						fingerprint: fingerprint(peer.idPub),
+						secure: sessions.has(peer.deviceId),
+						transport: lanSockets.has(peer.deviceId) ? "lan" : "relay",
+					};
+				}),
 			agentTokens: state.agentTokens.map(({ hash: _hash, ...info }): RelayAgentTokenInfo => info),
 			pairing:
 				activePairing !== null && activePairing.expiresAtMs > Date.now()
@@ -315,9 +349,267 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		socket.send(JSON.stringify(message));
 	}
 
+	function closePeerSse(peerId: string): void {
+		const prefix = `${peerId}:`;
+		for (const [key, clients] of [...peerSseClients.entries()]) {
+			if (!key.startsWith(prefix)) continue;
+			const sessionId = key.slice(prefix.length);
+			for (const res of clients) {
+				try {
+					res.end();
+				} catch {
+					// already closed
+				}
+			}
+			peerSseClients.delete(key);
+			if (sessions.has(peerId)) {
+				try {
+					sendCipher(peerId, { kind: "ui_events_unsub", sessionId });
+				} catch {
+					// peer already gone
+				}
+			}
+		}
+	}
+
+	function dropHostUiEventSubs(peerId: string): void {
+		for (const [key, unsub] of [...hostUiEventUnsubs.entries()]) {
+			if (!key.startsWith(`${peerId}:`)) continue;
+			hostUiEventUnsubs.delete(key);
+			unsub();
+		}
+	}
+
+	function closePeerUiServer(peerId: string): void {
+		closePeerSse(peerId);
+		const entry = peerUiServers.get(peerId);
+		if (entry !== undefined) {
+			peerUiServers.delete(peerId);
+			entry.server.close();
+		}
+	}
+
+	function resubscribePeerSse(peerId: string): void {
+		if (!sessions.has(peerId)) return;
+		const prefix = `${peerId}:`;
+		for (const [key, clients] of peerSseClients) {
+			if (!key.startsWith(prefix) || clients.size === 0) continue;
+			const sessionId = key.slice(prefix.length);
+			try {
+				sendCipher(peerId, { kind: "ui_events_sub", sessionId });
+			} catch {
+				// session closed concurrently
+			}
+		}
+	}
+
+	function collectLanIps(): string[] {
+		if (deps.lanCandidateIps !== undefined) return [...deps.lanCandidateIps];
+		const out: string[] = [];
+		const ifaces = networkInterfaces();
+		for (const entries of Object.values(ifaces)) {
+			if (entries === undefined) continue;
+			for (const entry of entries) {
+				if (entry.family !== "IPv4" || entry.internal) continue;
+				const ip = entry.address;
+				if (
+					ip.startsWith("10.") ||
+					ip.startsWith("192.168.") ||
+					/^172\.(1[6-9]|2\d|3[0-1])\./.test(ip)
+				) {
+					out.push(ip);
+				}
+			}
+		}
+		return out;
+	}
+
+	function writeLanFrame(sock: TcpSocket, message: Record<string, unknown>): void {
+		const body = Buffer.from(JSON.stringify(message), "utf8");
+		const header = Buffer.allocUnsafe(4);
+		header.writeUInt32BE(body.length, 0);
+		sock.write(Buffer.concat([header, body]));
+	}
+
+	function attachLanFrameReader(sock: TcpSocket, onFrame: (message: Record<string, unknown>) => void): void {
+		let buf: Buffer = Buffer.alloc(0);
+		sock.on("data", (chunk: Buffer) => {
+			buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
+			while (buf.length >= 4) {
+				const len = buf.readUInt32BE(0);
+				if (len > 32 * 1024 * 1024) {
+					sock.destroy();
+					return;
+				}
+				if (buf.length < 4 + len) return;
+				const slice = buf.subarray(4, 4 + len);
+				buf = buf.subarray(4 + len);
+				try {
+					const parsed: unknown = JSON.parse(slice.toString("utf8"));
+					if (isJsonObject(parsed)) onFrame(parsed);
+				} catch {
+					sock.destroy();
+					return;
+				}
+			}
+		});
+	}
+
+	function closeLanSocket(peerId: string): void {
+		const sock = lanSockets.get(peerId);
+		if (sock === undefined) return;
+		lanSockets.delete(peerId);
+		try {
+			sock.destroy();
+		} catch {
+			// already closed
+		}
+	}
+
+	function ensureLanServer(): Promise<number> {
+		if (!lanEnabled) return Promise.resolve(0);
+		if (lanServer !== null && lanPort > 0) return Promise.resolve(lanPort);
+		return new Promise((resolve) => {
+			const server = createTcpServer((sock) => {
+				sock.setNoDelay(true);
+				let authedPeer: string | null = null;
+				const authTimer = setTimeout(() => {
+					if (authedPeer === null) sock.destroy();
+				}, 3_000);
+				attachLanFrameReader(sock, (msg) => {
+					if (authedPeer === null) {
+						if (msg.type !== "lan_hello") {
+							sock.destroy();
+							return;
+						}
+						const from = asString(msg.from);
+						const sessionId = asString(msg.sessionId);
+						const session = sessions.get(from);
+						if (session === undefined || session.sessionId !== sessionId) {
+							sock.destroy();
+							return;
+						}
+						clearTimeout(authTimer);
+						authedPeer = from;
+						closeLanSocket(from);
+						lanSockets.set(from, sock);
+						sock.once("close", () => {
+							if (lanSockets.get(from) === sock) {
+								lanSockets.delete(from);
+								emit();
+							}
+						});
+						sock.on("error", () => {
+							if (lanSockets.get(from) === sock) {
+								lanSockets.delete(from);
+								emit();
+							}
+						});
+						writeLanFrame(sock, { type: "lan_ready" });
+						emit();
+						return;
+					}
+					if (msg.type === "cipher") {
+						void onCipher({ ...msg, from: authedPeer });
+					}
+				});
+			});
+			server.once("error", () => {
+				resolve(0);
+			});
+			server.listen(0, "0.0.0.0", () => {
+				const addr = server.address();
+				lanPort = typeof addr === "object" && addr !== null ? addr.port : 0;
+				lanServer = server;
+				resolve(lanPort);
+			});
+		});
+	}
+
+	function sendLanOffer(peerId: string): void {
+		if (!lanEnabled) return;
+		const session = sessions.get(peerId);
+		if (session === undefined) return;
+		const ips = collectLanIps();
+		if (ips.length === 0) return;
+		void ensureLanServer().then((port) => {
+			if (port <= 0 || !sessions.has(peerId)) return;
+			try {
+				sendCipher(peerId, { kind: "lan_offer", port, ips, sessionId: session.sessionId });
+			} catch {
+				// peer disconnected
+			}
+		});
+	}
+
+	function probeLanPeer(peerId: string, port: number, ips: readonly string[], sessionId: string): void {
+		if (!lanEnabled || port <= 0 || ips.length === 0) return;
+		if (lanSockets.has(peerId) || lanProbing.has(peerId)) return;
+		const current = state;
+		const session = sessions.get(peerId);
+		if (current === null || session === undefined || session.sessionId !== sessionId) return;
+		lanProbing.add(peerId);
+		const tryNext = (index: number): void => {
+			if (index >= ips.length || lanSockets.has(peerId) || sessions.get(peerId)?.sessionId !== sessionId) {
+				lanProbing.delete(peerId);
+				return;
+			}
+			const ip = ips[index];
+			const sock = createConnection({ host: ip, port });
+			let settled = false;
+			const timer = setTimeout(() => {
+				if (settled) return;
+				settled = true;
+				sock.destroy();
+				tryNext(index + 1);
+			}, 1_500);
+			sock.once("error", () => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				sock.destroy();
+				tryNext(index + 1);
+			});
+			sock.once("connect", () => {
+				sock.setNoDelay(true);
+				writeLanFrame(sock, { type: "lan_hello", from: current.deviceId, sessionId });
+			});
+			attachLanFrameReader(sock, (msg) => {
+				if (!settled && msg.type === "lan_ready") {
+					settled = true;
+					clearTimeout(timer);
+					lanProbing.delete(peerId);
+					closeLanSocket(peerId);
+					lanSockets.set(peerId, sock);
+					sock.once("close", () => {
+						if (lanSockets.get(peerId) === sock) {
+							lanSockets.delete(peerId);
+							emit();
+						}
+					});
+					sock.on("error", () => {
+						if (lanSockets.get(peerId) === sock) {
+							lanSockets.delete(peerId);
+							emit();
+						}
+					});
+					emit();
+					return;
+				}
+				if (msg.type === "cipher") {
+					void onCipher({ ...msg, from: peerId });
+				}
+			});
+		};
+		tryNext(0);
+	}
+
 	function dropSession(peerId: string, reason: string): void {
 		sessions.delete(peerId);
+		closeLanSocket(peerId);
+		lanProbing.delete(peerId);
 		dropFragments(peerId);
+		dropHostUiEventSubs(peerId);
 		handshakes.delete(peerId);
 		for (const waiter of sessionWaiters.get(peerId) ?? []) {
 			clearTimeout(waiter.timer);
@@ -443,6 +735,8 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			sig: signMessage(current.idPriv, ackSigMessage(sessionId, current.deviceId, from, ephPub, eph.publicKey, nonce, ackNonce)),
 		});
 		resolveWaiters(from);
+		resubscribePeerSse(from);
+		sendLanOffer(from);
 		emit();
 	}
 
@@ -470,6 +764,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		sessions.set(from, new E2eeSession(pending.sessionId, current.deviceId, from, keys, true));
 		handshakes.delete(from);
 		resolveWaiters(from);
+		resubscribePeerSse(from);
 		emit();
 	}
 
@@ -481,7 +776,17 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		if (session === undefined || current === null) throw new Error("no secure session");
 		const text = JSON.stringify(payload);
 		const sendText = (plain: string): void => {
-			send({ type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...session.encrypt(plain) });
+			const envelope = { type: "cipher", sessionId: session.sessionId, from: current.deviceId, to: peerId, ...session.encrypt(plain) };
+			const lan = lanSockets.get(peerId);
+			if (lan !== undefined && !lan.destroyed && lan.writable) {
+				try {
+					writeLanFrame(lan, envelope);
+					return;
+				} catch {
+					closeLanSocket(peerId);
+				}
+			}
+			send(envelope);
 		};
 		if (text.length <= CIPHER_FRAGMENT_CHARS) {
 			sendText(text);
@@ -599,6 +904,54 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		if (!isJsonObject(payload)) return;
+		if (payload.kind === "lan_offer") {
+			const offerPort = Number(payload.port);
+			const offerSessionId = asString(payload.sessionId);
+			const offerIps = Array.isArray(payload.ips) ? payload.ips.filter((x): x is string => typeof x === "string") : [];
+			probeLanPeer(from, offerPort, offerIps, offerSessionId);
+			return;
+		}
+		if (payload.kind === "ui_push") {
+			const sessionId = asString(payload.sessionId) || "default";
+			const clients = peerSseClients.get(`${from}:${sessionId}`);
+			if (clients !== undefined && clients.size > 0 && payload.push !== undefined) {
+				const frame = `data: ${JSON.stringify(payload.push)}\n\n`;
+				for (const res of [...clients]) {
+					try {
+						res.write(frame);
+					} catch {
+						clients.delete(res);
+					}
+				}
+			}
+			return;
+		}
+		if (payload.kind === "ui_events_sub") {
+			const sessionId = asString(payload.sessionId) || "default";
+			const key = `${from}:${sessionId}`;
+			if (!hostUiEventUnsubs.has(key) && deps.subscribeUiEvents !== undefined) {
+				const unsub = deps.subscribeUiEvents(sessionId, (push) => {
+					if (!sessions.has(from)) return;
+					try {
+						sendCipher(from, { kind: "ui_push", sessionId, push });
+					} catch {
+						// peer disconnected; dropSession will clean up
+					}
+				});
+				hostUiEventUnsubs.set(key, unsub);
+			}
+			return;
+		}
+		if (payload.kind === "ui_events_unsub") {
+			const sessionId = asString(payload.sessionId) || "default";
+			const key = `${from}:${sessionId}`;
+			const unsub = hostUiEventUnsubs.get(key);
+			if (unsub !== undefined) {
+				hostUiEventUnsubs.delete(key);
+				unsub();
+			}
+			return;
+		}
 		const reqId = asString(payload.reqId);
 		if (payload.kind === "rpc_res") {
 			const pending = rpcs.get(reqId);
@@ -930,6 +1283,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		clearConnection();
+		socketToken = token;
 		const mine = ++generation;
 		connectionState = "connecting";
 		lastError = null;
@@ -954,9 +1308,20 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			return;
 		}
 		socket = created;
+		let lastActivityAt = Date.now();
 		created.onopen = () => {
 			if (mine !== generation) return;
+			lastActivityAt = Date.now();
 			pingTimer = setInterval(() => {
+				if (mine !== generation) return;
+				if (Date.now() - lastActivityAt > PING_INTERVAL_MS * 2.5) {
+					try {
+						created.close();
+					} catch {
+						// already closed
+					}
+					return;
+				}
 				try {
 					send({ type: "ping" });
 				} catch {
@@ -965,7 +1330,10 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			}, PING_INTERVAL_MS);
 		};
 		created.onmessage = (event) => {
-			if (mine === generation) onMessage(event.data);
+			if (mine === generation) {
+				lastActivityAt = Date.now();
+				onMessage(event.data);
+			}
 		};
 		created.onerror = () => {
 			if (mine === generation && connectionState !== "online") lastError = "connection failed";
@@ -1140,19 +1508,61 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return { ok: ok.sort(byRequest), failed: failed.sort((a, b) => byRequest(a.path, b.path)) };
 	}
 
-	async function ensurePeerUiServer(): Promise<number> {
-		if (peerUiServer !== null && peerUiPort > 0) return peerUiPort;
+	async function ensurePeerUiServer(peerId: string): Promise<number> {
+		const existing = peerUiServers.get(peerId);
+		if (existing !== undefined) return existing.port;
+		let boundPort = 0;
 		const server = createServer((req, res) => {
-			const targetPeer = activeUiPeerId;
-			if (targetPeer === null) {
-				res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-				res.end("No remote machine selected");
-				return;
-			}
-			const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${peerUiPort || 80}`);
+			const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${boundPort || 80}`);
 			if (reqUrl.pathname === "/remote/events") {
-				res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" });
-				res.end("retry: 5000\n: connected\n\n");
+				const sessionId = reqUrl.searchParams.get("session") ?? "default";
+				const sseKey = `${peerId}:${sessionId}`;
+				res.writeHead(200, {
+					"content-type": "text/event-stream; charset=utf-8",
+					"cache-control": "no-store",
+					connection: "keep-alive",
+				});
+				res.write("retry: 2000\n: connected\n\n");
+				let clients = peerSseClients.get(sseKey);
+				const firstForSession = clients === undefined || clients.size === 0;
+				if (clients === undefined) {
+					clients = new Set();
+					peerSseClients.set(sseKey, clients);
+				}
+				clients.add(res);
+				if (firstForSession) {
+					void ensureSession(peerId)
+						.then(() => {
+							if (peerSseClients.has(sseKey) && sessions.has(peerId)) {
+								sendCipher(peerId, { kind: "ui_events_sub", sessionId });
+							}
+						})
+						.catch(() => undefined);
+				}
+				const keepAlive = setInterval(() => {
+					try {
+						res.write(": ping\n\n");
+					} catch {
+						clearInterval(keepAlive);
+					}
+				}, 20_000);
+				req.on("close", () => {
+					clearInterval(keepAlive);
+					const set = peerSseClients.get(sseKey);
+					if (set !== undefined) {
+						set.delete(res);
+						if (set.size === 0) {
+							peerSseClients.delete(sseKey);
+							if (sessions.has(peerId)) {
+								try {
+									sendCipher(peerId, { kind: "ui_events_unsub", sessionId });
+								} catch {
+									// peer already gone
+								}
+							}
+						}
+					}
+				});
 				return;
 			}
 			const forwardToPeer = (): void => {
@@ -1167,9 +1577,10 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 						headers[lower] = Array.isArray(v) ? v.join(", ") : v;
 					}
 					if (headers.range !== undefined) headers.range = clampRangeHeader(headers.range);
-					headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${peerUiPort}`;
+					headers["x-forwarded-host"] = headers.host ?? `127.0.0.1:${boundPort}`;
 					headers["x-forwarded-proto"] = "http";
-					void callPeer(targetPeer, "ui", "http", [
+					headers["x-dazzi-viewer-platform"] = process.platform;
+					void callPeer(peerId, "ui", "http", [
 						{
 							method: req.method ?? "GET",
 							path: req.url ?? "/",
@@ -1202,7 +1613,6 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				forwardToPeer();
 				return;
 			}
-			// The peer runs the same app: a hashed asset this build has is the same file, so it does not cross the relay.
 			void readRemoteStatic(localRoot, reqUrl.pathname)
 				.then((file) => {
 					if (file === null) {
@@ -1218,12 +1628,12 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			server.once("error", reject);
 			server.listen(0, "127.0.0.1", () => {
 				const addr = server.address();
-				peerUiPort = typeof addr === "object" && addr !== null ? addr.port : 0;
-				peerUiServer = server;
+				boundPort = typeof addr === "object" && addr !== null ? addr.port : 0;
+				peerUiServers.set(peerId, { server, port: boundPort });
 				resolve();
 			});
 		});
-		return peerUiPort;
+		return boundPort;
 	}
 
 	return {
@@ -1268,9 +1678,45 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		previewPeer: (peerId, path) => callPeer(peerId, "preview", "read", [path]) as Promise<RemoteFilePreview>,
 		automationsPeer: (peerId) => callPeer(peerId, "automations", "get", []),
 		async openPeerUi(peerId) {
-			activeUiPeerId = peerId;
-			const port = await ensurePeerUiServer();
+			const port = await ensurePeerUiServer(peerId);
 			return `http://127.0.0.1:${port}/?_peer=${encodeURIComponent(peerId)}`;
+		},
+		async closePeerUi(peerId) {
+			closePeerUiServer(peerId);
+		},
+		async handleAccountChanged() {
+			const current = await load();
+			const token = await deps.readAccountToken();
+			// A guest-key change fires this too; the same signed-in account keeps its connection and the remote screens on it.
+			if (token !== null && token === socketToken && socket !== null) return;
+			accountToken = null;
+			cancelReconnect();
+			generation += 1;
+			clearConnection();
+			for (const peerId of [...peerUiServers.keys()]) closePeerUiServer(peerId);
+			for (const peerId of [...lanSockets.keys()]) closeLanSocket(peerId);
+			peers.clear();
+			if (token === null) {
+				connectionState = "off";
+				lastError = "login_required";
+				emit();
+				return;
+			}
+			reconnectDelay = RECONNECT_BASE_MS;
+			if (current.enabled) {
+				await openSocket();
+			} else {
+				connectionState = "off";
+				lastError = null;
+				emit();
+			}
+		},
+		async handleNetworkResume() {
+			const current = await load();
+			if (!current.enabled) return;
+			cancelReconnect();
+			reconnectDelay = RECONNECT_BASE_MS;
+			await openSocket();
 		},
 		async preparePeerQuickLook(peerId, remotePath, options) {
 			const previewPath = `/remote/preview?path=${encodeURIComponent(remotePath)}`;
@@ -1316,8 +1762,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			});
 
 			if (decision.strategy === "stream-range" && options?.forceDownload !== true) {
-				activeUiPeerId = peerId;
-				const port = await ensurePeerUiServer();
+				const port = await ensurePeerUiServer(peerId);
 				const streamUrl = `http://127.0.0.1:${port}${previewPath}&_peer=${encodeURIComponent(peerId)}`;
 				return {
 					kind: "stream",
@@ -1382,6 +1827,29 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			};
 		},
 		pullPeerFiles,
+		async renamePeer(peerDeviceId, alias) {
+			const current = await load();
+			const nextAliases: Record<string, string> = { ...(current.peerAliases ?? {}) };
+			const trimmed = alias.trim();
+			if (trimmed === "") delete nextAliases[peerDeviceId];
+			else nextAliases[peerDeviceId] = trimmed;
+			await persist({ ...current, peerAliases: nextAliases });
+			emit();
+			return snapshot();
+		},
+		async removePeer(peerDeviceId) {
+			const current = await load();
+			const removed = new Set(current.removedPeers ?? []);
+			removed.add(peerDeviceId);
+			const nextAliases: Record<string, string> = { ...(current.peerAliases ?? {}) };
+			delete nextAliases[peerDeviceId];
+			dropSession(peerDeviceId, "peer removed");
+			closePeerUiServer(peerDeviceId);
+			peers.delete(peerDeviceId);
+			await persist({ ...current, peerAliases: nextAliases, removedPeers: [...removed] });
+			emit();
+			return snapshot();
+		},
 		createAgentToken: (mode, label) => mintStoredToken(mode, label),
 		async revokeAgentToken(id) {
 			const current = await load();
@@ -1402,12 +1870,15 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			generation += 1;
 			clearConnection();
 			connectionState = "off";
-			activeUiPeerId = null;
-			if (peerUiServer !== null) {
-				peerUiServer.close();
-				peerUiServer = null;
-				peerUiPort = 0;
+			for (const peerId of [...peerUiServers.keys()]) closePeerUiServer(peerId);
+			for (const peerId of [...lanSockets.keys()]) closeLanSocket(peerId);
+			if (lanServer !== null) {
+				lanServer.close();
+				lanServer = null;
+				lanPort = 0;
 			}
+			for (const unsub of hostUiEventUnsubs.values()) unsub();
+			hostUiEventUnsubs.clear();
 			await quickLookCache.clear();
 		},
 	};

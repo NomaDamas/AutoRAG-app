@@ -37,7 +37,8 @@ export function createPreviewBridge(ipcRenderer: IpcRenderer): PreviewBridge {
 	return {
 		show: async (target, origin) => {
 			const anchor = target.anchor === undefined ? {} : { anchor: [...target.anchor] };
-			await ipcRenderer.invoke(PREVIEW_CHANNELS.show, { path: target.path, name: target.name, ...anchor }, origin);
+			const loading = target.loading === true ? { loading: true } : {};
+			await ipcRenderer.invoke(PREVIEW_CHANNELS.show, { path: target.path, name: target.name, ...anchor, ...loading }, origin);
 		},
 		hide: async (origin) => {
 			await ipcRenderer.invoke(PREVIEW_CHANNELS.hide, origin);

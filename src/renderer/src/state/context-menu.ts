@@ -15,7 +15,7 @@
  * the batch-meaningful items.
  */
 
-import { deleteKeyLabel, hostPlatform } from "../lib/shortcuts";
+import { deleteKeyLabel, inputPlatform } from "../lib/shortcuts";
 import { t } from "../../../shared/i18n/core";
 import { NEW_FILE_FORMATS, type NewFileFormatId } from "../../../shared/new-file-contract";
 import type { ActionCapabilities } from "../../../shared/actions-contract";
@@ -180,7 +180,7 @@ export interface ContextMenuInput {
 export function formatContextMenuKeycap(
 	id: ShortcutId,
 	shortcuts: ShortcutSettings = DEFAULT_SHORTCUT_SETTINGS,
-	platform: string = hostPlatform(),
+	platform: string = inputPlatform(),
 ): string {
 	const normalized = normalizeShortcutSettings(shortcuts);
 	const effective = resolveEffectiveShortcuts(normalized);
@@ -278,7 +278,7 @@ export function buildContextMenu(input: ContextMenuInput): FinderMenuEntry[] {
 	const settings = input.contextMenu === undefined ? DEFAULT_CONTEXT_MENU_SETTINGS : normalizeContextMenuSettings(input.contextMenu);
 	const hiddenItems = new Set<string>(settings.hiddenItems);
 	const hiddenSections = new Set<string>(settings.hiddenSections);
-	const platform = input.platform ?? hostPlatform();
+	const platform = input.platform ?? inputPlatform();
 	const keycap = (id: ShortcutId): string => formatContextMenuKeycap(id, input.shortcuts, platform);
 
 	const targetDescriptors: readonly MagicActionTargetDescriptor[] =
@@ -476,7 +476,7 @@ export function buildBackgroundContextMenu(input: BackgroundMenuInput): FinderMe
 		submenu,
 		SEPARATOR,
 		item("paste", t("contextMenu.paste"), {
-			keycap: formatContextMenuKeycap("paste", input.shortcuts, input.platform ?? hostPlatform()),
+			keycap: formatContextMenuKeycap("paste", input.shortcuts, input.platform ?? inputPlatform()),
 			disabled: input.clipboardCount === 0,
 		}),
 		...(services === null ? [] : [SEPARATOR, services]),

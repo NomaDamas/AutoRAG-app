@@ -9,7 +9,7 @@ import type { SortDirection, SortKey, SortState } from "../state/sort";
 import { anchorOf } from "../lib/anchor";
 import { useLingering } from "../hooks/useLingering";
 import { useShortcutSettings, useShortcutTitle } from "../hooks/useShortcutSettings";
-import { hostPlatform } from "../lib/shortcuts";
+import { inputPlatform } from "../lib/shortcuts";
 import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
@@ -142,7 +142,7 @@ export function Toolbar({
 	const showInspectorTitle = useShortcutTitle("toggleInspector", t("toolbar.showInspector"));
 	const shortcutSettings = useShortcutSettings();
 	const effectiveShortcuts = resolveEffectiveShortcuts(shortcutSettings);
-	const platform = hostPlatform();
+	const platform = inputPlatform();
 	const viewLabel = (mode: ViewMode): string => {
 		switch (mode) {
 			case "icons": return t("toolbar.viewIcons");
@@ -165,7 +165,7 @@ export function Toolbar({
 		setMenu((current) => (current?.kind === kind ? null : { kind, x: rect.left, y: rect.bottom, trigger }));
 	};
 	// macOS keeps room for the traffic lights before the icons; Windows has none, so they start at the left edge.
-	const trafficLights = hostPlatform() !== "win32";
+	const trafficLights = inputPlatform() !== "win32";
 	// A show button stays drawn (inert) while its sidebar slides back over it, and is gone once the slide is over.
 	const showSidebarDrawn = useLingering(sidebarHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);
 	const showInspectorDrawn = useLingering(inspectorHidden, "--dur-sidebar", DEFAULT_SIDEBAR_MS);

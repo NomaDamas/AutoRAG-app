@@ -174,6 +174,8 @@ export interface RemoteBootstrapConfig {
 	readonly via?: RemoteAccessVia;
 	readonly deviceId?: string | null;
 	readonly platform: string;
+	/** Viewer's `process.platform` when known (controls keyboard shortcuts and window chrome). */
+	readonly viewerPlatform?: string;
 	readonly appearance: AppSettings["appearance"];
 	readonly language: AppSettings["language"];
 	readonly version: string;

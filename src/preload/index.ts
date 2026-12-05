@@ -9,6 +9,7 @@ import { createLtrBridge } from "./ltr-bridge";
 import { createConversionBridge } from "./conversion-bridge";
 import { createDefaultFileManagerBridge } from "./default-file-manager-bridge";
 import { contextBridge, ipcRenderer, webUtils, type IpcRenderer, type IpcRendererEvent } from "electron";
+import { WINDOW_DRAG_CHANNELS, type WindowDragBridge } from "../shared/window-drag-contract";
 import { createBridge } from "../shared/bridge";
 import type { DevLabel } from "../shared/app-info";
 import { isAppLanguage, LANGUAGE_FLAG } from "../shared/language-contract";
@@ -91,6 +92,11 @@ contextBridge.exposeInMainWorld("autorag", {
 	services: createServicesBridge(ipcRenderer),
 	remote: createRemoteBridge(ipcRenderer),
 	remoteRelay: createRemoteRelayBridge(ipcRenderer),
+	windowDrag: {
+		start: () => ipcRenderer.send(WINDOW_DRAG_CHANNELS.start),
+		end: () => ipcRenderer.send(WINDOW_DRAG_CHANNELS.end),
+		zoom: () => ipcRenderer.send(WINDOW_DRAG_CHANNELS.zoom),
+	} satisfies WindowDragBridge,
 	quickSearch: {
 		status: () => ipcRenderer.invoke(QUICK_SEARCH_CHANNELS.status),
 		setRecording: (recording: boolean) => ipcRenderer.invoke(QUICK_SEARCH_CHANNELS.recording, recording),
@@ -111,9 +117,12 @@ function createRemoteRelayBridge(ipcRenderer: IpcRenderer): RemoteRelayBridge {
 		previewPeer: (peerDeviceId, path) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.previewPeer, peerDeviceId, path),
 		automationsPeer: (peerDeviceId) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.automationsPeer, peerDeviceId),
 		openPeerUi: (peerDeviceId) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.openPeerUi, peerDeviceId),
+		closePeerUi: (peerDeviceId) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.closePeerUi, peerDeviceId),
 		preparePeerQuickLook: (peerDeviceId, remotePath, options) =>
 			ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.preparePeerQuickLook, peerDeviceId, remotePath, options),
 		pullPeerFiles: (refs, destDir, op) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.pullPeerFiles, refs, destDir, op),
+		renamePeer: (peerDeviceId, alias) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.renamePeer, peerDeviceId, alias),
+		removePeer: (peerDeviceId) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.removePeer, peerDeviceId),
 		createAgentToken: (mode, label) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.createAgentToken, mode, label),
 		revokeAgentToken: (id) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.revokeAgentToken, id),
 		setAiAppMode: (mode) => ipcRenderer.invoke(REMOTE_RELAY_CHANNELS.setAiAppMode, mode),

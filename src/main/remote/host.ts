@@ -67,6 +67,8 @@ export interface RemoteHost {
 	stop(): Promise<void>;
 	/** Forward one desktop push to every connected browser session. */
 	push(channel: string, payload: unknown): void;
+	/** Subscribe an in-process E2EE peer session to broadcast pushes and its own worker pushes. */
+	subscribeUiEvents(sessionId: string, listener: (push: RemotePush) => void): () => void;
 	status(): Promise<RemoteAccessStatus>;
 	startPairing(): RemotePairingCode;
 	devices(): readonly RemotePairedDevice[];
@@ -111,6 +113,8 @@ export function createRemoteHost(deps: RemoteHostDeps): RemoteHost {
 	/** The start in flight: concurrent callers (launch, the settings toggle, a port change) share it. */
 	let starting: Promise<string> | null = null;
 	const sessions = new Map<string, FsWorkerRemoteClient>();
+	const directBroadcastListeners = new Set<(push: RemotePush) => void>();
+	const directSessionListeners = new Map<string, Set<(push: RemotePush) => void>>();
 	let fallback: FsWorkerRemoteClient | null = null;
 
 	const emitChanged = (): void => {
@@ -188,11 +192,24 @@ export function createRemoteHost(deps: RemoteHostDeps): RemoteHost {
 		}
 	};
 
+	const emitDirectSession = (sessionId: string, push: RemotePush): void => {
+		const listeners = directSessionListeners.get(sessionId);
+		if (listeners === undefined) return;
+		for (const listener of listeners) listener(push);
+	};
+
+	const emitDirectBroadcast = (push: RemotePush): void => {
+		for (const listener of directBroadcastListeners) listener(push);
+	};
+
 	const workerFor = (sessionId: string): FsWorkerRemoteClient => {
 		const existing = sessions.get(sessionId);
 		if (existing !== undefined) return existing;
 		const created = deps.workerHost.remoteClient();
-		forwardWorkerPushes(created.client, (push) => server?.sendToSession(sessionId, push));
+		forwardWorkerPushes(created.client, (push) => {
+			server?.sendToSession(sessionId, push);
+			emitDirectSession(sessionId, push);
+		});
 		sessions.set(sessionId, created);
 		return created;
 	};
@@ -200,7 +217,10 @@ export function createRemoteHost(deps: RemoteHostDeps): RemoteHost {
 	const sharedWorker = (): FsWorkerRemoteClient => {
 		if (fallback === null) {
 			fallback = deps.workerHost.remoteClient();
-			forwardWorkerPushes(fallback.client, (push) => server?.broadcast(push));
+			forwardWorkerPushes(fallback.client, (push) => {
+				server?.broadcast(push);
+				emitDirectBroadcast(push);
+			});
 		}
 		return fallback;
 	};
@@ -211,6 +231,7 @@ export function createRemoteHost(deps: RemoteHostDeps): RemoteHost {
 			...(auth === undefined || auth.includeQueryToken ? { token } : {}),
 			...(auth?.via !== undefined ? { via: auth.via } : {}),
 			...(auth?.deviceId !== undefined ? { deviceId: auth.deviceId } : {}),
+			...(auth?.viewerPlatform !== undefined ? { viewerPlatform: auth.viewerPlatform } : {}),
 			platform: process.platform,
 			appearance: settings.appearance,
 			language: settings.language,
@@ -330,7 +351,26 @@ export function createRemoteHost(deps: RemoteHostDeps): RemoteHost {
 		start: lifecycle.start,
 		stop: lifecycle.stop,
 		push(channel, payload) {
-			server?.broadcast({ channel, payload } satisfies RemotePush);
+			const event: RemotePush = { channel, payload };
+			server?.broadcast(event);
+			emitDirectBroadcast(event);
+		},
+		subscribeUiEvents(sessionId, listener) {
+			directBroadcastListeners.add(listener);
+			let set = directSessionListeners.get(sessionId);
+			if (set === undefined) {
+				set = new Set();
+				directSessionListeners.set(sessionId, set);
+			}
+			set.add(listener);
+			return () => {
+				directBroadcastListeners.delete(listener);
+				const current = directSessionListeners.get(sessionId);
+				if (current !== undefined) {
+					current.delete(listener);
+					if (current.size === 0) directSessionListeners.delete(sessionId);
+				}
+			};
 		},
 		status: () => buildStatus(),
 		startPairing: () => deviceStore.startPairing(),

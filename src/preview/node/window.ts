@@ -596,6 +596,27 @@ async function show(state: Session, target: QuickLookTarget, origin: Bounds | nu
 	const seq = state.seq;
 	state.current = target;
 	state.origin = origin;
+	if (target.loading === true) {
+		await state.loaded;
+		if (seq !== state.seq || !live(state.window)) return;
+		const load: QuickLookLoad = {
+			seq,
+			name: target.name,
+			path: target.path,
+			document: null,
+			folder: null,
+			bundle: null,
+			error: null,
+			app: null,
+			anchor: target.anchor ?? null,
+			loading: true,
+		};
+		state.window.setTitle(target.name);
+		state.window.webContents.send(PREVIEW_CHANNELS.load, load);
+		clearDeadline(state);
+		present(state, { seq, width: 520, height: 360, fit: "clamp" });
+		return;
+	}
 	const [read] = await Promise.all([readTarget(target), state.loaded]);
 	if (seq !== state.seq || !live(state.window)) return;
 	const withOfficePage = await withOffice(state, seq, target, read);

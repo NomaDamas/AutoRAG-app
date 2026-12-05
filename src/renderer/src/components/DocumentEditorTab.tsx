@@ -12,7 +12,7 @@ import type {
 	DocumentLineEnding,
 } from "../../../shared/document-editor-contract";
 import { cn } from "../lib/cn";
-import { hostPlatform } from "../lib/shortcuts";
+import { hostPlatform, inputPlatform } from "../lib/shortcuts";
 import { useDocumentEditorSidebar } from "./DocumentEditorSidebarContext";
 import { EditorMarkupOverlay } from "./EditorMarkupOverlay";
 import { WysiwygDocumentEditor } from "./WysiwygDocumentEditor";
@@ -436,7 +436,7 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 							disabled={textPayload?.truncated === true || (!dirty && saveState === "saved") || saveState === "saving"}
 							onClick={() => void saveNow(false)}
 							className="inline-flex h-26 items-center gap-5 rounded-6 border-0 bg-transparent px-8 text-meta font-medium text-ink hover:bg-hover disabled:opacity-40"
-							title={`${t("documentEditor.toolbar.save")} (${hostPlatform() === "darwin" ? "⌘S" : "Ctrl+S"})`}
+							title={`${t("documentEditor.toolbar.save")} (${inputPlatform() === "darwin" ? "⌘S" : "Ctrl+S"})`}
 						>
 							<Save size={14} strokeWidth={1.65} />
 							{t("documentEditor.toolbar.save")}

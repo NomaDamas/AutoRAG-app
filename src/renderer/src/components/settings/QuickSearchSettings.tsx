@@ -12,7 +12,7 @@ import type { LocaleKey } from "../../../../shared/i18n/core";
 import { isGlobalChord, type QuickSearchSettings, type QuickSearchStatus } from "../../../../shared/quick-search-contract";
 import type { AppSettings } from "../../../../shared/settings-contract";
 import { chordFromKeyEvent, formatHeldModifiers, formatShortcutChord } from "../../../../shared/shortcuts-contract";
-import { hostPlatform } from "../../lib/shortcuts";
+import { inputPlatform } from "../../lib/shortcuts";
 import { Switch } from "../primitives/Switch";
 import { Note, PlainRow, PlainSection } from "./SettingsKit";
 
@@ -26,7 +26,7 @@ export function QuickSearchSettingsSection({
 	readonly setApp: (patch: Partial<AppSettings>) => Promise<void>;
 }): ReactElement {
 	const { t } = useTranslation();
-	const platform = hostPlatform();
+	const platform = inputPlatform();
 	const [recording, setRecording] = useState(false);
 	const [held, setHeld] = useState("");
 	const [invalid, setInvalid] = useState<LocaleKey | null>(null);

@@ -68,6 +68,8 @@ declare global {
 			readonly remote: RemoteAccessBridge;
 			/** Dazzi E2EE relay: same-account machines, remote Finder browsing, and outbound agent tokens. */
 			readonly remoteRelay: RemoteRelayBridge;
+			/** Moves the window for a remote machine's screen, whose own drag areas Electron ignores; absent in a browser session. */
+			readonly windowDrag?: import("./window-drag-contract").WindowDragBridge;
 			/** The launcher's global shortcut, for Settings; absent in a remote browser session. */
 			readonly quickSearch?: QuickSearchSettingsBridge;
 			/** Absolute path of a dropped File (Electron `webUtils.getPathForFile`); "" when it has none on disk. */

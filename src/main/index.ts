@@ -1,4 +1,4 @@
-import { request as httpRequest } from "node:http";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { homedir } from "node:os";
 import { access, open, stat } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
@@ -24,6 +24,7 @@ import {
 	ipcMain,
 	nativeTheme,
 	Notification,
+	powerMonitor,
 	powerSaveBlocker,
 	protocol,
 	safeStorage,
@@ -34,6 +35,8 @@ import {
 	type OpenDialogOptions,
 } from "electron";
 import { APPEARANCE_CHANNELS } from "../shared/appearance-contract";
+import { WINDOW_DRAG_CHANNELS } from "../shared/window-drag-contract";
+import { createWindowDrag } from "./window-drag";
 import { setAppLanguage, t } from "../shared/i18n/core";
 import { LANGUAGE_CHANNELS, LANGUAGE_FLAG } from "../shared/language-contract";
 import { ONBOARDING_CHANNELS, ONBOARDING_PENDING_FLAG } from "../shared/onboarding-contract";
@@ -935,6 +938,10 @@ app.whenReady().then(async () => {
 		}),
 	);
 	let appliedApprovalMode: ApprovalMode | null = null;
+	// Only a change of the switch starts or stops remote access: any other settings save must leave the loopback host (and its token)
+	// alone, since a relay peer's remote screen is served through it.
+	// `onSettingsChanged` runs on saves only, and launch starts no remote access from the setting: off until a save turns it on.
+	let appliedRemoteAccess = false;
 	let previousSettings: AppSettings | null = null;
 	const applyAppearance = (appearance: AppAppearance): void => {
 		currentAppearance = appearance;
@@ -1165,9 +1172,12 @@ app.whenReady().then(async () => {
 			applyLanguage(settings.language);
 			applyScanInterval(settings.dupeyScanIntervalMinutes);
 			// A failed start (port taken) is shown in Settings through the status's `serverError`, not thrown at nobody.
-			applyRemoteAccess(settings.remoteAccess).catch((error: unknown) => {
-				console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
-			});
+			if (appliedRemoteAccess !== settings.remoteAccess) {
+				appliedRemoteAccess = settings.remoteAccess;
+				applyRemoteAccess(settings.remoteAccess).catch((error: unknown) => {
+					console.error("[remote] could not start remote access:", error instanceof Error ? error.message : error);
+				});
+			}
 			void remoteHost?.setTunnelHostname(settings.remoteTunnelHostname);
 			remoteKeepAwakeSetting = settings.remoteKeepAwake;
 			syncRemoteKeepAwake();
@@ -1365,13 +1375,23 @@ app.whenReady().then(async () => {
 		}
 		return { port: st.port, token };
 	};
+	const loopbackProxyAgent = new HttpAgent({ keepAlive: true, maxSockets: 16 });
 	const proxyToLocalUi = async (req: {
 		readonly method: string;
 		readonly path: string;
 		readonly headers: Readonly<Record<string, string>>;
 		readonly body: Buffer;
 	}): Promise<{ status: number; headers: Record<string, string>; setCookies?: readonly string[]; body: Buffer }> => {
-		const { port, token } = await ensureLoopbackRemoteInfo();
+		const first = await forwardToLocalUi(req, await ensureLoopbackRemoteInfo());
+		// A peer request refused right as the loopback host restarted (a new token) is sent once more with the current one,
+		// so the remote screen never falls back to the pairing gate.
+		if (req.headers["x-dazzi-e2ee-peer"] !== "1" || (first.status !== 401 && first.status !== 403)) return first;
+		return forwardToLocalUi(req, await ensureLoopbackRemoteInfo());
+	};
+	const forwardToLocalUi = (
+		req: { readonly method: string; readonly path: string; readonly headers: Readonly<Record<string, string>>; readonly body: Buffer },
+		{ port, token }: { readonly port: number; readonly token: string | null },
+	): Promise<{ status: number; headers: Record<string, string>; setCookies?: readonly string[]; body: Buffer }> => {
 		const fwdHeaders: Record<string, string> = {};
 		const isE2eePeer = req.headers["x-dazzi-e2ee-peer"] === "1";
 		for (const [k, v] of Object.entries(req.headers)) {
@@ -1384,7 +1404,7 @@ app.whenReady().then(async () => {
 		if (req.body.length > 0) fwdHeaders["content-length"] = String(req.body.length);
 		return new Promise((resolve, reject) => {
 			const upstream = httpRequest(
-				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders },
+				{ hostname: "127.0.0.1", port, method: req.method, path: req.path, headers: fwdHeaders, agent: loopbackProxyAgent },
 				(res) => {
 					const chunks: Buffer[] = [];
 					res.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -1431,6 +1451,7 @@ app.whenReady().then(async () => {
 		readAccountToken: () => readDazziPlanCredential(getAgentDir()),
 		proxyToLocalUi,
 		localRendererRoot: join(import.meta.dirname, "../renderer"),
+		subscribeUiEvents: (sessionId, listener) => ensureRemoteHost().subscribeUiEvents(sessionId, listener),
 		transferLocal: (paths, destDir, op) => workerHost.client.call<FsBatchResult>(op, [paths, destDir]),
 		mintUiPairing: async () => {
 			await ensureLoopbackRemoteInfo();
@@ -1453,12 +1474,31 @@ app.whenReady().then(async () => {
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.previewPeer, (_event, peerDeviceId: string, path: string) => remoteRelay.previewPeer(peerDeviceId, path));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.automationsPeer, (_event, peerDeviceId: string) => remoteRelay.automationsPeer(peerDeviceId));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.openPeerUi, (_event, peerDeviceId: string) => remoteRelay.openPeerUi(peerDeviceId));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.closePeerUi, (_event, peerDeviceId: string) => remoteRelay.closePeerUi(peerDeviceId));
+	const windowDrag = createWindowDrag({
+		cursor: () => screen.getCursorScreenPoint(),
+		every: (tick, ms) => {
+			const timer = setInterval(tick, ms);
+			return () => clearInterval(timer);
+		},
+	});
+	ipcMain.on(WINDOW_DRAG_CHANNELS.start, (event) => {
+		const owner = BrowserWindow.fromWebContents(event.sender);
+		if (owner !== null) windowDrag.start(owner);
+	});
+	ipcMain.on(WINDOW_DRAG_CHANNELS.end, () => windowDrag.end());
+	ipcMain.on(WINDOW_DRAG_CHANNELS.zoom, (event) => {
+		const owner = BrowserWindow.fromWebContents(event.sender);
+		if (owner !== null) windowDrag.zoom(owner);
+	});
 	ipcMain.handle(
 		REMOTE_RELAY_CHANNELS.preparePeerQuickLook,
 		(_event, peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }) =>
 			remoteRelay.preparePeerQuickLook(peerDeviceId, remotePath, options),
 	);
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.pullPeerFiles, (_event, refs: readonly string[], destDir: string, op: "copy" | "move") => remoteRelay.pullPeerFiles(refs, destDir, op));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.renamePeer, (_event, peerDeviceId: string, alias: string) => remoteRelay.renamePeer(peerDeviceId, alias));
+	ipcMain.handle(REMOTE_RELAY_CHANNELS.removePeer, (_event, peerDeviceId: string) => remoteRelay.removePeer(peerDeviceId));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.createAgentToken, (_event, mode: RelayAgentAccessMode, label?: string) => remoteRelay.createAgentToken(mode, label));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.revokeAgentToken, (_event, id: string) => remoteRelay.revokeAgentToken(id));
 	ipcMain.handle(REMOTE_RELAY_CHANNELS.setAiAppMode, (_event, mode: RelayAgentAccessMode) => remoteRelay.setAiAppMode(mode));
@@ -1693,7 +1733,10 @@ app.whenReady().then(async () => {
 		onSignedIn: () => providerAuth.syncAutoragCatalog(),
 		// A chat agent built on the guest key keeps that key for Jev, rerank and decomposition; sign-in, sign-out or a dropped
 		// guest key must reach the next question, so idle agents are rebuilt (their conversation resumes from its file).
-		onCredentialChanged: () => void searchService.resetAgents(),
+		onCredentialChanged: () => {
+			void searchService.resetAgents();
+			void remoteRelay.handleAccountChanged();
+		},
 	});
 	registerAccountIpcHandlers(accountService);
 	// Dictation for AI Search: the hosted speech-to-text endpoint with the account key, and the OS microphone permission.
@@ -1716,6 +1759,7 @@ app.whenReady().then(async () => {
 		})
 		.catch(() => undefined);
 	app.once("will-quit", () => void accountService.dispose());
+	powerMonitor.on("resume", () => void remoteRelay.handleNetworkResume());
 
 	const firstRun: FirstRunService = createFirstRunService({
 		userDataDir,

@@ -13,7 +13,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { LocaleKey } from "../../../shared/i18n/core";
-import { ChartNoAxesColumn, Copy, FileText, Globe, Keyboard, ListOrdered, MonitorSmartphone, MousePointerClick, PanelLeft, Plug, RefreshCw, Server, Settings, ShieldCheck, Sparkles, User, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Copy, FileText, Globe, KeyRound, Keyboard, ListOrdered, MonitorSmartphone, MousePointerClick, PanelLeft, Plug, RefreshCw, Server, Settings, ShieldCheck, Sparkles, User, type LucideIcon } from "lucide-react";
 import type { AppSettings, AutoRagConfigSnapshot, DataSourcesSnapshot } from "../../../shared/settings-contract";
 import { isAppCustomizerSurface, type AppCustomizerSurface } from "../../../shared/app-customizer-contract";
 import { canonicalDatasourceTemplate } from "../../../shared/datasource-template";
@@ -31,6 +31,9 @@ import { SettingsAssistantContext, type SettingsAssistantDock } from "./settings
 import { McpPage } from "./settings/McpPage";
 import { SidebarPage } from "./settings/SidebarPage";
 import { RemoteAccessPage } from "./settings/RemoteAccessPage";
+import { ExternalAgentPage } from "./settings/ExternalAgentPage";
+import { SidebarMachineDropdown } from "./SidebarMachineSwitcher";
+import { LOCAL_MACHINE_ID, type MachineSpace } from "../state/machine-spaces";
 import { ContextMenuPage } from "./settings/ContextMenuPage";
 import { ShortcutsPage } from "./settings/ShortcutsPage";
 import { sourceTitle } from "./settings/datasourceTemplates";
@@ -41,14 +44,14 @@ import { cn } from "../lib/cn";
 import { useFormattedShortcut, useShortcutTitle } from "../hooks/useShortcutSettings";
 import { useLingering } from "../hooks/useLingering";
 import { DEFAULT_SIDEBAR_MS } from "../state/window-layout";
-import { hostPlatform } from "../lib/shortcuts";
+import { inputPlatform } from "../lib/shortcuts";
 import { ChevronLeftIcon, InspectorToggleIcon, PanelLeftIcon, SearchIcon } from "./icons";
 import { iconButtonClass } from "./primitives/icon-button";
 import { Keycap } from "./primitives/Keycap";
 
 const autorag = { settings };
 
-export type StaticSettingsCategory = "account" | "plan" | "general" | "sidebar" | "contextMenu" | "shortcuts" | "remote" | "privacy" | "about" | "ai" | "web" | "ltr" | "mcp" | "indexing" | "reading" | "duplicates" | "apps";
+export type StaticSettingsCategory = "account" | "plan" | "general" | "sidebar" | "contextMenu" | "shortcuts" | "remote" | "externalAgent" | "privacy" | "about" | "ai" | "web" | "ltr" | "mcp" | "indexing" | "reading" | "duplicates" | "apps";
 /** Legacy ids stay accepted so an old deep link still lands on a page. 검색 범위 (`scope`) is part of 인덱싱 now. */
 type LegacyCategory = "llm" | "embedding" | "reranker" | "sources" | "deep" | "light" | "scope";
 /** `source:<alias>` is one connection's page; `connect:<template>` is an app's page before it is connected. */
@@ -62,6 +65,7 @@ type NavLabelKey =
 	| "settingsCore.nav.contextMenu"
 	| "settingsCore.nav.shortcuts"
 	| "settingsCore.nav.remote"
+	| "settingsCore.nav.externalAgent"
 	| "settingsCore.nav.privacy"
 	| "settingsCore.nav.ai"
 	| "settingsCore.nav.web"
@@ -106,6 +110,7 @@ export const PAGES = [
 	{ id: "indexing", labelKey: "settingsCore.nav.indexing", icon: RefreshCw, groupKey: "settingsCore.nav.group.search", keywordsKey: "settingsCore.nav.keywords.indexing" },
 	{ id: "duplicates", labelKey: "settingsCore.nav.duplicates", icon: Copy, groupKey: "settingsCore.nav.group.search", keywordsKey: "settingsCore.nav.keywords.duplicates" },
 	{ id: "mcp", labelKey: "settingsCore.nav.mcp", icon: Server, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.mcp" },
+	{ id: "externalAgent", labelKey: "settingsCore.nav.externalAgent", icon: KeyRound, groupKey: "settingsCore.nav.group.ai", keywordsKey: "settingsCore.nav.keywords.externalAgent" },
 	{ id: "apps", labelKey: "settingsCore.nav.apps", icon: Plug, groupKey: GROUP_APPS, keywordsKey: "settingsCore.nav.keywords.apps" },
 ] as const satisfies readonly PageMeta[];
 
@@ -344,6 +349,8 @@ export function SettingsPageContent({
 			return <ShortcutsPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
 		case "remote":
 			return <RemoteAccessPage appSettings={appSettings} onAppSettingsChanged={changeAppSettings} onSettingsError={setError} />;
+		case "externalAgent":
+			return <ExternalAgentPage onError={setError} />;
 		case "privacy":
 			return <PrivacyPage snapshot={snapshot} onSaved={saveSnapshot} />;
 		case "ai":
@@ -386,6 +393,9 @@ export function SettingsView({
 	onHideSidebar,
 	onShowSidebar,
 	searchRef,
+	machines,
+	activeMachineId,
+	onSelectMachine,
 }: {
 	readonly initialCategory?: SettingsCategory;
 	readonly onSettingsChanged?: (settings: AppSettings) => void;
@@ -404,6 +414,9 @@ export function SettingsView({
 	readonly onShowSidebar?: () => void;
 	/** The window's focus-search shortcut lands here while Settings is open (the Finder's search box is hidden). */
 	readonly searchRef?: RefObject<HTMLInputElement | null>;
+	readonly machines?: readonly MachineSpace[];
+	readonly activeMachineId?: string;
+	readonly onSelectMachine?: (id: string) => void;
 }): ReactElement {
 	const { t } = useTranslation();
 	const [category, setCategory] = useState<SettingsCategory>(() => normalizeCategory(initialCategory));
@@ -585,6 +598,11 @@ export function SettingsView({
 						</button>
 					)}
 				</div>
+				{window.autoragIsRemote === true && window.parent !== window ? (
+					<div className="h-36 flex-none" aria-hidden="true" data-testid="settings-remote-machine-spacer" />
+				) : machines !== undefined && machines.length > 0 && onSelectMachine !== undefined ? (
+					<SidebarMachineDropdown machines={machines} activeId={activeMachineId ?? LOCAL_MACHINE_ID} onSelect={onSelectMachine} />
+				) : null}
 				<div className="sidebar-search flex-none px-10 pt-2 pb-8">
 					<label className="side-search settings-search flex items-center gap-7 h-30 pl-9 pr-6 border border-transparent rounded-8 bg-hover text-ink-muted transition-[background,border-color,box-shadow,color] duration-(--dur-color) ease-[ease] hover:bg-hover-strong focus-within:border-accent">
 						<SearchIcon className="flex-none" />
@@ -657,7 +675,7 @@ export function SettingsView({
 			<div className="settings-main" data-sidebar-button={sidebarHidden && onShowSidebar !== undefined ? "" : undefined}>
 				<div className="settings-main-head">
 					{showSidebarDrawn && onShowSidebar !== undefined ? (
-						<button type="button" inert={!sidebarHidden} aria-hidden={!sidebarHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", hostPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} data-action="show-sidebar" title={showSidebarTitle} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
+						<button type="button" inert={!sidebarHidden} aria-hidden={!sidebarHidden} className={cn(iconButtonClass({ size: "size-toolbar-icon", tone: "text-ink-body" }), "settings-main-sidebar", inputPlatform() === "win32" ? "" : "settings-main-sidebar--lights")} data-action="show-sidebar" title={showSidebarTitle} aria-label={t("toolbar.showSidebar")} onClick={onShowSidebar}>
 							<PanelLeftIcon size={18} />
 						</button>
 					) : null}

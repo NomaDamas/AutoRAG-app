@@ -16,8 +16,11 @@ export const REMOTE_RELAY_CHANNELS = {
 	previewPeer: "remoteRelay:previewPeer",
 	automationsPeer: "remoteRelay:automationsPeer",
 	openPeerUi: "remoteRelay:openPeerUi",
+	closePeerUi: "remoteRelay:closePeerUi",
 	preparePeerQuickLook: "remoteRelay:preparePeerQuickLook",
 	pullPeerFiles: "remoteRelay:pullPeerFiles",
+	renamePeer: "remoteRelay:renamePeer",
+	removePeer: "remoteRelay:removePeer",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
 	setAiAppMode: "remoteRelay:setAiAppMode",
@@ -30,6 +33,8 @@ export const DEFAULT_RELAY_URL = "https://relay.dazziapp.com";
 export interface RelayPeerInfo {
 	readonly deviceId: string;
 	readonly deviceName: string;
+	/** Optional user-defined nickname for this machine. */
+	readonly alias?: string;
 	readonly platform: string;
 	/** Base64url Ed25519 SPKI identity public key. */
 	readonly idPub: string;
@@ -38,6 +43,8 @@ export interface RelayPeerInfo {
 	readonly fingerprint: string;
 	/** True once an E2EE session is established with this peer. */
 	readonly secure: boolean;
+	/** Active data transport for this peer: direct E2EE LAN socket or E2EE cloud relay. */
+	readonly transport?: "lan" | "relay";
 }
 
 /** `pii-redacted` strips personal data on this machine before a reply leaves it; `full-access` does not. */
@@ -136,9 +143,13 @@ export interface RemoteRelayBridge {
 	automationsPeer(peerDeviceId: string): Promise<unknown>;
 	/** Returns a loopback URL proxying the peer's full native Dazzi UI over E2EE. */
 	openPeerUi(peerDeviceId: string): Promise<string>;
+	/** Tears down the loopback UI proxy and live SSE stream for a peer (LRU eviction / disconnect). */
+	closePeerUi(peerDeviceId: string): Promise<void>;
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	/** Pastes into `destDir` on this machine; `dazzi-peer://` items are pulled from their machine, a move trashes them there. */
 	pullPeerFiles(refs: readonly string[], destDir: string, op: "copy" | "move"): Promise<FsBatchResult>;
+	renamePeer(peerDeviceId: string, alias: string): Promise<RemoteRelayStatus>;
+	removePeer(peerDeviceId: string): Promise<RemoteRelayStatus>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
 	/** Masks (`pii-redacted`) or stops masking (`full-access`) what AI apps receive from this computer. */

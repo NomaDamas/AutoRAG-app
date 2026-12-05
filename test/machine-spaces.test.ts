@@ -5,6 +5,8 @@ import {
 	accumulateHorizontalSwipe,
 	LOCAL_MACHINE_ID,
 	withReconnectingMachine,
+	touchMountedFrame,
+	removeMountedFrame,
 } from "../src/renderer/src/state/machine-spaces";
 import type { RemoteRelayStatus } from "../src/shared/remote-relay-contract";
 
@@ -42,6 +44,31 @@ describe("machine-spaces", () => {
 		expect(spaces[0]?.kind).toBe("local");
 		expect(spaces[1]?.kind).toBe("remote");
 		expect(spaces[2]?.platform).toBe("win32");
+	});
+
+	it("prefers a peer's user-set alias over its raw deviceName", () => {
+		const spaces = buildMachineSpaces(
+			relayStatus([{ deviceId: "peer-1", deviceName: "DESKTOP-XYZ", alias: "Windows 작업실", platform: "win32", idPub: "p1", fingerprint: "1111", secure: true }]),
+			"This Mac",
+		);
+		expect(spaces[1]?.name).toBe("Windows 작업실");
+	});
+});
+
+describe("touchMountedFrame / removeMountedFrame (LRU keep-alive pool)", () => {
+	it("promotes an already-mounted peer without duplicating or evicting, and evicts the LRU peer above max", () => {
+		let pool = touchMountedFrame([], "p1", "http://127.0.0.1:1001", 2).next;
+		pool = touchMountedFrame(pool, "p2", "http://127.0.0.1:1002", 2).next;
+		const promoted = touchMountedFrame(pool, "p1", "http://127.0.0.1:1001", 2);
+		expect(promoted.evicted).toEqual([]);
+		expect(promoted.next.map((f) => f.id)).toEqual(["p2", "p1"]);
+
+		const added = touchMountedFrame(promoted.next, "p3", "http://127.0.0.1:1003", 2);
+		expect(added.evicted.map((f) => f.id)).toEqual(["p2"]);
+		expect(added.next.map((f) => f.id)).toEqual(["p1", "p3"]);
+
+		const afterRemove = removeMountedFrame(added.next, "p1");
+		expect(afterRemove.map((f) => f.id)).toEqual(["p3"]);
 	});
 
 	it("keeps the selected remote machine, offline, while it reconnects, and only that one", () => {

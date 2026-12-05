@@ -189,19 +189,28 @@ async function startHub(): Promise<Hub> {
 interface Machine {
 	readonly service: E2eeRelayService;
 	readonly calls: RemoteCall[];
+	readonly emitUiPush: (channel: string, payload: unknown) => void;
+	readonly uiSubCount: () => number;
 	waitFor(predicate: (status: RemoteRelayStatus) => boolean): Promise<RemoteRelayStatus>;
 }
 
 const SECRET_NAME = "report-kim@corp.kr.txt";
 
-function machine(stateDir: string, name: string): Machine {
+function machine(stateDir: string, name: string, extra: Partial<Parameters<typeof createE2eeRelayService>[0]> = {}): Machine {
 	const calls: RemoteCall[] = [];
 	const listeners = new Set<(status: RemoteRelayStatus) => void>();
+	const uiPushListeners = new Set<(push: { readonly channel: string; readonly payload: unknown }) => void>();
 	const service = createE2eeRelayService({
 		stateDir,
 		deviceName: name,
 		platform: "darwin",
 		readAccountToken: async () => null,
+		subscribeUiEvents: (_sessionId, listener) => {
+			uiPushListeners.add(listener);
+			return () => {
+				uiPushListeners.delete(listener);
+			};
+		},
 		onStatusChanged: (status) => {
 			for (const listener of [...listeners]) listener(status);
 		},
@@ -212,10 +221,15 @@ function machine(stateDir: string, name: string): Machine {
 			if (call.method === "locations") return [{ name: "Home", path: "/home", section: "favorites", available: true }];
 			throw new Error(`unexpected ${call.method}`);
 		},
+		...extra,
 	});
 	return {
 		service,
 		calls,
+		emitUiPush: (channel, payload) => {
+			for (const fn of [...uiPushListeners]) fn({ channel, payload });
+		},
+		uiSubCount: () => uiPushListeners.size,
 		waitFor: (predicate) =>
 			new Promise((resolve, reject) => {
 				const timer = setTimeout(() => {
@@ -318,8 +332,99 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect((await two.service.status()).agentTokens.every((token) => !JSON.stringify(token).includes(full.token))).toBe(true);
 	});
 
-	// relay.dazziapp.com/mcp: the person signed in with Dazzi on the relay and picked this computer for an AI app.
-	// The relay vouches for that with an `oauth-grant` principal on the tunnel frame instead of a token of ours.
+	it("streams live AI agent and right-sidebar inspector events over E2EE SSE and tears down on closePeerUi", async () => {
+		const { one, two } = await setup();
+		const twoId = (await two.service.status()).deviceId;
+		const uiUrl = await one.service.openPeerUi(twoId);
+		const eventsUrl = new URL("/remote/events?session=s-ai-1", uiUrl).toString();
+
+		const controller = new AbortController();
+		const res = await fetch(eventsUrl, { signal: controller.signal });
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toContain("text/event-stream");
+		const reader = res.body?.getReader();
+		expect(reader).toBeDefined();
+		const decoder = new TextDecoder();
+
+		const deadline = Date.now() + 5_000;
+		while (two.uiSubCount() === 0 && Date.now() < deadline) {
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		expect(two.uiSubCount()).toBe(1);
+
+		two.emitUiPush("ai:search:event", { requestId: "r1", type: "delta", text: "Hello " });
+		two.emitUiPush("ai:inspector:event", { requestId: "r2", type: "thinking", status: "Reading..." });
+
+		let buffer = "";
+		while ((!buffer.includes("ai:search:event") || !buffer.includes("ai:inspector:event")) && Date.now() < deadline) {
+			const chunk = await reader!.read();
+			if (chunk.done) break;
+			buffer += decoder.decode(chunk.value, { stream: true });
+		}
+		expect(buffer).toContain(`"channel":"ai:search:event"`);
+		expect(buffer).toContain(`"text":"Hello "`);
+		expect(buffer).toContain(`"channel":"ai:inspector:event"`);
+		expect(buffer).toContain(`"status":"Reading..."`);
+
+		controller.abort();
+		await one.service.closePeerUi(twoId);
+		const unsubDeadline = Date.now() + 5_000;
+		while (two.uiSubCount() > 0 && Date.now() < unsubDeadline) {
+			await new Promise((r) => setTimeout(r, 20));
+		}
+		expect(two.uiSubCount()).toBe(0);
+	});
+
+	it("upgrades an E2EE peer session to direct LAN TCP transport when reachable and runs encrypted RPCs over LAN", async () => {
+		const hub = await startHub();
+		cleanup.push(() => hub.close());
+		const dirs: [string, string] = [await mkdtemp(join(tmpdir(), "relay-lan-a-")), await mkdtemp(join(tmpdir(), "relay-lan-b-"))];
+		cleanup.push(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))).then(() => undefined));
+		const one = machine(dirs[0], "MacLAN", { lanCandidateIps: ["127.0.0.1"] });
+		const two = machine(dirs[1], "WinLAN", { lanCandidateIps: ["127.0.0.1"] });
+		cleanup.push(() => one.service.stop(), () => two.service.stop());
+
+		await one.service.connect({ relayUrl: hub.url, accountToken: ACCOUNT_TOKEN });
+		await two.service.connect({ relayUrl: hub.url, accountToken: ACCOUNT_TOKEN });
+		const twoId = (await two.service.status()).deviceId;
+
+		await one.waitFor((s) => s.peers.some((p) => p.deviceId === twoId));
+		await one.service.browsePeer(twoId, "/home");
+
+		const upgraded = await one.waitFor((s) => s.peers.some((p) => p.deviceId === twoId && p.transport === "lan"));
+		expect(upgraded.peers.find((p) => p.deviceId === twoId)?.transport).toBe("lan");
+
+		const listing = (await one.service.browsePeer(twoId, "/home")) as { entries: Array<{ name: string }> };
+		expect(listing.entries[0]?.name).toBe(SECRET_NAME);
+	});
+
+	it("disconnects cleanly on sign-out and reconnects with a fresh token on account change", async () => {
+		const hub = await startHub();
+		cleanup.push(() => hub.close());
+		const dir = await mkdtemp(join(tmpdir(), "relay-acct-"));
+		cleanup.push(() => rm(dir, { recursive: true, force: true }));
+		let currentToken: string | null = ACCOUNT_TOKEN;
+		const m = machine(dir, "AccountSwitchMac", {
+			readAccountToken: async () => currentToken,
+		});
+		cleanup.push(() => m.service.stop());
+
+		await m.service.connect({ relayUrl: hub.url });
+		await m.waitFor((s) => s.state === "online");
+
+		currentToken = null;
+		await m.service.handleAccountChanged();
+		const signedOut = await m.service.status();
+		expect(signedOut.state).toBe("off");
+		expect(signedOut.error).toBe("login_required");
+		expect(signedOut.peers).toEqual([]);
+
+		currentToken = ACCOUNT_TOKEN;
+		await m.service.handleAccountChanged();
+		const reconnected = await m.waitFor((s) => s.state === "online");
+		expect(reconnected.error).toBeNull();
+	});
+
 	it("serves an AI app the relay connected through Dazzi sign-in: /mcp only, masked, read-only tools", async () => {
 		const { hub, two } = await setup();
 		const { gatewayId } = await two.service.status();
@@ -336,7 +441,6 @@ describe("createE2eeRelayService over a local relay hub", () => {
 			expect(typeof tool.title).toBe("string");
 			expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
 		}
-		// The app reads the path as given, so the AI app must send an absolute one (no "~", no relative path).
 		const listFiles = list.body.result.tools.find((tool) => tool.name === "dazzi_list_files") as { description: string; inputSchema: { properties: { path: { description?: string } } } };
 		expect(listFiles.description).toMatch(/absolute path/i);
 		expect(listFiles.inputSchema.properties.path.description).toMatch(/absolute path/i);
@@ -346,10 +450,8 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect(JSON.stringify(search.body)).toContain("[EMAIL]");
 		expect(JSON.stringify(search.body)).not.toContain("kim@corp.kr");
 
-		// The grant opens /mcp only; the REST routes still need a token minted on this machine.
 		expect((await hub.tunnel(gatewayId, { path: "/api/search?q=report", principal })).status).toBe(401);
 		expect((await hub.tunnel(gatewayId, { path: "/api/status", principal })).status).toBe(401);
-		// A principal of another kind is not a grant.
 		expect((await hub.tunnel(gatewayId, { path: "/mcp", method: "POST", principal: { ...principal, kind: "other" }, body: "{}" })).status).toBe(401);
 	});
 
@@ -368,7 +470,6 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect(unmasked.aiAppMode).toBe("full-access");
 		expect(JSON.stringify((await search()).body)).toContain("kim@corp.kr");
 
-		// The choice is kept with the relay identity, so a restarted app keeps it.
 		await two.service.stop();
 		const restarted = machine(dirs[1], "Desktop");
 		cleanup.push(() => restarted.service.stop());

@@ -7,6 +7,7 @@ import type { QuickLookFit, Size } from "../shared/fit";
 import { extensionOf, formatBytes } from "../shared/format";
 import { describeExtension, viewerForExtension, type ViewerKind } from "../shared/registry";
 import { ZOOM_IDENTITY, zoomTransform, type ZoomDirection } from "../shared/zoom";
+import { SeedLoader } from "../../renderer/src/components/SeedLoader";
 import { PreviewBody } from "./body";
 import { BundleView } from "./bundle";
 import { ChromeProvider, TOOL_BUTTON, type QuickLookChrome } from "./chrome";
@@ -276,7 +277,16 @@ function QuickLookWindow({ bridge }: { readonly bridge: QuickLookWindowBridge })
 	const chrome = useMemo<QuickLookChrome>(() => ({ bridge, toolbar, report, resize, hideTitle: setTitleHidden, app }), [bridge, toolbar, report, resize, app]);
 
 
-	const kind: StageKind = load === null ? "fallback" : load.bundle !== null ? "bundle" : load.folder !== null ? "folder" : load.document === null ? "error" : viewerForExtension(extensionOf(load.name));
+	const kind: StageKind =
+		load === null || load.loading === true
+			? "fallback"
+			: load.bundle !== null
+				? "bundle"
+				: load.folder !== null
+					? "folder"
+					: load.document === null
+						? "error"
+						: viewerForExtension(extensionOf(load.name));
 	const measured = load !== null && SELF_SIZED[kind] !== true;
 
 	useEffect(() => {
@@ -365,7 +375,12 @@ function QuickLookWindow({ bridge }: { readonly bridge: QuickLookWindowBridge })
 					onLoadCapture={onMediaEvent}
 					onLoadedMetadataCapture={onMediaEvent}
 				>
-					{bundle !== null ? (
+					{load.loading === true ? (
+						<div className="water-wave-thinking flex flex-1 items-center justify-center gap-6 p-8 text-body text-ink-muted" role="status" data-testid="quicklook-loading">
+							<SeedLoader />
+							<span className="shimmer max-w-[320px] min-w-0 truncate">{load.name}</span>
+						</div>
+					) : bundle !== null ? (
 						<BundleView bundle={bundle} />
 					) : folder !== null ? (
 						<FolderView folder={folder} />

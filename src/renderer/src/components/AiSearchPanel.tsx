@@ -67,7 +67,7 @@ import {
 } from "../state/evidence";
 import { HISTORY_SEARCH_DEBOUNCE_MS, groupChatHistory, HISTORY_BUCKET_KEYS, historyEmptyText } from "../state/history";
 import { cn } from "../lib/cn";
-import { enterKeyLabel, formatShortcut, hostPlatform } from "../lib/shortcuts";
+import { enterKeyLabel, formatShortcut, inputPlatform } from "../lib/shortcuts";
 import { ArrowUpIcon, CheckIcon, CloseIcon, FileTextIcon, FolderOutlineIcon, HistoryIcon, LinkIcon, MicIcon, NewChatIcon, SearchIcon, SparklesIcon, TabCloseIcon, ZapIcon } from "./icons";
 import { iconButtonClass } from "./primitives/icon-button";
 import { FileTile } from "./primitives/FileTile";
@@ -597,7 +597,7 @@ export const AiSearchPanel = forwardRef<AiDockHandle, AiSearchPanelProps>(functi
 		if (!active) return;
 		const onKeyDown = (event: globalThis.KeyboardEvent): void => {
 			if (event.isComposing) return;
-			const recorded = chordFromKeyEvent(event, hostPlatform());
+			const recorded = chordFromKeyEvent(event, inputPlatform());
 			const effectiveShortcuts = resolveEffectiveShortcuts(shortcutSettings);
 			if (recorded.kind === "valid" && recorded.chord === effectiveShortcuts.aiToggleHistory) {
 				event.preventDefault();

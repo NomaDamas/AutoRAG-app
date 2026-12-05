@@ -43,7 +43,7 @@ export function buildMachineSpaces(status: RemoteRelayStatus | null, fallbackLoc
 	const remotes: MachineSpace[] = status.peers.map((peer, idx) => ({
 		id: peer.deviceId,
 		kind: "remote",
-		name: peer.deviceName,
+		name: peer.alias?.trim() || peer.deviceName,
 		platform: peer.platform,
 		fingerprint: peer.fingerprint,
 		...(peer.gatewayId ? { gatewayId: peer.gatewayId } : {}),
@@ -60,6 +60,36 @@ export function buildMachineSpaces(status: RemoteRelayStatus | null, fallbackLoc
 export function withReconnectingMachine(machines: readonly MachineSpace[], activeId: string, held: MachineSpace | null): readonly MachineSpace[] {
 	if (held === null || held.id !== activeId || machines.some((machine) => machine.id === held.id)) return machines;
 	return [...machines, { ...held, online: false }];
+}
+
+export interface MountedPeerFrame {
+	readonly id: string;
+	readonly url: string;
+}
+
+export const MAX_MOUNTED_REMOTE_FRAMES = 3;
+
+/**
+ * Keeps up to `max` remote machine frames mounted in LRU order (most recent last).
+ * Switching back to an already-mounted peer promotes it without reloading; exceeding `max` evicts the oldest.
+ */
+export function touchMountedFrame(
+	pool: readonly MountedPeerFrame[],
+	id: string,
+	url: string,
+	max = MAX_MOUNTED_REMOTE_FRAMES,
+): { readonly next: readonly MountedPeerFrame[]; readonly evicted: readonly MountedPeerFrame[] } {
+	const existing = pool.find((entry) => entry.id === id);
+	const without = pool.filter((entry) => entry.id !== id);
+	const promoted: MountedPeerFrame = existing !== undefined && existing.url === url ? existing : { id, url };
+	const combined = [...without, promoted];
+	if (combined.length <= max) return { next: combined, evicted: [] };
+	const cut = combined.length - max;
+	return { next: combined.slice(cut), evicted: combined.slice(0, cut) };
+}
+
+export function removeMountedFrame(pool: readonly MountedPeerFrame[], id: string): readonly MountedPeerFrame[] {
+	return pool.some((entry) => entry.id === id) ? pool.filter((entry) => entry.id !== id) : pool;
 }
 
 export function stepMachineIndex(currentIndex: number, total: number, delta: -1 | 1): number {

@@ -10,7 +10,7 @@ import type { StackRow } from "../state/version-family";
 import type { ViewMode } from "../state/view-mode";
 import { columnsForWidth, gridColumnCount } from "../state/virtual";
 import type { NewFileFormatId } from "../../../shared/new-file-contract";
-import { hostPlatform } from "../lib/shortcuts";
+import { inputPlatform } from "../lib/shortcuts";
 import { useShortcutSettings } from "./useShortcutSettings";
 
 /** Shortcuts that act on the window, not on rows: the only ones a Settings or AI Search tab answers. */
@@ -214,7 +214,7 @@ export interface FinderKeyboardInput {
 export function useFinderKeyboard(input: FinderKeyboardInput): void {
 	const { focused, zone, path, layout, selection, orderedKeys, stackRows, stackSections, focusedEntry, listRef, actions } = input;
 	const shortcutSettings = useShortcutSettings();
-	const platform = hostPlatform();
+	const platform = inputPlatform();
 	useEffect(() => {
 		// Every pane mounts a controller; only the focused one answers the keyboard.
 		if (!focused) return;
