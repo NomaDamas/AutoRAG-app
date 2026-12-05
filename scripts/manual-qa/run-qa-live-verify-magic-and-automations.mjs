@@ -619,11 +619,7 @@ try {
 	}
 } finally {
 	await app.close().catch(() => undefined);
-	try {
-		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
-	}
+	rmRetry(WORK);
 }
 
 if (failures.length > 0) {

@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AI_PANEL, finderWindow, launchFinder, openAiSearch } from "./launch-finder.mjs";
-import { cssAttr } from "./platform.mjs";
+import { cssAttr, chord } from "./platform.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EVIDENCE = join(ROOT, ".omo", "evidence", "ai-finder-app", "qa-external-drop");
@@ -178,7 +178,7 @@ try {
 	);
 
 	/* ------------------------------ 5. external file onto another tab's folder */
-	await page.keyboard.press("Meta+t");
+	await page.keyboard.press(chord("t"));
 	await page.waitForFunction(() => document.querySelectorAll(".tab").length === 2);
 	await row(page, dirB).dblclick();
 	await atTitle(page, "B");
@@ -193,7 +193,7 @@ try {
 		`B=${listNames(dirB)}`,
 	);
 	await page.screenshot({ path: join(EVIDENCE, "3-tab.png") });
-	await page.keyboard.press("Meta+w");
+	await page.keyboard.press(chord("w"));
 	await atTitle(page, "qa-external-drop");
 
 	/* ----------------------------------- 6. external file onto the background */
@@ -235,7 +235,7 @@ try {
 	/* ------------------------------------------- 8. ⌘Z undoes the external copy */
 	await dropFiles(page, cdp, [UNDO], row(page, dirA));
 	await until(page, () => existsSync(join(dirA, "undo.txt")));
-	await page.keyboard.press("Meta+z");
+	await page.keyboard.press(chord("z"));
 	await until(page, () => !existsSync(join(dirA, "undo.txt")));
 	check(
 		"⌘Z removes the copy an external drop created",
@@ -245,7 +245,7 @@ try {
 	await page.screenshot({ path: join(EVIDENCE, "4-undo.png") });
 
 	/* -------------------------------------- 9. AI Chat still attaches, not moves */
-	await page.keyboard.press("Meta+t");
+	await page.keyboard.press(chord("t"));
 	await openAiSearch(page);
 	await dropFiles(page, cdp, [DROPPED], page.locator(AI_PANEL));
 	await page

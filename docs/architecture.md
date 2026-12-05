@@ -409,7 +409,8 @@ The Windows file-name index daemon (Everything, one per profile) is started thro
 `launchTiedToParent` (`src/main/tied-launch.ts`), not detached: Windows ends a
 non-detached child with its parent however the parent ends, so a force-killed or
 crashed app no longer leaves an `everything.exe` pinning its profile folder. The quit
-path still stops it first. The fsearch daemon on macOS and Linux stays detached on
+path still stops it first. The workspace's own instance, which every refresh starts, gets the same launcher
+through `applyAppIndexing` (the librarian's default launch is detached). The fsearch daemon on macOS and Linux stays detached on
 purpose (restarting it re-scans every watched folder). QA lane:
 `scripts/manual-qa/run-qa-finder-force-quit.mjs` (quit, `taskkill /T /F`, and
 `taskkill /F` on main alone).

@@ -30,7 +30,7 @@ import { MineGame } from "./MineGame";
 import { Reveal, cancelPrewarm, prewarmReveal } from "./reveal";
 import { StageLight } from "./StageLight";
 import { CoachCard, CoachMarker } from "./coach";
-import { ACTION_REQUIRED_STEPS, AI_HOST, canStartEarly, initialScreen, nextStep, placeBubble, tourSteps, type FirstRunScreen, type Rect, type TourStepId } from "./tour";
+import { ACTION_REQUIRED_STEPS, AI_HOST, canStartEarly, initialScreen, nextStep, placeBubble, revealTarget, tourSteps, type FirstRunScreen, type Rect, type TourStepId } from "./tour";
 
 /** What the layer needs from the Finder window it sits on. */
 export interface FirstRunHost {
@@ -1154,6 +1154,13 @@ function Coach({
 	const [size, setSize] = useState({ width: 320, height: 160 });
 	const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
 	const bubbleRef = useRef<HTMLDivElement>(null);
+
+	// A target the cursor will point at is brought into the window once, when it appears (a long answer in a short
+	// window leaves the first citation chip above the chat's top).
+	useEffect(() => {
+		const element = clickSelector === null ? null : document.querySelector<HTMLElement>(clickSelector);
+		if (element !== null) revealTarget(element, window.innerHeight);
+	}, [clickSelector]);
 
 	// Track the spotlight anchor, click target, and drag source/destination against the live Finder layout every frame.
 	useEffect(() => {

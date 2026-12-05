@@ -72,6 +72,21 @@ function removable(path) {
 	}
 }
 
+/** Run `taskkill` tolerating exit code 128 ("process not found"), which `/T` also returns when a transient child exits mid-walk. */
+function taskkill(args, pid) {
+	try {
+		execFileSync("taskkill", args, { stdio: "ignore" });
+	} catch (error) {
+		if (error?.status !== 128) throw error;
+		try {
+			process.kill(pid, 0);
+		} catch {
+			return;
+		}
+		execFileSync("taskkill", ["/F", "/PID", String(pid)], { stdio: "ignore" });
+	}
+}
+
 try {
 	for (const mode of MODES) {
 		for (let round = 1; round <= ROUNDS; round += 1) {
@@ -86,8 +101,8 @@ try {
 				const started = await waitFor(() => daemonsOf(profile).length > 0, DAEMON_APPEARS_MS);
 				check(`${label}: the app started its Everything daemon`, started.value === true, `${started.ms} ms after the window`);
 				if (mode === "quit") await app.evaluate(({ app: electronApp }) => setTimeout(() => electronApp.quit(), 0)).catch(() => undefined);
-				else if (mode === "tree") execFileSync("taskkill", ["/T", "/F", "/PID", String(mainPid)], { stdio: "ignore" });
-				else execFileSync("taskkill", ["/F", "/PID", String(mainPid)], { stdio: "ignore" });
+				else if (mode === "tree") taskkill(["/T", "/F", "/PID", String(mainPid)], mainPid);
+				else taskkill(["/F", "/PID", String(mainPid)], mainPid);
 				const gone = await waitFor(() => daemonsOf(profile).length === 0, DAEMON_GONE_MS);
 				const left = daemonsOf(profile);
 				check(`${label}: no daemon outlives the app`, left.length === 0, left.length === 0 ? `gone after ${gone.ms} ms` : `still running: ${left.join(",")}`);

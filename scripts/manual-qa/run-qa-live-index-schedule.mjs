@@ -18,7 +18,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
 import { homeEnv } from "./platform.mjs";
@@ -37,7 +37,8 @@ const check = (label, ok, detail) => {
 	if (!ok) failures.push(label);
 };
 
-const MODELS = process.env.INL_CACHE_DIR ?? join(process.env.HOME ?? "", ".cache", "im-not-llm", "models");
+// homedir(), not HOME: Windows has no HOME, and the cache then resolved to a path relative to the checkout.
+const MODELS = process.env.INL_CACHE_DIR ?? join(homedir(), ".cache", "im-not-llm", "models");
 if (!existsSync(MODELS)) {
 	console.log(`SKIP: no on-device sparse model cache at ${MODELS}; real indexing cannot run`);
 	process.exit(2);

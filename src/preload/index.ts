@@ -14,6 +14,7 @@ import type { DevLabel } from "../shared/app-info";
 import { isAppLanguage, LANGUAGE_FLAG } from "../shared/language-contract";
 import type { AppSettings } from "../shared/settings-contract";
 import { createPreviewBridge } from "../preview/node/bridge";
+import { createPlayerBridge } from "../player/node/bridge";
 import { REMOTE_CHANNELS, type RemoteAccessBridge, type RemoteAccessStatus } from "../shared/remote-contract";
 import { REMOTE_RELAY_CHANNELS, type RemoteRelayBridge, type RemoteRelayStatus } from "../shared/remote-relay-contract";
 import { QUICK_SEARCH_CHANNELS, type QuickSearchSettingsBridge } from "../shared/quick-search-contract";
@@ -84,6 +85,7 @@ contextBridge.exposeInMainWorld("autorag", {
 	onboarding: createOnboardingBridge(ipcRenderer),
 	osRequests: createOsRequestBridge(ipcRenderer),
 	preview: createPreviewBridge(ipcRenderer),
+	player: createPlayerBridge(ipcRenderer),
 	search: createSearchBridge(ipcRenderer),
 	settings: createSettingsBridge(ipcRenderer),
 	services: createServicesBridge(ipcRenderer),
