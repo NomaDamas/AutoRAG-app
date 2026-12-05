@@ -139,7 +139,7 @@ export interface DocumentEditorPackagePayload {
 	readonly path: string;
 	readonly name: string;
 	readonly ext: string;
-	readonly document: PreviewDocument;
+	readonly document: PreviewDocument | null;
 	readonly mtimeMs: number;
 }
 

@@ -1633,6 +1633,15 @@ app.whenReady().then(async () => {
 		onChanged: (event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.officeChanged, event),
 		onState: (event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.officeState, event),
 	});
+	if (officeEditorHost.isAvailable()) {
+		if (mainWindow !== null && !mainWindow.isDestroyed()) {
+			mainWindow.once("ready-to-show", () => {
+				setImmediate(() => officeEditorHost.warmUp());
+			});
+		} else {
+			setImmediate(() => officeEditorHost.warmUp());
+		}
+	}
 	app.once("will-quit", () => officeEditorHost.disposeAll());
 	registerDocumentEditorIpcHandlers(
 		documentEditService,

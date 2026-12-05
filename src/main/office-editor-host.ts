@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { totalmem } from "node:os";
 import { extname, join } from "node:path";
 import type { BrowserWindow, View } from "electron";
 import {
@@ -36,6 +37,7 @@ export interface OfficeHostWebContentsLike {
 	isDestroyed(): boolean;
 	close(): void;
 	once(event: string, listener: () => void): void;
+	setBackgroundThrottling?(allowed: boolean): void;
 }
 
 export interface OfficeHostViewLike {
@@ -86,10 +88,12 @@ export interface OfficeEditorHostDeps {
 	readonly getLanguage: () => string;
 	readonly onChanged?: (event: OfficeChangedEvent) => void;
 	readonly onState?: (event: OfficeHostStateEvent) => void;
+	readonly maxCachedViews?: number;
 }
 
 export interface OfficeEditorHost {
 	isAvailable(): boolean;
+	warmUp(): void;
 	open(win: OfficeHostWindowLike, request: OfficeOpenRequest): Promise<OfficeOpenResult>;
 	setBounds(viewId: string, bounds: OfficeHostBounds): void;
 	setVisible(viewId: string, visible: boolean): void;
@@ -108,6 +112,13 @@ interface MountedOfficeView {
 	view: OfficeHostViewLike;
 	bounds: OfficeHostBounds;
 	visible: boolean;
+	mtimeMs: number;
+}
+
+const LOW_SPEC_RAM_BYTES = 8 * 1024 * 1024 * 1024;
+
+function defaultMaxCachedViews(): number {
+	return totalmem() <= LOW_SPEC_RAM_BYTES ? 0 : 2;
 }
 
 function roundBounds(bounds: OfficeHostBounds): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
@@ -129,7 +140,9 @@ function defaultLoadHostModule(dir: string): OfficeHostModule | null {
 export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditorHost {
 	const getDir = deps.runtimeDir ?? (() => resolveOfficeRuntimeDir());
 	const loadMod = deps.loadHostModule ?? defaultLoadHostModule;
+	const maxCached = deps.maxCachedViews ?? defaultMaxCachedViews();
 	const mounted = new Map<string, MountedOfficeView>();
+	const warmPool = new Map<string, MountedOfficeView>();
 	let cachedModule: OfficeHostModule | null = null;
 	let registered = false;
 
@@ -182,6 +195,29 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 		}
 	};
 
+	const stopSidecarIfNoSheets = (mod: OfficeHostModule): void => {
+		for (const entry of mounted.values()) {
+			if (entry.kind === "sheets") return;
+		}
+		for (const entry of warmPool.values()) {
+			if (entry.kind === "sheets") return;
+		}
+		mod.stopOfficeRuntime();
+	};
+
+	const evictOldestWarmIfNeeded = (mod: OfficeHostModule): void => {
+		while (warmPool.size > maxCached) {
+			const oldestKey = warmPool.keys().next().value;
+			if (oldestKey === undefined) break;
+			const evicted = warmPool.get(oldestKey);
+			warmPool.delete(oldestKey);
+			if (evicted !== undefined) {
+				detachView(mod, evicted);
+				if (evicted.kind === "sheets") stopSidecarIfNoSheets(mod);
+			}
+		}
+	};
+
 	const attachNewView = (
 		mod: OfficeHostModule,
 		win: OfficeHostWindowLike,
@@ -195,6 +231,7 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 		win.contentView.addChildView(view);
 		view.setBounds(roundBounds(bounds));
 		view.setVisible(visible);
+		view.webContents.setBackgroundThrottling?.(!visible);
 		view.webContents.once("did-finish-load", () => {
 			deps.onState?.({ viewId, path: filePath, kind, dirty: false, ready: true });
 		});
@@ -209,6 +246,14 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 			return existsSync(join(dir, "host.cjs"));
 		},
 
+		warmUp(): void {
+			const mod = ensureModule();
+			const win = deps.getShellWindow();
+			if (mod !== null && win !== null && !win.isDestroyed()) {
+				ensureRegistered(mod, win);
+			}
+		},
+
 		async open(win, request): Promise<OfficeOpenResult> {
 			const kind = officeEditorKind(extname(request.path));
 			if (kind === null) {
@@ -219,6 +264,27 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 				return { ok: false, reason: "IeumOffice runtime is not staged." };
 			}
 			ensureRegistered(mod, win);
+
+			const diskMtime = await stat(request.path).then((s) => s.mtimeMs, () => 0);
+			const cached = warmPool.get(request.path);
+			if (cached !== undefined) {
+				warmPool.delete(request.path);
+				const reusable =
+					!cached.view.webContents.isDestroyed() &&
+					cached.window === win &&
+					Math.abs(cached.mtimeMs - diskMtime) <= 2;
+				if (reusable) {
+					cached.bounds = request.bounds;
+					cached.visible = true;
+					cached.view.setBounds(roundBounds(request.bounds));
+					cached.view.setVisible(true);
+					cached.view.webContents.setBackgroundThrottling?.(false);
+					mounted.set(cached.viewId, cached);
+					return { ok: true, viewId: cached.viewId, kind: cached.kind };
+				}
+				detachView(mod, cached);
+			}
+
 			const viewId = `office-${randomBytes(6).toString("hex")}`;
 			const view = attachNewView(mod, win, kind, request.path, request.bounds, true, viewId);
 			mounted.set(viewId, {
@@ -229,6 +295,7 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 				view,
 				bounds: request.bounds,
 				visible: true,
+				mtimeMs: diskMtime,
 			});
 			return { ok: true, viewId, kind };
 		},
@@ -245,6 +312,7 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 			if (entry === undefined || entry.view.webContents.isDestroyed()) return;
 			entry.visible = visible;
 			entry.view.setVisible(visible);
+			entry.view.webContents.setBackgroundThrottling?.(!visible);
 		},
 
 		async save(viewId): Promise<OfficeSaveResult> {
@@ -255,6 +323,7 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 			}
 			const ok = await mod.saveOfficeView(entry.kind, entry.view.webContents);
 			const dirty = await mod.isOfficeViewDirty(entry.kind, entry.view.webContents).catch(() => false);
+			entry.mtimeMs = await stat(entry.path).then((s) => s.mtimeMs, () => entry.mtimeMs);
 			deps.onState?.({ viewId, path: entry.path, kind: entry.kind, dirty, ready: true });
 			return { ok, dirty };
 		},
@@ -264,6 +333,7 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 			const mod = ensureModule();
 			if (entry === undefined || mod === null || entry.window.isDestroyed()) return false;
 			detachView(mod, entry);
+			entry.mtimeMs = await stat(entry.path).then((s) => s.mtimeMs, () => 0);
 			entry.view = attachNewView(mod, entry.window, entry.kind, entry.path, entry.bounds, entry.visible, viewId);
 			return true;
 		},
@@ -273,7 +343,20 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 			const mod = ensureModule();
 			if (entry === undefined) return;
 			mounted.delete(viewId);
-			if (mod !== null) detachView(mod, entry);
+			if (mod === null) return;
+			if (maxCached > 0 && !entry.window.isDestroyed() && !entry.view.webContents.isDestroyed()) {
+				entry.visible = false;
+				entry.view.setVisible(false);
+				entry.view.webContents.setBackgroundThrottling?.(true);
+				const prev = warmPool.get(entry.path);
+				if (prev !== undefined && prev !== entry) detachView(mod, prev);
+				warmPool.delete(entry.path);
+				warmPool.set(entry.path, entry);
+				evictOldestWarmIfNeeded(mod);
+				return;
+			}
+			detachView(mod, entry);
+			if (entry.kind === "sheets") stopSidecarIfNoSheets(mod);
 		},
 
 		setLanguage(lang): void {
@@ -288,6 +371,10 @@ export function createOfficeEditorHost(deps: OfficeEditorHostDeps): OfficeEditor
 				if (mod !== null) detachView(mod, entry);
 			}
 			mounted.clear();
+			for (const entry of warmPool.values()) {
+				if (mod !== null) detachView(mod, entry);
+			}
+			warmPool.clear();
 			mod?.stopOfficeRuntime();
 		},
 	};

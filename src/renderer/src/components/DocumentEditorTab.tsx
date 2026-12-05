@@ -580,7 +580,15 @@ export function DocumentEditorTab({ filePath, onOpenExternal, onOpenEditorFile }
 					<OfficeDocumentEditor
 						filePath={filePath}
 						hidden={markupActive}
-						renderFallback={() => <EmbeddedPackagePreview document={loaded.document} />}
+						renderFallback={() =>
+							loaded.document !== null ? (
+								<EmbeddedPackagePreview document={loaded.document} />
+							) : (
+								<div className="flex flex-1 items-center justify-center p-24 text-body text-ink-muted">
+									{t("documentEditor.office.fallbackBanner")}
+								</div>
+							)
+						}
 						onController={(controller) => {
 							officeControllerRef.current = controller;
 						}}

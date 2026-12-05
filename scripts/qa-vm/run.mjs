@@ -31,6 +31,9 @@ import { createTart, destroyVm, listVms, tartAvailable, vmExists } from "./tart.
 
 const log = (message) => process.stdout.write(`[qa:vm] ${message}\n`);
 
+const EFFECTIVE_VM_CPU = Number(process.env.QA_VM_CPU) > 0 ? Number(process.env.QA_VM_CPU) : VM_CPU;
+const EFFECTIVE_VM_MEMORY_MB = Number(process.env.QA_VM_MEMORY_MB) > 0 ? Number(process.env.QA_VM_MEMORY_MB) : VM_MEMORY_MB;
+
 /** What the checkout sync leaves out: release artifacts, evidence, and raw upstream clones (keeping built ieumoffice-runtime). */
 const SYNC_EXCLUDES = [
 	"/.upstream/autorag",
@@ -236,7 +239,7 @@ export async function runInVm({ root, job, slot, vmName, runDir, target = { side
 		mkdirSync(runDir, { recursive: true });
 		log(`slot ${slot.index}${where}: cloning ${GOLDEN} -> ${vmName}`);
 		tart.cloneVm(GOLDEN, vmName);
-		tart.configureVm(vmName, { cpu: VM_CPU, memoryMb: VM_MEMORY_MB, display: VM_DISPLAY });
+		tart.configureVm(vmName, { cpu: EFFECTIVE_VM_CPU, memoryMb: EFFECTIVE_VM_MEMORY_MB, display: VM_DISPLAY });
 		tart.startVm(vmName, { logFile: join(runDir, "tart.log") });
 		const guestIp = tart.waitForIp(vmName);
 		const ip = guestAddress(guestIp, sidecar);

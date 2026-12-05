@@ -5,12 +5,14 @@ function makeFakeView(): OfficeHostViewLike & {
 	bounds: { x: number; y: number; width: number; height: number } | null;
 	visible: boolean;
 	closed: boolean;
+	throttled: boolean;
 } {
 	const listeners = new Map<string, Array<() => void>>();
 	const view = {
 		bounds: null as { x: number; y: number; width: number; height: number } | null,
 		visible: true,
 		closed: false,
+		throttled: false,
 		webContents: {
 			id: Math.floor(Math.random() * 100_000),
 			isDestroyed: () => view.closed,
@@ -21,6 +23,9 @@ function makeFakeView(): OfficeHostViewLike & {
 				const list = listeners.get(event) ?? [];
 				list.push(listener);
 				listeners.set(event, list);
+			},
+			setBackgroundThrottling: (allowed: boolean) => {
+				view.throttled = allowed;
 			},
 		},
 		setBounds(next: { x: number; y: number; width: number; height: number }) {
@@ -88,6 +93,7 @@ describe("createOfficeEditorHost", () => {
 			loadHostModule: () => mod,
 			getShellWindow: () => win,
 			getLanguage: () => "ko",
+			maxCachedViews: 0,
 		});
 
 		expect(host.isAvailable()).toBe(true);
@@ -125,5 +131,60 @@ describe("createOfficeEditorHost", () => {
 
 		host.disposeAll();
 		expect(mod.stopOfficeRuntime).toHaveBeenCalledTimes(1);
+	});
+
+	it("reuses warm cached views on tab switch and evicts LRU views when exceeding low-spec limit", async () => {
+		const createdViews: Array<ReturnType<typeof makeFakeView>> = [];
+		const mod: OfficeHostModule = {
+			registerIeumOfficeHost: vi.fn(),
+			setHostShellWindow: vi.fn(),
+			setHostLanguage: vi.fn(),
+			createOfficeView: vi.fn(() => {
+				const v = makeFakeView();
+				createdViews.push(v);
+				return v;
+			}),
+			isOfficeViewDirty: vi.fn(async () => false),
+			saveOfficeView: vi.fn(async () => true),
+			disposeOfficeView: vi.fn(),
+			stopOfficeRuntime: vi.fn(),
+		};
+
+		const win = makeFakeWindow();
+		const host = createOfficeEditorHost({
+			runtimeDir: () => "/tmp/ieumoffice-runtime",
+			loadHostModule: () => mod,
+			getShellWindow: () => win,
+			getLanguage: () => "ko",
+			maxCachedViews: 2,
+		});
+
+		const bounds = { x: 0, y: 36, width: 900, height: 600 };
+		const a1 = await host.open(win, { path: "/tmp/a.docx", bounds });
+		expect(a1.ok).toBe(true);
+		if (!a1.ok) return;
+		host.close(a1.viewId);
+		expect(createdViews[0]?.visible).toBe(false);
+		expect(createdViews[0]?.throttled).toBe(true);
+
+		const a2 = await host.open(win, { path: "/tmp/a.docx", bounds });
+		expect(a2.ok).toBe(true);
+		expect(mod.createOfficeView).toHaveBeenCalledTimes(1);
+		expect(createdViews[0]?.visible).toBe(true);
+		expect(createdViews[0]?.throttled).toBe(false);
+		if (!a2.ok) return;
+		host.close(a2.viewId);
+
+		const b = await host.open(win, { path: "/tmp/b.xlsx", bounds });
+		expect(b.ok).toBe(true);
+		if (b.ok) host.close(b.viewId);
+
+		const c = await host.open(win, { path: "/tmp/c.pptx", bounds });
+		expect(c.ok).toBe(true);
+		if (c.ok) host.close(c.viewId);
+
+		expect(createdViews[0]?.closed).toBe(true);
+		expect(createdViews[1]?.closed).toBe(false);
+		expect(createdViews[2]?.closed).toBe(false);
 	});
 });

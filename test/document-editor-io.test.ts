@@ -85,8 +85,15 @@ describe("document editor file I/O", () => {
 		expect(loaded.kind).toBe("package");
 		if (loaded.kind !== "package") return;
 		expect(loaded.surface).toBe("package");
+		expect(loaded.document).not.toBeNull();
+		if (loaded.document === null) return;
 		expect(loaded.document.ext).toBe("docx");
 		expect(loaded.document.bytes).not.toBeNull();
+
+		const skipped = await openDocumentForEditor(docxPath, undefined, { skipOfficePreview: true });
+		expect(skipped.kind).toBe("package");
+		if (skipped.kind !== "package") return;
+		expect(skipped.document).toBeNull();
 	});
 
 	it("refuses unsupported file extensions and relative paths", async () => {

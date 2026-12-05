@@ -676,7 +676,7 @@ export function registerDocumentEditorIpcHandlers(
 ): void {
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.open, (_event, filePath: unknown) => {
 		if (typeof filePath !== "string" || filePath.length === 0) throw new Error(t("main.ipc.invalidPaths"));
-		return openDocumentForEditor(filePath, pdfIo);
+		return openDocumentForEditor(filePath, pdfIo, { skipOfficePreview: officeHost?.isAvailable() === true });
 	});
 	ipcMain.handle(DOCUMENT_EDITOR_CHANNELS.save, (_event, request: unknown) => {
 		if (!isDocumentEditorSaveRequest(request)) throw new Error(t("quickLook.errors.invalidEdit"));

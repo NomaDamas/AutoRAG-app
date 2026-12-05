@@ -7,6 +7,7 @@ import type { PdfEditorIo } from "./pdf-editor-io";
 import { PREVIEW_BYTE_CAP, readPreviewFile, TEXT_BYTE_CAP } from "../preview/node/read-file";
 import {
 	documentEditorSurface,
+	officeEditorKind,
 	wysiwygFormatForExtension,
 	type DocumentEditorLoad,
 	type DocumentEditorSaveRequest,
@@ -35,7 +36,11 @@ function assertAbsolutePath(filePath: string): void {
  * Text files decode into UTF-8/normalized `\n` strings with encoding/line-ending metadata;
  * package documents (Office, HWP/HWPX, OpenDocument) load their PreviewDocument payload.
  */
-export async function openDocumentForEditor(filePath: string, pdfIo?: PdfEditorIo): Promise<DocumentEditorLoad> {
+export async function openDocumentForEditor(
+	filePath: string,
+	pdfIo?: PdfEditorIo,
+	options?: { readonly skipOfficePreview?: boolean },
+): Promise<DocumentEditorLoad> {
 	assertAbsolutePath(filePath);
 	const ext = extname(filePath).slice(1).toLowerCase();
 	const surface = documentEditorSurface(ext);
@@ -54,7 +59,8 @@ export async function openDocumentForEditor(filePath: string, pdfIo?: PdfEditorI
 		throw new Error(`${filePath} is not a file.`);
 	}
 	if (surface === "package") {
-		const document = await readPreviewFile(filePath, PREVIEW_BYTE_CAP, true);
+		const skipPreview = options?.skipOfficePreview === true && officeEditorKind(ext) !== null;
+		const document = skipPreview ? null : await readPreviewFile(filePath, PREVIEW_BYTE_CAP, true);
 		return {
 			kind: "package",
 			surface: "package",
