@@ -92,6 +92,11 @@ try {
 	await page.waitForSelector(".fr-root[data-screen]", { timeout: 30_000 });
 	info(`the first run opened on the ${await screen(page)} screen`);
 
+	// ai: the AI choice comes before the folders (#654); the default (cloud) goes straight on to them
+	await page.waitForSelector('.fr-root[data-screen="ai"] [data-action="ai-continue"]', { timeout: 60_000 });
+	await sweep(app, page, "00-ai", '[data-action="ai-continue"]');
+	await page.locator('[data-action="ai-continue"]').click();
+
 	// folders
 	await page.waitForSelector('.fr-root[data-screen="folders"]', { timeout: 60_000 });
 	await sweep(app, page, "01-folders", '[data-action="folders-start"]');
@@ -174,7 +179,8 @@ try {
 			check("06-tour-anything @ 820×560: the inspector opened for the evidence step folds again", inspector === "folded", String(inspector));
 		}
 		if (id === "ask" || id === "cite") {
-			await page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout: 60_000 });
+			// The cite ring waits on the real demo answer, which reads the demo files first: minutes on a slow machine.
+			await page.waitForSelector(`.fr-cursor[data-target-step="${id}"] .fr-cursor-ring`, { state: "attached", timeout: id === "cite" ? 180_000 : 60_000 });
 			// The answer streams in while the cursor already rides on the chat; click once the control it points at
 			// (the send button, a citation chip) is the one under it, as a person would.
 			const want = id === "ask" ? /\bsend\b/u : /\bcite\b/u;

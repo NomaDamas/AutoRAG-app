@@ -183,6 +183,17 @@ const SPECS: Readonly<Record<string, ProbeSpec>> = {
 			return reading(status?.messages, status?.last_import_at);
 		},
 	},
+	teams: {
+		unit: "message",
+		envPrefixes: ["TEAMSCRAWL_"],
+		command: ({ connector }) => ({
+			args: ["--json", ...optionFlags(connector, { databasePath: "--db", leveldbPath: "--leveldb", sourcePath: "--source", profile: "--profile", account: "--account" }), "status"],
+		}),
+		parse: (stdout) => {
+			const status = parseJson(stdout);
+			return reading(status?.message_count ?? status?.messages, status?.last_sync_at);
+		},
+	},
 	notion: {
 		unit: "document",
 		envPrefixes: ["NOTCRAWL_"],

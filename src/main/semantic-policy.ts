@@ -38,7 +38,7 @@ const NONE_SPARSE_ID = "none";
 const SEMANTIC_TYPES: Record<string, true> = { vector: true, hybrid: true };
 
 /** Datasource templates whose read-only sidecar embeds messages unless `connector.sidecar.semantic` is false. */
-const SIDECAR_TEMPLATES: Record<string, true> = { kakao: true, slack: true, telegram: true, whatsapp: true };
+const SIDECAR_TEMPLATES: Record<string, true> = { kakao: true, slack: true, teams: true, telegram: true, whatsapp: true };
 
 function entryWithoutSemantic(alias: string, entry: unknown): unknown {
 	if (!isJsonObject(entry)) return entry;

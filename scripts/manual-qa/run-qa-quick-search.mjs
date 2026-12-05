@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AI_PANEL, finderWindow, launchFinder } from "./launch-finder.mjs";
 import { chordToAccelerator, normalizeQuickSearchSettings } from "../../src/shared/quick-search-contract.ts";
-import { chord, homeDir, homeEnv, isMac, sh, sleep } from "./platform.mjs";
+import { chord, homeDir, homeEnv, isMac, sh, sleep, rmRetry } from "./platform.mjs";
 
 /**
  * Live QA — the quick-search launcher (DESIGN.md §2a), against the real built app.
@@ -358,7 +358,7 @@ try {
 } finally {
 	await withTimeout(app.close(), 15_000, "closing the app").catch(() => undefined);
 	if (isMac) sh(`osascript -e 'tell application "TextEdit" to quit saving no'`);
-	rmSync(WORK, { recursive: true, force: true });
+	rmRetry(WORK);
 }
 
 console.log(failures.length === 0 ? "ALL PASS" : `FAILED: ${failures.join(", ")}`);

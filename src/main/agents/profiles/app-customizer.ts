@@ -685,7 +685,7 @@ export function createAppCustomizerToolkit(deps: AppCustomizerToolkitDeps): AppC
 			showItems: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"Built-in context menu item IDs or names to show (e.g. 'builtin:quickLook', 'builtin:openWith', 'builtin:toggleIndex', 'builtin:copy', 'builtin:paste', 'builtin:cut', 'builtin:duplicate', 'builtin:rename', 'builtin:copyPath', 'builtin:newFolder', 'builtin:pinToSidebar', 'builtin:extract', 'builtin:compress', 'builtin:compress7z', 'builtin:share', 'builtin:services', 'builtin:trash').",
+						"Built-in context menu item IDs or names to show (e.g. 'builtin:quickLook', 'builtin:openWith', 'builtin:playVideos', 'builtin:toggleIndex', 'builtin:copy', 'builtin:paste', 'builtin:cut', 'builtin:duplicate', 'builtin:rename', 'builtin:copyPath', 'builtin:newFolder', 'builtin:pinToSidebar', 'builtin:extract', 'builtin:compress', 'builtin:compress7z', 'builtin:share', 'builtin:services', 'builtin:trash').",
 				}),
 			),
 			hideItems: Type.Optional(
