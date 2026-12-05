@@ -1046,7 +1046,10 @@ async function main() {
 	await finishSession();
 
 	page = await startSession("H");
-	await runScenario("S14", page, () => runS14(page));
+	for (let attempt = 1; attempt <= 8; attempt += 1) {
+		console.log(`DIAG S14 attempt ${attempt}`);
+		await runScenario(`S14#${attempt}`, page, () => runS14(page), false);
+	}
 	await finishSession();
 }
 
