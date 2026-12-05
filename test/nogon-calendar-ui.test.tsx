@@ -23,33 +23,17 @@ afterEach(() => {
 });
 
 describe("Nogon and Calendar datasource templates and icons", () => {
-	it("registers nogon and calendar templates with their connector field schemas", () => {
+	it("registers nogon and calendar templates with only the fields a person sets", () => {
 		const nogon = TEMPLATE_BY_ID.nogon;
 		expect(nogon).toBeDefined();
-		expect(nogon?.binary).toBe("nogon");
 		expect(nogon?.label).toBe("Browser history");
 		expect(nogon?.polling).toBe(false);
-		expect(nogon?.channels).toBe("none");
-		const nogonFields = nogon?.groups.flatMap((group) => group.fields.map((field) => [field.key, field.kind]));
-		expect(nogonFields).toEqual([
-			["baseUrl", "text"],
-			["tokenEnv", "text"],
-			["semantic", "boolean"],
-			["timeoutMs", "number"],
-		]);
+		expect(nogon?.fields).toEqual([]);
 
 		const calendar = TEMPLATE_BY_ID.calendar;
 		expect(calendar).toBeDefined();
-		expect(calendar?.binary).toBe("npx");
 		expect(calendar?.polling).toBe(false);
-		expect(calendar?.channels).toBe("none");
-		const calendarFields = calendar?.groups.flatMap((group) => group.fields.map((field) => [field.key, field.kind]));
-		expect(calendarFields).toEqual([
-			["requireWriteConfirmation", "boolean"],
-			["exposure", "select"],
-			["command", "text"],
-			["args", "stringList"],
-		]);
+		expect(calendar?.fields.map((field) => [field.key, field.kind])).toEqual([["requireWriteConfirmation", "boolean"]]);
 	});
 
 	it("renders SVG icons for nogon, calendar, and apple-events", () => {
@@ -68,30 +52,17 @@ describe("Nogon and Calendar datasource templates and icons", () => {
 });
 
 describe("AI Sessions (wombat) template and icon", () => {
-	it("is registered as AI Sessions with the wombat CLI and the connector fields wombat reads", () => {
+	it("is registered as AI Sessions and offers only which agents to read", () => {
 		const wombat = TEMPLATE_BY_ID.wombat;
 		expect(wombat).toBeDefined();
 		expect(wombat?.label).toBe("AI Sessions");
-		expect(wombat?.binary).toBe("wombat");
-		expect(wombat?.channels).toBe("none");
 		expect(wombat?.polling).toBe(true);
-		const fields = wombat?.groups.flatMap((group) => group.fields.map((field) => [field.key, field.kind]));
-		expect(fields).toEqual([
-			["agents", "stringList"],
-			["includeSubagents", "boolean"],
-			["includeEphemeral", "boolean"],
-			["dataDir", "text"],
-			["binaryPath", "text"],
-			["timeoutMs", "number"],
-			["indexTimeoutMs", "number"],
-			["maxBufferBytes", "number"],
-			["env", "env"],
-		]);
+		expect(wombat?.fields.map((field) => [field.key, field.kind])).toEqual([["agents", "stringList"]]);
 	});
 
 	it("never offers a field the librarian's wombat skill does not read", () => {
 		const known = new Set(["agents", "sources", "includeSubagents", "includeEphemeral", "dataDir", "configPath", "binaryPath", "timeoutMs", "indexTimeoutMs", "maxBufferBytes", "env"]);
-		for (const group of TEMPLATE_BY_ID.wombat?.groups ?? []) for (const field of group.fields) expect(known.has(field.key), field.key).toBe(true);
+		for (const field of TEMPLATE_BY_ID.wombat?.fields ?? []) expect(known.has(field.key), field.key).toBe(true);
 	});
 
 	it("draws a glyph, not the first-letter fallback", () => {

@@ -18,6 +18,8 @@ import {
 	type AccountStatus,
 	type EmailOtpSendResult,
 	type ManagedModelResult,
+	type MarketingConsent,
+	type MarketingConsentSource,
 	type PaidPlanId,
 } from "../shared/account-contract";
 import { i18n, t } from "../shared/i18n/core";
@@ -85,6 +87,8 @@ export interface AccountService {
 	verifyEmailOtp(email: string, code: string): Promise<AccountStatus>;
 	cancelSignIn(): Promise<AccountStatus>;
 	signOut(): Promise<AccountStatus>;
+	marketingConsent(): Promise<MarketingConsent>;
+	setMarketingConsent(subscribed: boolean, source: MarketingConsentSource): Promise<MarketingConsent>;
 	checkout(plan: PaidPlanId, promoCode?: string): Promise<void>;
 	useManagedModel(): Promise<ManagedModelResult>;
 	/** Provisions (or validates) an anonymous guest credential before sign-in; true when access is available. */
@@ -303,6 +307,21 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 	async function currentKey(): Promise<string | null> {
 		const key = await readDazziPlanCredential(agentDir);
 		return key === null || key === revokedKey ? null : key;
+	}
+
+	/** `/v1/account/marketing` with the signed-in key; GET reads the consent, POST records a choice. */
+	async function marketingConsentCall(body?: { readonly subscribed: boolean; readonly source: MarketingConsentSource }): Promise<MarketingConsent> {
+		const key = await currentKey();
+		if (key === null) throw new Error(t("main.account.signInFirst"));
+		let response: ApiResponse;
+		try {
+			response = await call("/v1/account/marketing", { key, ...(body === undefined ? {} : { method: "POST", body }) });
+		} catch (error) {
+			throw error instanceof OfflineError ? new Error(t("main.account.unreachable")) : error;
+		}
+		const answer = response.body;
+		if (response.status !== 200 || !isJsonObject(answer) || typeof answer.subscribed !== "boolean") throw new Error(errorMessageOf(response));
+		return { subscribed: answer.subscribed, updatedAt: typeof answer.updated_at === "string" ? answer.updated_at : null };
 	}
 
 	async function buildStatus(): Promise<AccountStatus> {
@@ -784,6 +803,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 			await openHostedUrl("/v1/account/checkout", { plan, ...(promo.code === null ? {} : { discount_code: promo.code }) });
 		},
 		useManagedModel: () => applyManagedModel(),
+		marketingConsent: () => marketingConsentCall(),
+		setMarketingConsent: (subscribed, source) => marketingConsentCall({ subscribed, source }),
 		ensureGuestAccess,
 		guestQuotaStatus,
 	};

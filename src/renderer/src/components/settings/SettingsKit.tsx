@@ -25,12 +25,12 @@ export function SettingsPageHead({ title, description, note }: { readonly title:
 }
 
 /** A setting as the redesigned pages draw it (Figma 403:8746): a 14px medium name over a 12px line, the control at the right, 64px a row. */
-export function PlainRow({ name, hint, anchor, children }: { readonly name: string; readonly hint: ReactNode; readonly anchor?: string; readonly children: ReactNode }): ReactElement {
+export function PlainRow({ name, hint, extraHint = false, anchor, children }: { readonly name: string; readonly hint?: ReactNode; readonly extraHint?: boolean; readonly anchor?: string; readonly children: ReactNode }): ReactElement {
 	return (
 		<div className="settings-plain-row" data-settings-row={anchor}>
 			<div className="settings-plain-text">
 				<span className="settings-plain-name">{name}</span>
-				<small>{hint}</small>
+				{hint === undefined ? null : <small data-hint={extraHint ? "extra" : undefined}>{hint}</small>}
 			</div>
 			<div className="settings-plain-control">{children}</div>
 		</div>

@@ -131,6 +131,13 @@ try {
 
 	check("no permission screen blocks the first run", (await screen(page)) !== "permission" && (await page.locator('[data-action="open-fda"]').count()) === 0);
 
+	// ai: where answers are made, Dazzi's cloud chosen by default; Continue goes straight to the folders.
+	await page.waitForSelector('.fr-root[data-screen="ai"] [data-action="ai-continue"]', { timeout: 60_000 });
+	const cloudChosen = await page.locator('.fr-ai-tile[data-choice="cloud"][aria-checked="true"]').count();
+	check("the AI choice screen opens with the cloud chosen", cloudChosen === 1, String(cloudChosen));
+	await shot(page, "00-ai.png");
+	await page.locator('[data-action="ai-continue"]').click();
+
 	// folders: the folders the run will read, switched on, before anything is read.
 	await page.waitForSelector('.fr-root[data-screen="folders"]', { timeout: 60_000 });
 	await page.waitForSelector(".fr-folders .fr-folder-chip", { timeout: 30_000 });

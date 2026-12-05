@@ -6,7 +6,7 @@ import { delimiter, join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall, registerFauxProvider } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AttachmentContextAgent } from "../src/main/attachment-context";
-import { resolveNodeBinary, runAutomationToolOnNode, runOnNode, startOnNode } from "../src/main/automation-runtime";
+import { DOWNLOAD_FOLDER_GUIDANCE_MARKER, resolveNodeBinary, runAutomationToolOnNode, runOnNode, startOnNode } from "../src/main/automation-runtime";
 import { t } from "../src/shared/i18n/core";
 
 const tempDirs: string[] = [];
@@ -256,5 +256,19 @@ describe("the librarian agent's manage_automations tool", () => {
 		expect(inProcessCalls).toEqual([]);
 		expect(cliCalls).toEqual([{ command: bundledNode, args: [standaloneCli, "automate", "install"] }]);
 		expect(result.content[0]?.text).toContain("Installed daemon service");
+	});
+
+	it("tells the agent that moving files out of a download folder breaks the browser's download list, once", () => {
+		const fakeAgent = {
+			tools: [{ name: "manage_automations", description: "Manage automations", execute: async () => ({ content: [] }) }],
+		};
+
+		runAutomationToolOnNode(fakeAgent, () => "/x/node");
+		runAutomationToolOnNode(fakeAgent, () => "/x/node");
+
+		const description = fakeAgent.tools[0]!.description;
+		expect(description).toContain("~/Downloads");
+		expect(description).toContain(".crdownload");
+		expect(description.split(DOWNLOAD_FOLDER_GUIDANCE_MARKER).length - 1).toBe(1);
 	});
 });

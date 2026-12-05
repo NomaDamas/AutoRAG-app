@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ArrowLeftRight, Lock, RotateCcw, Search, X } from "lucide-react";
@@ -101,7 +102,7 @@ export function ShortcutsPage({
 				onAppSettingsChanged(updated);
 				return true;
 			} catch (cause: unknown) {
-				onSettingsError(cause instanceof Error ? cause.message : String(cause));
+				onSettingsError(errorReason(cause));
 				return false;
 			}
 		},

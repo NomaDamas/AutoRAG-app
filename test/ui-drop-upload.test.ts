@@ -101,6 +101,8 @@ async function mount(mode: ViewMode = "list", path = "/host") {
 	const controllers = createControllerStore();
 	const toast = Promise.withResolvers<string>();
 	const onToast = vi.fn((message: string) => toast.resolve(message));
+	// A failure takes the red toast, so it is a separate callback that settles the same wait.
+	const onErrorToast = vi.fn((message: string) => toast.resolve(message));
 	const shell: PaneShell = {
 		source,
 		store: controllers,
@@ -110,6 +112,7 @@ async function mount(mode: ViewMode = "list", path = "/host") {
 		onFocusSearch: () => undefined,
 		onFocusComposer: () => undefined,
 		onToast,
+		onErrorToast,
 		deliverToAi: () => undefined,
 		setListColumns: () => undefined,
 		beginTabDrag: () => undefined,
@@ -131,7 +134,7 @@ async function mount(mode: ViewMode = "list", path = "/host") {
 	}
 	await act(async () => root.render(createElement(Harness)));
 	const load = vi.spyOn(store, "load");
-	return { store, controllers, onToast, toast, list, load, copyInto, moveInto };
+	return { store, controllers, onToast, onErrorToast, toast, list, load, copyInto, moveInto };
 }
 
 function target(selector: string): HTMLElement {
@@ -288,8 +291,9 @@ describe("FinderPane drop uploads", () => {
 			dispatchDrop(target('[role="treegrid"]'), drop([new File(["report"], "report.txt")]));
 			await signalled(h.toast.promise);
 		});
-		// Then the existing toast names the failure and the folder is revalidated.
-		expect(h.onToast).toHaveBeenCalledWith(t("finderState.toast.batchFailedSingle", {
+		// Then the red failure toast names the failure and the folder is revalidated.
+		expect(h.onToast).not.toHaveBeenCalled();
+		expect(h.onErrorToast).toHaveBeenCalledWith(t("finderState.toast.batchFailedSingle", {
 			name: "report.txt",
 			reason: t("finderState.toast.batchFailed.copy"),
 			message: t("common.error"),
@@ -307,7 +311,8 @@ describe("FinderPane drop uploads", () => {
 			await signalled(h.toast.promise);
 		});
 		// Then the operator sees the error, never a successful copy.
-		expect(h.onToast).toHaveBeenCalledExactlyOnceWith("Upload connection lost");
+		expect(h.onErrorToast).toHaveBeenCalledExactlyOnceWith("Upload connection lost");
+		expect(h.onToast).not.toHaveBeenCalled();
 		expect(h.copyInto).not.toHaveBeenCalled();
 	});
 

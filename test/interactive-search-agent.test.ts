@@ -1,6 +1,6 @@
 import { baselineJev } from "./baseline-jev";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AssistantMessage, type FauxResponseStep, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
@@ -39,6 +39,7 @@ async function build(
 	responses: FauxResponseStep[],
 	respond: (request: InteractionRequest) => InteractionAnswer,
 	input: ("text" | "image")[] = ["text", "image"],
+	extra: Record<string, unknown> = {},
 ) {
 	const registration = registerFauxProvider({ api: `faux-dazzi-${randomUUID()}`, models: [{ id: "interactive", input }] });
 	registration.setResponses(responses);
@@ -71,6 +72,7 @@ async function build(
 			jev: baselineJev(),
 			filee: false,
 			permissionMode: "full",
+			...extra,
 		},
 		createAgentInteraction(),
 	);
@@ -137,7 +139,7 @@ describe("readonly / full permission gate through InteractiveSearchAgent", () =>
 
 		expect(t.requests).toHaveLength(0);
 		const bashRes = t.results.find((result) => result.toolName === "bash");
-		expect(bashRes?.isError).toBe(false);
+		expect(bashRes?.isError, bashRes?.text).toBe(false);
 		expect(bashRes?.text).toContain("hello-readonly");
 	});
 
@@ -441,5 +443,96 @@ describe("explicit Turn-1 routeOverride", () => {
 		// Jev route classification ("route") must NOT be called when routeOverride is explicit.
 		expect(askedQuestionIds).not.toContain("route");
 		expect(response.diagnostics?.some((d) => d.code === "query-routed" && d.source === "route-override" && d.message.includes("organize"))).toBe(true);
+	});
+});
+
+describe("a message the agent wants to send is put to the person as a card", () => {
+	/**
+	 * The Gmail login a host keeps for the agent (in memory: never the real keychain), and Gmail's send endpoint caught on
+	 * the global fetch, which is where the agent's channel calls it. Each send is read back: recipients and text.
+	 */
+	function fakeGmail(): { readonly options: Record<string, unknown>; readonly sends: () => { to: string; text: string }[] } {
+		const values = new Map<string, string>();
+		const key = (service: string, account: string) => `${service}\u0000${account}`;
+		values.set(
+			key("autorag-gmail-oauth", "me@gmail.com"),
+			JSON.stringify({ version: 1, email: "me@gmail.com", clientId: "c", clientSecret: "s", refreshToken: "r", accessToken: "a", expiresAt: Date.now() + 3_600_000, scopes: [] }),
+		);
+		const store = {
+			get: async (service: string, account: string) => values.get(key(service, account)),
+			set: async (service: string, account: string, value: string) => void values.set(key(service, account), value),
+			delete: async (service: string, account: string) => void values.delete(key(service, account)),
+		};
+		const sends: { to: string; text: string }[] = [];
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+			const url = String(input);
+			if (url !== "https://gmail.googleapis.com/gmail/v1/users/me/messages/send") return realFetch(input, init);
+			const mail = Buffer.from((JSON.parse(String(init?.body)) as { raw: string }).raw, "base64url").toString("utf8");
+			const [head = "", body = ""] = mail.split("\r\n\r\n");
+			sends.push({ to: /^To: (.*)$/m.exec(head)?.[1] ?? "", text: Buffer.from(body.replace(/\r\n/g, ""), "base64").toString("utf8") });
+			return new Response(JSON.stringify({ id: "m1", labelIds: ["SENT"] }), { status: 200 });
+		});
+		disposers.push(() => vi.unstubAllGlobals());
+		return {
+			options: { messaging: { channels: { mail: { kind: "gmail", account: "me@gmail.com" } } }, messagingSecrets: store },
+			sends: () => sends,
+		};
+	}
+
+	const sendCall = fauxToolCall("send_message", { channel: "mail", to: ["minji@example.com"], subject: "Q3 numbers", text: "Attached the numbers." });
+	const script = (): FauxResponseStep[] => [
+		fauxAssistantMessage("fast answer", { stopReason: "stop" }),
+		fauxAssistantMessage([sendCall], { stopReason: "toolUse" }),
+		fauxAssistantMessage("done", { stopReason: "stop" }),
+	];
+
+	for (const mode of ["readonly", "full"] as const) {
+		it(`shows the whole draft as a card and sends only after the person says send (${mode})`, async () => {
+			const gmail = fakeGmail();
+			const t = await build(mode, script(), () => ({ kind: "send", choice: "send" }), ["text", "image"], gmail.options);
+			await t.agent.searchDocuments("email Minji the numbers");
+
+			const cards = t.requests.filter((request) => request.kind === "send");
+			expect(cards).toHaveLength(1);
+			expect(cards[0]).toMatchObject({
+				kind: "send",
+				channel: "mail",
+				to: ["minji@example.com"],
+				subject: "Q3 numbers",
+				text: "Attached the numbers.",
+			});
+			expect((cards[0] as { destination?: string }).destination).toBe("your own Gmail (me@gmail.com)");
+			expect(gmail.sends()).toEqual([{ to: "minji@example.com", text: "Attached the numbers." }]);
+		});
+
+		it(`sends nothing when the person presses don't send (${mode})`, async () => {
+			const gmail = fakeGmail();
+			const t = await build(mode, script(), () => ({ kind: "send", choice: "deny" }), ["text", "image"], gmail.options);
+			await t.agent.searchDocuments("email Minji the numbers");
+			expect(t.requests.filter((request) => request.kind === "send")).toHaveLength(1);
+			expect(gmail.sends()).toHaveLength(0);
+		});
+
+		it(`sends nothing when the card is dismissed (${mode})`, async () => {
+			const gmail = fakeGmail();
+			const t = await build(mode, script(), () => ({ kind: "cancel" }), ["text", "image"], gmail.options);
+			await t.agent.searchDocuments("email Minji the numbers");
+			expect(gmail.sends()).toHaveLength(0);
+		});
+	}
+
+	it("tells the model what the person said to do instead, and still sends nothing", async () => {
+		const gmail = fakeGmail();
+		const t = await build(
+			"readonly",
+			script(),
+			() => ({ kind: "send", choice: "deny-with-note", note: "make it shorter first" }),
+			["text", "image"],
+			gmail.options,
+		);
+		await t.agent.searchDocuments("email Minji the numbers");
+		expect(gmail.sends()).toHaveLength(0);
+		expect(t.results.find((result) => result.toolName === "send_message")?.text).toContain("make it shorter first");
 	});
 });

@@ -65,19 +65,149 @@ export interface DefaultFileManagerBridge {
 	onChange(listener: (status: DefaultFileManagerStatus) => void): () => void;
 }
 
+const WIN_CLSID_SUFFIX_RE = /\.\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/iu;
+const WIN_VIRTUAL_SHELL_FILE_EXTENSIONS = new Set([".library-ms", ".search-ms", ".searchconnector-ms"]);
+
+const WIN_EXPLORER_ARCHIVE_EXTENSIONS = [
+	".tar.gz",
+	".tar.bz2",
+	".tar.xz",
+	".zip",
+	".cab",
+	".7z",
+	".rar",
+	".tar",
+	".tgz",
+	".tbz2",
+	".txz",
+	".gz",
+	".bz2",
+	".xz",
+	".zst",
+] as const;
+
+const MAC_DISK_IMAGE_EXTENSIONS = [
+	".dmg",
+	".iso",
+	".img",
+	".cdr",
+	".sparseimage",
+	".sparsebundle",
+	".toast",
+	".udif",
+	".smi",
+	".ndif",
+] as const;
+
+const MAC_PACKAGE_EXTENSIONS = new Set([
+	".app",
+	".pkg",
+	".mpkg",
+	".sparsebundle",
+	".bundle",
+	".framework",
+	".kext",
+	".plugin",
+	".prefpane",
+	".qlgenerator",
+	".saver",
+	".wdgt",
+	".xpc",
+	".appex",
+	".component",
+	".mdimporter",
+	".action",
+	".workflow",
+	".service",
+	".scptd",
+	".xcodeproj",
+	".xcworkspace",
+	".playground",
+	".xcarchive",
+	".dsym",
+	".docset",
+	".pages",
+	".numbers",
+	".key",
+	".rtfd",
+	".photoslibrary",
+	".photolibrary",
+	".aplibrary",
+	".fcpbundle",
+	".fcpxmld",
+	".logicx",
+	".band",
+	".garageband",
+	".icon",
+	".tvlibrary",
+	".musiclibrary",
+]);
+
+function lastExtensionOf(segment: string): string {
+	const dot = segment.lastIndexOf(".");
+	if (dot <= 0) return "";
+	return segment.slice(dot).toLowerCase();
+}
+
 /**
  * Pure check for whether a Windows target path is a real filesystem path Dazzi
  * should open, versus a Windows shell virtual namespace (`::{CLSID}`, `shell:`,
- * Control Panel, Network, etc.) that must be handed back to `explorer.exe`.
+ * Control Panel, Network, GodMode `.{GUID}` folders, `.library-ms`, etc.) that
+ * must be handed back to `explorer.exe`.
  */
 export function isWindowsVirtualShellPath(raw: string): boolean {
 	const trimmed = raw.trim().replace(/^"+|"+$/gu, "");
 	if (trimmed === "") return true;
 	if (trimmed.startsWith("::") || trimmed.startsWith("shell:") || trimmed.startsWith("search-ms:")) return true;
+	if (trimmed.includes("::{")) return true;
+	const withoutTrailingSlash = trimmed.replace(/[\\/]+$/u, "");
+	if (WIN_CLSID_SUFFIX_RE.test(withoutTrailingSlash)) return true;
+	if (WIN_VIRTUAL_SHELL_FILE_EXTENSIONS.has(lastExtensionOf(withoutTrailingSlash.split(/[\\/]/u).pop() ?? ""))) {
+		return true;
+	}
 	// Standard drive-letter (`C:\...`, `C:/...`, `C:`) or UNC (`\\server\share`) paths are real filesystem targets.
 	if (/^[A-Za-z]:(?:[\\/]|$)/u.test(trimmed)) return false;
 	if (/^\\\\[^\\]+\\[^\\]+/u.test(trimmed)) return false;
 	return true;
+}
+
+/**
+ * Pure check for whether a Windows path points to a CompressedFolder / archive
+ * file that Windows 11 Explorer natively browses as a folder (`.zip`, `.cab`,
+ * `.7z`, `.rar`, `.tar`, etc.).
+ */
+export function isWindowsExplorerArchivePath(raw: string): boolean {
+	const trimmed = raw.trim().replace(/^"+|"+$/gu, "").replace(/[\\/]+$/u, "");
+	const base = (trimmed.split(/[\\/]/u).pop() ?? "").toLowerCase();
+	if (base === "" || base.startsWith(".")) return false;
+	return WIN_EXPLORER_ARCHIVE_EXTENSIONS.some((ext) => base.length > ext.length && base.endsWith(ext));
+}
+
+/**
+ * Pure check for whether a macOS path is a disk image file (`.dmg`, `.iso`,
+ * `.sparsebundle`, `.sparseimage`, etc.) that macOS DiskImageMounter must open.
+ */
+export function isMacDiskImageFilePath(path: string): boolean {
+	const trimmed = path.trim().replace(/\/+$/u, "");
+	const base = (trimmed.split("/").pop() ?? "").toLowerCase();
+	if (base === "" || base.startsWith(".")) return false;
+	return MAC_DISK_IMAGE_EXTENSIONS.some((ext) => base.length > ext.length && base.endsWith(ext));
+}
+
+/**
+ * Pure check for whether a macOS path is (or is inside) an opaque bundle or
+ * document package (`.app`, `.pkg`, `.sparsebundle`, `.pages`, `.xcodeproj`,
+ * etc.) that macOS presents as a single file even though it is a directory on
+ * disk.
+ */
+export function isMacPackagePath(path: string): boolean {
+	const trimmed = path.trim().replace(/\/+$/u, "");
+	if (trimmed === "" || !trimmed.startsWith("/")) return false;
+	for (const segment of trimmed.split("/")) {
+		if (segment === "" || segment.startsWith(".")) continue;
+		if (MAC_PACKAGE_EXTENSIONS.has(lastExtensionOf(segment))) return true;
+	}
+	return false;
 }
 
 export function isDefaultFileManagerApplyRequest(value: unknown): value is DefaultFileManagerApplyRequest {

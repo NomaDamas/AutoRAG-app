@@ -115,7 +115,7 @@ describe("AutoRAG-app hardware-aware indexing tiers and BM25 policy", () => {
 	});
 
 	it("keeps bm25 and sparse methods active when neutralizeSemanticMethods silences vector/hybrid", async () => {
-		const stub = (name: string, type: string): RetrievalMethod => ({
+		const stub = (name: string, type: ReturnType<RetrievalMethod["describe"]>["type"]): RetrievalMethod => ({
 			describe: () => ({ name, type, description: name, status: "active", capabilities: [] }),
 			retrieve: async () => [{ id: name, source: "/a.md", content: "ok", score: 1, metadata: {} }],
 		});
@@ -162,9 +162,9 @@ describe("AutoRAG-app hardware-aware indexing tiers and BM25 policy", () => {
 			const client = new MinSyncClient({
 				binaryPath: localBin,
 				workspacePath: ws,
-				embedder: effective.minSync?.embedder,
-				sparse: effective.minSync?.sparse,
-				bm25: effective.minSync?.bm25,
+				...(effective.minSync?.embedder === undefined ? {} : { embedder: effective.minSync.embedder }),
+				...(effective.minSync?.sparse === undefined ? {} : { sparse: effective.minSync.sparse }),
+				...(effective.minSync?.bm25 === undefined ? {} : { bm25: effective.minSync.bm25 }),
 			});
 			const sync = await client.sync(true);
 			expect(sync.ok).toBe(true);

@@ -15,6 +15,7 @@ import {
 } from "../src/main/automation-service";
 import { IDLE_AUTOMATIONS, type AutomationsSnapshot } from "../src/shared/automation-contract";
 import { t } from "../src/shared/i18n/core";
+import { errorReason } from "../src/shared/error-reason";
 
 const directories: string[] = [];
 const POLL_MS = 15;
@@ -481,7 +482,7 @@ describe("createAutomationService snapshot", () => {
 		const snapshot = await automations.snapshot();
 		expect(snapshot.rules.map((item) => item.id)).toEqual(["a"]);
 		expect(snapshot.ready).toBe(true);
-		expect(snapshot.error).toBe(t("main.automations.errors.cliFailed", { reason: cliFailureReason({ code: 1, stdout: "", stderr: "boom: the librarian refused to start\n" }) }));
+		expect(snapshot.error).toBe(t("main.automations.errors.cliFailed", { reason: errorReason(cliFailureReason({ code: 1, stdout: "", stderr: "boom: the librarian refused to start\n" })) }));
 
 		broken = false;
 		expect((await automations.snapshot()).error).toBeNull();
@@ -499,7 +500,7 @@ describe("createAutomationService snapshot", () => {
 		const failed = await failing.snapshot();
 		expect(failed.rules).toEqual(IDLE_AUTOMATIONS.rules);
 		expect(failed.ready).toBe(true);
-		expect(failed.error).toBe(t("main.automations.errors.cliFailed", { reason: "spawn node ENOENT" }));
+		expect(failed.error).toBe(t("main.automations.errors.cliFailed", { reason: t("errors.reason.missingTool") }));
 
 		const missing = service(dir, {
 			...fakeCli(dir),
@@ -519,7 +520,7 @@ describe("createAutomationService snapshot", () => {
 		// One read answers all three callers; a failed read is asked once more before the failure is shown.
 		expect(cli.statusCalls()).toBe(2);
 		expect(first.rules).toEqual([]);
-		expect(first.error).toBe(t("main.automations.errors.cliFailed", { reason: cliFailureReason({ code: 0, stdout: "not json at all", stderr: "" }) }));
+		expect(first.error).toBe(t("main.automations.errors.cliFailed", { reason: errorReason(cliFailureReason({ code: 0, stdout: "not json at all", stderr: "" })) }));
 		expect(second).toEqual(first);
 		expect(third).toEqual(first);
 	});

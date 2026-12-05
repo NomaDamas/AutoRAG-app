@@ -110,7 +110,10 @@ describe("multilingual PII redaction", () => {
 interface Hub {
 	readonly url: string;
 	/** Sends one agent HTTP request to the gateway and resolves with the machine's tunnel reply. */
-	tunnel(gatewayId: string, request: { readonly path: string; readonly method?: string; readonly token?: string; readonly body?: string }): Promise<{ status: number; body: unknown }>;
+	tunnel(
+		gatewayId: string,
+		request: { readonly path: string; readonly method?: string; readonly token?: string; readonly body?: string; readonly principal?: Record<string, string> },
+	): Promise<{ status: number; body: unknown }>;
 	close(): Promise<void>;
 }
 
@@ -171,6 +174,7 @@ async function startHub(): Promise<Hub> {
 						path: request.path,
 						headers: request.token === undefined ? {} : { Authorization: `Bearer ${request.token}` },
 						bodyBase64: Buffer.from(request.body ?? "", "utf8").toString("base64"),
+						...(request.principal === undefined ? {} : { principal: request.principal }),
 					}),
 				);
 			});
@@ -273,7 +277,8 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		expect(first.state).toBe("online");
 		expect(first.peers.map((peer) => peer.deviceId)).toEqual([second.deviceId]);
 		expect(first.peers[0]?.fingerprint).toBe(second.fingerprint);
-		expect((await stat(join(dirs[0], "e2ee-relay.json"))).mode & 0o777).toBe(0o600);
+		// Windows has no POSIX modes (a file reads back 0o666).
+		if (process.platform !== "win32") expect((await stat(join(dirs[0], "e2ee-relay.json"))).mode & 0o777).toBe(0o600);
 		expect(first.mcpEndpoint).toBe(`${first.relayUrl}/agent/${first.gatewayId}/mcp`);
 	});
 
@@ -418,5 +423,58 @@ describe("createE2eeRelayService over a local relay hub", () => {
 		await m.service.handleAccountChanged();
 		const reconnected = await m.waitFor((s) => s.state === "online");
 		expect(reconnected.error).toBeNull();
+	});
+
+	it("serves an AI app the relay connected through Dazzi sign-in: /mcp only, masked, read-only tools", async () => {
+		const { hub, two } = await setup();
+		const { gatewayId } = await two.service.status();
+		const principal = { kind: "oauth-grant", grantId: "g_1", clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata", clientName: "Claude" };
+		const call = (body: unknown) => hub.tunnel(gatewayId, { path: "/mcp", method: "POST", principal, body: JSON.stringify(body) });
+
+		const init = (await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })) as { status: number; body: { result: { serverInfo: { name: string } } } };
+		expect(init.status).toBe(200);
+		expect(init.body.result.serverInfo.name).toBe("dazzi");
+
+		const list = (await call({ jsonrpc: "2.0", id: 2, method: "tools/list" })) as { body: { result: { tools: Array<Record<string, unknown>> } } };
+		expect(list.body.result.tools.length).toBeGreaterThan(0);
+		for (const tool of list.body.result.tools) {
+			expect(typeof tool.title).toBe("string");
+			expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+		}
+		const listFiles = list.body.result.tools.find((tool) => tool.name === "dazzi_list_files") as { description: string; inputSchema: { properties: { path: { description?: string } } } };
+		expect(listFiles.description).toMatch(/absolute path/i);
+		expect(listFiles.inputSchema.properties.path.description).toMatch(/absolute path/i);
+
+		const search = await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "dazzi_search_files", arguments: { query: "report" } } });
+		expect(search.status).toBe(200);
+		expect(JSON.stringify(search.body)).toContain("[EMAIL]");
+		expect(JSON.stringify(search.body)).not.toContain("kim@corp.kr");
+
+		expect((await hub.tunnel(gatewayId, { path: "/api/search?q=report", principal })).status).toBe(401);
+		expect((await hub.tunnel(gatewayId, { path: "/api/status", principal })).status).toBe(401);
+		expect((await hub.tunnel(gatewayId, { path: "/mcp", method: "POST", principal: { ...principal, kind: "other" }, body: "{}" })).status).toBe(401);
+	});
+
+	it("lets the person turn off masking for AI apps; it stays on by default and across restarts", async () => {
+		const { hub, two, dirs } = await setup();
+		const before = await two.service.status();
+		expect(before.aiAppMode).toBe("pii-redacted");
+		expect(before.aiAppEndpoint).toBe(`${hub.url}/mcp`);
+		const principal = { kind: "oauth-grant", grantId: "g_1", clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata", clientName: "Claude" };
+		const search = () =>
+			hub.tunnel(before.gatewayId, { path: "/mcp", method: "POST", principal, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "dazzi_search_files", arguments: { query: "report" } } }) });
+
+		expect(JSON.stringify((await search()).body)).not.toContain("kim@corp.kr");
+
+		const unmasked = await two.service.setAiAppMode("full-access");
+		expect(unmasked.aiAppMode).toBe("full-access");
+		expect(JSON.stringify((await search()).body)).toContain("kim@corp.kr");
+
+		await two.service.stop();
+		const restarted = machine(dirs[1], "Desktop");
+		cleanup.push(() => restarted.service.stop());
+		expect((await restarted.service.status()).aiAppMode).toBe("full-access");
+
+		expect((await two.service.setAiAppMode("pii-redacted")).aiAppMode).toBe("pii-redacted");
 	});
 });

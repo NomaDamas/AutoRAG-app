@@ -1,0 +1,116 @@
+import {
+	type ClassifierModel,
+	createProvider,
+	envApiKeyAuth,
+	type Provider,
+} from "@earendil-works/pi-ai";
+import { typesafeSystemOneApi } from "@earendil-works/pi-ai/api/typesafe-system-one.lazy";
+import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+
+/**
+ * A decision provider that speaks the System One dialect (`POST <baseUrl>/systemone`) but is not in pi-ai's
+ * catalog. Adding another one is one entry in {@link SYSTEM_ONE_DECISION_PROVIDERS}: registration, credential
+ * detection, the env bridge, the default model, and provider order all derive from the table.
+ * A vendor whose address is per workspace (Alibaba Model Studio) does not belong here: a key alone cannot reach it,
+ * so it is a custom server whose decision models Detect finds.
+ */
+export interface SystemOneDecisionProvider {
+	readonly id: string;
+	readonly name: string;
+	readonly baseUrl: string;
+	/** API key env vars, first non-empty wins; the first is the one Dazzi stores a credential under. */
+	readonly apiKeyEnvVars: readonly string[];
+	readonly defaultModel: string;
+	readonly modelName: string;
+	readonly contextWindow: number;
+}
+
+export const SYSTEM_ONE_DECISION_PROVIDERS: readonly SystemOneDecisionProvider[] = [
+	{
+		id: "bivia",
+		name: "Bivia",
+		baseUrl: "https://api.articul8.ai/bivia/v1",
+		apiKeyEnvVars: ["BIVIA_API_KEY", "A8_API_KEY"],
+		defaultModel: "dec-1",
+		modelName: "Bivia (dec-1)",
+		contextWindow: 64000,
+	},
+];
+
+const BIVIA = SYSTEM_ONE_DECISION_PROVIDERS[0] as SystemOneDecisionProvider;
+export const BIVIA_PROVIDER_ID = BIVIA.id;
+export const BIVIA_BASE_URL = BIVIA.baseUrl;
+export const BIVIA_DEFAULT_MODEL = BIVIA.defaultModel;
+export const BIVIA_API_KEY_ENV = BIVIA.apiKeyEnvVars[0] as string;
+
+export const SYSTEM_ONE_DEFAULT_MODELS: Readonly<Record<string, string>> = Object.fromEntries(
+	SYSTEM_ONE_DECISION_PROVIDERS.map((provider) => [provider.id, provider.defaultModel]),
+);
+
+export function systemOneDecisionProvider(id: string): SystemOneDecisionProvider | undefined {
+	return SYSTEM_ONE_DECISION_PROVIDERS.find((provider) => provider.id === id);
+}
+
+export function getSystemOneEnvApiKey(
+	providerId: string,
+	env: Record<string, string | undefined> = process.env,
+): string | undefined {
+	for (const key of systemOneDecisionProvider(providerId)?.apiKeyEnvVars ?? []) {
+		const value = env[key];
+		if (value !== undefined && value.length > 0) return value;
+	}
+	return undefined;
+}
+
+export function systemOneProvider(spec: SystemOneDecisionProvider): Provider {
+	const { baseUrl } = spec;
+	const models: ClassifierModel<"typesafe-system-one">[] = [
+		{
+			type: "classifier",
+			id: spec.defaultModel,
+			name: spec.modelName,
+			api: "typesafe-system-one",
+			provider: spec.id,
+			baseUrl,
+			input: ["text", "image"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: spec.contextWindow,
+			compat: { imageInput: "assets", sendImageOptInHeader: false },
+		},
+	];
+	return createProvider({
+		id: spec.id,
+		name: spec.name,
+		baseUrl,
+		auth: {
+			apiKey: envApiKeyAuth(`${spec.name} API key`, spec.apiKeyEnvVars),
+		},
+		models,
+		classifiers: {
+			"typesafe-system-one": typesafeSystemOneApi(),
+		},
+	});
+}
+
+export function registerDecisionProviders(runtime: ModelRuntime): void {
+	for (const spec of SYSTEM_ONE_DECISION_PROVIDERS) {
+		if (runtime.getModelsOfType("classifier", spec.id).length === 0) {
+			runtime.registerNativeProvider(systemOneProvider(spec));
+		}
+	}
+}
+
+export const SYSTEM_ONE_CARRIER_PROVIDER_ID = "typesafe";
+
+export interface SystemOneServer {
+	readonly providerId: string;
+	readonly baseUrl: string;
+}
+
+/** A connected provider with no decision models of its own, named as the decision backend: asked on its own endpoint and key over pi's System One dialect. */
+export function systemOneServerFor(runtime: ModelRuntime, providerId: string): SystemOneServer | undefined {
+	if (systemOneDecisionProvider(providerId) !== undefined || runtime.getModelsOfType("classifier", providerId).length > 0) return undefined;
+	if (!runtime.hasConfiguredAuth(providerId)) return undefined;
+	const baseUrl = runtime.getModels(providerId)[0]?.baseUrl;
+	return baseUrl === undefined ? undefined : { providerId, baseUrl };
+}

@@ -53,6 +53,7 @@ interface ShellProps {
 	readonly onShowInspector?: () => void;
 	readonly navWidth?: number;
 	readonly searchRef?: RefObject<HTMLInputElement | null>;
+	readonly sidebarHidden?: boolean;
 }
 
 async function renderView(props: ShellProps = {}): Promise<void> {
@@ -63,6 +64,9 @@ async function renderView(props: ShellProps = {}): Promise<void> {
 				onBack={props.onBack ?? (() => undefined)}
 				inspectorHidden={props.inspectorHidden ?? false}
 				onShowInspector={props.onShowInspector ?? (() => undefined)}
+				sidebarHidden={props.sidebarHidden ?? false}
+				onHideSidebar={() => undefined}
+				onShowSidebar={() => undefined}
 				{...(props.searchRef === undefined ? {} : { searchRef: props.searchRef })}
 			/>,
 		);
@@ -179,5 +183,69 @@ describe("Settings as a takeover of the window", () => {
 			act(() => root.unmount());
 			root = createRoot(host);
 		}
+	});
+});
+
+const slot = (): HTMLElement => host.querySelector<HTMLElement>(".settings-sidebar-slot") as HTMLElement;
+const showSidebarButton = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.settings-main-head button[aria-label="Show sidebar"]');
+const wait = (ms: number): Promise<void> =>
+	act(async () => {
+		const { promise, resolve } = Promise.withResolvers<void>();
+		setTimeout(resolve, ms);
+		await promise;
+	});
+
+describe("Settings' sidebar slides in and out", () => {
+	it("opens with the sidebar hidden at once: no slide, nothing drawn in the slot", async () => {
+		await renderView({ sidebarHidden: true });
+		expect(slot().style.width).toBe("0px");
+		expect(slot().hasAttribute("data-sliding")).toBe(false);
+		expect(nav()).toBeNull();
+		expect(showSidebarButton()?.hasAttribute("inert")).toBe(false);
+	});
+
+	it("hiding runs the slot to zero and keeps the sidebar drawn, inert, until the slide is over", async () => {
+		await renderView({ navWidth: 240 });
+		expect(slot().style.width).toBe("240px");
+		await renderView({ navWidth: 240, sidebarHidden: true });
+		expect(slot().style.width).toBe("0px");
+		expect(slot().hasAttribute("data-sliding")).toBe(true);
+		expect(slot().className).toContain("transition-[width]");
+		expect(nav()).not.toBeNull();
+		expect(nav().style.width).toBe("240px");
+		expect(nav().hasAttribute("inert")).toBe(true);
+		expect(nav().getAttribute("aria-hidden")).toBe("true");
+		expect(showSidebarButton()).not.toBeNull();
+		await wait(300);
+		expect(nav()).toBeNull();
+	});
+
+	it("showing keeps the show button drawn, inert, while the sidebar slides back over its place", async () => {
+		await renderView({ navWidth: 240, sidebarHidden: true });
+		await renderView({ navWidth: 240 });
+		expect(slot().style.width).toBe("240px");
+		expect(slot().hasAttribute("data-sliding")).toBe(true);
+		expect(nav().hasAttribute("inert")).toBe(false);
+		expect(showSidebarButton()?.hasAttribute("inert")).toBe(true);
+		await wait(300);
+		expect(showSidebarButton()).toBeNull();
+	});
+
+	it("a width change alone does not slide", async () => {
+		await renderView({ navWidth: 240, sidebarHidden: true });
+		await renderView({ navWidth: 240 });
+		await renderView({ navWidth: 260 });
+		expect(slot().style.width).toBe("260px");
+		expect(slot().hasAttribute("data-sliding")).toBe(false);
+	});
+
+	it("keeps the show-inspector button drawn, inert, while the right sidebar slides back", async () => {
+		await renderView({ inspectorHidden: true });
+		const button = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.settings-main-head button[aria-label="Show inspector"]');
+		expect(button()?.hasAttribute("inert")).toBe(false);
+		await renderView({ inspectorHidden: false });
+		expect(button()?.hasAttribute("inert")).toBe(true);
+		await wait(300);
+		expect(button()).toBeNull();
 	});
 });

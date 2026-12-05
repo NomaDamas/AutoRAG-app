@@ -1,4 +1,4 @@
-import { isOfficialOcrModel, JEV_SLLM_BACKEND, jevBackendFor } from "./ai-roles";
+import { isOfficialOcrModel, JEV_SLLM_BACKEND, jevBackendFor, type RoleProviderRef } from "./ai-roles";
 import { isJsonObject, type AutoRagConfigUpdate, type JsonObject, type ModelCatalogEntry } from "./settings-contract";
 
 /**
@@ -52,8 +52,8 @@ export function decompositionConfigUpdates(entry: ModelCatalogEntry): AutoRagCon
 }
 
 /** The leaf write that makes `entry` the Jev model, with the backend its provider serves. */
-export function jevConfigUpdates(entry: ModelCatalogEntry): AutoRagConfigUpdate[] {
-	const backend = jevBackendFor(entry.provider);
+export function jevConfigUpdates(entry: ModelCatalogEntry, provider?: RoleProviderRef): AutoRagConfigUpdate[] {
+	const backend = jevBackendFor(provider ?? entry.provider);
 	return [{ path: ["jev"], value: { model: entry.id, ...(backend === undefined ? {} : { backend }) } }];
 }
 

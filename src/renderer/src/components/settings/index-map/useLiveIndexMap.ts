@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../../shared/error-reason";
 import { useEffect, useRef, useState } from "react";
 import type { IndexMap } from "../../../../../shared/index-map-contract";
 import { mapProgress, NO_PROGRESS, type MapProgress } from "./progress";
@@ -90,7 +91,7 @@ export function useLiveIndexMap(source: LiveIndexMapSource): LiveIndexMap {
 				},
 				(failure: unknown) => {
 					// Keep what is on screen; a first read with nothing to keep is the only failure the person sees.
-					if (alive) setState((current) => (current.map !== null ? current : { map: null, error: failure instanceof Error ? failure.message : String(failure), progress: NO_PROGRESS }));
+					if (alive) setState((current) => (current.map !== null ? current : { map: null, error: errorReason(failure), progress: NO_PROGRESS }));
 				},
 			).finally(() => {
 				reading = false;

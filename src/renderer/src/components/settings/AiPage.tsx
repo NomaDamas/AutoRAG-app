@@ -37,7 +37,7 @@ import {
 	visualParseOptionsFor,
 } from "./roleSupport";
 import { EmbeddingPicker } from "./EmbeddingPicker";
-import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, shouldAdoptManagedDecomposition } from "../../../../shared/ai-roles";
+import { DEFAULT_VISUAL_VLM, JEV_SLLM_BACKEND, jevBackendFor, type RoleProviderRef, shouldAdoptManagedDecomposition } from "../../../../shared/ai-roles";
 import {
 	decompositionConfigUpdates,
 	jevConfigUpdates,
@@ -88,7 +88,8 @@ interface MenuState {
 }
 
 /** Roles currently served by a provider, from the shared config. */
-function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, providerId: string, t: TFunction): readonly string[] {
+function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, provider: RoleProviderRef, t: TFunction): readonly string[] {
+	const providerId = provider.id;
 	const out: string[] = [];
 	const model = asRecord(getAt(snapshot.config, ["model"]));
 	if (stringOf(model?.provider) === providerId) out.push(t("settingsCore.ai.role.answer"));
@@ -97,7 +98,7 @@ function rolesUsingProvider(snapshot: AutoRagConfigSnapshot, providerId: string,
 	const rerank = asRecord(getAt(snapshot.config, ["rerank"]));
 	if (stringOf(rerank?.provider) === providerId) out.push(t("settingsCore.ai.role.rerank"));
 	const jev = asRecord(getAt(snapshot.config, ["jev"]));
-	const jevBackend = jevBackendFor(providerId);
+	const jevBackend = jevBackendFor(provider);
 	if (jevBackend !== undefined && stringOf(jev?.backend) === jevBackend) out.push(t("settingsCore.ai.role.jev"));
 	const visualParse = asRecord(getAt(snapshot.config, ["visualParse"]));
 	const visualModel = asRecord(asRecord(visualParse?.extractor)?.model);
@@ -144,8 +145,27 @@ export function AiPage({
 		void reload();
 	}, [reload, assistantRevision]);
 	const connect = useProviderConnect({ reload, onNotice: setNotice });
+	const [detecting, setDetecting] = useState(false);
+	const [detectMessage, setDetectMessage] = useState<string | null>(null);
+	const detectable = useMemo(() => (providers ?? []).filter((provider) => provider.authConfigured && provider.decisionDetectable === true), [providers]);
+	const detectDecision = useCallback(async (): Promise<void> => {
+		setDetecting(true);
+		setDetectMessage(null);
+		try {
+			let found = 0;
+			for (const server of detectable) found += (await settings.providersDetectDecision(server.id)).models.length;
+			await reload();
+			setDetectMessage(found > 0 ? t("settingsCore.ai.detectFound", { count: found }) : t("settingsCore.ai.detectNone"));
+		} catch (cause) {
+			setDetectMessage(errorText(cause));
+		} finally {
+			setDetecting(false);
+		}
+	}, [detectable, reload, t]);
 
 	const connected = useMemo(() => (providers ?? []).filter((provider) => provider.authConfigured), [providers]);
+	// A role looks broken only once the provider list is known; until then every provider counts as not connected.
+	const isBroken = (role: string): boolean => providers !== null && roleBroken(role, snapshot.config, connected);
 	const available = useMemo(() => (providers ?? []).filter((provider) => !provider.authConfigured), [providers]);
 	const catalogModels = useMemo(() => connected.flatMap((provider) => provider.models.map((model) => ({ provider, model }))), [connected]);
 	// Jev/rerank are not general LLM roles: offer only the backends/providers
@@ -222,7 +242,7 @@ export function AiPage({
 			setNotice(t("settingsCore.ai.envKeyCannotRemove", { name: provider.name }));
 			return;
 		}
-		const ops = providerRoleCleanup(snapshot.config, provider.id);
+		const ops = providerRoleCleanup(snapshot.config, provider);
 		try {
 			if (ops.length > 0) await run(ops);
 			if (provider.kind === "local" || provider.kind === "custom") await settings.providersRemove(provider.id);
@@ -280,7 +300,7 @@ export function AiPage({
 				</div>
 				<div className="ai-services">
 					{connected.map((provider) => {
-						const used = rolesUsingProvider(snapshot, provider.id, t);
+						const used = rolesUsingProvider(snapshot, provider, t);
 						const meta = `${provider.subscription ? t("settingsCore.ai.subscriptionAccount") : t(KIND_LABEL_KEY[provider.kind])}${provider.baseUrl === null ? "" : ` · ${provider.baseUrl}`}${used.length > 0 ? ` · ${t("settingsCore.ai.usedFor", { roles: used.join(", ") })}` : ""}`;
 						return (
 							<div className="ai-service-row" key={provider.id} title={meta}>
@@ -311,17 +331,17 @@ export function AiPage({
 					<p className="ai-section-desc">{t("settingsCore.ai.rolesDesc")}</p>
 				</div>
 				<div className="ai-roles">
-					<RoleRow role="answer" label={t("settingsCore.ai.answerModel")} hint={t("settingsCore.ai.answerHint")} current={answerLabel(snapshot, t)} currentTitle={roleTitle("answer", snapshot, t)} unset={answerUnset(snapshot)} broken={roleBroken("answer", snapshot.config, connected)} provider={selectedProvider("answer", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "answer" })} thinking={{ onOpen: (anchor) => setMenu({ kind: "thinking", anchor }) }} />
-					<RoleRow role="decomposition" label={t("settingsCore.ai.role.decomposition")} hint={t("settingsCore.ai.decompositionHint")} current={decompositionLabel(snapshot, t)} currentTitle={roleTitle("decomposition", snapshot, t)} broken={roleBroken("decomposition", snapshot.config, connected)} provider={selectedProvider("decomposition", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "decomposition" })} />
-					<RoleRow role="jev" label={t("settingsCore.ai.jevModel")} hint={t("settingsCore.ai.jevHint")} current={jevLabel(snapshot.config, t)} currentTitle={roleTitle("jev", snapshot, t)} broken={roleBroken("jev", snapshot.config, connected)} provider={selectedProvider("jev", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "jev" })} />
-					<RoleRow role="rerank" label={t("settingsCore.ai.rerankModel")} hint={t("settingsCore.ai.rerankHint")} current={rerankLabel(snapshot.config, t)} currentTitle={roleTitle("rerank", snapshot, t)} broken={roleBroken("rerank", snapshot.config, connected)} provider={selectedProvider("rerank", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "rerank" })} />
+					<RoleRow role="answer" label={t("settingsCore.ai.answerModel")} hint={t("settingsCore.ai.answerHint")} current={answerLabel(snapshot, t)} currentTitle={roleTitle("answer", snapshot, t)} unset={answerUnset(snapshot)} broken={isBroken("answer")} provider={selectedProvider("answer", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "answer" })} thinking={{ onOpen: (anchor) => setMenu({ kind: "thinking", anchor }) }} />
+					<RoleRow role="decomposition" label={t("settingsCore.ai.role.decomposition")} hint={t("settingsCore.ai.decompositionHint")} current={decompositionLabel(snapshot, t)} currentTitle={roleTitle("decomposition", snapshot, t)} broken={isBroken("decomposition")} provider={selectedProvider("decomposition", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "decomposition" })} />
+					<RoleRow role="jev" label={t("settingsCore.ai.jevModel")} hint={t("settingsCore.ai.jevHint")} current={jevLabel(snapshot.config, t)} currentTitle={roleTitle("jev", snapshot, t)} broken={isBroken("jev")} provider={selectedProvider("jev", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "jev" })} />
+					<RoleRow role="rerank" label={t("settingsCore.ai.rerankModel")} hint={t("settingsCore.ai.rerankHint")} current={rerankLabel(snapshot.config, t)} currentTitle={roleTitle("rerank", snapshot, t)} broken={isBroken("rerank")} provider={selectedProvider("rerank", snapshot.config, connected)} onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "rerank" })} />
 					<RoleRow
 						role="visualParse"
 						label={t("settingsCore.ai.visualParseModel")}
 						hint={t("settingsCore.ai.visualParseHint")}
 						current={visualParseLabel(snapshot.config, t)}
 						currentTitle={roleTitle("visualParse", snapshot, t)}
-						broken={roleBroken("visualParse", snapshot.config, connected)}
+						broken={isBroken("visualParse")}
 						provider={selectedProvider("visualParse", snapshot.config, connected)}
 						onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "visualParse" })}
 						action={
@@ -340,7 +360,7 @@ export function AiPage({
 						hint={t("settingsCore.ai.visualParseOcrHint")}
 						current={visualParseOcrLabel(snapshot.config, t)}
 						currentTitle={roleTitle("visualParseOcr", snapshot, t)}
-						broken={roleBroken("visualParseOcr", snapshot.config, connected)}
+						broken={isBroken("visualParseOcr")}
 						provider={selectedProvider("visualParseOcr", snapshot.config, connected)}
 						onOpen={(anchor) => setMenu({ kind: "picker", anchor, arg: "visualParseOcr" })}
 					/>
@@ -365,6 +385,7 @@ export function AiPage({
 					{menu.kind === "picker" ? (
 						<RolePicker
 							role={menu.arg ?? "answer"}
+							detect={menu.arg === "jev" && detectable.length > 0 ? { running: detecting, message: detectMessage, onDetect: () => void detectDecision() } : undefined}
 							models={
 								menu.arg === "jev"
 									? jevOptions
@@ -381,7 +402,7 @@ export function AiPage({
 							onPick={(entry) => {
 								closeMenu();
 								if (menu.arg === "decomposition") writeDecomposition(entry);
-								else if (menu.arg === "jev") void run(jevConfigUpdates(entry));
+								else if (menu.arg === "jev") void run(jevConfigUpdates(entry, connected.find((item) => item.id === entry.provider)));
 								else if (menu.arg === "rerank") void run(rerankConfigUpdates(entry));
 								else if (menu.arg === "visualParse") void run(visualParseVlmConfigUpdates(entry, snapshot.config));
 								else if (menu.arg === "visualParseOcr") void run(visualParseOcrRemoteConfigUpdates(entry, snapshot.config));

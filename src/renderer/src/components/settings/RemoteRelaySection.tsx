@@ -6,6 +6,7 @@ import { QrCode } from "./QrCode";
 import { PlainRow, Section, StatusDot } from "./SettingsKit";
 import { Switch } from "../primitives/Switch";
 
+
 export function RemoteRelaySection({ onError }: { readonly onError: (message: string) => void }): ReactElement | null {
 	const { t } = useTranslation();
 	const bridge = window.autorag.remoteRelay;
@@ -23,7 +24,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 			(next) => {
 				if (alive) setStatus(next);
 			},
-			(cause: unknown) => onError(cause instanceof Error ? cause.message : String(cause)),
+			(cause: unknown) => onError(errorReason(cause)),
 		);
 		const unsubscribe = bridge.onChange((next) => setStatus(next));
 		return () => {
@@ -39,7 +40,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 		try {
 			await action();
 		} catch (cause) {
-			onError(cause instanceof Error ? cause.message : String(cause));
+			onError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}
@@ -204,6 +205,7 @@ export function RemoteRelaySection({ onError }: { readonly onError: (message: st
 					</div>
 				</Section>
 			) : null}
+
 		</>
 	);
 }

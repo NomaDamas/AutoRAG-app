@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { RelayAgentAccessMode, RelayAgentTokenCreated, RemoteRelayStatus } from "../../../../shared/remote-relay-contract";
+import { Switch } from "../primitives/Switch";
 import { SelectField } from "./SelectField";
-import { Section, SettingsPageHead } from "./SettingsKit";
+import { PlainRow, Section, SettingsPageHead } from "./SettingsKit";
 
 export function ExternalAgentPage({ onError }: { readonly onError: (message: string) => void }): ReactElement | null {
 	const { t } = useTranslation();
@@ -72,6 +73,26 @@ export function ExternalAgentPage({ onError }: { readonly onError: (message: str
 	return (
 		<>
 			<SettingsPageHead title={t("settingsCore.remote.relay.agentTitle")} description={t("settingsCore.remote.relay.agentHint")} />
+			<Section anchor="remote-relay-ai-apps" title={t("settingsCore.remote.relay.aiAppTitle")} description={t("settingsCore.remote.relay.aiAppHint")}>
+				<div className="settings-plain">
+					<PlainRow anchor="remote-relay-ai-mask" name={t("settingsCore.remote.relay.aiAppMask")} hint={t("settingsCore.remote.relay.aiAppMaskHint")}>
+						<Switch
+							checked={status.aiAppMode !== "full-access"}
+							disabled={busy}
+							onChange={() => void run(async () => setStatus(await bridge.setAiAppMode(status.aiAppMode === "full-access" ? "pii-redacted" : "full-access")))}
+							ariaLabel={t("settingsCore.remote.relay.aiAppMask")}
+						/>
+					</PlainRow>
+				</div>
+				<div className="settings-remote-card">
+					{copyRow(t("settingsCore.remote.relay.aiAppUrl"), status.aiAppEndpoint)}
+					{status.aiAppMode === "full-access" ? (
+						<p className="settings-remote-error" role="status">
+							{t("settingsCore.remote.relay.aiAppUnmaskedWarning")}
+						</p>
+					) : null}
+				</div>
+			</Section>
 			<Section anchor="remote-relay-agent">
 				<div className="settings-remote-card">
 					{copyRow(t("settingsCore.remote.relay.mcpEndpoint"), status.mcpEndpoint)}

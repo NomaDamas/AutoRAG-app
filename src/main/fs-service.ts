@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import { randomUUID } from "node:crypto";
 import type { Dirent, Stats } from "node:fs";
 import { link, lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rename as fsRename, rm, rmdir, stat, symlink, writeFile } from "node:fs/promises";
@@ -159,9 +160,9 @@ async function trashOne(path: string, platform: NodeJS.Platform, trashItem: (pat
 		} catch (restoreError) {
 			throw new Error(
 				t("main.fs.restoreTempFailed", {
-					message: errorMessage(error),
+					message: errorReason(error),
 					name: basename(parked),
-					detail: errorMessage(restoreError),
+					detail: errorReason(restoreError),
 				}),
 			);
 		}

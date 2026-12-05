@@ -13,6 +13,7 @@
  * fall back to `credentialsSet` (the secret never enters renderer state).
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
@@ -127,9 +128,10 @@ export function useProviderConnect({ reload, onNotice, guided = false }: Provide
 			} catch (cause) {
 				endSession();
 				const message = errorText(cause);
+				const raw = cause instanceof Error ? cause.message : String(cause);
 				// Some Pi providers expose a key env var but no interactive /login;
 				// those keep the direct credential-store path.
-				if (authType === "api_key" && /interactive API-key login/iu.test(message)) setKeyModal(provider);
+				if (authType === "api_key" && /interactive API-key login/iu.test(raw)) setKeyModal(provider);
 				else onNotice(message);
 			}
 		})();
@@ -392,9 +394,10 @@ function ServerModal({
 							.then(() => onDone(t("settingsCore.ai.server.saved", { name: label.trim() })))
 							.catch((cause) => {
 								const message = errorText(cause);
+								const raw = cause instanceof Error ? cause.message : String(cause);
 								setError(message);
 								// A refused key reads as an auth failure; anything else is about the address.
-								setRefusedField(message === t("main.errors.provider.serverKeyRefused") || /\b(401|403)\b|unauthori[sz]ed|forbidden/iu.test(message) ? "key" : "url");
+								setRefusedField(message === t("main.errors.provider.serverKeyRefused") || /\b(401|403)\b|unauthori[sz]ed|forbidden/iu.test(raw) ? "key" : "url");
 								setBusy(false);
 							});
 					}}
@@ -424,7 +427,7 @@ function LoginModal({
 	return (
 		<ModalShell onClose={onCancel}>
 			<h2>{t("settingsCore.ai.connect.title", { name: state.providerName })}</h2>
-			{state.message !== null ? <p>{state.message}</p> : null}
+			{state.message !== null ? <p>{errorReason(state.message)}</p> : null}
 			{state.authUrl !== null ? (
 				<>
 					<p>{t("settingsCore.ai.loginModal.openManually")}</p>
@@ -472,7 +475,7 @@ function LoginModal({
 					</ModalActions>
 				</label>
 			) : null}
-			{state.error !== null ? <p className="settings-modal-error">{state.error}</p> : null}
+			{state.error !== null ? <p className="settings-modal-error">{errorReason(state.error)}</p> : null}
 			<ModalActions>
 				<button type="button" className="linear-btn" onClick={onCancel}>{t("common.cancel")}</button>
 			</ModalActions>

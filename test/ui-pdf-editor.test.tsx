@@ -67,6 +67,17 @@ function createMockBridge() {
 	const bridge: DocumentEditorBridge = {
 		open: vi.fn(),
 		save: vi.fn(),
+		imageSave: vi.fn(async (req) => ({
+			ok: true as const,
+			path: req.outputPath ?? req.path,
+			size: 128,
+			modifiedAt: new Date().toISOString(),
+			mtimeMs: Date.now(),
+		})),
+		imagePickSavePath: vi.fn(async () => null),
+		onImageAssetRequest: () => () => undefined,
+		imageAssetReply: vi.fn(async () => undefined),
+		onImageChanged: () => () => undefined,
 		pdfApply: vi.fn(async (req) => {
 			applied.push(req);
 			return {

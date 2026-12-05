@@ -1,3 +1,4 @@
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
@@ -402,7 +403,7 @@ export function AppCustomizerPanel({
 					setTurns((prev) =>
 						prev.map((turn) =>
 							turn.id === runId
-								? { ...turn, status: "error", error: cause instanceof Error ? cause.message : String(cause) }
+								? { ...turn, status: "error", error: errorReason(cause) }
 								: turn,
 						),
 					);
@@ -514,7 +515,7 @@ export function AppCustomizerPanel({
 								) : null}
 								{turn.error !== null ? (
 									<div className="customizer-turn__error" role="alert">
-										<p className="customizer-turn__error-text">{turn.error}</p>
+										<p className="customizer-turn__error-text">{errorReason(turn.error)}</p>
 										<button
 											type="button"
 											className="linear-btn"

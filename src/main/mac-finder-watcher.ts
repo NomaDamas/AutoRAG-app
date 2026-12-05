@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { isMacDiskImageFilePath, isMacPackagePath } from "../shared/default-file-manager-contract";
 
 const execFileAsync = promisify(execFile);
 const OSASCRIPT_BIN = "/usr/bin/osascript";
@@ -56,7 +57,8 @@ export function fileUrlToMacPath(rawUrl: string): string | null {
 	const trimmed = rawUrl.trim();
 	if (trimmed === "" || !trimmed.startsWith("file://")) return null;
 	try {
-		const path = fileURLToPath(trimmed);
+		// A Finder URL is always a POSIX path, whatever machine decodes it.
+		const path = fileURLToPath(trimmed, { windows: false });
 		if (path.length > 1 && path.endsWith("/")) {
 			return path.slice(0, -1);
 		}
@@ -68,15 +70,23 @@ export function fileUrlToMacPath(rawUrl: string): string | null {
 
 /**
  * Pure check for whether a macOS POSIX path opened in a Finder window is a real
- * user folder Dazzi should intercept, versus Trash or internal Finder virtual views
- * (Recents `.cannedSearch`, `.Trash`, `.Trashes`).
+ * user folder Dazzi should intercept, versus Trash, internal Finder virtual views
+ * (Recents `.cannedSearch`, `.Trash`, `.Trashes`), Time Machine mounts, macOS
+ * packages/bundles (`.app`, `.sparsebundle`, `.pages`), or disk image files.
  */
 export function isInterceptableMacFinderPath(path: string): boolean {
 	if (!path.startsWith("/")) return false;
+	const normalized = path.length > 1 ? path.replace(/\/+$/u, "") : path;
 	// Never intercept Trash or per-volume .Trashes folders.
-	if (/(?:^|\/)\.Trash(?:es)?(?:\/|$)/u.test(path)) return false;
+	if (/(?:^|\/)\.Trash(?:es)?(?:\/|$)/u.test(normalized)) return false;
 	// Never intercept Finder's built-in smart folders / Recents (`myDocuments.cannedSearch`, etc.).
-	if (path.endsWith(".cannedSearch") || path.includes("/Finder.app/Contents/")) return false;
+	if (normalized.endsWith(".cannedSearch") || normalized.includes("/Finder.app/Contents/")) return false;
+	// Never intercept macOS system/overview roots or Time Machine local snapshots.
+	if (normalized === "/Volumes" || normalized === "/Network" || normalized === "/dev" || normalized.startsWith("/Volumes/.timemachine")) {
+		return false;
+	}
+	// Never intercept macOS packages/bundles (e.g. "Show Package Contents" on .app/.pages/.sparsebundle) or disk images.
+	if (isMacPackagePath(normalized) || isMacDiskImageFilePath(normalized)) return false;
 	return true;
 }
 
@@ -164,6 +174,8 @@ export interface MacFinderWatcherDeps {
 	readonly onError?: (error: string) => void;
 	/** Injectable JXA runner for unit tests; defaults to `/usr/bin/osascript -l JavaScript`. */
 	readonly runJxa?: (script: string, args: readonly string[]) => Promise<string>;
+	/** Checks whether a `/Volumes/...` path is a mounted disk image (`.dmg`/`.iso`/`.sparseimage`). */
+	readonly isDiskImageMount?: (path: string) => Promise<boolean>;
 }
 
 const DEFAULT_POLL_MS = 220;
@@ -237,6 +249,8 @@ export function createMacFinderWatcher(deps: MacFinderWatcherDeps): MacFinderWat
 
 				if (now < suppressedUntil) continue;
 				if (win.path === null || !isInterceptableMacFinderPath(win.path)) continue;
+				// Never hijack mounted disk images (.dmg/.iso/.sparseimage) so Finder's DMG installer layout stays intact.
+				if (deps.isDiskImageMount && (await deps.isDiskImageMount(win.path))) continue;
 
 				// Close the intercepted Finder window first so the user lands straight in Dazzi.
 				try {

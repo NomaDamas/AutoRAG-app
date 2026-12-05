@@ -23,6 +23,7 @@ import {
 import { canonicalDatasourceTemplate } from "../../../../shared/datasource-template";
 import { LARK_MARK } from "./larkMark";
 import { SLACK_MARK } from "./slackMark";
+import { TEAMS_MARK, TEAMS_MARK_VIEWBOX } from "./teamsMark";
 
 const BRAND_BY_TEMPLATE: Readonly<Record<string, SimpleIcon>> = {
 	discord: siDiscord,
@@ -57,8 +58,8 @@ export function brandFill(hex: string): string {
 	return luma < MIN_BRAND_LUMA ? "currentColor" : `#${hex}`;
 }
 
-export function SourceIcon({ type, label, small = false }: { readonly type: string; readonly label: string; readonly small?: boolean }): ReactElement {
-	const size = small ? 12 : 18;
+export function SourceIcon({ type, label, small = false, large = false }: { readonly type: string; readonly label: string; readonly small?: boolean; readonly large?: boolean }): ReactElement {
+	const size = small ? 12 : large ? 22 : 18;
 	// A connection written before a template was renamed (`hister`) draws the renamed template's icon.
 	const kind = canonicalDatasourceTemplate(type);
 	const brand = BRAND_BY_TEMPLATE[kind];
@@ -78,6 +79,20 @@ export function SourceIcon({ type, label, small = false }: { readonly type: stri
 				))}
 			</svg>
 		);
+	} else if (kind === "teams") {
+		mark = (
+			<svg viewBox={TEAMS_MARK_VIEWBOX} width={size} height={size} role="img" aria-label={label} focusable="false">
+				{TEAMS_MARK.map((shape, index) => {
+					if (shape.kind === "circle") {
+						return <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} opacity={shape.opacity} />;
+					}
+					if (shape.kind === "polygon") {
+						return <polygon key={index} points={shape.points} fill={shape.fill} opacity={shape.opacity} />;
+					}
+					return <path key={index} d={shape.d} fill={shape.fill} opacity={shape.opacity} />;
+				})}
+			</svg>
+		);
 	} else if (kind === "lark") {
 		mark = (
 			<svg viewBox="0 0 48 48" width={size} height={size} role="img" aria-label={label} focusable="false">
@@ -89,5 +104,5 @@ export function SourceIcon({ type, label, small = false }: { readonly type: stri
 	} else {
 		mark = <span aria-hidden="true">{(label.trim().slice(0, 1) || "·").toUpperCase()}</span>;
 	}
-	return <span className={`settings-app-icon${small ? " is-sm" : ""}`}>{mark}</span>;
+	return <span className={`settings-app-icon${small ? " is-sm" : large ? " is-lg" : ""}`}>{mark}</span>;
 }

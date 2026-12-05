@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { getDocument, GlobalWorkerOptions, PasswordResponses, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist";
@@ -114,7 +115,7 @@ export function PdfView({ file, anchor = null }: { readonly file: PreviewDocumen
 				setOpened({ pdf: loaded, boxes: Array.from({ length: loaded.numPages }, () => box) });
 			})
 			.catch((caught: unknown) => {
-				if (!cancelled) setError(caught instanceof Error ? caught.message : t("quickLook.pdf.openFailed"));
+				if (!cancelled) setError(errorReason(caught, t("quickLook.pdf.openFailed")));
 			});
 		return () => {
 			cancelled = true;

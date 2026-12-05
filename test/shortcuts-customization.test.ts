@@ -32,8 +32,26 @@ afterEach(async () => {
 });
 
 describe("shortcuts-contract fixed catalog & normalization", () => {
+	it("binds Back and Forward to Finder's ⌘[ and ⌘], and to Explorer's Alt+← and Alt+→ on Windows", () => {
+		expect(SHORTCUT_CATALOG.find((item) => item.id === "goBack")?.defaultChord).toBe("Mod+[");
+		expect(SHORTCUT_CATALOG.find((item) => item.id === "goForward")?.defaultChord).toBe("Mod+]");
+		expect(WINDOWS_EXPLORER_SHORTCUT_OVERRIDES.goBack).toBe("Alt+ArrowLeft");
+		expect(WINDOWS_EXPLORER_SHORTCUT_OVERRIDES.goForward).toBe("Alt+ArrowRight");
+		expect(normalizeShortcutActionId("뒤로 가기")).toBe("goBack");
+		expect(normalizeShortcutActionId("앞으로")).toBe("goForward");
+	});
+
+	it("binds Previous and Next Tab to Finder's ⇧⌘[ and ⇧⌘], and to Explorer's Ctrl+Shift+Tab and Ctrl+Tab on Windows", () => {
+		expect(SHORTCUT_CATALOG.find((item) => item.id === "prevTab")?.defaultChord).toBe("Mod+Shift+[");
+		expect(SHORTCUT_CATALOG.find((item) => item.id === "nextTab")?.defaultChord).toBe("Mod+Shift+]");
+		expect(WINDOWS_EXPLORER_SHORTCUT_OVERRIDES.prevTab).toBe("Mod+Shift+Tab");
+		expect(WINDOWS_EXPLORER_SHORTCUT_OVERRIDES.nextTab).toBe("Mod+Tab");
+		expect(normalizeShortcutActionId("이전 탭")).toBe("prevTab");
+		expect(normalizeShortcutActionId("next tab")).toBe("nextTab");
+	});
+
 	it("contains only existing default-bound shortcuts, keeps dismiss (Esc) locked, and rejects arbitrary unknown actions", () => {
-		expect(SHORTCUT_IDS.length).toBe(26);
+		expect(SHORTCUT_IDS.length).toBe(32);
 		expect(SHORTCUT_CATALOG.map((item) => item.id)).toEqual([...SHORTCUT_IDS]);
 
 		for (const locked of ["dismiss", "escape", "esc", "닫기", "취소"]) {
@@ -255,6 +273,9 @@ describe("resolveKeyAction with custom ShortcutSettings", () => {
 		expect(resolveKeyAction({ key: "g", meta: true, shift: true, alt: false }, { zone: "finder", typing: true }, mac)).toEqual({
 			type: "editPath",
 		});
+		// A Mac Finder preset saved when ⇧⌘G was still an override keeps that preset after it became the default.
+		const storedMacFinder = { overrides: { ...MAC_FINDER_SHORTCUT_OVERRIDES, editPath: "Mod+Shift+G" } };
+		expect(activeShortcutPreset(storedMacFinder)).toBe("macFinder");
 
 		const win = shortcutSettingsForPreset("windowsExplorer");
 		expect(win.overrides).toEqual(WINDOWS_EXPLORER_SHORTCUT_OVERRIDES);

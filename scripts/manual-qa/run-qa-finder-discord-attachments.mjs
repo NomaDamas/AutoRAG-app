@@ -205,11 +205,11 @@ try {
 
 	// 8. Korean.
 	await page.locator(".sidebar__item--settings").click();
-	await page.waitForSelector(selectField("App Language"), { timeout: 15_000 }).catch(async () => {
+	await page.waitForSelector(selectField("Display Language"), { timeout: 15_000 }).catch(async () => {
 		await page.locator(".settings-nav-item", { hasText: "General" }).click();
-		await page.waitForSelector(selectField("App Language"), { timeout: 15_000 });
+		await page.waitForSelector(selectField("Display Language"), { timeout: 15_000 });
 	});
-	await pickSelect(page.locator(selectField("App Language")), "ko");
+	await pickSelect(page.locator(selectField("Display Language")), "ko");
 	await page.waitForFunction(() => document.querySelector(".sidebar__item--settings")?.getAttribute("aria-label") === "설정", null, { timeout: 10_000 });
 	const korean = (await discordRows().allInnerTexts()).map((text) => text.trim());
 	check("the row keeps its product name in Korean", JSON.stringify(korean) === JSON.stringify(["Discord"]), JSON.stringify(korean));
