@@ -34,8 +34,8 @@ describe("VERSION_FLOORS", () => {
 		expect(VERSION_FLOORS.dupey).toBe(librarian.dupey);
 		expect(VERSION_FLOORS.jikji).toBe(librarian.jikji);
 		expect(compareVersions("0.7.0", VERSION_FLOORS.minsync)).toBeLessThan(0);
-		expect(compareVersions("0.3.1", VERSION_FLOORS.dupey)).toBeLessThan(0);
-		expect(() => assertVersionFloor("dupey", "0.3.1", VERSION_FLOORS.dupey)).toThrow(/dupey 0\.3\.1 is below the required 0\.3\.2/u);
+		expect(compareVersions("0.3.2", VERSION_FLOORS.dupey)).toBeLessThan(0);
+		expect(() => assertVersionFloor("dupey", "0.3.2", VERSION_FLOORS.dupey)).toThrow(/dupey 0\.3\.2 is below the required 0\.3\.3/u);
 	});
 
 	it("keeps mailcrawl at 0.3.0+ for local mail archive indexing and lazykatok at 0.3.3+ for the embedding daemon", () => {
