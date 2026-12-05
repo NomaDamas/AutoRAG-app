@@ -10,6 +10,7 @@
  * interface language is remembered and re-sent, since a fresh thread starts in the fallback language.
  */
 
+import { errorReason } from "../shared/error-reason";
 import type { DupeyScanResult } from "@autorag/librarian";
 import { createWorkerClient, serveWorkerPort, type WorkerClient } from "../shared/fs-worker-protocol";
 import { t } from "../shared/i18n/core";
@@ -121,7 +122,7 @@ export function createLibrarianClient(deps: LibrarianClientDeps): LibrarianClien
 		started.ready.catch(() => undefined);
 		thread.onExit((code, error) => {
 			if (running === started) running = null;
-			const reason = new Error(error === null ? t("main.worker.librarianExited", { code: code ?? "?" }) : t("main.worker.librarianFailed", { message: error.message }));
+			const reason = new Error(error === null ? t("main.worker.librarianExited", { code: code ?? "?" }) : t("main.worker.librarianFailed", { message: errorReason(error) }));
 			for (const reject of [...inFlight]) reject(reason);
 			inFlight.clear();
 		});
@@ -152,6 +153,7 @@ export function createLibrarianClient(deps: LibrarianClientDeps): LibrarianClien
 	return {
 		fileNameSearch: {
 			search: (query, scope) => call(LIBRARIAN_OP.fileNameSearch, scope === undefined ? [query] : [query, scope]),
+			covers: (folder) => call(LIBRARIAN_OP.fileNameCovers, [folder]),
 			ensureDaemon: async () => {
 				try {
 					await call(LIBRARIAN_OP.fileNameEnsureDaemon);

@@ -18,7 +18,7 @@ export type LockedSidebarItemId = (typeof LOCKED_SIDEBAR_ITEM_IDS)[number];
 export const SIDEBAR_SECTION_IDS = ["favorites", "cloud", "connections", "locations", "tags"] as const;
 export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
 
-export const HIDEABLE_SIDEBAR_SECTION_IDS = ["cloud", "connections", "locations", "tags"] as const;
+export const HIDEABLE_SIDEBAR_SECTION_IDS = ["favorites", "cloud", "connections", "locations", "tags"] as const;
 export type HideableSidebarSectionId = (typeof HIDEABLE_SIDEBAR_SECTION_IDS)[number];
 
 /** Standard OS favorite folder kinds in their default Finder order. */
@@ -57,8 +57,9 @@ export interface SidebarSettings {
 	 */
 	readonly hiddenItems: readonly string[];
 	/**
-	 * Sections hidden as a whole (`cloud`, `locations`, `tags`).
-	 * `favorites` cannot be hidden because `AI Search` and `Automations` live in it.
+	 * Sections hidden as a whole (`favorites`, `cloud`, `locations`, `tags`).
+	 * Hiding `favorites` hides its heading and folder rows; the locked app rows
+	 * (`AI Search`) stay at the top of the sidebar on their own.
 	 */
 	readonly hiddenSections: readonly HideableSidebarSectionId[];
 	/**
@@ -283,7 +284,7 @@ function uniqueStrings(values: Iterable<string>): string[] {
 /**
  * Sanitizes and normalizes any persisted or partial `SidebarSettings` object:
  * - Strips locked items (`app:aiSearch`, `app:automations`) from `hiddenItems` and `favoritesOrder`.
- * - Rejects `"favorites"` in `hiddenSections`.
+ * - Keeps only hideable section IDs in `hiddenSections`.
  * - Guarantees `sectionOrder` contains all 4 sections with `"favorites"` first when not explicitly moved,
  *   and every section present exactly once.
  * - Deduplicates `customFavorites` by normalized non-empty path.
@@ -404,4 +405,34 @@ export function isDefaultSidebarSettings(sidebar: SidebarSettings | undefined): 
 		norm.customFavorites.length === 0 &&
 		norm.sectionOrder.every((section, index) => section === DEFAULT_SIDEBAR_SETTINGS.sectionOrder[index])
 	);
+}
+
+/**
+ * What a phone hides from 둘러보기, on top of the desktop sidebar's own layout. The phone's list is the sidebar's
+ * list minus these, so a folder pinned on the desktop shows up on the phone too, and hiding one on the phone
+ * leaves the desktop sidebar as it was.
+ */
+export interface MobileBrowseSettings {
+	/** Favorites rows hidden on the phone only (`place:<kind>`, `custom:<path>`). */
+	readonly hiddenItems: readonly string[];
+	/** Sections hidden on the phone only. */
+	readonly hiddenSections: readonly HideableSidebarSectionId[];
+}
+
+export const DEFAULT_MOBILE_BROWSE_SETTINGS: MobileBrowseSettings = { hiddenItems: [], hiddenSections: [] };
+
+export function normalizeMobileBrowseSettings(raw: unknown): MobileBrowseSettings {
+	if (typeof raw !== "object" || raw === null) return DEFAULT_MOBILE_BROWSE_SETTINGS;
+	const candidate = raw as Partial<Record<keyof MobileBrowseSettings, unknown>>;
+	const { hiddenItems, hiddenSections } = normalizeSidebarSettings({ hiddenItems: candidate.hiddenItems, hiddenSections: candidate.hiddenSections });
+	return { hiddenItems, hiddenSections };
+}
+
+/** The sidebar layout a phone draws 둘러보기 from: the desktop's, with the phone's own hidden rows and sections added. */
+export function mobileSidebarOf(sidebar: SidebarSettings, mobile: MobileBrowseSettings): SidebarSettings {
+	return {
+		...sidebar,
+		hiddenItems: uniqueStrings([...sidebar.hiddenItems, ...mobile.hiddenItems]),
+		hiddenSections: uniqueStrings([...sidebar.hiddenSections, ...mobile.hiddenSections]) as HideableSidebarSectionId[],
+	};
 }

@@ -112,7 +112,7 @@ describe("app-customizer toolkit & settings-customizer profile", () => {
 			"call-1",
 			{
 				hideItems: ["app:aiSearch", "자동화", "music", "movies"],
-				hideSections: ["favorites", "cloud"],
+				hideSections: ["즐겨찾기", "cloud"],
 			},
 			undefined,
 			undefined,
@@ -124,7 +124,7 @@ describe("app-customizer toolkit & settings-customizer profile", () => {
 
 		const saved1 = await settings.get();
 		expect(saved1.sidebar.hiddenItems).toEqual(["place:music", "place:movies"]);
-		expect(saved1.sidebar.hiddenSections).toEqual(["cloud"]);
+		expect(saved1.sidebar.hiddenSections).toEqual(["favorites", "cloud"]);
 
 		// Now test showOnlyFavorites: hides all other OS favorites while keeping AI Search, Automations, and Downloads
 		await updateSidebar.execute(

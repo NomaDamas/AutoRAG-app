@@ -18,7 +18,7 @@
  * Run `bun run build` first, then (VM, no focus steal):
  *   bun run qa script --vm --skip-build scripts/manual-qa/run-qa-settings-takeover.mjs
  */
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -94,11 +94,7 @@ const sweep = () => {
 	swept = true;
 	app?.close().catch(() => undefined);
 	server.close();
-	try {
-		rmRetry(WORK);
-	} catch {
-		rmSync(WORK, { recursive: true, force: true });
-	}
+	rmRetry(WORK);
 };
 process.on("exit", sweep);
 
@@ -223,7 +219,18 @@ try {
 	await shot("03-assistant-chat");
 
 	const colours = await page.evaluate(() => { const col = document.querySelector(".inspector-column"); const panel = document.querySelector('[data-testid="app-customizer-panel"]:not([hidden])'); const head = document.querySelector(".inspector-head"); const bg = (el) => { for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c !== "rgba(0, 0, 0, 0)") return c; } return null; }; return { head: bg(head), panel: bg(panel), col: bg(col) }; });
-	check("the right sidebar's top band is the same colour as the chat below it", colours.head === colours.panel, JSON.stringify(colours));
+	// The right column is drawn like the file inspector (f960d936): its top band is the window colour of the toolbar row,
+	// the chat under it the column's one grey (--bg-subtle).
+	const tokens = await page.evaluate(() => {
+		const resolve = (name) => {
+			const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: `position:fixed;visibility:hidden;background:var(${name})` }));
+			const colour = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return colour;
+		};
+		return { window: resolve("--bg-window"), subtle: resolve("--bg-subtle") };
+	});
+	check("the right sidebar is drawn like the file inspector: a window-coloured top band over the grey chat", colours.head === tokens.window && colours.panel === tokens.subtle, JSON.stringify({ colours, tokens }));
 	// 4. Hide / show the right sidebar.
 	const hideBox = await box('.inspector-head button[aria-label="Hide inspector"]');
 	await page.locator('.inspector-head button[aria-label="Hide inspector"]').click();
@@ -231,10 +238,18 @@ try {
 	check("hiding the right sidebar leaves Settings' own show button", (await shown('.settings-main-head button[aria-label="Show inspector"]')) && !(await shown(".inspector-column")));
 	const showBox = await box('.settings-main-head button[aria-label="Show inspector"]');
 	const windowWidth = await page.evaluate(() => innerWidth);
+	// Windows and Linux draw minimize / maximize / close over the top-right corner; the page leaves them this gutter.
+	// The variable is a calc() over env(titlebar-area-*): resolve it through an element's width, not its text.
+	const gutter = await page.evaluate(() => {
+		const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: "position:fixed;visibility:hidden;width:var(--window-controls-gutter)" }));
+		const width = probe.getBoundingClientRect().width;
+		probe.remove();
+		return width;
+	});
 	check(
-		"the show button keeps the Finder toolbar's margins: centred in a toolbar-high row, 12px from the right edge, level with the hide button",
-		showBox !== null && hideBox !== null && showBox.y + showBox.height / 2 === 26 && windowWidth - showBox.right === 12 && showBox.y === hideBox.y && showBox.height === hideBox.height,
-		JSON.stringify({ showBox, hideBox, windowWidth }),
+		"the show button keeps the Finder toolbar's margins: centred in a toolbar-high row, 12px from the right edge (beside the window controls), level with the hide button",
+		showBox !== null && hideBox !== null && showBox.y + showBox.height / 2 === 26 && windowWidth - showBox.right === 12 + gutter && showBox.y === hideBox.y && showBox.height === hideBox.height,
+		JSON.stringify({ showBox, hideBox, windowWidth, gutter }),
 	);
 	await shot("04-right-sidebar-hidden");
 	await page.locator('.settings-main-head button[aria-label="Show inspector"]').click();
@@ -283,6 +298,8 @@ try {
 	await shot("06-settings-finder-sidebar-hidden");
 	await page.locator('.settings-main-head button[aria-label="Show sidebar"]').click();
 	await page.waitForSelector("aside.settings-sidebar", { state: "visible" });
+	// The sidebar slides in (--dur-sidebar, 250ms): measure it once it is all there.
+	await page.waitForTimeout(400);
 	const navShown = await box("aside.settings-sidebar");
 	check("Settings' show-sidebar button brings its sidebar back at the sidebar width", navShown !== null && navShown.x === 0 && navShown.width === sidebarBefore.width, JSON.stringify(navShown));
 	// The shared switch is on again: Back lands in a Finder whose sidebar is shown (Settings' sidebar, with Back in its footer, is the
@@ -296,7 +313,7 @@ try {
 	await page.locator(".sidebar__item--settings").click();
 	await page.waitForSelector(".settings-view");
 	await page.locator(".settings-nav-item", { hasText: "General" }).click();
-	await pickSelect(page.locator(selectField("App Language")), "ko");
+	await pickSelect(page.locator(selectField("Display Language")), "ko");
 	await page.waitForFunction(() => document.querySelector(".settings-sidebar-back")?.textContent?.trim() === "앱으로 돌아가기", null, { timeout: 10_000 });
 	check("the back row follows the interface language", (await page.locator(".settings-sidebar-back").innerText()).trim() === "앱으로 돌아가기");
 	await shot("07-settings-ko");

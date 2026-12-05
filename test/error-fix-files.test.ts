@@ -95,7 +95,8 @@ describe("reading the config", () => {
 		const text = await call(tools(), "read", { path: configPath });
 
 		expect(text).not.toContain("s3cret-value");
-		expect(text).toContain(join(root, "Docs"));
+		// The config is JSON, so a Windows path shows with its backslashes escaped.
+		expect(text).toContain(JSON.stringify(join(root, "Docs")).slice(1, -1));
 		expect(text).toContain("__AUTORAG_SECRET_REDACTED__");
 	});
 

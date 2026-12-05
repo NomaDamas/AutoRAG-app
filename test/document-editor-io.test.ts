@@ -91,11 +91,11 @@ describe("document editor file I/O", () => {
 
 	it("refuses unsupported file extensions and relative paths", async () => {
 		const dir = makeWorkDir();
-		const pngPath = join(dir, "photo.png");
-		writeFileSync(pngPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+		const mp4Path = join(dir, "clip.mp4");
+		writeFileSync(mp4Path, Buffer.from([0x00, 0x00, 0x00, 0x18]));
 
-		await expect(openDocumentForEditor(pngPath)).rejects.toThrow();
+		await expect(openDocumentForEditor(mp4Path)).rejects.toThrow();
 		await expect(openDocumentForEditor("relative/plan.md")).rejects.toThrow();
-		await expect(saveDocumentText({ path: pngPath, text: "nope" })).rejects.toThrow();
+		await expect(saveDocumentText({ path: mp4Path, text: "nope" })).rejects.toThrow();
 	});
 });

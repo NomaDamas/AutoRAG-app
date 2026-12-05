@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { previewStreamUrl, previewVideoAudioUrl, type AudioMetadata, type PreviewDocument } from "../shared/contract";
+import { previewStreamUrl, type AudioMetadata, type PreviewDocument } from "../shared/contract";
 import { formatClock, formatFinderSize } from "../shared/format";
 import { needsPlaybackCopy } from "../shared/video-playback";
 import { useChrome } from "./chrome";
-import { followVideo } from "./audio-follow";
 import { FallbackView } from "./fallback";
+import { useVideoAudioSidecar, useVideoCopy } from "./video-source";
 import { ContinueIcon, LoopIcon, PauseIcon, PictureInPictureIcon, PlayIcon, SkipIcon, SpeakerIcon } from "./icons";
 
 const SKIP_SECONDS = 15;
@@ -14,8 +14,6 @@ const VIDEO_SPEEDS = [1, 1.25, 1.5, 2, 0.5] as const;
 const AUDIO_SPEEDS = [1, 1.25, 1.5, 2, 0.75] as const;
 /** The playing HUD fades after this long without the pointer moving. */
 const HUD_IDLE_MS = 2500;
-/** A video copy that is not ready this soon gets the progress notice; a cached one arrives sooner and shows none. */
-const PREPARING_NOTICE_MS = 400;
 /** The audio panel is a fixed card in the reference: 620 × 368 with the toolbar. */
 const AUDIO_BODY = { width: 620, height: 322 } as const;
 const WAVE_BARS = 56;
@@ -39,7 +37,7 @@ const INITIAL: MediaState = { playing: false, time: 0, duration: 0, volume: 1, m
 const EVENTS = ["play", "pause", "ended", "timeupdate", "durationchange", "loadedmetadata", "volumechange", "ratechange", "seeked"] as const;
 
 /** Mirrors an `<audio>`/`<video>` element into React state and exposes its controls. */
-function useMedia(element: HTMLMediaElement | null): MediaState & {
+export function useMedia(element: HTMLMediaElement | null): MediaState & {
 	readonly toggle: () => void;
 	readonly seek: (seconds: number) => void;
 	readonly skip: (seconds: number) => void;
@@ -167,48 +165,6 @@ function Track({
 	);
 }
 
-/**
- * Sound for a video the page cannot decode (AC-3, DTS, ... : Chromium plays the
- * picture and stays silent). Main says which audio track needs ffmpeg; it is played
- * by a hidden `<audio>` that follows the video (see audio-follow.ts). A file whose
- * audio the page plays itself gets nothing here, and a video that turns out to
- * decode its own sound drops the sidecar.
- */
-function useVideoAudioSidecar(element: HTMLVideoElement | null, path: string, enabled: boolean): void {
-	const { bridge } = useChrome();
-	useEffect(() => {
-		if (element === null || !enabled) return;
-		let cancelled = false;
-		let drop: (() => void) | null = null;
-		bridge.videoAudio(path).then(
-			(plan) => {
-				if (cancelled || plan.kind !== "sidecar") return;
-				const audio = new Audio();
-				audio.preload = "auto";
-				audio.src = previewVideoAudioUrl(path, plan.track);
-				const unfollow = followVideo(element, audio, {
-					hasNativeAudio: () => Number(Reflect.get(element, "webkitAudioDecodedByteCount") ?? 0) > 0,
-					onNativeAudio: () => drop?.(),
-				});
-				drop = () => {
-					unfollow();
-					// Detaching the source ends the request, which stops ffmpeg.
-					audio.removeAttribute("src");
-					audio.load();
-					drop = null;
-				};
-			},
-			(caught: unknown) => {
-				if (!cancelled && !(caught instanceof Error)) throw caught;
-			},
-		);
-		return () => {
-			cancelled = true;
-			drop?.();
-		};
-	}, [bridge, element, path, enabled]);
-}
-
 /** HTMLMediaElement MediaError codes that indicate a codec/decoder failure rather than a network or abort error. */
 const MEDIA_ERR_DECODE = 3;
 const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
@@ -232,12 +188,13 @@ function VideoPlayer({
 	readonly onDecodeFailure?: ((currentTime: number) => void) | undefined;
 }): ReactElement {
 	const { t } = useTranslation();
+	const { bridge } = useChrome();
 	const [element, setElement] = useState<HTMLVideoElement | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [idle, setIdle] = useState(false);
 	const media = useMedia(element);
 	useArrowSeek(media.skip);
-	useVideoAudioSidecar(element, file.path, withSidecar);
+	useVideoAudioSidecar(bridge, element, file.path, withSidecar);
 	useEffect(() => {
 		if (element === null || startTime === undefined || startTime <= 0) return;
 		const apply = (): void => {
@@ -369,52 +326,7 @@ function VideoCopyView({
 }): ReactElement {
 	const { t } = useTranslation();
 	const { bridge } = useChrome();
-	const [src, setSrc] = useState<string | null>(null);
-	const [failed, setFailed] = useState(false);
-	const [fraction, setFraction] = useState(0);
-	const [noticeShown, setNoticeShown] = useState(false);
-	useEffect(() => {
-		const id = crypto.randomUUID();
-		let cancelled = false;
-		setSrc(null);
-		setFailed(false);
-		setFraction(0);
-		setNoticeShown(false);
-		const notice = window.setTimeout(() => setNoticeShown(true), PREPARING_NOTICE_MS);
-		const unsubscribe = bridge.onVideoPlaybackProgress((progress) => {
-			if (progress.id === id) setFraction(progress.fraction);
-		});
-		const request = forceTranscode ? bridge.videoPlayback(file.path, id, { forceTranscode: true }) : bridge.videoPlayback(file.path, id);
-		request.then(
-			(plan) => {
-				if (cancelled) return;
-				if (plan.kind === "file") {
-					setSrc(previewStreamUrl(plan.path));
-					return;
-				}
-				if (forceTranscode) {
-					setFailed(true);
-					return;
-				}
-				setSrc(previewStreamUrl(file.path, file));
-			},
-			(caught: unknown) => {
-				if (cancelled) return;
-				if (!(caught instanceof Error)) throw caught;
-				if (forceTranscode) {
-					setFailed(true);
-					return;
-				}
-				setSrc(previewStreamUrl(file.path, file));
-			},
-		);
-		return () => {
-			window.clearTimeout(notice);
-			cancelled = true;
-			unsubscribe();
-			bridge.cancelVideoPlayback(id);
-		};
-	}, [bridge, file.path, file.modifiedAt, file.size, forceTranscode]);
+	const { src, failed, fraction, noticeShown } = useVideoCopy(bridge, file, forceTranscode);
 	if (failed) return <FallbackView file={file} note={t("quickLook.player.videoFailed")} />;
 	if (src === null) {
 		return (

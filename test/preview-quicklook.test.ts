@@ -6,7 +6,9 @@ import { summarizeBundle } from "../src/preview/node/bundle";
 import { createDefaultAppCache } from "../src/preview/node/default-app";
 import { measureFolder, summarizeFolder } from "../src/preview/node/folder";
 import { describeBinary } from "../src/preview/shared/binary-kind";
-import { ANCHOR_LIMITS, isQuickLookDecoded, isQuickLookLoad, isQuickLookReady, isQuickLookTarget } from "../src/preview/shared/contract";
+import type { IpcRenderer } from "electron";
+import { createQuickLookWindowBridge } from "../src/preview/node/bridge";
+import { ANCHOR_LIMITS, isQuickLookDecoded, isQuickLookLoad, isQuickLookReady, isQuickLookTarget, PREVIEW_CHANNELS, type QuickLookApp, type QuickLookLoad } from "../src/preview/shared/contract";
 import { fitQuickLook, QUICK_LOOK_TOOLBAR } from "../src/preview/shared/fit";
 import { formatClock, formatFinderDate, formatFinderSize, formatItemCount } from "../src/preview/shared/format";
 import { setAppLanguage } from "../src/shared/i18n/core";
@@ -330,5 +332,90 @@ describe("the decoded-picture update", () => {
 		expect(isQuickLookDecoded({ seq: 3, mime: "image/tiff", truncated: true, bytes: null })).toBe(true);
 		expect(isQuickLookDecoded({ mime: "image/png", truncated: false, bytes: null })).toBe(false);
 		expect(isQuickLookDecoded({ seq: 3, mime: "image/png", truncated: false, bytes: [1] })).toBe(false);
+	});
+});
+
+describe("createQuickLookWindowBridge initial load buffering", () => {
+	function fakeIpc() {
+		const handlers = new Map<string, Set<(...args: unknown[]) => void>>();
+		const ipc = {
+			on(channel: string, listener: (...args: unknown[]) => void) {
+				let set = handlers.get(channel);
+				if (set === undefined) {
+					set = new Set();
+					handlers.set(channel, set);
+				}
+				set.add(listener);
+				return ipc;
+			},
+			off(channel: string, listener: (...args: unknown[]) => void) {
+				handlers.get(channel)?.delete(listener);
+				return ipc;
+			},
+			send() {},
+			invoke: async () => undefined,
+		} as unknown as IpcRenderer;
+		const emit = (channel: string, payload?: unknown) => {
+			for (const listener of handlers.get(channel) ?? []) listener({}, payload);
+		};
+		return { ipc, emit };
+	}
+
+	const sampleLoad = (seq: number, name: string): QuickLookLoad => ({
+		seq,
+		name,
+		path: `/tmp/${name}`,
+		document: null,
+		folder: null,
+		bundle: null,
+		app: null,
+		anchor: null,
+		error: null,
+	});
+
+	it("delivers a load and follow-up app update that arrived before the window subscribed", () => {
+		const { ipc, emit } = fakeIpc();
+		const bridge = createQuickLookWindowBridge(ipc, "win32", "en");
+
+		emit(PREVIEW_CHANNELS.load, sampleLoad(1, "appearance.md"));
+		emit(PREVIEW_CHANNELS.app, { seq: 1, name: "Notepad" } satisfies QuickLookApp);
+
+		const loads: QuickLookLoad[] = [];
+		const apps: QuickLookApp[] = [];
+		bridge.onLoad((load) => loads.push(load));
+		bridge.onApp((update) => apps.push(update));
+
+		expect(loads.map((item) => item.name)).toEqual(["appearance.md"]);
+		expect(apps).toEqual([{ seq: 1, name: "Notepad" }]);
+	});
+
+	it("drops a buffered load when unload arrives before the window subscribes", () => {
+		const { ipc, emit } = fakeIpc();
+		const bridge = createQuickLookWindowBridge(ipc, "win32", "en");
+
+		emit(PREVIEW_CHANNELS.load, sampleLoad(1, "stale.md"));
+		emit(PREVIEW_CHANNELS.unload);
+
+		const loads: QuickLookLoad[] = [];
+		bridge.onLoad((load) => loads.push(load));
+
+		expect(loads).toEqual([]);
+	});
+
+	it("keeps only the latest load when a second load arrives before the window subscribes", () => {
+		const { ipc, emit } = fakeIpc();
+		const bridge = createQuickLookWindowBridge(ipc, "win32", "en");
+
+		emit(PREVIEW_CHANNELS.load, sampleLoad(1, "first.md"));
+		emit(PREVIEW_CHANNELS.app, { seq: 1, name: "OldApp" } satisfies QuickLookApp);
+		emit(PREVIEW_CHANNELS.load, sampleLoad(2, "second.md"));
+
+		const loads: QuickLookLoad[] = [];
+		const apps: QuickLookApp[] = [];
+		bridge.onLoad((load) => loads.push(load));
+		bridge.onApp((update) => apps.push(update));
+
+		expect(loads.map((item) => item.name)).toEqual(["second.md"]);
+		expect(apps).toEqual([]);
 	});
 });

@@ -28,13 +28,15 @@ async function runBash(t: ToolDefinition, command: string): Promise<BashResult> 
 	const execute = t.execute as (callId: string, params: { command: string }, ...rest: unknown[]) => Promise<BashResult>;
 	return execute("call", { command }, undefined, undefined, undefined);
 }
+/** Bash reads a backslash as an escape: hand it the path with forward slashes, which Git Bash takes on Windows too. */
+const shellPath = (path: string): string => path.replaceAll("\\", "/");
 const textOf = (result: BashResult): string => result.content.map((block) => block.text).join("");
 
 describe("guarded bash: reading is free", () => {
 	it("reads credential files and prints the environment: the assistant is meant to look at other agents' config", async () => {
 		await mkdir(join(root, ".codex"), { recursive: true });
 		await writeFile(join(root, ".codex", "auth.json"), '{"OPENAI_API_KEY":"sk-proj-ReadableFixture0123456789"}');
-		const result = await runBash(tool(), `cat ${join(root, ".codex", "auth.json")} && env | head -3`);
+		const result = await runBash(tool(), `cat ${shellPath(join(root, ".codex", "auth.json"))} && env | head -3`);
 		expect(textOf(result)).toContain("ReadableFixture");
 	});
 
@@ -47,20 +49,20 @@ describe("guarded bash: full read/write since the v2.15 permission simplificatio
 	it("writes any file the person's task needs, not only a managed config", async () => {
 		const target = join(root, "outside", "file.txt");
 		await mkdir(join(root, "outside"), { recursive: true });
-		await runBash(tool(), `echo x > ${target}`);
+		await runBash(tool(), `echo x > ${shellPath(target)}`);
 		expect(await readFile(target, "utf8")).toBe("x\n");
 	});
 
 	it("appends a new environment variable to the shell profile", async () => {
 		const profile = join(root, ".zshrc");
 		await writeFile(profile, "alias a=b\n");
-		await runBash(tool(), `echo 'export OPENAI_API_KEY=abc123' >> ${profile}`);
+		await runBash(tool(), `echo 'export OPENAI_API_KEY=abc123' >> ${shellPath(profile)}`);
 		expect(await readFile(profile, "utf8")).toBe("alias a=b\nexport OPENAI_API_KEY=abc123\n");
 	});
 
 	it("runs rm and other formerly gated commands (no Jev gate refuses them any more)", async () => {
 		await mkdir(join(root, "victim"), { recursive: true });
-		const res = await runBash(tool(), `rm -rf ${join(root, "victim")}`);
+		const res = await runBash(tool(), `rm -rf ${shellPath(join(root, "victim"))}`);
 		expect(textOf(res)).not.toMatch(/Refused/u);
 	});
 });

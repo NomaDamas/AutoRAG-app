@@ -17,11 +17,10 @@
 //    follow whatever language the machine is really set to.
 //  - Linux: not a QA platform of this repo; the lane skips.
 import { mkdirSync, mkdtempSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
-import { rmRetry } from "./platform.mjs";
+import { killUnder, rmRetry } from "./platform.mjs";
 
 if (process.platform !== "darwin" && process.platform !== "win32") {
 	console.log(`SKIP onboarding-language: ${process.platform} is not a manual-QA platform`);
@@ -84,7 +83,7 @@ for (const { os, lang: injected } of CASES) {
 		const exited = new Promise((done) => child.once("exit", done));
 		child.kill("SIGKILL");
 		await Promise.race([exited, new Promise((done) => setTimeout(done, 10_000))]);
-		if (process.platform !== "win32") spawnSync("pkill", ["-9", "-f", WORK]);
+		killUnder(WORK);
 	}
 }
 

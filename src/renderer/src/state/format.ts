@@ -6,6 +6,7 @@
  * "4.8 MB" — KB is whole, MB and above carry one decimal below 10.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { isTagPath, RECENTS_PATH, tagNameOf, type FsHistoryOperation, type FsUndoOutcome } from "../../../shared/fs-contract";
 import { t } from "../../../shared/i18n/core";
 import { basename } from "./paths";
@@ -137,11 +138,11 @@ export function emptyTrashToast(result: {
 		return t("finderState.toast.emptyTrashDone");
 	}
 	return result.ok.length === 0
-		? t("finderState.toast.emptyTrashFailed", { message: first.message })
+		? t("finderState.toast.emptyTrashFailed", { message: errorReason(first.message) })
 		: t("finderState.toast.emptyTrashPartial", {
 				count: result.ok.length,
 				name: basename(first.path),
-				message: first.message,
+				message: errorReason(first.message),
 			});
 }
 
@@ -184,13 +185,13 @@ export function batchToast(
 			? t("finderState.toast.batchFailedSingle", {
 					name: basename(first.path),
 					reason: t(BATCH_FAILED[verb]),
-					message: first.message,
+					message: errorReason(first.message),
 				})
 			: t("finderState.toast.batchFailedCount", {
 					count: result.failed.length,
 					reason: t(BATCH_FAILED[verb]),
 					name: basename(first.path),
-					message: first.message,
+					message: errorReason(first.message),
 				});
 	return result.ok.length === 0 ? failedPart : t("finderState.toast.batchCombined", { done: doneCount(), failure: failedPart });
 }
@@ -221,7 +222,7 @@ export function historyToast(direction: "undo" | "redo", outcome: FsUndoOutcome)
 	const first = outcome.failed[0];
 	if (first === undefined) return label;
 	const more = outcome.failed.length > 1 ? t("finderState.history.more", { count: outcome.failed.length - 1 }) : "";
-	return t("finderState.history.failed", { label, name: basename(first.path), message: first.message, more });
+	return t("finderState.history.failed", { label, name: basename(first.path), message: errorReason(first.message), more });
 }
 
 export function indexToast(name: string, included: boolean): string {

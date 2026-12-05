@@ -5,6 +5,7 @@
  * new sit on a tint until the panel closes.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { Bell, Clock, Info, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -137,7 +138,7 @@ function SectionHead({ icon, children }: { readonly icon: ReactNode; readonly ch
 /** The first line a datasource gives about what is wrong with it. */
 function sourceDetail(row: DataSourceRow): string | null {
 	for (const detail of [row.install.detail, row.agent.detail, row.index.detail]) {
-		if (detail.trim() !== "") return detail.trim();
+		if (detail.trim() !== "") return errorReason(detail.trim());
 	}
 	return null;
 }

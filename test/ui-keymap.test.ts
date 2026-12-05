@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mouseNavDirection, resolveKeyAction } from "../src/renderer/src/state/keymap";
+import { DEFAULT_SHORTCUT_SETTINGS } from "../src/shared/shortcuts-contract";
 
 const finder = { zone: "finder" as const, typing: false };
 const key = (k: string, mods: Partial<{ meta: boolean; ctrl: boolean; shift: boolean; alt: boolean }> = {}) => ({
@@ -130,6 +131,54 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("ArrowUp"), finder)).toEqual({ type: "moveSelection", delta: -1 });
 	});
 
+	it("maps ⌘[ and ⌘] to Back and Forward from any zone, never while typing", () => {
+		expect(resolveKeyAction(key("[", { meta: true }), finder)).toEqual({ type: "goBack" });
+		expect(resolveKeyAction(key("]", { meta: true }), finder)).toEqual({ type: "goForward" });
+		expect(resolveKeyAction(key("[", { meta: true }), { zone: "evidence", typing: false })).toEqual({ type: "goBack" });
+		expect(resolveKeyAction(key("[", { meta: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("]", { meta: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("[", {}), finder)).toBeNull();
+	});
+
+	it("maps ⇧↑ / ⇧↓ to extending the selection in the Finder zone", () => {
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder)).toEqual({ type: "extendSelection", delta: 1 });
+		expect(resolveKeyAction(key("ArrowUp", { shift: true }), finder)).toEqual({ type: "extendSelection", delta: -1 });
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), { ...finder, typing: true })).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), { zone: "evidence", typing: false })).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true, meta: true }), finder)).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true, alt: true }), finder)).toBeNull();
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder, DEFAULT_SHORTCUT_SETTINGS, "win32")).toEqual({
+			type: "extendSelection",
+			delta: 1,
+		});
+	});
+
+	it("maps ⇧← / ⇧→ to extending the selection sideways outside the list view only", () => {
+		expect(resolveKeyAction(key("ArrowRight", { shift: true }), { ...finder, viewMode: "icons" })).toEqual({
+			type: "extendSelectionSideways",
+			delta: 1,
+		});
+		expect(resolveKeyAction(key("ArrowLeft", { shift: true }), { ...finder, viewMode: "icons" })).toEqual({
+			type: "extendSelectionSideways",
+			delta: -1,
+		});
+		expect(resolveKeyAction(key("ArrowRight", { shift: true }), finder)).toBeNull();
+	});
+
+	it("keeps ⇧↓ for the selection: a saved binding on it is reserved and ignored", () => {
+		const rebound = { overrides: { duplicate: "Shift+ArrowDown" } };
+		expect(resolveKeyAction(key("ArrowDown", { shift: true }), finder, rebound)).toEqual({ type: "extendSelection", delta: 1 });
+	});
+
+	it("maps ⇧⌘[ and ⇧⌘] to the previous and next tab, by key code so Shift's { and } still match, even while typing", () => {
+		const shifted = (k: string, code: string) => ({ ...key(k, { meta: true, shift: true }), code });
+		expect(resolveKeyAction(shifted("{", "BracketLeft"), finder)).toEqual({ type: "prevTab" });
+		expect(resolveKeyAction(shifted("}", "BracketRight"), finder)).toEqual({ type: "nextTab" });
+		expect(resolveKeyAction(shifted("{", "BracketLeft"), { ...finder, typing: true })).toEqual({ type: "prevTab" });
+		expect(resolveKeyAction(shifted("}", "BracketRight"), { zone: "evidence", typing: false })).toEqual({ type: "nextTab" });
+		expect(resolveKeyAction({ ...key("[", { meta: true }), code: "BracketLeft" }, finder)).toEqual({ type: "goBack" });
+	});
+
 	it("maps ⌘D to duplicate in the Finder zone only, leaving a text field its own ⌘D", () => {
 		expect(resolveKeyAction(key("d", { meta: true }), finder)).toEqual({ type: "duplicate" });
 		expect(resolveKeyAction(key("D", { ctrl: true }), finder)).toEqual({ type: "duplicate" });
@@ -137,10 +186,19 @@ describe("resolveKeyAction", () => {
 		expect(resolveKeyAction(key("d", { meta: true }), { zone: "evidence", typing: false })).toBeNull();
 	});
 
-	it("maps ⌘L to the path field, even from a text field, as a browser's address bar does", () => {
+	it("maps ⇧⌘G to the path field, and keeps ⌘L while that binding is still the default", () => {
+		expect(resolveKeyAction(key("g", { meta: true, shift: true }), finder)).toEqual({ type: "editPath" });
+		expect(resolveKeyAction(key("G", { ctrl: true, shift: true }), finder)).toEqual({ type: "editPath" });
+		expect(resolveKeyAction(key("g", { meta: true, shift: true }), { ...finder, typing: true })).toEqual({ type: "editPath" });
 		expect(resolveKeyAction(key("l", { meta: true }), finder)).toEqual({ type: "editPath" });
 		expect(resolveKeyAction(key("L", { ctrl: true }), finder)).toEqual({ type: "editPath" });
 		expect(resolveKeyAction(key("l", { meta: true }), { ...finder, typing: true })).toEqual({ type: "editPath" });
+		const rebound = { overrides: { editPath: "Mod+Shift+U" } };
+		expect(resolveKeyAction(key("u", { meta: true, shift: true }), finder, rebound)).toEqual({ type: "editPath" });
+		expect(resolveKeyAction(key("l", { meta: true }), finder, rebound)).toBeNull();
+		expect(resolveKeyAction(key("g", { meta: true, shift: true }), finder, rebound)).toBeNull();
+		const taken = { overrides: { duplicate: "Mod+L" } };
+		expect(resolveKeyAction(key("l", { meta: true }), finder, taken)).toEqual({ type: "duplicate" });
 	});
 
 	it("reads the mouse side buttons as Back (3) and Forward (4), and ignores the rest", () => {

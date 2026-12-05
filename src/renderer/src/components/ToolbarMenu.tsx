@@ -1,28 +1,38 @@
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, type ComponentType, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { CONTEXT_MENU_WIDTH, menuHeightForItems, menuPlacement } from "../state/context-menu";
 import { GROUP_OPTIONS, type GroupKey } from "../state/grouping";
 import { SORT_OPTIONS, cycleSort, type SortDirection, type SortKey, type SortState } from "../state/sort";
+import type { ViewMode } from "../state/view-mode";
 import { CheckIcon } from "./icons";
 
-/** Shared native-style Sort/Group menu; both controls use the controller's state. */
+/**
+ * Shared native-style Sort/Group menu; both controls use the controller's state. A compact toolbar also opens it as
+ * the view pop-up (`kind: "view"`), in place of the three view buttons.
+ */
 export function ToolbarMenu({
 	kind,
 	anchor,
 	trigger,
 	sort,
 	grouping,
+	viewMode = "list",
+	viewOptions = [],
 	onSort,
 	onGroup,
+	onView = () => {},
 	onClose,
 }: {
-	readonly kind: "sort" | "group";
+	readonly kind: "sort" | "group" | "view";
 	readonly anchor: { readonly x: number; readonly y: number };
 	readonly trigger: HTMLButtonElement;
 	readonly sort: SortState | null;
 	readonly grouping: GroupKey;
 	readonly onSort: (key: SortKey, direction: SortDirection) => void;
 	readonly onGroup: (key: GroupKey) => void;
+	readonly viewMode?: ViewMode;
+	readonly viewOptions?: readonly { readonly mode: ViewMode; readonly label: string; readonly Icon: ComponentType<{ size?: number }> }[];
+	readonly onView?: (mode: ViewMode) => void;
 	readonly onClose: () => void;
 }): ReactElement {
 	const { t } = useTranslation();
@@ -52,7 +62,7 @@ export function ToolbarMenu({
 		};
 	}, [onClose, kind]);
 
-	const itemCount = kind === "sort" ? SORT_OPTIONS.length + 2 : GROUP_OPTIONS.length;
+	const itemCount = kind === "sort" ? SORT_OPTIONS.length + 2 : kind === "view" ? viewOptions.length : GROUP_OPTIONS.length;
 	const height = Math.min(menuHeightForItems(itemCount) + 9, window.innerHeight - 16);
 	const placement = menuPlacement(anchor, { width: CONTEXT_MENU_WIDTH, height }, { width: window.innerWidth, height: window.innerHeight });
 	const row = (label: string, selected: boolean, onClick: () => void): ReactElement => (
@@ -75,7 +85,7 @@ export function ToolbarMenu({
 			ref={ref}
 			className="menu fixed z-60 flex flex-col w-context-menu p-4 border border-border rounded-10 bg-window shadow-menu overflow-y-auto animate-[rise_var(--dur-menu)_var(--ease-out)] [-webkit-app-region:no-drag]"
 			role="menu"
-			aria-label={kind === "sort" ? t("toolbar.sort") : t("toolbar.group")}
+			aria-label={kind === "sort" ? t("toolbar.sort") : kind === "view" ? t("toolbar.view") : t("toolbar.group")}
 			style={{ left: placement.left, top: placement.top, maxHeight: window.innerHeight - 16 }}
 			onContextMenu={(event) => event.preventDefault()}
 			onKeyDown={(event) => {
@@ -105,6 +115,8 @@ export function ToolbarMenu({
 					{row(t("sort.ascending"), sort?.dir === 1, () => { onSort(sort?.key ?? "name", 1); closeAndFocus(); })}
 					{row(t("sort.descending"), sort?.dir === -1, () => { onSort(sort?.key ?? "name", -1); closeAndFocus(); })}
 				</>
+			) : kind === "view" ? (
+				viewOptions.map((option) => row(option.label, option.mode === viewMode, () => { onView(option.mode); closeAndFocus(); }))
 			) : (
 				GROUP_OPTIONS.map((option, index) => (
 					<div key={option.key} className="flex-none">

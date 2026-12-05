@@ -51,6 +51,8 @@
   "toolbar": {
     "back": "返回",
     "forward": "前进",
+    "backKey": "后退 ({{shortcut}})",
+    "forwardKey": "前进 ({{shortcut}})",
     "showSidebar": "显示边栏",
     "hideSidebar": "隐藏边栏",
     "viewAs": "以{{label}}显示 ({{shortcut}})",
@@ -62,6 +64,7 @@
     "group": "分组",
     "showInspector": "显示检查器",
     "hideInspector": "隐藏检查器",
+    "withShortcut": "{{label}} ({{shortcut}})",
     "share": "共享",
     "putBack": "放回原处",
     "emptyTrash": "清倒废纸篓"
@@ -202,6 +205,8 @@
     "open": "打开",
     "quickLook": "快速查看 (Quick Look)",
     "openWith": "打开方式",
+    "playVideos": "作为播放列表播放（{{count}} 个）",
+    "addToPlaylist": "添加到播放列表（{{count}} 个）",
     "showInEnclosingFolder": "在外层文件夹中显示",
     "tags": "标签",
     "tagsMenu": "标签…",
@@ -281,6 +286,7 @@
     },
     "actions": {
       "open": "打开",
+      "edit": "编辑",
       "openWith": "打开方式",
       "compress": "压缩",
       "compressZip": "压缩为 ZIP",
@@ -581,7 +587,17 @@
     "notePlaceholder": "应该改做什么？（例如：在副本上操作）",
     "sendNote": "发送",
     "prevQuestion": "上一个问题",
-    "nextQuestion": "下一个问题"
+    "nextQuestion": "下一个问题",
+    "send": {
+      "headline": "要发送这条消息吗?",
+      "channel": "渠道",
+      "whereGmail": "你的 Gmail（{{account}}）",
+      "whereGmailDraft": "你的 Gmail 草稿（{{account}}），不会发送",
+      "to": "收件人",
+      "subject": "主题",
+      "dontSend": "不发送",
+      "send": "发送"
+    }
   },
   "automations": {
     "list": "自动化规则",
@@ -844,7 +860,8 @@
       "yesterday": "昨天"
     },
     "assistant": {
-      "caption": "创建或修改自动化时，可以询问 AI"
+      "title": "需要什么帮助？",
+      "desc": "可以用自然语言创建或修改自动化，或询问任何相关问题。"
     },
     "recs": {
       "section": "还可以试试",
@@ -1444,7 +1461,7 @@
       "preflightMissingKey": "嵌入器 {{id}} 需要 API 密钥,但未设置 {{env}}。请在建立索引前设置。",
       "preflightKeyEnvIgnored": "嵌入器 {{id}} 的 apiKeyEnv 指定为 {{configured}},但索引器只从 {{env}} 读取密钥,而 {{env}} 未设置。请把密钥放进 {{env}}。",
       "preflightBaseUrlV1": "{{url}} 处的嵌入器返回了 404。索引器会自行追加 /v1/embeddings,因此以 /v1 结尾的基础 URL 会使路径重复。请改用 {{suggested}}。",
-      "preflightStatus": "{{url}} 处的嵌入器拒绝了测试请求:HTTP {{status}} {{detail}}",
+      "preflightStatus": "{{url}} 处的嵌入器拒绝了测试请求: {{detail}}",
       "preflightUnreachable": "无法连接到 {{url}} 处的嵌入器:{{reason}}",
       "preflightTimeout": "{{url}} 处的嵌入器在 {{seconds}} 秒内没有响应测试请求。",
       "preflightNoVector": "{{url}} 处的嵌入器响应了测试请求,但没有可用的向量。",
@@ -1478,8 +1495,8 @@
           "description": "在本机上分析,文档不会发送到外部。"
         },
         "localMultimodal": {
-          "label": "此电脑 — 多模态 图像、音频、视频+文本 (EmbeddingGemma 2)",
-          "description": "在本地运行 EmbeddingGemma 2,将文档、图像文件(PNG/JPG/WebP)以及音频和视频文件(按时间段检索)直接嵌入同一语义空间进行搜索。",
+          "label": "本机 — 文档和图片一起",
+          "description": "在本机同时分析文档和照片（PNG、JPG、WebP），照片也能按内容搜索。文档不会发送到外部。（使用 EmbeddingGemma 2）",
           "needsFfmpeg": "音频和视频需要 ffmpeg,但未找到。请安装(例如 `brew install ffmpeg`)并重启 Dazzi;图像和文本无需 ffmpeg 即可使用。"
         },
         "dazzi": {
@@ -2044,9 +2061,11 @@
         "duplicates": "重复文件 版本 整理 dupey",
         "ltr": "排序学习 ltr 排名 模型 训练 重排 xgboost 日志 搜索记录 训练数据 reranker",
         "apps": "连接 应用 数据源 即时通讯 邮件 云盘",
-        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制"
+        "mcp": "mcp 服务器 工具 连接 扩展 外部工具 codemode 智能体 claude codex gemini cursor 复制",
+        "privacy": "隐私 机密 遮蔽 屏蔽 api 密钥 密码 令牌 验证码 otp mcp 远程代理"
       },
-      "mcp": "MCP 服务器"
+      "mcp": "MCP 服务器",
+      "privacy": "隐私"
     },
     "view": {
       "navAria": "设置导航",
@@ -2064,8 +2083,7 @@
       "presetCustomEmpty": "更改任何设置后，你的配置会保存在这里",
       "favoritesTitle": "个人收藏项目",
       "favoritesDesc": "设置常用文件夹的显示与排列顺序。AI 智能体与自动化无法隐藏。",
-      "lockedBadge": "始终显示",
-      "lockedHint": "AI 智能体与自动化无法隐藏。",
+      "lockedHint": "AI 智能体无法隐藏。即使关闭个人收藏，它仍会留在侧边栏顶部。",
       "customBadge": "自定义文件夹",
       "removeCustom": "移除 {{name}}",
       "addCustomFolder": "添加文件夹",
@@ -2074,7 +2092,6 @@
       "addCustomPathLabel": "文件夹路径",
       "addCustomPathPlaceholder": "~/Projects 或 /Users/me/Work",
       "addCustomConfirm": "添加",
-      "sectionAlwaysShown": "个人收藏分区始终保持显示",
       "sectionCount": "显示 {{visible}}/{{total}}",
       "emptyCloud": "未连接任何云盘驱动器。",
       "emptyConnections": "没有已连接应用的附件文件夹。",
@@ -2143,6 +2160,7 @@
         "open": "打开（文件夹）",
         "openWith": "打开方式",
         "showInEnclosingFolder": "在上层文件夹中显示（最近项目）",
+        "playVideos": "视频播放列表（播放 · 添加）",
         "toggleIndex": "包含 / 排除索引",
         "copy": "复制",
         "paste": "粘贴",
@@ -2175,12 +2193,13 @@
         "commandHint": "所选文件路径会通过位置参数 (\"$@\") 以及环境变量 DAZZI_FILES_JSON、DAZZI_FILE、DAZZI_FILE_COUNT 传入。",
         "save": "保存",
         "test": "在临时文件夹中测试",
-        "testing": "正在临时文件夹中测试…",
-        "testPassed": "临时文件夹测试通过",
-        "testFailed": "临时文件夹测试失败 — 请修复后重新测试",
-        "testCreated": "已创建: {{files}}",
-        "testModified": "已修改: {{files}}",
-        "testDeleted": "已删除: {{files}}",
+        "testing": "测试中…",
+        "testPassed": "测试完成",
+        "testFailed": "测试失败",
+        "testCreated": "新文件 {{count}} 个 · {{files}}",
+        "testModified": "修改 {{count}} 个 · {{files}}",
+        "testDeleted": "删除 {{count}} 个 · {{files}}",
+        "testShowResult": "查看结果",
         "commandPlaceholderWindows": "例如：Get-FileHash -Algorithm SHA256 -LiteralPath $args 或 python ~\\scripts\\process.py @args",
         "commandHintWindows": "在 Windows PowerShell 中运行，所选文件路径会通过 $args 数组以及环境变量 $env:DAZZI_FILES_JSON、$env:DAZZI_FILE、$env:DAZZI_FILE_COUNT 传入。",
         "modeReadShort": "仅读取",
@@ -2260,7 +2279,13 @@
         "selectMachine1": "切换到设备 1",
         "selectMachine2": "切换到设备 2",
         "selectMachine3": "切换到设备 3",
-        "selectMachine4": "切换到设备 4"
+        "selectMachine4": "切换到设备 4",
+        "prevTab": "显示上一个标签页",
+        "nextTab": "显示下一个标签页",
+        "goBack": "后退",
+        "goForward": "前进",
+        "toggleSidebar": "显示或隐藏边栏",
+        "toggleInspector": "显示或隐藏检查器"
       },
       "assistant": {
         "title": "快捷键定制 AI 智能体",
@@ -2285,8 +2310,7 @@
       "appearanceHint": "选择浅色或深色主题。",
       "appearanceLight": "浅色",
       "appearanceDark": "深色",
-      "appLanguage": "应用语言",
-      "appLanguageHint": "选择菜单和设置中显示的语言。",
+      "appLanguage": "显示语言",
       "finderTitle": "文件",
       "showHiddenFiles": "显示隐藏文件",
       "showHiddenFilesHint": "在文件列表中显示名称以句点（.）开头的文件和文件夹。",
@@ -2296,13 +2320,13 @@
       "osMenu": "添加到文件右键菜单",
       "osMenuHint": "在访达（macOS）或文件资源管理器（Windows）中右键点击文件，会显示‘向 Dazzi 提问’和‘在 Dazzi 中显示’。",
       "defaultFileManagerSection": "默认文件管理器",
-      "defaultFileManager": "设为默认文件管理器",
-      "defaultFileManagerHintMac": "在其他应用中打开文件夹或执行“在访达中显示”时，将改由 Dazzi 打开。关闭后可随时恢复默认访达。",
-      "defaultFileManagerHintWin": "打开文件夹和按下 Win+E 时，将改由 Dazzi 打开。控制面板等系统虚拟文件夹会安全回退至资源管理器。",
-      "defaultFileManagerInterceptReveal": "同时接管其他应用的“在文件夹中显示”",
-      "defaultFileManagerInterceptRevealHint": "检测 Chrome、VS Code 等应用打开的资源管理器窗口，并在 Dazzi 中直接定位并选中目标文件。",
-      "defaultFileManagerInterceptMac": "桌面文件夹与新建访达窗口也在 Dazzi 中打开",
-      "defaultFileManagerInterceptMacHint": "检测新打开的访达窗口（如双击桌面上的文件夹），自动关闭该窗口并在 Dazzi 中打开。需要 macOS 访达自动化权限。",
+      "defaultFileManager": "始终用 Dazzi 打开文件夹",
+      "defaultFileManagerHintMac": "打开文件夹或在其他应用中选择“在访达中显示”时,将打开 Dazzi 而不是访达。关闭后恢复为访达。",
+      "defaultFileManagerHintWin": "打开文件夹或按 Win+E 时,将打开 Dazzi 而不是文件资源管理器。控制面板等系统文件夹仍在文件资源管理器中打开。",
+      "defaultFileManagerInterceptReveal": "其他应用的“打开文件所在位置”也在 Dazzi 中打开",
+      "defaultFileManagerInterceptRevealHint": "在 Chrome、VS Code 等应用中打开文件位置时,将在 Dazzi 中打开并选中该文件。",
+      "defaultFileManagerInterceptMac": "新建访达窗口也在 Dazzi 中打开",
+      "defaultFileManagerInterceptMacHint": "在桌面上双击文件夹或打开新的访达窗口时,将在 Dazzi 中打开。需要访达的自动化权限。",
       "defaultFileManagerError": "无法更改默认文件管理器设置：{{error}}",
       "autoUpdates": "自动安装更新",
       "autoUpdatesHint": "在后台下载新版本，并在退出应用时安装。",
@@ -2446,7 +2470,13 @@
         "qrCopyLink": "复制链接",
         "qrExpires": "过期时间：{{time}}（一次性）",
         "piiRiskConsent": "PII 脱敏属于尽力而为（best-effort）机制，无法保证 100% 清除。我理解敏感信息仍可能发送给外部 AI 代理并愿意承担相关风险。",
-        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。"
+        "fullRiskConsent": "未脱敏的原始文件内容和个人信息将直接发送给外部 AI 代理。我仅会将其用于受信任的代理并愿意承担相关风险。",
+        "aiAppTitle": "连接 AI 应用 (Claude、ChatGPT、Grok)",
+        "aiAppHint": "在 AI 应用中添加此 MCP 服务器地址，使用 Dazzi 账号登录并选择这台电脑，无需令牌或配对码。",
+        "aiAppUrl": "MCP 服务器地址",
+        "aiAppMask": "遮蔽个人敏感信息",
+        "aiAppMaskHint": "在回复离开这台电脑之前隐藏邮箱、电话号码、身份证号、银行卡号和 API 密钥等个人信息。",
+        "aiAppUnmaskedWarning": "个人信息遮蔽已关闭，这台电脑上的文件名和路径将原样发送给已连接的 AI 应用。"
       },
       "deviceNever": "从未",
       "deviceRename": "重命名 {{name}}",
@@ -2529,7 +2559,11 @@
       "resetInMinutes": "{{minutes}}分钟",
       "planManage": "管理套餐",
       "resetIn": "{{time}}后重置",
-      "usedPercent": "已使用 {{percent}}%"
+      "usedPercent": "已使用 {{percent}}%",
+      "marketingName": "通过邮件接收资讯和优惠",
+      "marketingHint": "可选。登录验证码和账单邮件仍会照常发送。",
+      "marketingRecordedOn": "NomaDamas 已于 {{date}} 记录您的同意:我们将通过邮件向您发送 Dazzi 资讯和优惠。",
+      "marketingRecordedOff": "NomaDamas 已于 {{date}} 记录您的选择:我们将不再向您发送 Dazzi 营销邮件。"
     },
     "ai": {
       "kind": {
@@ -2579,19 +2613,19 @@
       "jevSllm": "不设置",
       "rerankModel": "搜索结果排序",
       "rerankHint": "把与问题最相关的文档排在前面。",
-      "visualParseModel": "高级视觉解析 (VLM)",
-      "visualParseHint": "保留基础解析镜像，将判定模型识别为图表、示意图或复杂表格的页面交给 VLM 生成补充镜像。",
-      "visualParseOcrModel": "OCR 模型",
-      "visualParseOcrHint": "识别扫描件、手写体或基础解析遗漏的文字页面，仅显示本地 OCR 与已连接服务商的官方 OCR API（Mistral OCR、Nemotron Parse、Upstage Document Parse、GLM-OCR）。",
+      "visualParseModel": "读取图表和表格",
+      "visualParseHint": "AI 会再读一遍含有图表、示意图或复杂表格的页面，让其中的内容能被准确找到。原有的分析结果保持不变。",
+      "visualParseOcrModel": "读取扫描文档中的文字",
+      "visualParseOcrHint": "识别无法直接读取文字的页面中的文字，例如扫描文档、手写内容或拍摄的页面。",
       "visualParseOcrAuto": "自动（本地 PP-OCRv5 / Tesseract）",
       "visualParseOcrKordoc": "本地 PP-OCRv5 (kordoc)",
       "visualParseOcrTesseract": "本地 Tesseract",
       "visualParseOcr": "自动（本地 PP-OCRv5 / Tesseract）",
       "visualParseRunBtn": "立即运行",
       "visualParseRunningBtn": "运行中…",
-      "visualParseRunning": "正在运行高级视觉解析 (VLM/OCR)…",
-      "visualParseDone": "高级视觉解析已完成（更新 {{written}} 个文件）。",
-      "visualParseFailed": "高级视觉解析失败。",
+      "visualParseRunning": "正在读取图表、表格和扫描文档…",
+      "visualParseDone": "图表、表格和扫描文档已读取完成（更新 {{written}} 个文件）。",
+      "visualParseFailed": "无法读取图表、表格和扫描文档。",
       "subDocUnderstanding": "文档理解",
       "selectRole": "选择 {{label}}",
       "login": {
@@ -2630,6 +2664,10 @@
         "discover": "重新搜索模型"
       },
       "searchModels": "搜索模型",
+      "detectDecision": "检测判定模型",
+      "detectingDecision": "检测中…",
+      "detectFound": "找到 {{count}} 个判定模型",
+      "detectNone": "在已连接的服务器上未找到判定模型",
       "emptySearchModels": "没有匹配的模型。",
       "emptyRoleModels": "没有可用于该角色的受支持模型。请先连接相应服务。",
       "emptyModels": "已连接的服务中没有可用的模型。",
@@ -2910,180 +2948,74 @@
   "settingsSources": {
     "templates": {
       "telegram": {
-        "summary": "从 telecrawl 存档中搜索 Telegram 消息。"
+        "summary": "搜索 Telegram 聊天记录。"
       },
       "whatsapp": {
-        "summary": "从 wacrawl 存档中搜索 WhatsApp 消息。"
+        "summary": "搜索 WhatsApp 聊天记录。"
       },
       "slack": {
-        "summary": "从 slacrawl 存档中搜索 Slack 消息。"
+        "summary": "搜索 Slack 应用中的频道和对话。"
+      },
+      "teams": {
+        "summary": "从本地 teamscrawl 存档中搜索 Microsoft Teams 消息。"
       },
       "discord": {
-        "summary": "从 discrawl 存档中搜索 Discord 消息。"
+        "summary": "从这台电脑上的 Discord 应用中搜索所选频道的消息。"
       },
       "clawgallery": {
-        "summary": "搜索 clawgallery 图片存档。"
+        "summary": "搜索 ClawGallery 图片库。"
       },
       "notion": {
-        "summary": "从 notcrawl 存档中搜索 Notion 文档。"
+        "summary": "搜索 Notion 页面和文档。"
       },
       "lark": {
-        "summary": "使用 lark-cli 搜索 Lark 消息和文档。"
+        "summary": "搜索 Lark 消息和文档。"
       },
       "kakao": {
-        "summary": "从 lazykatok 存档中搜索 KakaoTalk 消息。"
+        "summary": "搜索 KakaoTalk 聊天记录。"
       },
       "github": {
-        "summary": "通过 REST API 索引 GitHub 议题和 PR。"
+        "summary": "搜索仓库中的 Issue 和 PR。"
       },
       "githubGist": {
-        "summary": "索引已认证账户的 GitHub Gist。"
+        "summary": "搜索你的 GitHub Gist。"
       },
       "cloudDrive": {
-        "summary": "通过增量镜像索引 rclone 远程。"
+        "summary": "搜索云盘中的文件。"
       },
       "mailcrawl": {
-        "summary": "通过 mailcrawl 搜索邮件及本地 .eml / .mbox 存档。"
+        "summary": "搜索邮箱以及 .eml / .mbox 邮件文件。"
       },
       "obsidian": {
-        "summary": "通过 MinSync 搜索 Obsidian 保管库。"
+        "summary": "搜索 Obsidian 库中的笔记。"
       },
       "rss": {
-        "summary": "轮询并索引 RSS 2.0 / Atom 订阅源。"
+        "summary": "搜索你订阅的 RSS 和 Atom 源中的新文章。"
       },
       "nogon": {
         "name": "浏览器历史记录",
         "summary": "搜索你在浏览器中访问过的网页。"
       },
       "calendar": {
-        "summary": "通过 EventKit MCP 实时查询 macOS 日历日程与提醒事项。"
+        "summary": "随时查询 macOS 日历日程和提醒事项。"
       },
       "spotlight": {
-        "summary": "使用 macOS Spotlight (mdfind) 实时查询本地文件。"
+        "summary": "用 macOS Spotlight 随时查找这台 Mac 上的文件。"
       },
       "wombat": {
-        "summary": "通过 wombat 搜索您与 Claude Code、Codex 等 AI 编程代理的历史对话。"
+        "summary": "搜索你与 Claude Code、Codex 等 AI 编程助手的过往对话。"
       }
     },
-    "groups": {
-      "advancedRuntime": "高级 · 运行环境",
-      "advanced": "高级",
-      "contentScope": "内容范围",
-      "parserLanguages": "解析器（文档语言）",
-      "telegram": "Telegram (telecrawl)",
-      "whatsapp": "WhatsApp (wacrawl)",
-      "slack": "Slack (slacrawl)",
-      "discord": "Discord (discrawl)",
-      "clawGallery": "ClawGallery",
-      "notion": "Notion (notcrawl)",
-      "lark": "Lark (lark-cli)",
-      "kakao": "KakaoTalk (lazykatok)",
-      "github": "GitHub",
-      "githubGist": "GitHub Gist",
-      "cloudDrive": "Cloud Drive (rclone)",
-      "mail": "Mail",
-      "obsidian": "Obsidian",
-      "rss": "RSS / News",
-      "nogon": "浏览器历史记录",
-      "calendar": "Apple 日历与提醒事项 (EventKit MCP)",
-      "spotlight": "Spotlight (mdfind)",
-      "aiSessions": "AI 会话"
-    },
     "fields": {
-      "binaryPath": "可执行文件路径",
-      "databasePath": "数据库路径",
-      "sourcePath": "源路径",
-      "configPath": "配置文件路径",
-      "syncSource": "同步源",
-      "searchTimeoutMs": "搜索超时 (ms)",
-      "indexTimeoutMs": "索引超时 (ms)",
-      "maxBufferBytes": "最大缓冲区 (bytes)",
-      "env": "环境变量",
-      "workspaceId": "工作区 id",
-      "guildId": "服务器 id",
-      "defaultMode": "默认搜索模式",
-      "embeddingProvider": "嵌入提供方",
-      "embeddingModel": "嵌入模型",
-      "embedLimit": "最大嵌入数量",
-      "root": "根路径",
-      "workspacePath": "工作目录",
-      "timeoutMs": "超时 (ms)",
       "vaultPath": "存档路径",
-      "configDir": "配置目录",
-      "vdrBackend": "VDR 后端",
-      "syncVisual": "同步视觉数据",
-      "embedderBaseUrl": "嵌入器 base URL",
-      "dataDir": "数据目录",
-      "sourceAdapter": "源适配器",
       "repos": "仓库 (owner/repo)",
-      "tokenEnv": "令牌环境变量名",
-      "baseUrl": "REST base URL",
-      "maxPages": "最大页数",
-      "maxDocuments": "最大文档数",
-      "ghCliFallback": "回退使用 gh CLI 令牌",
-      "statePath": "增量游标路径",
-      "maxGists": "最大 Gist 数",
-      "provider": "提供方",
-      "remote": "远程名称",
-      "rcloneConfigPath": "rclone 配置路径",
-      "extensions": "包含扩展名",
-      "includeGlob": "包含通配符",
-      "excludeGlob": "排除通配符",
-      "exportFormats": "导出格式",
-      "maxBytesPerFile": "每文件最大字节",
-      "maxContentChars": "每文档最大字符",
-      "concurrency": "并发数",
-      "bandwidthLimit": "带宽限制",
-      "dryRun": "试运行",
       "docLanguages": "文档语言",
-      "kordocOcr": "kordoc OCR",
-      "rcloneBinaryPath": "rclone 可执行文件路径",
       "mailPaths": "邮件文件/目录路径",
-      "account": "账户",
-      "mailbox": "邮箱",
-      "backend": "后端",
-      "source": "源",
-      "fixture": "测试数据",
-      "himalayaConfig": "himalaya 配置",
       "feeds": "订阅源",
-      "maxItemsPerFeed": "每订阅源最大条目",
-      "queries": "查询",
-      "onlyIn": "搜索目录 (-onlyin)",
-      "maxResultsPerQuery": "每查询最大结果",
-      "semantic": "启用语义搜索",
       "requireWriteConfirmation": "修改日程或提醒事项前需要确认",
-      "mcpExposure": "MCP 工具暴露方式",
-      "command": "MCP 执行命令",
-      "args": "MCP 执行参数",
-      "defaultOption": "(默认)",
-      "envAria": "环境变量 (JSON)",
-      "envEditorHint": "注入子进程的环境变量。机密令牌/密码请放在操作系统环境变量中，而不要填在这里。",
       "hint": {
-        "binaryPathEmpty": "留空则在 PATH 中查找。",
-        "nativeConfig": "Dazzi 不会改写你自行指定的原生配置。",
-        "env": "注入子进程的环境变量。机密值请放在操作系统环境变量中。",
-        "workspace": "slacrawl 搜索必须指定工作区才有结果。",
-        "embeddingProvider": "用于 discrawl 原生配置的提供方。",
-        "embeddingModel": "用于 discrawl 原生配置的模型。",
-        "envSimple": "机密值请放在操作系统环境变量中。",
-        "defaultOn": "默认：开启。",
-        "defaultOff": "默认：关闭。",
-        "tokenEnv": "这是存放令牌的环境变量名，而不是令牌本身。",
-        "rcloneConfig": "自行指定的 rclone.conf 仅以只读方式使用。",
-        "nogonSemantic": "需要为浏览器历史记录开启语义搜索。",
         "requireWriteConfirmation": "开启后，未经确认不会修改日程或提醒事项 (--require-write-confirmation)。",
-        "mcpExposure": "direct 直接向模型暴露工具，codemode 通过脚本调用。",
-        "calendarCommand": "留空则使用 npx 启动 mcp-server-apple-events。",
-        "agents": "留空则读取所有已安装的代理（Claude Code、Codex、OpenCode、Gemini、Kiro 等 20 种）。例如：claude-code, codex",
-        "includeSubagents": "同时为子代理和侧链对话建立索引。默认关闭。",
-        "includeEphemeral": "同时为无头模式、基准测试或临时文件夹中运行的会话建立索引。默认关闭。",
-        "wombatDataDir": "wombat 保存对话副本和索引的文件夹。留空则使用 ~/.wombat。"
-      },
-      "envError": {
-        "object": "环境变量必须是 JSON 对象。",
-        "string": "'{{name}}' 的值必须是字符串。",
-        "secret": "'{{name}}' 的值看起来是明文机密，已拒绝保存。请移到操作系统环境变量。",
-        "json": "不是有效的 JSON。"
+        "agents": "留空则读取所有已安装的代理（Claude Code、Codex、OpenCode、Gemini、Kiro 等 20 种）。例如：claude-code, codex"
       },
       "list": {
         "removeItem": "删除条目",
@@ -3100,9 +3032,7 @@
         "addAria": "添加订阅源",
         "addLabel": "+ 添加订阅源"
       },
-      "agents": "代理",
-      "includeSubagents": "包含子代理会话",
-      "includeEphemeral": "包含临时会话"
+      "agents": "代理"
     },
     "cadence": {
       "min5": "5 分钟",
@@ -3195,21 +3125,23 @@
         "cloudDev": "云端与开发",
         "newsOther": "新闻与其他"
       },
-      "empty": "没有已连接的应用。请在下方添加。",
-      "connectApps": "连接应用",
-      "connect": "连接",
-      "promptTitle": "连接 {{name}}",
-      "promptDesc": "请输入连接 id。留空则使用模板名称。",
-      "promptLabel": "连接 id",
-      "promptConfirm": "添加连接",
       "macOnlyCalendar": "仅在 macOS 上可用（EventKit）。",
       "macOnlySpotlight": "仅在 macOS 上可用（Spotlight）。",
       "macOnlyWhatsapp": "仅在 macOS 上可用（WhatsApp）。",
-      "disconnect": "断开连接"
+      "search": "搜索应用",
+      "noMatch": "没有与“{{query}}”匹配的应用。",
+      "connected": "已连接",
+      "groupDescriptions": {
+        "messengers": "搜索聊天和频道中的消息。",
+        "docsNotes": "搜索文档、笔记和图片库。",
+        "aiSessions": "搜索你与 AI 编程助手的对话。",
+        "mail": "搜索邮箱中的邮件。",
+        "cloudDev": "搜索云盘和开发工具中的资料。",
+        "newsOther": "浏览器历史、日程、新闻等其他资料。"
+      }
     },
     "sourceDetail": {
       "fallbackSummary": "管理此连接的设置。",
-      "statusSection": "连接状态",
       "enabledName": "启用状态",
       "enabledHint": "关闭后将从搜索中暂时排除此连接。",
       "appRow": "{{name}} 桌面应用",
@@ -3339,6 +3271,65 @@
         "hour12": "每 12 小时",
         "day1": "每天"
       }
+    },
+    "chats": {
+      "connectChannels": "连接 {{count}} 个频道",
+      "save": "保存",
+      "retry": "重试",
+      "searchChannels": "搜索频道",
+      "selectAll": "全选",
+      "unnamedServer": "服务器 · {{channels}}",
+      "unnamedServerEmpty": "未命名服务器",
+      "directMessages": "私信",
+      "thread": "帖子",
+      "messages": "{{count}} 条消息",
+      "channelsRow": "读取的频道",
+      "channelsSome": "只读取所选频道。只读。",
+      "channelsAll": "读取所有频道。只读。",
+      "unnamedChannel": "未命名频道",
+      "expand": "展开 {{name}}",
+      "collapse": "收起 {{name}}",
+      "channelCount": "{{count}} 个频道",
+      "channelsPicked": "已选 {{picked}} / {{count}}",
+      "descServers": "只搜索所选频道中的消息。选择服务器会选中其中的所有频道。",
+      "detected": "已检测到 {{name}} 应用",
+      "appMissing": "需要 {{name}} 应用",
+      "connectChats": "连接 {{count}} 个聊天",
+      "loading": "正在从 {{name}} 应用加载列表…",
+      "emptyChannels": "还没有从 {{name}} 应用导入的频道。现在连接会读取所有频道；在应用中打开一次想读取的频道后重试，即可在这里选择。",
+      "emptyChats": "还没有从 {{name}} 应用导入的聊天。现在连接会读取所有聊天，有了对话后即可在这里选择。",
+      "errorAppMissing": "在这台电脑上找不到 {{name}} 应用。请安装后重试。",
+      "errorToolMissing": "找不到读取 {{name}} 的工具。请重新安装 Dazzi。",
+      "errorFailed": "无法加载列表：{{detail}}",
+      "searchChats": "搜索聊天",
+      "unnamedWorkspace": "工作区 · {{channels}}",
+      "unnamedWorkspaceEmpty": "未知名称的工作区",
+      "chatsRow": "要读取的聊天",
+      "chatsSome": "只读取所选聊天。只读。",
+      "chatsAll": "读取所有聊天。只读。",
+      "unnamedChat": "未知名称的聊天",
+      "descWorkspaces": "只用所选频道的消息进行搜索。选择工作区会选中其中的所有频道。",
+      "descChats": "只用所选聊天的消息进行搜索。"
+    },
+    "connect": {
+      "crumbAria": "位置",
+      "connect": "连接",
+      "install": "安装 {{name}}",
+      "needsName": "需要",
+      "needsApp": "这台电脑上的 {{name}} 应用",
+      "appInstalled": "已安装",
+      "appMissing": "未安装",
+      "readName": "访问方式",
+      "readOnly": "只读。只读取搜索所需的内容，不会发送或更改任何内容。",
+      "availabilityName": "这台电脑",
+      "notHere": "无法在这台电脑上连接此应用。"
+    },
+    "gmail": {
+      "title": "通过 Gmail 发送邮件",
+      "connect": "连接",
+      "disconnect": "断开连接",
+      "waiting": "正在等待 Google…",
+      "noClient": "此版本未配置 Google 登录。"
     }
   },
   "localSpec": {
@@ -3348,7 +3339,7 @@
       "appleMemory": "需要至少 {{minMemoryGb}}GB 统一内存。(当前 {{memoryGb}}GB)",
       "appleSiliconRequired": "需要 Apple 芯片(Pro、Max 或 Ultra 芯片,统一内存至少 {{minMemoryGb}}GB)。",
       "noCudaGpu": "未找到显存至少 {{minVramGb}}GB 且支持 CUDA 的 NVIDIA 显卡。",
-      "gpuVram": "需要至少 {{minVramGb}}GB 显存。(当前 {{vramGb}}GB)",
+      "gpuVram": "需要显存至少 {{minVramGb}}GB 的电脑。本机为 {{vramGb}}GB。",
       "unsupportedPlatform": "此操作系统不支持本地嵌入。",
       "hardwareUnreadable": "无法读取这台电脑的硬件配置。"
     }
@@ -3455,7 +3446,6 @@
     "connectedTo": "已连接到 {{name}}",
     "back": "返回",
     "more": "更多",
-    "moreFor": "{{name}} 的菜单",
     "add": "添加",
     "settings": "设置",
     "collapse": "折叠 {{name}}",
@@ -3471,7 +3461,24 @@
       "name": "名称",
       "date": "修改日期",
       "size": "大小",
-      "kind": "种类"
+      "kind": "种类",
+      "ascending": "升序 ↑",
+      "descending": "降序 ↓"
+    },
+    "askSheet": {
+      "folderSummary": "总结这个文件夹",
+      "folderLatest": "最新的文档是哪个？",
+      "fileSummary": "总结这个文件",
+      "fileKeyPoints": "用三行整理要点",
+      "selectionCommon": "整理共同点",
+      "selectionDiff": "找出不同之处"
+    },
+    "askBar": {
+      "folder": "询问此文件夹",
+      "file": "询问此文件",
+      "selection": "询问所选的 {{count}} 项",
+      "expand": "全屏显示",
+      "collapse": "缩小显示"
     },
     "view": {
       "options": "显示选项",
@@ -3479,8 +3486,6 @@
       "list": "列表",
       "select": "选择"
     },
-    "folderInfo": "文件夹信息",
-    "askFolder": "询问此文件夹",
     "pathMenu": "转到上级文件夹",
     "select": {
       "all": "全选",
@@ -3490,9 +3495,12 @@
       "count": "已选择 {{count}} 项",
       "move": "移动",
       "copy": "拷贝",
-      "ask": "问 AI",
       "trash": "废纸篓",
       "restore": "还原"
+    },
+    "index": {
+      "ready": "可用 AI 搜索",
+      "reading": "读取中"
     },
     "swipe": {
       "trash": "废纸篓",
@@ -3502,17 +3510,10 @@
       "copy": "拷贝",
       "move": "移动",
       "download": "下载",
-      "quickLook": "快速查看",
       "info": "显示简介",
       "reveal": "在所在文件夹中显示",
-      "askOne": "AI 摘要",
-      "askFolder": "询问此文件夹",
-      "askMany": "询问 AI 关于 {{count}} 项",
-      "magic": "自动化",
       "tools": "快速操作",
-      "toolsHint": "压缩 · 索引 · 复制",
-      "agent": "AI 智能体",
-      "script": "脚本"
+      "toolsHint": "索引 · 复制 · 拷贝路径"
     },
     "picker": {
       "move": "移动 {{count}} 项",
@@ -3548,16 +3549,10 @@
       "uploaded": "已上传“{{name}}”",
       "uploadFailed": "无法上传“{{name}}”。",
       "uploadedMany": "已上传 {{count}} 个文件",
-      "magicStarted": "正在运行“{{name}}”",
       "failed": "失败：{{message}}"
     },
     "info": {
       "title": "简介",
-      "quickLook": "快速查看",
-      "download": "下载",
-      "ask": "AI 摘要",
-      "askFolder": "询问",
-      "move": "移动",
       "indexed": "纳入 AI 智能体",
       "indexedOn": "可以按内容查找",
       "indexedOff": "只能按名称查找",
@@ -3605,9 +3600,9 @@
       "open": "进行中和排队的任务"
     },
     "rules": {
-      "add": "用 AI 智能体创建规则",
-      "section": "规则",
-      "foot": "设定文件新建或变更时 Dazzi 要执行的操作。规则可以通过 AI 智能体设置。",
+      "section": "自动化（{{count}}）",
+      "foot": "要创建或修改自动化，请在 {{machine}} 上的 Dazzi 中操作。",
+      "daemonHint": "电脑开机期间运行",
       "daemonToggle": "在后台运行"
     },
     "ai": {
@@ -3619,15 +3614,44 @@
       "suggest2": "整理一下下载文件夹",
       "suggest3": "总结一下最近的会议纪要"
     },
+    "set": {
+      "loading": "正在加载设置…",
+      "email": "邮箱",
+      "machine": "已连接的 {{machine}}",
+      "currentPlan": "当前套餐",
+      "usage": "本周用量",
+      "renewsOn": "下次付款日",
+      "endsOn": "到期日",
+      "language": "语言",
+      "hiddenFiles": "显示隐藏文件",
+      "answerModel": "回答模型",
+      "webSearch": "网页搜索",
+      "webSearchHint": "回答时同时搜索网页",
+      "acOnly": "仅在接通电源时",
+      "indexTime": "索引时间",
+      "timeAlways": "始终",
+      "timeNight": "凌晨 0 点至 6 点",
+      "timeOffHours": "工作时间以外",
+      "exclude": "排除的路径",
+      "excludeNone": "无",
+      "excludeHint": "输入不建立索引的路径，用逗号分隔。",
+      "signOutTitle": "要退出登录吗？",
+      "signOutBody": "{{machine}} 上的 Dazzi 也会退出登录。"
+    },
     "settingsHub": {
       "title": "设置",
-      "connection": "远程访问 · {{address}} · Dazzi {{version}}",
+      "plan": "套餐",
+      "ai": "AI",
       "signedOut": "未登录"
+    },
+    "browseSettings": {
+      "hint": "选择“浏览”标签页中显示的项目。在这里隐藏不会改变 {{machine}} 的边栏。",
+      "sections": "分区",
+      "showAll": "重新显示已隐藏的 {{count}} 项",
+      "note": "在 {{machine}} 的边栏中添加文件夹后，这里也会显示。顺序与 {{machine}} 的边栏一致。"
     },
     "create": {
       "newFolder": "新建文件夹",
-      "newText": "新建文本文稿",
-      "newMarkdown": "新建 Markdown 文稿",
       "upload": "从此设备上传",
       "uploadHint": "照片 · 文件"
     },
@@ -3670,9 +3694,39 @@
     "defaultFileManagerOpenSettings": "查看设置"
   },
   "firstRun": {
+    "back": "返回",
+    "ai": {
+      "title": "要在哪里使用 AI？",
+      "lead": "选择在哪里生成回答。之后可以在设置中更改。",
+      "recommended": "推荐",
+      "continue": "继续",
+      "cloud": {
+        "title": "{{app}} 云",
+        "body": "只有生成回答所需的部分会在 {{app}} 服务器上处理。不会收集读取的文件。"
+      },
+      "local": {
+        "title": "本机",
+        "body": "连接 Ollama、LM Studio 等本地 AI。所有处理都在这台电脑上进行。"
+      }
+    },
+    "server": {
+      "title": "请连接服务器",
+      "lead": "只能连接在这台电脑上运行的服务器，例如 Ollama、LM Studio。",
+      "connect": "连接",
+      "connecting": "正在连接…",
+      "later": "稍后连接"
+    },
+    "model": {
+      "title": "请选择模型",
+      "connected": "✓ 已连接到 {{name}}。",
+      "search": "搜索模型",
+      "none": "未找到模型。",
+      "hint": "之后可以在设置中更改。",
+      "done": "完成"
+    },
     "folders": {
       "title": "{{app}} 将读取这些文件夹",
-      "lead": "这里的文件马上就能搜索。不想包含的文件夹，点一下即可关闭。",
+      "lead": "读取完成后，就能按内容查找文件。不需要的文件夹点一下即可移除。",
       "groupLabel": "要读取的文件夹",
       "kind": {
         "desktop": "桌面",
@@ -3726,6 +3780,12 @@
       "counts": "正在后台读取文件 · {{processed}} / {{total}} 个",
       "reading": "正在后台读取文件"
     },
+    "indexDone": {
+      "title": "已读取全部文件",
+      "body": "已读取 {{files}} 个文件。现在可以就你的文件提出任何问题。",
+      "bodyNoCount": "现在可以就你的文件提出任何问题。",
+      "ask": "提问"
+    },
     "cinema": {
       "title": "欢迎来到 {{name}}",
       "subtitleMac": "你的 AI 访达",
@@ -3762,8 +3822,6 @@
     },
     "signin": {
       "title": "开始使用 {{app}}",
-      "lead": "套餐和用量与账户关联。文件和搜索索引保存在这台 Mac 上。",
-      "leadPc": "套餐和用量与账户关联。文件和搜索索引保存在这台电脑上。",
       "busy": "正在浏览器中登录…",
       "busyNote": "认证完成后会自动返回。",
       "cancel": "取消",
@@ -3778,18 +3836,20 @@
       "verifyingCode": "正在验证…",
       "resendCode": "重新发送验证码",
       "resendIn": "{{seconds}} 秒后重发",
-      "useDifferentEmail": "使用其他邮箱",
+      "useDifferentEmail": "使用其他邮箱登录",
       "signedIn": "登录完成",
       "otherAccount": "使用其他账户登录",
-      "offline": "无法连接服务器，显示的是上次确认的信息。",
-      "agreeLead": "继续即表示您同意 Dazzi 的以下条款:",
+      "offline": "无法连接服务器，\n显示的是上次确认的信息。",
+      "agreeLead": "继续即表示您同意 Dazzi 的以下条款",
       "agreeTerms": "服务条款",
       "agreePrivacy": "隐私政策",
       "agreeUse": "可接受使用政策",
       "google": "使用 Google 继续",
       "github": "使用 GitHub 继续",
-      "later": "以后再说",
-      "continue": "开始使用"
+      "later": "以访客身份继续",
+      "continue": "开始使用",
+      "marketingOptIn": "通过电子邮件接收 Dazzi 产品资讯和优惠(可选)",
+      "marketingOptInHint": "您可以随时退订。登录验证码和账单邮件无论是否同意都会发送。"
     }
   },
   "tutorials": {
@@ -3839,6 +3899,11 @@
     "rowName": "完全磁盘访问权限"
   },
   "documentEditor": {
+    "markup": {
+      "undo": "撤销",
+      "redo": "重做",
+      "clearCount": "清除全部 {{count}} 个标记"
+    },
     "errors": {
       "fileLocked": "其他程序正在使用此文件，无法保存更改。请关闭打开该文件的程序后重试。",
       "noPermission": "没有修改此文件的权限，无法保存。请确认文件不是只读的。",
@@ -3913,7 +3978,8 @@
       "undo": "撤销 AI 编辑",
       "undone": "已撤销 AI 编辑。",
       "cancelled": "已取消 AI 编辑。",
-      "failed": "AI 编辑失败：{{message}}"
+      "failed": "AI 未能编辑文档，请重试。",
+      "undoBlocked": "编辑后文档已更改，无法撤销。"
     },
     "package": {
       "hint": "用画笔、方框或下划线在文档上标记，并让 AI 进行修改。",
@@ -4006,8 +4072,8 @@
       "textBoxPlaceholder": "输入文本…",
       "textBoxMove": "拖动以移动",
       "textBoxResize": "调整文本框宽度",
-      "redactHint": "拖动框选要遮盖的区域，将以纯黑覆盖。",
-      "whiteoutHint": "拖动框选要覆盖的区域，将以纯白覆盖。",
+      "redactHint": "拖动框选的区域中的文字和图像将从文件中彻底删除，并替换为黑框和占位符（redacted-1）。",
+      "whiteoutHint": "拖动框选的区域中的文字和图像将从文件中彻底删除，并以白色填充。",
       "drawHint": "在页面上自由绘制，松开鼠标即保存。",
       "shapeHint": "在页面上拖动绘制所选图形。",
       "textColor": "文字颜色",
@@ -4118,6 +4184,99 @@
       "words": "{{count}} 词",
       "chars": "{{count}} 字符",
       "pages": "{{count}} 页"
+    },
+    "image": {
+      "brush": {
+        "size": "粗细",
+        "value": "{{size}}px"
+      },
+      "tools": {
+        "select": "选择",
+        "crop": "裁剪",
+        "pen": "画笔",
+        "highlighter": "荧光笔",
+        "line": "直线",
+        "arrow": "箭头",
+        "rect": "矩形",
+        "ellipse": "椭圆",
+        "text": "文本",
+        "mosaic": "马赛克遮挡"
+      },
+      "actions": {
+        "rotateLeft": "向左旋转 90°",
+        "rotateRight": "向右旋转 90°",
+        "flipH": "水平翻转",
+        "flipV": "垂直翻转",
+        "resize": "调整大小",
+        "adjust": "调整颜色",
+        "color": "颜色",
+        "fill": "填充形状",
+        "deleteSelected": "删除所选",
+        "revert": "恢复原图",
+        "save": "保存",
+        "saveAs": "另存为…",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "zoomFit": "适应窗口",
+        "zoomActual": "实际大小 (100%)"
+      },
+      "crop": {
+        "free": "自由",
+        "apply": "应用裁剪",
+        "cancel": "取消",
+        "hint": "在图片上拖动以选择裁剪区域"
+      },
+      "resize": {
+        "title": "调整大小",
+        "width": "宽度 (px)",
+        "height": "高度 (px)",
+        "lockAspect": "锁定纵横比",
+        "apply": "应用"
+      },
+      "adjust": {
+        "title": "调整颜色",
+        "brightness": "亮度",
+        "contrast": "对比度",
+        "saturation": "饱和度",
+        "blur": "模糊",
+        "grayscale": "黑白",
+        "sepia": "复古棕",
+        "reset": "重置"
+      },
+      "saveAs": {
+        "title": "导出图片",
+        "format": "格式",
+        "quality": "质量",
+        "export": "导出…",
+        "readOnlyHint": "此格式无法直接覆盖，将保存为新副本。",
+        "savedCopy": "已保存副本：{{name}}"
+      },
+      "text": {
+        "placeholder": "输入文本后按 Enter…",
+        "defaultText": "文本",
+        "font": "字体",
+        "size": "字号",
+        "fonts": {
+          "sans": "无衬线 (Sans)",
+          "serif": "衬线 (Serif)",
+          "mono": "等宽 (Mono)",
+          "rounded": "圆体 (Rounded)"
+        }
+      },
+      "sidebarTitle": "图片编辑器",
+      "sidebarDesc": "使用上方工具栏进行裁剪、旋转、翻转、调整大小、标注（画笔、箭头、图形、文本、马赛克）、调色并保存。",
+      "footer": {
+        "dimensions": "{{width}} × {{height}} px"
+      },
+      "aiEmptyTitle": "您想如何编辑这张图片？",
+      "aiEmptyDesc": "您可以要求旋转、裁剪、调色、添加箭头、图形、文字或马赛克遮挡，所有 AI 修改均可撤销。",
+      "aiPlaceholder": "告诉 AI 如何编辑图片… (按 Enter 执行)",
+      "suggestions": {
+        "enhance": "优化亮度和对比度，让画面更清晰",
+        "squareCrop": "以中心为基准裁剪为 1:1 正方形",
+        "rotateRight": "将图片顺时针旋转 90 度",
+        "mosaic": "对右下角区域打上马赛克"
+      }
     }
   },
   "rightClickWhen": {
@@ -4168,5 +4327,98 @@
     "automationsEmpty": "此设备上没有自动化规则。",
     "automationsDaemonOn": "自动化守护进程运行中",
     "automationsDaemonOff": "自动化守护进程已停止"
+  },
+  "player": {
+    "title": "视频播放器",
+    "empty": "将视频拖到此窗口或添加视频以开始播放。",
+    "addVideos": "添加视频…",
+    "playlist": "播放列表",
+    "itemCount": "{{count}} 项",
+    "shuffle": "随机播放",
+    "shuffleOn": "随机播放已打开",
+    "shuffleOff": "随机播放已关闭",
+    "repeatOff": "不重复",
+    "repeatAll": "全部重复",
+    "repeatOne": "单项重复",
+    "remove": "从播放列表中移除 {{name}}",
+    "togglePlaylist": "显示播放列表",
+    "hidePlaylist": "隐藏播放列表",
+    "playPause": "播放/暂停",
+    "previous": "上一个视频",
+    "next": "下一个视频",
+    "muteToggle": "静音",
+    "volume": "音量",
+    "volumeValue": "音量 {{percent}}%",
+    "position": "播放位置",
+    "speed": "播放速度",
+    "speedFine": "微调播放速度",
+    "speedReset": "恢复正常速度",
+    "speedValue": "速度 {{value}}",
+    "subtitles": "字幕",
+    "subtitlesOff": "关闭字幕",
+    "subtitlesShown": "显示字幕",
+    "subtitlesHidden": "隐藏字幕",
+    "subtitleLoad": "载入字幕文件…",
+    "subtitleEmbedded": "内嵌字幕 {{number}}",
+    "subtitleDelay": "字幕同步",
+    "subtitleEarlier": "字幕提前 0.1 秒",
+    "subtitleLater": "字幕延后 0.1 秒",
+    "subtitleDelayValue": "字幕同步 {{value}} 秒",
+    "seconds": "{{value}} 秒",
+    "reset": "重置",
+    "subtitleSize": "字幕大小",
+    "subtitleSizeSmall": "小",
+    "subtitleSizeMedium": "中",
+    "subtitleSizeLarge": "大",
+    "subtitleLoadFailed": "无法载入字幕。",
+    "abLoop": "A-B 循环",
+    "abLoopA": "A 点 {{time}}",
+    "abLoopSet": "A-B 循环 {{a}} – {{b}}",
+    "abLoopCleared": "已取消 A-B 循环",
+    "screenshot": "截图",
+    "screenshotSaved": "截图已保存到桌面并已复制。",
+    "screenshotFailed": "无法保存截图。",
+    "pip": "画中画",
+    "fullscreen": "全屏",
+    "preparing": "正在准备视频… {{percent}}%",
+    "failed": "无法播放此视频。",
+    "resumed": "从 {{time}} 继续播放",
+    "addedCount": "已将 {{count}} 项添加到播放列表。",
+    "dropHint": "松开即可添加到播放列表"
+  },
+  "errors": {
+    "reason": {
+      "permission": "没有权限。",
+      "busy": "其他程序正在使用。",
+      "notFound": "找不到该文件或文件夹。",
+      "noSpace": "磁盘空间不足。",
+      "exists": "已存在同名项目。",
+      "notEmpty": "文件夹不为空。",
+      "readOnly": "该位置是只读的。",
+      "nameTooLong": "名称太长。",
+      "auth": "请检查登录状态或 API 密钥。",
+      "rateLimit": "请求过多，请稍后重试。",
+      "timeout": "响应时间过长，请稍后重试。",
+      "network": "无法连接到网络或服务器。",
+      "server": "服务器出现问题，请稍后重试。",
+      "missingTool": "未安装所需的程序。",
+      "notAvailable": "找不到请求的地址或模型。",
+      "billing": "请检查付款信息或剩余额度。",
+      "badFile": "文件已损坏或格式不受支持。",
+      "unknown": "发生了意外问题，请稍后重试。"
+    }
+  },
+  "settingsPrivacy": {
+    "title": "隐私",
+    "desc": "隐藏 API 密钥、密码和验证码,避免它们进入索引或 AI 模型读取的内容。",
+    "redact": {
+      "name": "遮蔽机密信息",
+      "hint": "在写入索引的内容和发送给 AI 模型的内容中,把 API 密钥、密码和验证码替换为 [REDACTED]。扫描会让索引和搜索略慢,因此默认关闭。开启或关闭后会重新读取一次文档。"
+    },
+    "mcp": {
+      "name": "为远程代理 (MCP) 遮蔽",
+      "hint": "MCP 服务器返回给远程 AI 代理的回答中,同样隐藏这些机密信息。默认开启,关闭后将发送原文。"
+    },
+    "imageNote": "仅遮蔽文本。图片中的文字不会被遮蔽,用于视觉解析而发送给视觉模型的页面图片会原样发出。如果图片本身不能离开这台 Mac,请使用本地视觉模型。"
   }
 }

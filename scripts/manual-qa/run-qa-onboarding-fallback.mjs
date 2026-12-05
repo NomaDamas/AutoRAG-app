@@ -50,7 +50,10 @@ try {
 	const pageErrors = [];
 	page.on("pageerror", (err) => pageErrors.push(String(err)));
 
-	// Wait for initial folder picker screen and start setup
+	// Past the AI choice (the cloud, by default), then the folder picker starts setup
+	const aiContinue = page.locator('[data-action="ai-continue"]');
+	await aiContinue.waitFor({ timeout: 30_000 });
+	await aiContinue.click();
 	const startFoldersBtn = page.locator('[data-action="first-run-read"], .fr-folders button.fr-btn--primary, .fr-btn--primary').first();
 	await startFoldersBtn.waitFor({ timeout: 30_000 });
 	await startFoldersBtn.click();

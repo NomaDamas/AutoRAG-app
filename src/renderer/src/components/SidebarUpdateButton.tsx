@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppUpdateBridge, AppUpdateSnapshot } from "../../../shared/update-contract";
@@ -58,7 +59,7 @@ export function SidebarUpdateButton(): ReactElement | null {
 			label = t("places.update.ready", { version: state.version });
 			break;
 		case "error":
-			label = t("places.update.error", { message: state.message });
+			label = t("places.update.error", { message: errorReason(state.message) });
 			break;
 		case "idle":
 			label = state.checkedAt === null ? t("places.update.current", { version: currentVersion }) : t("places.update.upToDate", { version: currentVersion });

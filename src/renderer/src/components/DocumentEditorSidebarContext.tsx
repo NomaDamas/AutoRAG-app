@@ -13,6 +13,8 @@ export interface EditorAiTurn {
 	readonly draft: string;
 	readonly reply: string;
 	readonly error: string | null;
+	/** Undo was refused because the file changed after this edit; the edit stands and undo is no longer offered. */
+	readonly undoBlocked: boolean;
 }
 
 export interface DocumentEditorTabRegistration {
@@ -101,6 +103,7 @@ export function DocumentEditorSidebarProvider({
 					case "done":
 						return { ...turn, status: "done", changed: event.changed, reply: event.reply, error: null };
 					case "error":
+						if (event.reason === "changedSinceEdit" && turn.status === "done") return { ...turn, undoBlocked: true };
 						return { ...turn, status: "error", error: event.message };
 					case "cancelled":
 						return { ...turn, status: "cancelled" };
@@ -184,6 +187,7 @@ export function DocumentEditorSidebarProvider({
 				draft: "",
 				reply: "",
 				error: null,
+				undoBlocked: false,
 			};
 			setTurnsByFile((current) => {
 				const next = new Map(current);
