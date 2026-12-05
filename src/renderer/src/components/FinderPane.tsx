@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { isTagPath, isVirtualListing, RECENTS_PATH, tagNameOf } from "../../../shared/fs-contract";
@@ -54,7 +55,12 @@ export interface PaneShell {
 	update(change: (workspace: Workspace) => Workspace): void;
 	onFocusSearch(): void;
 	onFocusComposer(): void;
+	/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector. */
+	onToggleSidebar(): void;
+	onToggleInspector(): void;
 	onToast(message: string): void;
+	/** A failure: the same toast with the red badge, also kept in the notification center. */
+	onErrorToast(message: string): void;
 	/** Attach to / send a query in the focused AI Search tab once it is visible. */
 	deliverToAi(request: AiDeliveryRequest): void;
 	setListColumns(change: (current: ListColumnsState) => ListColumnsState): void;
@@ -97,7 +103,10 @@ export const FinderPane = memo(function FinderPane({
 		quickLook: shell.quickLook,
 		onFocusSearch: shell.onFocusSearch,
 		onFocusComposer: shell.onFocusComposer,
+		onToggleSidebar: shell.onToggleSidebar,
+		onToggleInspector: shell.onToggleInspector,
 		onToast: shell.onToast,
+		onErrorToast: shell.onErrorToast,
 	});
 	// The whole search (⌘F): the document index and every datasource answer next to the filename list, one group each.
 	const wholeQuery = finder.searching && !isVirtualTabPath(finder.path) ? finder.query.trim() : "";
@@ -189,9 +198,10 @@ export const FinderPane = memo(function FinderPane({
 			event.preventDefault();
 			void uploadFiles(folder, files)
 				.then(async (results) => {
-					shell.onToast(batchToast("copy", {
+					const failed = results.filter((result) => !result.ok);
+					(failed.length > 0 ? shell.onErrorToast : shell.onToast)(batchToast("copy", {
 						ok: results.filter((result) => result.ok).map((result) => result.name),
-						failed: results.filter((result) => !result.ok).map((result) => ({
+						failed: failed.map((result) => ({
 							path: result.name,
 							message: t("common.error"),
 						})),
@@ -199,7 +209,7 @@ export const FinderPane = memo(function FinderPane({
 					const outcome = await shell.directoryData.store.load(folder, "silent");
 					if (outcome.kind === "error") throw outcome.error;
 				})
-				.catch((error: unknown) => shell.onToast(error instanceof Error ? error.message : String(error)));
+				.catch((error: unknown) => shell.onErrorToast(errorReason(error)));
 			return true;
 		},
 		[shell, t],

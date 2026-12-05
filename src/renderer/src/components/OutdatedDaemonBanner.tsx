@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { ToolVersionsSnapshot } from "../../../shared/tool-versions-contract";
@@ -45,10 +46,10 @@ export function OutdatedDaemonBanner({ onOpenSettings }: { readonly onOpenSettin
 			const response = await bridge.restartDaemon();
 			setSnapshot(response.snapshot);
 			if (!response.ok) {
-				setError(t("settingsCore.about.restartFailed", { message: response.message ?? response.reason ?? "unknown" }));
+				setError(t("settingsCore.about.restartFailed", { message: errorReason(response.message ?? response.reason ?? "") }));
 			}
 		} catch (cause) {
-			setError(t("settingsCore.about.restartFailed", { message: cause instanceof Error ? cause.message : String(cause) }));
+			setError(t("settingsCore.about.restartFailed", { message: errorReason(cause) }));
 		} finally {
 			setRestarting(false);
 		}

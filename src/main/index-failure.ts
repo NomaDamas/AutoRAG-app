@@ -1,3 +1,4 @@
+import { errorReason } from "../shared/error-reason";
 import type { IndexFailure } from "../shared/index-failure";
 import type { ConfigRefreshDiagnostic } from "../shared/settings-contract";
 import { t } from "../shared/i18n/core";
@@ -25,7 +26,7 @@ export function isDiskFull(message: string | null): boolean {
  * user sees and the diagnostic the classifier reads (`disk-full` is told apart by Node's own errno name).
  */
 export function modelDownloadFailure(missing: string): { readonly error: string; readonly diagnostics: readonly ConfigRefreshDiagnostic[] } {
-	const error = t("main.onboarding.modelDownloadFailed", { error: missing });
+	const error = t("main.onboarding.modelDownloadFailed", { error: errorReason(missing) });
 	return {
 		error,
 		diagnostics: [{ code: "embedding-model-download-failed", severity: "error", message: error, reason: isDiskFull(missing) ? "disk-full" : "network" }],

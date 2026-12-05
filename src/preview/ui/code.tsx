@@ -1,3 +1,4 @@
+import { errorReason } from "../../shared/error-reason";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { decodeText, lineEnding, type TextEncodingName } from "../shared/code";
@@ -237,7 +238,7 @@ export function PlistView({ file }: { readonly file: PreviewDocument }): ReactEl
 		try {
 			return { decoded: { text: bplistToXml(bytes), encoding: "UTF-8", ending: "LF" } };
 		} catch (caught) {
-			return { error: caught instanceof Error ? caught.message : t("quickLook.code.plistInvalid") };
+			return { error: errorReason(caught, t("quickLook.code.plistInvalid")) };
 		}
 	}, [bytes, t]);
 	if (shown === null) return <FallbackView file={file} note={t("quickLook.code.readFailed")} />;

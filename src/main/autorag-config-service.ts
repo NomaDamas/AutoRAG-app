@@ -11,6 +11,7 @@ import {
 	UPSTAGE_API_KEY_ENV,
 	UPSTAGE_PROVIDER_ID,
 } from "@autorag/librarian";
+import { registerDecisionProviders, systemOneDecisionProvider } from "./decision-providers";
 import { autoragFirst } from "../shared/account-contract";
 import { findEnvKeys } from "@earendil-works/pi-ai/compat";
 import {
@@ -833,6 +834,7 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 				await registerDazziProvider(runtime, deps.env);
 				await registerOpenRouterDynamicCatalog(runtime);
 				await registerUpstageProvider(runtime, deps.env);
+				registerDecisionProviders(runtime);
 				// The plan's list is the server's: ask for it (bounded; signed out or offline, the snapshot stands).
 				await refreshDazziCatalog(runtime, agentDir);
 				if (
@@ -857,7 +859,11 @@ export function createAutoRagConfigService(deps: AutoRagConfigServiceDeps): Auto
 					// Pi's canonical env lookup handles aliases (azure, google, …)
 					// the way the model runtime itself resolves credentials.
 					const envKeys = findEnvKeys(provider.id);
-					const apiKeyEnv = envKeys?.[0] ?? (provider.id === UPSTAGE_PROVIDER_ID ? UPSTAGE_API_KEY_ENV : null);
+					const apiKeyEnv =
+						envKeys?.[0] ??
+						(provider.id === UPSTAGE_PROVIDER_ID
+							? UPSTAGE_API_KEY_ENV
+							: (systemOneDecisionProvider(provider.id)?.apiKeyEnvVars[0] ?? null));
 					const models: ModelCatalogEntry[] = runtime.getModels(provider.id).map((model) => ({
 						provider: model.provider,
 						id: model.id,

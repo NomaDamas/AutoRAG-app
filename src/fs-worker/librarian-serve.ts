@@ -100,6 +100,7 @@ export function serveLibrarian(port: WorkerPort, options: ServeLibrarianOptions)
 		[LIBRARIAN_OP.searchDatasources]: () => services.sourceSearch.datasources(),
 		[LIBRARIAN_OP.sourceSearch]: (args, signal) =>
 			services.sourceSearch.search(stringArg(args, 0, "datasourceId"), stringArg(args, 1, "query"), typeof args[2] === "number" ? args[2] : undefined, signal),
+		[LIBRARIAN_OP.fileNameCovers]: async (args) => (await services.fileNameSearch.covers?.(stringArg(args, 0, "folder"))) ?? true,
 		[LIBRARIAN_OP.fileNameEnsureDaemon]: () => services.fileNameSearch.ensureDaemon(),
 		[LIBRARIAN_OP.fileNameStop]: () => services.fileNameSearch.stop(),
 		[LIBRARIAN_OP.scanDuplicates]: (args) => services.scanDuplicates(stringArg(args, 0, "dir")),

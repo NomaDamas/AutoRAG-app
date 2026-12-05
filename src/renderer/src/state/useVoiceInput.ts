@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../shared/i18n/core";
 import type { AppSettings } from "../../../shared/settings-contract";
@@ -116,7 +117,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 			move("idle");
 			onTranscript(text, recording.submit);
 		} catch (error) {
-			if (mountedRef.current) fail(t("aiSearch.voiceFailed", { message: conversionErrorMessage(error) }));
+			if (mountedRef.current) fail(t("aiSearch.voiceFailed", { message: errorReason(error) }));
 		}
 	}
 

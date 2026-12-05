@@ -283,16 +283,31 @@ describe("smart indexing service", () => {
 
 	it("keeps what the agent found when it runs out of time", async () => {
 		const registration = register();
+		let reachHang: () => void = () => undefined;
+		const hung = new Promise<void>((resolve) => {
+			reachHang = resolve;
+		});
 		registration.setResponses([
 			fauxAssistantMessage(fauxToolCall("folder_survey", { path: join(root, "Telegram Desktop") })),
 			fauxAssistantMessage(fauxToolCall("propose_exclusions", { exclusions: [{ path: join(root, "Telegram Desktop"), reason: "chat" }] })),
 			(_context, options) =>
 				new Promise<AssistantMessage>((resolve) => {
 					options?.signal?.addEventListener("abort", () => resolve(fauxAssistantMessage("", { stopReason: "aborted" })));
+					reachHang();
 				}),
 		]);
 
-		await serviceFor(registration, { timeoutMs: 300 }).analyze("run-9", [root]);
+		// Only the service's clock is fake: the agent reaches its hung third answer at its own pace, and
+		// only then does the limit pass, so a busy machine cannot run out of time before the proposal.
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const analysis = serviceFor(registration, { timeoutMs: 300 }).analyze("run-9", [root]);
+			await hung;
+			await vi.advanceTimersByTimeAsync(300);
+			await analysis;
+		} finally {
+			vi.useRealTimers();
+		}
 
 		expect(finalEvent()).toMatchObject({ type: "result", runId: "run-9", exclusions: [{ path: join(root, "Telegram Desktop"), files: 2 }] });
 	});

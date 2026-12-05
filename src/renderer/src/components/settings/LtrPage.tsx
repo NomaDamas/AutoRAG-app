@@ -11,6 +11,7 @@
  * from `window.autorag.ltr`; training itself runs in a child process (see `ltr-service`).
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutoRagConfigSnapshot } from "../../../../shared/settings-contract";
@@ -256,7 +257,7 @@ export function LtrPage({
 				</Note>
 			) : null}
 
-			{readError !== null ? <div className="settings-error" role="alert">{t("settingsLtr.error.read", { reason: readError })}</div> : null}
+			{readError !== null ? <div className="settings-error" role="alert">{t("settingsLtr.error.read", { reason: errorReason(readError) })}</div> : null}
 			{error !== null ? <div className="settings-error" role="alert">{error}</div> : null}
 
 			<div className="plain-sections">

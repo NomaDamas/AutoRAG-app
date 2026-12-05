@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SORT_KEY_BY_COLUMN, SORT_OPTIONS, cycleSort, explicitSort, sortEntries } from "../src/renderer/src/state/sort";
+import { SORT_KEY_BY_COLUMN, SORT_OPTIONS, cycleSort, explicitSort, parseStoredSort, serializeSort, sortEntries } from "../src/renderer/src/state/sort";
 import { locationOf, type SortableEntry } from "../src/renderer/src/state/entry-values";
 
 function e(
@@ -190,5 +190,25 @@ describe("sortEntries", () => {
 		const input = [...rows];
 		sortEntries(input, { key: "name", dir: 1, flipped: false });
 		expect(input.map((r) => r.name)).toEqual(["나무.pdf", "Zebra", "가방.xlsx", "apple"]);
+	});
+});
+
+describe("the remembered sort", () => {
+	it("round-trips every sort the menu offers, in both directions", () => {
+		for (const { key } of SORT_OPTIONS) {
+			for (const dir of [1, -1] as const) {
+				const sort = explicitSort(key, dir);
+				expect(parseStoredSort(serializeSort(sort))).toEqual(sort);
+			}
+		}
+	});
+
+	it("remembers a cleared sort as none, and reads anything unreadable as none too", () => {
+		expect(serializeSort(null)).toBe("none");
+		expect(parseStoredSort("none")).toBeNull();
+		expect(parseStoredSort(null)).toBeNull();
+		for (const bad of ["", "{", "[]", "7", '{"key":"nope","dir":1,"flipped":false}', '{"key":"name","dir":2,"flipped":false}', '{"key":"name","dir":1}']) {
+			expect(parseStoredSort(bad), bad).toBeNull();
+		}
 	});
 });

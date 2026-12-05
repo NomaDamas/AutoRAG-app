@@ -8,7 +8,7 @@ import { TagDotMark } from "./primitives/TagDot";
 import { cn } from "../lib/cn";
 import { formatShortcut, hostPlatform } from "../lib/shortcuts";
 import { useFavoritesDrop, type FavoritesDropTarget } from "../hooks/useFavoritesDrop";
-import { useFormattedShortcut } from "../hooks/useShortcutSettings";
+import { useFormattedShortcut, useShortcutTitle } from "../hooks/useShortcutSettings";
 import { GearIcon, EyeIcon, UsageIcon } from "./icons";
 import { NotificationCenter } from "./NotificationCenter";
 import type { SettingsCategory } from "./SettingsView";
@@ -59,6 +59,21 @@ export function placeItemLabel(t: TFunction, item: NavItem): string {
 }
 
 /**
+ * Command-click opens a sidebar folder in a new tab. Control-click does that
+ * off macOS, where Control is the primary modifier; on macOS it is the
+ * secondary click and stays a click. App rows are views, not folders.
+ */
+export function sidebarClickOpensNewTab(
+	item: NavItem,
+	event: { readonly metaKey: boolean; readonly ctrlKey: boolean },
+	platform = hostPlatform(),
+): boolean {
+	if (item.view !== undefined) return false;
+	if (event.metaKey) return true;
+	return platform !== "darwin" && event.ctrlKey;
+}
+
+/**
  * Sidebar (v7 `.sidebar` / `.side-head` / `.side-scroll` / `.side-footer`): the
  * live navigation groups (Favorites / Cloud / Locations, see data/places.ts)
  * plus the two window-head buttons and the Settings row.
@@ -75,6 +90,7 @@ export function Sidebar({
 	settingsActive,
 	showHotkeys,
 	onNavigate,
+	onOpenInNewTab,
 	onEject,
 	onOpenSettings,
 	onOpenUsage,
@@ -104,6 +120,8 @@ export function Sidebar({
 	readonly settingsActive: boolean;
 	readonly showHotkeys: boolean;
 	readonly onNavigate: (item: NavItem) => void;
+	/** A folder row's Command-click (Ctrl-click off macOS). App rows never call it. */
+	readonly onOpenInNewTab: (item: NavItem) => void;
 	readonly onEject: (item: NavItem) => void;
 	readonly onOpenSettings?: (() => void) | undefined;
 	/** The footer's chart icon opens Settings on the AI usage page. */
@@ -142,6 +160,7 @@ export function Sidebar({
 }): ReactElement {
 	const settingsShortcut = useFormattedShortcut("openSettings");
 	const { t } = useTranslation();
+	const hideSidebarTitle = useShortcutTitle("toggleSidebar", t("toolbar.hideSidebar"));
 	const favoritesDrop = useFavoritesDrop(favorites);
 	const localizedGroupLabel = (label: string): string => placeGroupLabel(t, label);
 	const localizedItemLabel = (item: NavItem): string => placeItemLabel(t, item);
@@ -157,7 +176,7 @@ export function Sidebar({
 				<button
 					type="button"
 					className={HEAD_BUTTON_CLASS}
-					title={t("toolbar.hideSidebar")}
+					title={hideSidebarTitle}
 					aria-label={t("toolbar.hideSidebar")}
 					onClick={onHideSidebar}
 				>
@@ -183,11 +202,13 @@ export function Sidebar({
 					<div
 						key={group.label}
 						className="side-group flex flex-col gap-1"
-						{...(group.label === "Favorites" ? favoritesDrop.groupProps : {})}
+						{...(group.label === "Favorites" && group.headless !== true ? favoritesDrop.groupProps : {})}
 					>
-						<div className="side-label px-8 pt-4 pb-4 text-ink-muted text-badge font-semibold tracking-label">
-							{localizedGroupLabel(group.label)}
-						</div>
+						{group.headless === true ? null : (
+							<div className="side-label px-8 pt-4 pb-4 text-ink-muted text-badge font-semibold tracking-label">
+								{localizedGroupLabel(group.label)}
+							</div>
+						)}
 						{group.items.map((item) => {
 							const active = item.path === activePath && !settingsActive;
 							const status = item.kind === undefined ? undefined : sourceStatus?.[item.kind];
@@ -220,7 +241,13 @@ export function Sidebar({
 										title={pathTitle}
 										aria-label={item.label}
 										aria-current={active ? "true" : undefined}
-										onClick={() => onNavigate(item)}
+										onClick={(event) => {
+											if (sidebarClickOpensNewTab(item, event)) {
+												onOpenInNewTab(item);
+												return;
+											}
+											onNavigate(item);
+										}}
 										onDragOver={drop?.onDragOver}
 										onDragLeave={
 											drop === null

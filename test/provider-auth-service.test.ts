@@ -312,11 +312,30 @@ describe("AutoRAG plan provider: live catalog", () => {
 		expect(listed?.authConfigured).toBe(true);
 	});
 
-	it("gives up on a hung server after the timeout and lists the last catalog", async () => {
+	// On a busy machine the wait can run out before the request is even sent; Pi's runtime then never asks the
+	// provider, and the list it had dropped while recomposing stayed empty.
+	it("lists the last catalog when the wait runs out before the request starts", async () => {
 		const plan = server(["vendor/main"]);
-		const { service } = await build(plan.fetchImpl, { minIntervalMs: 0, timeoutMs: 50 });
+		const catalog: { minIntervalMs: number; timeoutMs?: number } = { minIntervalMs: 0 };
+		const { service } = await build(plan.fetchImpl, catalog);
 		await service.syncAutoragCatalog();
 
+		catalog.timeoutMs = 0;
+		plan.state.mode = "hang";
+		const listed = await dazzi(service);
+
+		expect(listed?.models.map((model) => model.id)).toEqual(["vendor/main"]);
+	});
+
+	it("gives up on a hung server after the timeout and lists the last catalog", async () => {
+		const plan = server(["vendor/main"]);
+		// The service reads these options on every call: the first sync keeps the default wait, so a busy
+		// machine cannot time it out, and only the hung listing runs against the short limit.
+		const catalog: { minIntervalMs: number; timeoutMs?: number } = { minIntervalMs: 0 };
+		const { service } = await build(plan.fetchImpl, catalog);
+		await service.syncAutoragCatalog();
+
+		catalog.timeoutMs = 50;
 		plan.state.mode = "hang";
 		const started = Date.now();
 		const listed = await dazzi(service);

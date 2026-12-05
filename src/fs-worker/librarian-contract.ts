@@ -12,6 +12,7 @@ import type { WorkerPort } from "../shared/fs-worker-protocol";
 /** Worker → thread requests. */
 export const LIBRARIAN_OP = {
 	fileNameSearch: "fileNameSearch",
+	fileNameCovers: "fileNameCovers",
 	/** Model-free search of the local document index (`src/main/content-search.ts`). */
 	contentSearch: "contentSearch",
 	/** The connected datasources and a model-free search of one of them (`src/main/source-search.ts`). */

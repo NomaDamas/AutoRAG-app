@@ -11,6 +11,7 @@ import {
 	type Question,
 	type QuestionAnswer,
 	type QuestionRequest,
+	type SendRequest,
 } from "../shared/interaction-contract";
 import { normalizeMagicAction } from "../shared/context-menu-contract";
 
@@ -26,7 +27,8 @@ export type RequestBody =
 	| Omit<QuestionRequest, "id" | "searchId">
 	| Omit<ApprovalRequest, "id" | "searchId">
 	| Omit<AutomationRequest, "id" | "searchId">
-	| Omit<MagicActionRequest, "id" | "searchId">;
+	| Omit<MagicActionRequest, "id" | "searchId">
+	| Omit<SendRequest, "id" | "searchId">;
 
 export interface InteractionHubDeps {
 	readonly emitRequest: (request: InteractionRequest) => void;
@@ -66,6 +68,11 @@ const answerSchema = Type.Union([
 	Type.Object({
 		kind: Type.Literal("approval"),
 		choice: Type.Union([Type.Literal("allow-once"), Type.Literal("allow-session"), Type.Literal("deny"), Type.Literal("deny-with-note")]),
+		note: Type.Optional(Type.String()),
+	}),
+	Type.Object({
+		kind: Type.Literal("send"),
+		choice: Type.Union([Type.Literal("send"), Type.Literal("deny"), Type.Literal("deny-with-note")]),
 		note: Type.Optional(Type.String()),
 	}),
 	Type.Object({ kind: Type.Literal("question"), answers: Type.Array(Type.Union([questionAnswerSchema, Type.Null()])) }),
@@ -120,6 +127,7 @@ function fitsQuestion(question: Question, answer: QuestionAnswer | null): boolea
 function fits(request: InteractionRequest, answer: InteractionAnswer): boolean {
 	if (answer.kind === "cancel") return true;
 	if (request.kind === "approval") return answer.kind === "approval";
+	if (request.kind === "send") return answer.kind === "send";
 	// A rule runs an agent or a program, never both and never neither.
 	if (request.kind === "automation") return answer.kind === "automation" && (answer.rule.agent === undefined) !== (answer.rule.run === undefined);
 	if (request.kind === "magic-action") return answer.kind === "magic-action" && normalizeMagicAction(answer.action) !== null;

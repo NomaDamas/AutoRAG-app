@@ -10,12 +10,16 @@ import { allTabs, focusPane, moveTab, updatePaneTabs, type Workspace } from "../
 /** The visible AI Search panel (one AI host per tab; hidden ones carry `.hidden`). */
 export const AI_HOST = "[data-ai-tab]:not(.hidden)";
 
-export type FirstRunScreen = "folders" | "setup" | "ready" | "tour" | "signin";
+/**
+ * `ai` asks where answers are made (Figma 762:138); choosing this computer adds `server` (762:181) and `model`
+ * (762:224) before the folders.
+ */
+export type FirstRunScreen = "ai" | "server" | "model" | "folders" | "setup" | "ready" | "tour" | "signin";
 
-/** The folder screen before a run starts; the setup run once one is under way (it may already have finished before a relaunch). */
+/** The AI choice before a run starts; the setup run once one is under way (it may already have finished before a relaunch). */
 export function initialScreen(status: SetupStatus): FirstRunScreen {
 	if (status.stage === "ready") return "ready";
-	return status.stage === "idle" ? "folders" : "setup";
+	return status.stage === "idle" ? "ai" : "setup";
 }
 
 /**
@@ -158,4 +162,16 @@ export function placeBubble(
 	if (room.above >= size.height && room.above >= room.below) return { left: clampX(midX), top: anchor.top - GAP - size.height, side: "above" };
 	if (room.below >= size.height) return { left: clampX(midX), top: anchor.top + anchor.height + GAP, side: "below" };
 	return { left: clampX(midX), top: clampY(anchor.top + anchor.height - size.height - GAP), side: "center" };
+}
+
+/**
+ * Bring a click target the cursor is about to point at into the window. The chat follows a streaming answer to its
+ * end, so with a long answer in a short window the first citation chip sits above the top, out of reach.
+ */
+export function revealTarget(
+	element: { getBoundingClientRect(): { readonly top: number; readonly bottom: number }; scrollIntoView(options: { readonly block: "center" }): void },
+	viewportHeight: number,
+): void {
+	const box = element.getBoundingClientRect();
+	if (box.top < 0 || box.bottom > viewportHeight) element.scrollIntoView({ block: "center" });
 }
