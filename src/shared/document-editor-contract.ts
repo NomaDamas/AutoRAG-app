@@ -1104,3 +1104,20 @@ export function isImageChangedEvent(value: unknown): value is ImageChangedEvent 
 
 /** Re-export for consumers that want editability checks without importing preview internals directly. */
 export { documentEditMode, type DocumentEditEvent, type DocumentEditMode, type DocumentEditRequest };
+export {
+	OFFICE_EDITOR_CHANNELS,
+	OFFICE_EDITOR_EXTENSIONS,
+	isOfficeChangedEvent,
+	isOfficeEditorKind,
+	isOfficeHostBounds,
+	isOfficeHostStateEvent,
+	isOfficeOpenRequest,
+	officeEditorKind,
+	type OfficeChangedEvent,
+	type OfficeEditorKind,
+	type OfficeHostBounds,
+	type OfficeHostStateEvent,
+	type OfficeOpenRequest,
+	type OfficeOpenResult,
+	type OfficeSaveResult,
+} from "./office-editor-contract";
