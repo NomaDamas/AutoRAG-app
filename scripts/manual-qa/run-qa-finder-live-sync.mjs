@@ -934,6 +934,11 @@ async function runS14(page) {
 	if (rowsBefore < 1) throw new Error(`S14 requires an initial non-empty listing, got ${rowsBefore} rows`);
 
 	await installLiveRefreshProbe(page, "S14");
+	await page.evaluate(() => {
+		window.__diagLive = [];
+		window.__diagLiveOff?.();
+		window.__diagLiveOff = window.autorag.live.onMessage((message) => window.__diagLive.push({ seq: message.seq, dirs: message.dirs.map((d) => ({ dir: d.dir, overflow: d.overflow, gone: d.dirGone, n: d.changes?.length ?? 0 })) }));
+	});
 	// The change hub lives in the fs worker: ask it for a real overflow batch,
 	// which reaches the page with the next `seq` like any watcher batch.
 	const sentAt = Date.now();
@@ -949,7 +954,10 @@ async function runS14(page) {
 			{ timeoutMs: LIVE_BOUND_MS, label: "S14 fixture fs:listDir call" },
 		).catch(async (error) => {
 			const { recent } = await fsWorkerDiagnostics(app);
-			console.log(`DIAG S14 want=${JSON.stringify(FIXTURE_DIR)} sentAt=${sentAt} recent=${JSON.stringify(recent.slice(-15).map((call) => [call.op, call.path, call.at]))}`);
+			const diag = await fsWorkerDiagnostics(app);
+			const ops = {};
+			for (const call of recent) ops[call.op] = (ops[call.op] ?? 0) + 1;
+			console.log(`DIAG S14 want=${JSON.stringify(FIXTURE_DIR)} ops=${JSON.stringify(ops)} keys=${JSON.stringify(Object.keys(diag))} watched=${JSON.stringify(diag.watched ?? diag.watches ?? diag.watchSet ?? null)} page=${JSON.stringify(await page.evaluate(() => window.__diagLive))}`);
 			throw error;
 		});
 		const listCallDelayMs = listCall.timestampMs - sentAt;
@@ -1046,7 +1054,7 @@ async function main() {
 	await finishSession();
 
 	page = await startSession("H");
-	for (let attempt = 1; attempt <= 8; attempt += 1) {
+	for (let attempt = 1; attempt <= 3; attempt += 1) {
 		console.log(`DIAG S14 attempt ${attempt}`);
 		await runScenario(`S14#${attempt}`, page, () => runS14(page), false);
 	}
