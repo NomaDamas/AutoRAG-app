@@ -46,6 +46,8 @@ const PUSH_CHANNELS: Readonly<Record<string, string>> = {
 	"errorFix.onEvent": ERROR_FIX_CHANNELS.event,
 	"documentEditor.onAiEvent": DOCUMENT_EDITOR_CHANNELS.aiEvent,
 	"documentEditor.onPdfChanged": DOCUMENT_EDITOR_CHANNELS.pdfChanged,
+	"documentEditor.onOfficeChanged": DOCUMENT_EDITOR_CHANNELS.officeChanged,
+	"documentEditor.onOfficeState": DOCUMENT_EDITOR_CHANNELS.officeState,
 	"magicAction.onEvent": MAGIC_ACTION_CHANNELS.event,
 	"indexActivity.onChange": INDEX_ACTIVITY_CHANNELS.changed,
 	"indexProblem.onChange": INDEX_PROBLEM_CHANNELS.changed,

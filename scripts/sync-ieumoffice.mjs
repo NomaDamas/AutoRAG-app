@@ -146,9 +146,9 @@ if (!cliOnly) {
 	const hostEntrySource = `
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { BrowserWindow, WebContents, WebContentsView } from "electron";
+import { ipcMain, type BrowserWindow, type WebContents, type WebContentsView } from "electron";
 import { installRendererProtocol } from "@genoffice/electron-utils";
-import { setAppChoiceSource } from "@genoffice/electron-utils/app-choice";
+import { APP_CHOICE_CHANNELS, setAppChoiceSource } from "@genoffice/electron-utils/app-choice";
 import { setUiLang, type Lang } from "@genoffice/i18n";
 import {
   configureDocsRuntime,
@@ -206,7 +206,12 @@ export function registerIeumOfficeHost(options: RegisterHostOptions): void {
   registered = true;
 
   // Disable IeumOffice's built-in AI sidebars so Dazzi's right-sidebar AI chat is the sole AI surface.
-  setAppChoiceSource(() => ({ aiFeatures: false, off: [], locked: false }));
+  const aiOffChoice = { aiFeatures: false, off: [], locked: false as const };
+  setAppChoiceSource(() => aiOffChoice);
+  ipcMain.removeHandler(APP_CHOICE_CHANNELS.get);
+  ipcMain.handle(APP_CHOICE_CHANNELS.get, () => aiOffChoice);
+  ipcMain.removeHandler(APP_CHOICE_CHANNELS.set);
+  ipcMain.handle(APP_CHOICE_CHANNELS.set, () => aiOffChoice);
   setUiLang(mapLang(options.language));
 
   const appsRoot = join(options.runtimeDir, "apps");
@@ -302,6 +307,7 @@ export async function isOfficeViewDirty(kind: OfficeEditorKind, wc: WebContents)
 export async function saveOfficeView(kind: OfficeEditorKind, wc: WebContents): Promise<boolean> {
   if (wc.isDestroyed()) return false;
   if (kind === "hwp") {
+    if (!hwpIsDirty(wc.id)) return true;
     return requestHwpSave(wc, "save");
   }
   // Trigger standard Cmd/Ctrl+S save inside the focused editor view.

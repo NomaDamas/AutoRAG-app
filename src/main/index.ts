@@ -152,6 +152,7 @@ import { createAppCustomizerService } from "./app-customizer-service";
 import { createMagicActionService } from "./magic-action-service";
 import { createDocumentEditService } from "./document-edit-service";
 import { createOfficeCli } from "./office-cli";
+import { createOfficeEditorHost, OFFICE_PRIVILEGED_SCHEMES, wrapBrowserWindow } from "./office-editor-host";
 import { createOfficeEditorSubagent } from "./office-editor-subagent";
 import { createPdfEditorIo } from "./pdf-editor-io";
 import { createPdfAssetBridge } from "./pdf-asset-bridge";
@@ -484,7 +485,7 @@ async function listMacDatalessPaths(root: string): Promise<ReadonlySet<string>> 
 // Merged with any `--enable-features` the app was launched with, because appendSwitch replaces a value.
 app.commandLine.appendSwitch("enable-features", [app.commandLine.getSwitchValue("enable-features"), "JXLImageFormat"].filter((value) => value !== "").join(","));
 // Electron keeps only the last `registerSchemesAsPrivileged` call: every scheme registers here, together.
-protocol.registerSchemesAsPrivileged([PREVIEW_PRIVILEGED_SCHEME, THUMB_PRIVILEGED_SCHEME]);
+protocol.registerSchemesAsPrivileged([PREVIEW_PRIVILEGED_SCHEME, THUMB_PRIVILEGED_SCHEME, ...OFFICE_PRIVILEGED_SCHEMES]);
 // A menu/default-manager request that finds a running app only hands over and exits; keep it out of the Dock meanwhile.
 const externalLaunch = parseExternalOpenArgv(process.argv, {
 	isPackaged: app.isPackaged,
@@ -1626,6 +1627,13 @@ app.whenReady().then(async () => {
 		service: documentEditService,
 		saveOriginalCopy: createOriginalCopier({ withLock: officeCli.withLock, label: () => t("documentEditor.pdf.originalCopyLabel") }),
 	});
+	const officeEditorHost = createOfficeEditorHost({
+		getShellWindow: () => (mainWindow === null ? null : wrapBrowserWindow(mainWindow)),
+		getLanguage: () => currentLanguage,
+		onChanged: (event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.officeChanged, event),
+		onState: (event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.officeState, event),
+	});
+	app.once("will-quit", () => officeEditorHost.disposeAll());
 	registerDocumentEditorIpcHandlers(
 		documentEditService,
 		pdfEditorIo,
@@ -1660,6 +1668,8 @@ app.whenReady().then(async () => {
 		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.imageChanged, event),
 		(sourcePath, savedPath) =>
 			workerHost.client.call("linkDerivedVersion", [sourcePath, savedPath]).then(() => undefined),
+		officeEditorHost,
+		(event) => sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.officeChanged, event),
 	);
 	// One cached promise: a device id is stable for the process lifetime, and probes must not re-run per call.
 	let deviceIdPromise: Promise<string> | null = null;
