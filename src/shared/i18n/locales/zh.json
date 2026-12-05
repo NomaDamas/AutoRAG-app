@@ -591,6 +591,8 @@
     "send": {
       "headline": "要发送这条消息吗?",
       "channel": "渠道",
+      "whereGmail": "你的 Gmail（{{account}}）",
+      "whereGmailDraft": "你的 Gmail 草稿（{{account}}），不会发送",
       "to": "收件人",
       "subject": "主题",
       "dontSend": "不发送",

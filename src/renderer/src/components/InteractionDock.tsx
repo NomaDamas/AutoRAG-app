@@ -389,7 +389,11 @@ function SendCard({ request }: { readonly request: SendRequest }): ReactElement 
 			<div className="flex flex-col gap-12" data-send-draft>
 				<dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-12 gap-y-4 border-b border-divider pb-12 select-text">
 					<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.channel")}</dt>
-					<dd className="m-0 text-[12px] leading-[20px] text-ink-muted">{request.destination ?? request.channel}</dd>
+					<dd className="m-0 text-[12px] leading-[20px] text-ink-muted">
+						{request.where?.kind === "gmail"
+							? t(request.where.mode === "draft" ? "interaction.send.whereGmailDraft" : "interaction.send.whereGmail", { account: request.where.account })
+							: (request.destination ?? request.channel)}
+					</dd>
 					{hasTo ? (
 						<>
 							<dt className="text-[12px] leading-[20px] text-ink-muted">{t("interaction.send.to")}</dt>

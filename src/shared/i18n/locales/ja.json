@@ -591,6 +591,8 @@
     "send": {
       "headline": "このメッセージを送信しますか?",
       "channel": "チャンネル",
+      "whereGmail": "自分の Gmail ({{account}})",
+      "whereGmailDraft": "自分の Gmail の下書き ({{account}})、送信されません",
       "to": "宛先",
       "subject": "件名",
       "dontSend": "送信しない",
