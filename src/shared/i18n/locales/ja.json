@@ -4036,6 +4036,18 @@
       "hint": "ペン・枠・下線でドキュメントに印を付けてAIに修正を依頼してください。",
       "openExternal": "デフォルトアプリで開く"
     },
+    "office": {
+      "aiPlaceholder": "修正したい段落・表・セル・スライドを伝えてください。",
+      "aiEmptyTitle": "オフィス文書 AI 編集",
+      "aiEmptyDesc": "HWP・Word・Excel・PowerPoint 文書を元の書式を保ったまま編集します。",
+      "fallbackBanner": "オフィス編集ランタイムが利用できないためプレビュー表示しています。",
+      "suggestions": {
+        "polish": "誤字脱字を直し、自然な表現に整えてください",
+        "summarize": "冒頭に要点をまとめた要約を追加してください",
+        "fixFormatting": "表・セル・スライドの書式や配置の乱れを確認して直してください",
+        "translateEn": "文書の内容を自然な英語に翻訳してください"
+      }
+    },
     "pdf": {
       "addSignature": "署名を追加",
       "addText": "テキスト追加",

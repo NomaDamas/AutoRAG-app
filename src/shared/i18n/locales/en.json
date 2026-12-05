@@ -4036,6 +4036,18 @@
       "hint": "Draw with pen, box, or underline on the document and tell AI what to change.",
       "openExternal": "Open in default app"
     },
+    "office": {
+      "aiPlaceholder": "Describe which paragraph, table, cell, or slide to edit.",
+      "aiEmptyTitle": "AI Office Editing",
+      "aiEmptyDesc": "Edit Hangul, Word, Excel, and PowerPoint files in place while preserving original formatting.",
+      "fallbackBanner": "Office editor runtime is unavailable; showing preview mode.",
+      "suggestions": {
+        "polish": "Fix spelling and polish awkward phrasing",
+        "summarize": "Add a concise executive summary at the top",
+        "fixFormatting": "Check and fix table, cell, or slide layout issues",
+        "translateEn": "Translate the document content into natural English"
+      }
+    },
     "pdf": {
       "addSignature": "Signature",
       "addText": "Text",

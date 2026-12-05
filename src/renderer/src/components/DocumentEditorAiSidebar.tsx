@@ -37,6 +37,12 @@ const IMAGE_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.image.suggestions.rotateRight",
 	"documentEditor.image.suggestions.mosaic",
 ];
+const OFFICE_SUGGESTIONS: readonly LocaleKey[] = [
+	"documentEditor.office.suggestions.polish",
+	"documentEditor.office.suggestions.summarize",
+	"documentEditor.office.suggestions.fixFormatting",
+	"documentEditor.office.suggestions.translateEn",
+];
 const SELECTION_SUGGESTIONS: readonly LocaleKey[] = [
 	"documentEditor.ai.suggestions.selectionShorter",
 	"documentEditor.ai.suggestions.selectionTable",
@@ -78,8 +84,17 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 
 	const isPdf = reg?.surface === "pdf";
 	const isImage = reg?.surface === "image";
+	const isOffice = reg?.surface === "package";
 	const selecting = reg !== null && reg.marks.length === 0 && reg.selectedText !== "";
-	const suggestions = isPdf ? PDF_SUGGESTIONS : isImage ? IMAGE_SUGGESTIONS : selecting ? SELECTION_SUGGESTIONS : DOCUMENT_SUGGESTIONS;
+	const suggestions = isPdf
+		? PDF_SUGGESTIONS
+		: isImage
+			? IMAGE_SUGGESTIONS
+			: isOffice
+				? OFFICE_SUGGESTIONS
+				: selecting
+					? SELECTION_SUGGESTIONS
+					: DOCUMENT_SUGGESTIONS;
 
 	const handleSend = (): void => {
 		const trimmed = draft.trim();
@@ -98,8 +113,8 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 		? t("documentEditor.pdf.aiPlaceholder")
 		: isImage
 			? t("documentEditor.image.aiPlaceholder")
-			: reg?.surface === "package"
-				? t("documentEditor.package.hint")
+			: isOffice
+				? t("documentEditor.office.aiPlaceholder")
 				: t("documentEditor.ai.placeholder");
 
 	const latestTurn = turns.at(-1);
@@ -198,14 +213,18 @@ export function DocumentEditorAiSidebar({ filePath }: { readonly filePath: strin
 							? t("documentEditor.pdf.aiEmptyTitle")
 							: isImage
 								? t("documentEditor.image.aiEmptyTitle")
-								: t(selecting ? "documentEditor.ai.selectionTitle" : "documentEditor.ai.welcomeTitle")
+								: isOffice
+									? t("documentEditor.office.aiEmptyTitle")
+									: t(selecting ? "documentEditor.ai.selectionTitle" : "documentEditor.ai.welcomeTitle")
 					}
 					description={
 						isPdf
 							? t("documentEditor.pdf.aiEmptyDesc")
 							: isImage
 								? t("documentEditor.image.aiEmptyDesc")
-								: t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")
+								: isOffice
+									? t("documentEditor.office.aiEmptyDesc")
+									: t(selecting ? "documentEditor.ai.selectionDesc" : "documentEditor.ai.welcomeDesc")
 					}
 				>
 					{(

@@ -19,10 +19,14 @@ import type {
 	ImageAssetRequest,
 	ImageAssetResult,
 	ImageChangedEvent,
+	OfficeChangedEvent,
 	PdfAssetRequest,
 	PdfAssetResult,
 } from "../../../shared/document-editor-contract";
+import { officeEditorKind } from "../../../shared/office-editor-contract";
+import type { OfficeCli } from "../../office-cli";
 import { createImageAgentTools } from "../image-edit-tools";
+import { createOfficeAgentTools } from "../office-edit-tools";
 import { createPdfAgentTools } from "../pdf-edit-tools";
 import { CREDENTIAL_NAME, inside, normalizeFencePath } from "../path-fence";
 import { createWriteGate, type WriteGate, type WriteJudge } from "../write-gate";
@@ -50,6 +54,10 @@ export interface DocumentEditProfileInput {
 	readonly writeJudge?: WriteJudge;
 	/** Shared PDF editor engine used when `mode === "pdf"` so human and AI edits serialize safely. */
 	readonly pdfIo?: PdfEditorIo;
+	/** Headless IeumOffice CLI engine used when `mode === "package"` for Word, Excel, PowerPoint, and Hangul files. */
+	readonly officeCli?: OfficeCli;
+	/** Emitted whenever a structured Office AI tool updates the target document on disk. */
+	readonly onOfficeChanged?: (event: OfficeChangedEvent) => void;
 	/** Whether the active model accepts image inputs (enables visual page PNG blocks in `pdf_render_page`). */
 	readonly supportsImage?: boolean;
 	/** Renders text boxes / notes / stamps / watermarks / images and finds text through the open editor. */
@@ -124,6 +132,12 @@ function documentEditTools(input: DocumentEditProfileInput): readonly ToolDefini
 	};
 	const writeCheck = (params: Record<string, unknown>): Promise<void> => guardWrite(pathOf(params));
 
+	const hasOfficeTools =
+		input.mode === "package" &&
+		officeEditorKind(extname(target)) !== null &&
+		input.officeCli !== undefined &&
+		input.officeCli.isAvailable();
+
 	const tools: ToolDefinition[] =
 		input.mode === "pdf"
 			? ([
@@ -154,14 +168,28 @@ function documentEditTools(input: DocumentEditProfileInput): readonly ToolDefini
 							...(input.onImageApplied === undefined ? {} : { onImageApplied: input.onImageApplied }),
 						}),
 					] as unknown as ToolDefinition[])
-				: ([
-						guarded(createReadToolDefinition(cwd), readCheck),
-						guarded(createLsToolDefinition(cwd), readCheck),
-						guarded(createFindToolDefinition(cwd), readCheck),
-						guarded(createGrepToolDefinition(cwd), readCheck),
-						guarded(createEditToolDefinition(cwd), writeCheck),
-						guarded(createWriteToolDefinition(cwd), writeCheck),
-					] as unknown as ToolDefinition[]);
+				: hasOfficeTools && input.officeCli !== undefined
+					? ([
+							guarded(createReadToolDefinition(cwd), readCheck),
+							guarded(createLsToolDefinition(cwd), readCheck),
+							guarded(createFindToolDefinition(cwd), readCheck),
+							guarded(createGrepToolDefinition(cwd), readCheck),
+							...createOfficeAgentTools({
+								targetPath: target,
+								scratchDir: cwd,
+								officeCli: input.officeCli,
+								cancelled,
+								...(input.onOfficeChanged === undefined ? {} : { onOfficeChanged: input.onOfficeChanged }),
+							}),
+						] as unknown as ToolDefinition[])
+					: ([
+							guarded(createReadToolDefinition(cwd), readCheck),
+							guarded(createLsToolDefinition(cwd), readCheck),
+							guarded(createFindToolDefinition(cwd), readCheck),
+							guarded(createGrepToolDefinition(cwd), readCheck),
+							guarded(createEditToolDefinition(cwd), writeCheck),
+							guarded(createWriteToolDefinition(cwd), writeCheck),
+						] as unknown as ToolDefinition[]);
 
 	if (input.mode === "package" || input.mode === "pdf" || input.mode === "image") {
 		const bash = createBashToolDefinition(cwd, {
@@ -227,13 +255,21 @@ function systemPrompt(input: DocumentEditProfileInput): string {
 							"- Mandatory Visual QA: After applying any edit, call `image_render_preview` to visually verify the live canvas (no clipped text, accurate mosaic coverage, clean crop framing, legible contrast) and fix any defect before finishing.",
 							"- Never overwrite the original file via bash when a structured image tool applies.",
 						]
-					: [
-						`- The document is a ${ext.toUpperCase()} package, not plain text. Work in the scratch folder ${input.scratchDir} with \`bash\`:`,
-						"  copy the file there, unpack it (Office Open XML, HWPX and OpenDocument are ZIP archives of XML parts), edit the XML parts that hold the marked text,",
-						"  repack it (keep every other entry byte-identical and in the same order; an HWPX/OpenDocument `mimetype` entry stays first and uncompressed),",
-						`  and copy the result over ${input.path} only once the repacked archive lists cleanly (unzip -l).`,
-						"- A binary .hwp file has no XML inside; use an installed skill or CLI that edits HWP if one is available, otherwise say you cannot edit it.",
-					];
+					: officeEditorKind(ext) !== null && input.officeCli?.isAvailable() === true
+						? [
+								`- The document is a ${ext.toUpperCase()} Office file opened in Dazzi's IeumOffice-backed editor (supports Word .docx/.odt, Excel .xlsx/.ods, PowerPoint .pptx, and Hangul .hwp/.hwpx).`,
+								"- ALWAYS use the structured `office_*` tools (`office_inspect`, `office_guide`, `office_docs_read`/`apply`/`check`, `office_sheet_read`/`apply`/`check`, `office_slides_read`/`apply`/`audit`, `office_hwp_read`/`apply`) instead of unpacking XML with bash. They patch only changed elements while preserving untouched formatting, formulas, and binary HWP records, and trigger live reload in the editor.",
+								"- First read the document with `office_*_read` (and `office_inspect` if needed). Before calling an unfamiliar `office_*_apply` op, call `office_guide` to inspect exact op names and field schemas.",
+								"- After applying edits, verify with `office_*_read` (or `office_docs_check` / `office_sheet_check` / `office_slides_audit`) to confirm the intended change landed cleanly.",
+								"- Only fall back to `bash` in the scratch folder if no structured `office_*` tool covers the requested operation.",
+							]
+						: [
+								`- The document is a ${ext.toUpperCase()} package, not plain text. Work in the scratch folder ${input.scratchDir} with \`bash\`:`,
+								"  copy the file there, unpack it (Office Open XML, HWPX and OpenDocument are ZIP archives of XML parts), edit the XML parts that hold the marked text,",
+								"  repack it (keep every other entry byte-identical and in the same order; an HWPX/OpenDocument `mimetype` entry stays first and uncompressed),",
+								`  and copy the result over ${input.path} only once the repacked archive lists cleanly (unzip -l).`,
+								"- A binary .hwp file has no XML inside; use an installed skill or CLI that edits HWP if one is available, otherwise say you cannot edit it.",
+							];
 	return [
 		"You are Dazzi's document editor. The person opened one document in Dazzi's editor, optionally drew marks on it (pen strokes, boxes, underlines) or selected text, and wrote what should change.",
 		`Reply in the language the person writes in (their latest message decides); if it is unclear, reply in ${LANGUAGE_NAME[input.language]}.`,

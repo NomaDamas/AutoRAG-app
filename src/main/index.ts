@@ -151,6 +151,8 @@ import { createErrorFixService } from "./error-fix-service";
 import { createAppCustomizerService } from "./app-customizer-service";
 import { createMagicActionService } from "./magic-action-service";
 import { createDocumentEditService } from "./document-edit-service";
+import { createOfficeCli } from "./office-cli";
+import { createOfficeEditorSubagent } from "./office-editor-subagent";
 import { createPdfEditorIo } from "./pdf-editor-io";
 import { createPdfAssetBridge } from "./pdf-asset-bridge";
 import { createImageAssetBridge } from "./image-asset-bridge";
@@ -839,6 +841,7 @@ app.whenReady().then(async () => {
 		onTraining: (running) => sendToMainWindow(LTR_CHANNELS.training, running),
 	});
 	let pdfEditorSubagent: SubagentDefinition | undefined;
+	let officeEditorSubagent: SubagentDefinition | undefined;
 	const messengerService = createMessengerService({
 		env: process.env,
 		readKey: () => readDazziPlanCredential(getAgentDir()),
@@ -866,8 +869,11 @@ app.whenReady().then(async () => {
 				set: (patch) => settingsService.set(patch),
 			},
 			language: () => currentLanguage,
-			// The PDF editor is built further down with the document-edit service; an agent is only built long after startup.
-			subagents: () => (pdfEditorSubagent === undefined ? [] : [pdfEditorSubagent]),
+			// The PDF and Office editors are built further down with the document-edit service; an agent is only built long after startup.
+			subagents: () =>
+				[pdfEditorSubagent, officeEditorSubagent].filter(
+					(subagent): subagent is SubagentDefinition => subagent !== undefined,
+				),
 			messenger: messengerService,
 		}),
 		chatStore,
@@ -1595,6 +1601,7 @@ app.whenReady().then(async () => {
 		sendToMainWindow(DOCUMENT_EDITOR_CHANNELS.pdfChanged, event);
 	});
 	app.once("will-quit", stopPdfChanged);
+	const officeCli = createOfficeCli({ env: process.env });
 	const documentEditService = createDocumentEditService({
 		resolveModel: () => resolveConfiguredSessionModel(process.env, process.cwd(), getAgentDir()),
 		agentDir: getAgentDir(),
@@ -1604,6 +1611,7 @@ app.whenReady().then(async () => {
 		backupDir: join(app.getPath("userData"), "document-edit-backups"),
 		writeJudge: documentEditWriteJudge,
 		pdfIo: pdfEditorIo,
+		officeCli,
 	});
 	setQuickLookDocumentEdit(documentEditService);
 	const pdfAssets = createPdfAssetBridge();
@@ -1613,6 +1621,10 @@ app.whenReady().then(async () => {
 		// Always keep the untouched original next to a PDF the main agent edits (원본 / original / オリジナル / 原件).
 		saveOriginalCopy: createOriginalCopier({ withLock: pdfEditorIo.withLock, label: () => t("documentEditor.pdf.originalCopyLabel") }),
 		renderAsset: (request, tag) => pdfAssets.request(mainWindow?.webContents, request, tag),
+	});
+	officeEditorSubagent = createOfficeEditorSubagent({
+		service: documentEditService,
+		saveOriginalCopy: createOriginalCopier({ withLock: officeCli.withLock, label: () => t("documentEditor.pdf.originalCopyLabel") }),
 	});
 	registerDocumentEditorIpcHandlers(
 		documentEditService,
