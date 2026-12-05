@@ -28,8 +28,8 @@ export const DEFAULT_VISUAL_VLM = { provider: AUTORAG_PROVIDER_ID, id: "z-ai/glm
 
 export const DEFAULT_IMAGE_GEN_MODEL = {
 	provider: AUTORAG_PROVIDER_ID,
-	id: "gpt-image-2.6-sunburst",
-	name: "GPT-Image-2.6 Sunburst",
+	id: "gpt-image-2.6-flare",
+	name: "GPT-Image-2.6 Flare",
 } as const;
 
 export interface RoleModel {

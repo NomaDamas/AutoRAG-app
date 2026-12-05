@@ -269,10 +269,7 @@ export function AiPage({
 		if (role === "visualParse") return VISUAL_PARSE_VLM_SPECIALS.map((special) => ({ value: special.value, label: t(special.labelKey) }));
 		if (role === "visualParseOcr") return VISUAL_PARSE_OCR_SPECIALS.map((special) => ({ value: special.value, label: t(special.labelKey) }));
 		if (role === "imageGen") {
-			return [
-				{ value: "auto", label: t("settingsCore.ai.auto") },
-				{ value: "off", label: t("settingsCore.ai.off") },
-			];
+			return [{ value: "off", label: t("settingsCore.ai.off") }];
 		}
 		return [];
 	}
@@ -420,8 +417,6 @@ export function AiPage({
 								else if (menu.arg === "visualParseOcr" && special === "off") void run(visualParseOcrOffConfigUpdates(snapshot.config));
 								else if (menu.arg === "visualParseOcr" && (special === "auto" || special === "kordoc" || special === "tesseract")) {
 									void run(visualParseOcrLocalConfigUpdates(special, snapshot.config));
-								} else if (menu.arg === "imageGen" && special === "auto") {
-									void run([{ path: ["imageGeneration"], remove: true }]);
 								} else if (menu.arg === "imageGen" && special === "off") {
 									void run([{ path: ["imageGeneration"], value: false }]);
 								}

@@ -67,7 +67,7 @@ const OPENAI_PROVIDER: ProviderSummary = {
 
 describe("Settings image generation model role", () => {
 	it("lists latest GPT-Image models for Dazzi and OpenAI", () => {
-		expect(DEFAULT_IMAGE_GEN_MODEL.id).toBe("gpt-image-2.6-sunburst");
+		expect(DEFAULT_IMAGE_GEN_MODEL.id).toBe("gpt-image-2.6-flare");
 		expect(imageGenModelsFor("dazzi").map((m) => m.id)).toEqual([
 			"gpt-image-2.6-sunburst",
 			"gpt-image-2.6-flare",

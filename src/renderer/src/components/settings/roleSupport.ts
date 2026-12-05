@@ -96,7 +96,7 @@ export function imageGenLabel(config: AutoRagConfigSnapshot["config"], t: TFunct
 	const provider = stringOf(record?.provider);
 	const modelId = stringOf(record?.model);
 	if (modelId.length > 0) return imageGenModelLabel(provider || DEFAULT_IMAGE_GEN_MODEL.provider, modelId);
-	return t("settingsCore.ai.auto");
+	return DEFAULT_IMAGE_GEN_MODEL.name;
 }
 
 export function visualParseOptionsFor(connected: readonly ProviderSummary[]): RoleOption[] {
@@ -273,7 +273,7 @@ export function roleSelectionFor(
 		const provider = stringOf(record?.provider);
 		const modelId = stringOf(record?.model);
 		if (provider.length > 0 && modelId.length > 0) return { kind: "model", provider, modelId };
-		return { kind: "special", value: "auto" };
+		return { kind: "model", provider: DEFAULT_IMAGE_GEN_MODEL.provider, modelId: DEFAULT_IMAGE_GEN_MODEL.id };
 	}
 	return null;
 }
