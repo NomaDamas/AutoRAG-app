@@ -8,6 +8,7 @@
  * leaves navigation to the shell.
  */
 
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RECENTS_PATH, type FsLocation, type FsTagCatalog } from "../../../shared/fs-contract";
 import type { IndexStatus } from "../../../shared/index-contract";
@@ -40,7 +41,7 @@ export interface MobileFiles {
 const ICON_BATCH = 120;
 
 function message(cause: unknown): string {
-	return cause instanceof Error ? cause.message : String(cause);
+	return errorReason(cause);
 }
 
 /** OS icons for rows that have none yet, merged by path + mtime so a newer listing is never overwritten. */

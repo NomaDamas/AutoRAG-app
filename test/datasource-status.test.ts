@@ -81,7 +81,8 @@ describe("AI Sessions (wombat) datasource status", () => {
 		expect(row.install.detail).toContain("was not found on PATH");
 	});
 
-	it("connects the agent through the librarian's wombat skill and reads the session count", async () => {
+	// The fake `wombat` is a /bin/sh script, which Windows cannot start.
+	it.skipIf(process.platform === "win32")("connects the agent through the librarian's wombat skill and reads the session count", async () => {
 		const fixture = await wombatFixture(true, { ready: true, freshness: { indexed_sessions: 41, indexed_turns: 900 } });
 		const row = byId((await createDataSourceStatusService({ env: fixture.env, cwd: fixture.root }).list()).sources, "wombat");
 		expect(row.install.state).toBe("installed");
@@ -91,7 +92,8 @@ describe("AI Sessions (wombat) datasource status", () => {
 		expect(skills?.map((skill) => skill.describe().name)).toEqual(["wombat"]);
 	});
 
-	it("shows an empty store as imported-none, not as an unreadable one", async () => {
+	// The fake `wombat` is a /bin/sh script, which Windows cannot start.
+	it.skipIf(process.platform === "win32")("shows an empty store as imported-none, not as an unreadable one", async () => {
 		const fixture = await wombatFixture(true, { ready: true, freshness: { indexed_sessions: 0, indexed_turns: 0 } });
 		const row = byId((await createDataSourceStatusService({ env: fixture.env, cwd: fixture.root }).list()).sources, "wombat");
 		expect(row.index).toMatchObject({ state: "empty", chunkCount: 0, unit: "session" });

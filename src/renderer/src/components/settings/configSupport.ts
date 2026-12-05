@@ -8,6 +8,7 @@
  * disk, and reports the backend error instead of dropping it.
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useRef, useState } from "react";
 import type { AutoRagConfigSnapshot, AutoRagConfigUpdate, JsonObject, JsonValue } from "../../../../shared/settings-contract";
 import { isJsonObject } from "../../../../shared/settings-contract";
@@ -43,10 +44,9 @@ export function listOf(value: JsonValue | undefined): readonly string[] {
 	return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 }
 
-/** The message alone: Electron wraps a handler's error as "Error invoking remote method 'x': Error: <message>". */
+/** Why a settings call failed, as a sentence for people (see `errorReason`); never the raw error text. */
 export function errorText(error: unknown): string {
-	const text = error instanceof Error ? error.message : String(error);
-	return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/u, "");
+	return errorReason(error);
 }
 
 /**

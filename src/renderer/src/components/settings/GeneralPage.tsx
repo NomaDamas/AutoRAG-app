@@ -7,6 +7,7 @@
  * (`RemoteAccessPage`).
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppUpdateSnapshot } from "../../../../shared/update-contract";
@@ -52,7 +53,7 @@ export function GeneralPage({
 			const key = patch.defaultFileManager !== undefined || patch.defaultFileManagerInterceptReveal !== undefined
 				? "settingsCore.general.defaultFileManagerError"
 				: "settingsCore.general.osMenuError";
-			onSettingsError(t(key, { error: message }));
+			onSettingsError(t(key, { error: errorReason(message) }));
 		}
 	}
 	const quickSearch = typeof autorag.quickSearch?.status === "function";
@@ -102,7 +103,7 @@ export function GeneralPage({
 							if (appearance === "light" || appearance === "dark") void setApp({ appearance });
 						}} />
 					</PlainRow>
-					<PlainRow name={t("settingsCore.general.appLanguage")} hint={t("settingsCore.general.appLanguageHint")}>
+					<PlainRow name={t("settingsCore.general.appLanguage")}>
 						<SelectField className="linear-select settings-plain-select" aria-label={t("settingsCore.general.appLanguage")} value={appSettings.language} options={APP_LANGUAGE_OPTIONS} onValueChange={(language) => {
 							if (isAppLanguage(language)) void setApp({ language });
 						}} />
@@ -127,7 +128,7 @@ export function GeneralPage({
 				) : null}
 				<PlainDivider />
 				<PlainSection title={t("settingsCore.general.launchTitle")}>
-					<PlainRow name={t("settingsCore.general.launchAtLogin")} hint={t("settingsCore.general.launchAtLoginHint")}>
+					<PlainRow name={t("settingsCore.general.launchAtLogin")} hint={t("settingsCore.general.launchAtLoginHint")} extraHint>
 						<Switch checked={appSettings.launchAtLogin} onChange={() => void setApp({ launchAtLogin: !appSettings.launchAtLogin })} ariaLabel={t("settingsCore.general.launchAtLogin")} />
 					</PlainRow>
 					{osMenu ? (
@@ -135,7 +136,7 @@ export function GeneralPage({
 							<Switch checked={appSettings.osMenuIntegration} onChange={() => void setApp({ osMenuIntegration: !appSettings.osMenuIntegration })} ariaLabel={t("settingsCore.general.osMenu")} />
 						</PlainRow>
 					) : null}
-					<PlainRow name={t("settingsCore.general.autoUpdates")} hint={t("settingsCore.general.autoUpdatesHint")}>
+					<PlainRow name={t("settingsCore.general.autoUpdates")} hint={t("settingsCore.general.autoUpdatesHint")} extraHint>
 						<Switch checked={appSettings.autoInstallUpdates} onChange={() => void setApp({ autoInstallUpdates: !appSettings.autoInstallUpdates })} ariaLabel={t("settingsCore.general.autoUpdates")} />
 					</PlainRow>
 					<AppUpdateRow />
@@ -192,7 +193,7 @@ function AppUpdateRow(): ReactElement | null {
 			hint = t("settingsCore.general.appUpdateReady", { version: state.version });
 			break;
 		case "error":
-			hint = t("settingsCore.general.appUpdateError", { message: state.message });
+			hint = t("settingsCore.general.appUpdateError", { message: errorReason(state.message) });
 			break;
 		case "idle":
 			hint = t(state.checkedAt === null ? "settingsCore.general.appUpdateCurrent" : "settingsCore.general.appUpdateLatest", { version: currentVersion });

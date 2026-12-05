@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeFirstRunFixtures } from "./first-run-fixtures.mjs";
 import { finderWindow, launchFinder, ROOT } from "./launch-finder.mjs";
-import { rmRetry } from "./platform.mjs";
+import { killUnder, rmRetry } from "./platform.mjs";
 
 const EVIDENCE = process.env.QA_OUT ?? join(ROOT, ".omo/evidence/onboarding");
 mkdirSync(EVIDENCE, { recursive: true });
@@ -93,7 +93,11 @@ const cursorAim = (page, id) =>
 /** Per-step assertions on the surface the coach points at. */
 const checkStep = async (page, id) => {
 	if (id === "ask" || id === "cite") {
-		await waitCursor(page, id);
+		// The cite ring comes when the demo answer is done: a real answer from the chosen AI (Dazzi's cloud by default)
+		// that reads the demo files first, so it takes what the network and the machine take (over 30 s on the Windows runner).
+		const since = Date.now();
+		await waitCursor(page, id, id === "cite" ? 180_000 : 30_000);
+		if (id === "cite") info(`the demo answer was ready for its citation after ${Math.round((Date.now() - since) / 1000)} s`);
 		check(`the ${id} step guides with an animated cursor and hides Next`, (await page.locator(`.fr-cursor[data-target-step="${id}"]`).count()) === 1 && (await page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).count()) === 0);
 		const aim = await cursorAim(page, id);
 		check(`the ${id} cursor stands on ${id === "ask" ? "the send button" : "a citation chip"}`, aim !== null && (id === "ask" ? /\bsend\b/u.test(aim.under ?? "") : /\bcite\b/u.test(aim.under ?? "")), JSON.stringify(aim));
@@ -116,7 +120,8 @@ const advance = async (page, id) => {
 	return page.locator(`.fr-coach[data-step="${id}"] [data-action="tour-next"]`).click();
 };
 
-const DEMO_STEPS = ["ask", "cite", "evidence"];
+// The tour's own order (tourSteps in src/renderer/src/first-run/tour.ts); "anything" is a readout step with Next.
+const DEMO_STEPS = ["ask", "cite", "evidence", "anything"];
 let app;
 try {
 	app = await launchFinder({ userDataDir, env, onboarding: true, language: "ko" });
@@ -130,6 +135,13 @@ try {
 	info(`the first run opened on the ${await screen(page)} screen`);
 
 	check("no permission screen blocks the first run", (await screen(page)) !== "permission" && (await page.locator('[data-action="open-fda"]').count()) === 0);
+
+	// ai: where answers are made, Dazzi's cloud chosen by default; Continue goes straight to the folders.
+	await page.waitForSelector('.fr-root[data-screen="ai"] [data-action="ai-continue"]', { timeout: 60_000 });
+	const cloudChosen = await page.locator('.fr-ai-tile[data-choice="cloud"][aria-checked="true"]').count();
+	check("the AI choice screen opens with the cloud chosen", cloudChosen === 1, String(cloudChosen));
+	await shot(page, "00-ai.png");
+	await page.locator('[data-action="ai-continue"]').click();
 
 	// folders: the folders the run will read, switched on, before anything is read.
 	await page.waitForSelector('.fr-root[data-screen="folders"]', { timeout: 60_000 });
@@ -248,7 +260,7 @@ try {
 	// The first index leaves background helpers pointing into WORK (fsearch-cli
 	// watch); kill them by their command line before deleting it.
 	const killHelpers = () => {
-		if (process.platform !== "win32") spawnSync("pkill", ["-9", "-f", WORK]);
+		killUnder(WORK);
 	};
 	killHelpers();
 	if (app !== undefined) {

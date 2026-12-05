@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { getDocument, type PDFDocumentProxy } from "pdfjs-dist";
@@ -646,7 +647,7 @@ export function PdfDocumentEditor({
 				}
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setPdfError(error instanceof Error ? error.message : String(error));
+				if (!cancelled) setPdfError(errorReason(error));
 			});
 		return () => {
 			cancelled = true;

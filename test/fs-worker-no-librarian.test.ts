@@ -37,6 +37,7 @@ const noFamilies: VersionFamilyService = {
 	stop: () => {},
 	reschedule: () => {},
 	removePaths: async () => ({ families: [], scannedAt: null, error: null }),
+	linkDerivedVersion: async () => ({ families: [], scannedAt: null, error: null }),
 	reverify: async () => false,
 	applyDirChanges: async () => false,
 };

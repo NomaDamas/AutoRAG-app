@@ -1,3 +1,4 @@
+import { errorReason } from "../../../shared/error-reason";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useLatestCallback } from "./useLatestCallback";
@@ -23,6 +24,8 @@ import { useTagCatalog } from "./useTagCatalog";
 import { useSidebarPins, type SidebarPins } from "./useSidebarPins";
 import { useSidebarSettings } from "./useSidebarSettings";
 import { useContextMenuSettings } from "./useContextMenuSettings";
+import { usePlayerState } from "./usePlayerState";
+import { isPlayableVideoName } from "../../../player/shared/subtitles";
 import { useShortcutSettings } from "./useShortcutSettings";
 import { onMagicActionDone, startMagicActionRun } from "./useMagicAction";
 import { sharedTags, sidebarTags, tagKey } from "../state/tags";
@@ -76,7 +79,7 @@ import {
 	type GroupSection,
 } from "../state/grouping";
 import { locationOf } from "../state/entry-values";
-import { type SortDirection, type SortKey, type SortState, cycleSort, explicitSort } from "../state/sort";
+import { type SortDirection, type SortKey, type SortState, SORT_STORAGE_KEY, cycleSort, explicitSort, parseStoredSort, serializeSort } from "../state/sort";
 import {
 	expandedFolders,
 	isInsideFolder,
@@ -112,6 +115,7 @@ import {
 	openTabAt,
 	openTabRevealing,
 	patchActiveTab,
+	selectAdjacentTab,
 	selectTab,
 	setActiveTabGrouping,
 	setActiveTabSort,
@@ -182,6 +186,38 @@ function launchGrouping(): GroupKey {
 	return launchGroupingKey;
 }
 
+let launchSortValue: SortState | null | undefined;
+
+/**
+ * The sort a tab shows until the user picks one: the last choice stored before this launch, read once, for the
+ * same reason as the grouping above.
+ */
+function launchSort(): SortState | null {
+	if (launchSortValue === undefined) {
+		try {
+			launchSortValue = parseStoredSort(globalThis.localStorage?.getItem(SORT_STORAGE_KEY) ?? null);
+		} catch {
+			// Storage can be unavailable (sandboxed renderer, tests); the folder's own order stays.
+			launchSortValue = null;
+		}
+	}
+	return launchSortValue;
+}
+
+/** A tab's shown sort: its own choice, else the launch sort, which search results do not take (they keep their relevance order). */
+function shownSort(tab: { readonly sort: SortState | null | undefined }, searching: boolean): SortState | null {
+	return tab.sort !== undefined ? tab.sort : searching ? null : launchSort();
+}
+
+/** The last choice seeds the next launch's tabs; tabs of this session keep what they have. */
+function rememberSort(sort: SortState | null): void {
+	try {
+		globalThis.localStorage?.setItem(SORT_STORAGE_KEY, serializeSort(sort));
+	} catch (error) {
+		console.warn("sort could not be stored", error);
+	}
+}
+
 interface RenameState {
 	readonly path: string;
 	readonly draft: string;
@@ -203,9 +239,9 @@ export interface FinderController {
 	readonly canGoForward: boolean;
 	readonly query: string;
 	readonly searchFocused: boolean;
-	/** Bumped by every ⌘L: each bump opens (or re-selects) the path bar's editor. */
+	/** Bumped by every ⇧⌘G (and ⌘L, while that chord is still the default): each bump opens the path bar's editor. */
 	readonly pathEditingCount: number;
-	/** Start editing the path (⌘L). */
+	/** Start editing the path (⇧⌘G). */
 	editPath(): void;
 	/** The edit ended: Enter, Escape, or the bar closed it itself. */
 	endPathEdit(): void;
@@ -350,6 +386,8 @@ export interface FinderController {
 	/** Direct child folder candidates for the path bar's inline completion. */
 	completePath(input: string): Promise<readonly PathCompletion[]>;
 	navigateNav(item: NavItem): void;
+	/** Command-click on a sidebar folder: a new tab on that folder, leaving the current tab where it was. */
+	openNavInNewTab(item: NavItem): void;
 	/** Unmount the volume behind a sidebar row; tabs inside it move out first. */
 	ejectNav(item: NavItem): void;
 	selectTabId(id: number): void;
@@ -455,6 +493,11 @@ export function useFinderController(
 		readonly onFocusSearch?: () => void;
 		/** ⌘K: show an AI Search tab and focus its composer (owned by the App shell). */
 		readonly onFocusComposer?: () => void;
+		/** ⌥⌘S / ⇧⌘P: show or hide the left sidebar / the inspector (owned by the App shell). */
+		readonly onToggleSidebar?: () => void;
+		readonly onToggleInspector?: () => void;
+		/** ⌘[: a view that keeps its own history (Automations) steps back itself and answers true; false leaves it to the tab's history. */
+		readonly onStepBack?: () => boolean;
 		/** The window's toast: one for every pane. */
 		readonly onToast?: (message: string) => void;
 		/** A failure: the toast with the red badge (and the notification center). Without it, failures fall back to `onToast`. */
@@ -470,6 +513,12 @@ export function useFinderController(
 	focusSearchRef.current = options.onFocusSearch;
 	const focusComposerRef = useRef(options.onFocusComposer);
 	focusComposerRef.current = options.onFocusComposer;
+	const toggleSidebarRef = useRef(options.onToggleSidebar);
+	toggleSidebarRef.current = options.onToggleSidebar;
+	const toggleInspectorRef = useRef(options.onToggleInspector);
+	toggleInspectorRef.current = options.onToggleInspector;
+	const stepBackRef = useRef(options.onStepBack);
+	stepBackRef.current = options.onStepBack;
 	const toastRef = useRef(options.onToast);
 	toastRef.current = options.onToast;
 	const errorToastRef = useRef(options.onErrorToast);
@@ -555,9 +604,9 @@ export function useFinderController(
 	const path = tab.path;
 	const selection = tab.selection;
 	/** The sort and grouping belong to the tab, so they stay with it when it moves between panes. */
-	const sort = tab.sort;
-	const grouping = tab.grouping ?? launchGrouping();
 	const searching = query.trim() !== "";
+	const sort = shownSort(tab, searching);
+	const grouping = tab.grouping ?? launchGrouping();
 	const dupey = selectDupey(layerStore);
 	layerStoreRef.current = layerStore;
 	const families = useMemo<VersionFamilies>(
@@ -609,13 +658,14 @@ export function useFinderController(
 	}, [source]);
 
 	const showToast = useLatestCallback((message: string) => toastRef.current?.(message));
+	/** Something failed: the toast with the red badge, never the green one a finished task gets. */
+	const showFailure = useLatestCallback((message: string) => (errorToastRef.current ?? toastRef.current)?.(message));
+	/** A batch's toast: red as soon as any item in it failed. */
+	const showBatch = useLatestCallback((message: string, failedCount: number) => (failedCount > 0 ? showFailure : showToast)(message));
 	const sidebarPins = useSidebarPins(locations, showToast);
 
-	/** Failures surface verbatim — the operator sees the real message. */
-	const reportError = useCallback(
-		(error: unknown) => (errorToastRef.current ?? toastRef.current)?.(conversionErrorMessage(error)),
-		[],
-	);
+	/** A failure's reason in words (see `errorReason`), in the red toast. */
+	const reportError = useLatestCallback((error: unknown) => showFailure(errorReason(error)));
 
 	/** The folder in view is gone from disk: move the tab to its nearest existing ancestor. */
 	const navigateToExistingAncestor = useLatestCallback((missingPath: string) => {
@@ -1067,7 +1117,9 @@ export function useFinderController(
 
 	/** The toolbar Sort menu: an explicit key/direction, in the same state the header cycle drives. */
 	const applySort = useLatestCallback((key: SortKey, direction: SortDirection) => {
-		setTabsState((state) => setActiveTabSort(state, explicitSort(key, direction)));
+		const next = explicitSort(key, direction);
+		setTabsState((state) => setActiveTabSort(state, next));
+		rememberSort(next);
 	});
 
 	const navigate = useLatestCallback((next: string) => {
@@ -1079,14 +1131,14 @@ export function useFinderController(
 		const home = locations.find((location) => location.icon === "home")?.path ?? null;
 		const target = resolvePathInput(input, { current: path, home });
 		if (target === null) {
-			showToast(t("finder.pathBar.invalid"));
+			showFailure(t("finder.pathBar.invalid"));
 			return false;
 		}
 		let entry: FinderEntry;
 		try {
 			entry = await source.stat(target);
 		} catch {
-			showToast(t("finder.pathBar.notFound", { path: target }));
+			showFailure(t("finder.pathBar.notFound", { path: target }));
 			return false;
 		}
 		// The bridge answers with the on-disk spelling ("autorag" typed, "AutoRAG" shown).
@@ -1103,11 +1155,21 @@ export function useFinderController(
 	const navigateNav = useLatestCallback(
 		(item: NavItem) => {
 			if (!item.available) {
-				showToast(t("finderComponents.locationOpenFailed", { name: item.label }));
+				showFailure(t("finderComponents.locationOpenFailed", { name: item.label }));
 				return;
 			}
 			navigate(item.path);
 		});
+
+	const openNavInNewTab = useLatestCallback((item: NavItem) => {
+		if (item.view !== undefined) return;
+		if (!item.available) {
+			showToast(t("finderComponents.locationOpenFailed", { name: item.label }));
+			return;
+		}
+		// The new tab has no search of its own, and the tab it leaves keeps its query.
+		setTabsState((state) => openTabAt(state, item.path));
+	});
 
 	const ejectNav = useLatestCallback(
 		(item: NavItem) => {
@@ -1119,7 +1181,7 @@ export function useFinderController(
 				.ejectLocation(item.path)
 				.then(() => showToast(t("finderComponents.ejected", { name: item.label })))
 				.catch((error: unknown) => {
-					reportError(new Error(t("finderComponents.ejectFailed", { name: item.label, error: error instanceof Error ? error.message : String(error) })));
+					reportError(new Error(t("finderComponents.ejectFailed", { name: item.label, error: errorReason(error) })));
 				})
 				.finally(() => {
 					// Success or refusal, the sidebar shows what is actually mounted now.
@@ -1224,7 +1286,7 @@ export function useFinderController(
 				.trash(paths)
 				.then((result) => {
 					dropRemoved(result.ok);
-					showToast(batchToast("trash", result));
+					showBatch(batchToast("trash", result), result.failed.length);
 					refresh();
 				})
 				.catch(reportError);
@@ -1237,7 +1299,7 @@ export function useFinderController(
 			source
 				.duplicate(paths)
 				.then((result) => {
-					if (result.failed.length > 0) showToast(batchToast("duplicate", result));
+					if (result.failed.length > 0) showFailure(batchToast("duplicate", result));
 					refresh();
 				})
 				.catch(reportError);
@@ -1263,7 +1325,7 @@ export function useFinderController(
 				.restoreFromTrash(paths)
 				.then((result) => {
 					dropRemoved(result.ok);
-					showToast(batchToast("putBack", result));
+					showBatch(batchToast("putBack", result), result.failed.length);
 					refresh();
 				})
 				.catch(reportError);
@@ -1279,7 +1341,7 @@ export function useFinderController(
 			.emptyTrash()
 			.then((result) => {
 				dropRemoved(result.ok);
-				showToast(emptyTrashToast(result));
+				showBatch(emptyTrashToast(result), result.failed.length);
 				refresh();
 			})
 			.catch(reportError);
@@ -1335,7 +1397,7 @@ export function useFinderController(
 		() =>
 			source.onIndexRefreshed((error) => {
 				if (error !== null) {
-					reportError(new Error(t("finderComponents.indexRefreshFailed", { error })));
+					reportError(new Error(t("finderComponents.indexRefreshFailed", { error: errorReason(error) })));
 				}
 				setIndexRevision((value) => value + 1);
 			}),
@@ -1528,7 +1590,7 @@ export function useFinderController(
 					return;
 				case "share":
 					if (anchor === null) {
-						showToast(t("finderComponents.shareAnchorMissing"));
+						showFailure(t("finderComponents.shareAnchorMissing"));
 						return;
 					}
 					source.actions.share([entry.path], anchor).catch(reportError);
@@ -1570,7 +1632,7 @@ export function useFinderController(
 	const runSelectionAction = useLatestCallback((target: FileActionTarget, anchor: ActionAnchor | null = null) => {
 		if (target.kind === "share") {
 			if (anchor === null) {
-				showToast(t("finderComponents.shareAnchorMissing"));
+				showFailure(t("finderComponents.shareAnchorMissing"));
 				return;
 			}
 			source.actions.share(selectedEntries.map((entry) => entry.path), anchor).catch(reportError);
@@ -1774,7 +1836,7 @@ export function useFinderController(
 						dropRemoved(result.ok);
 						if (result.failed.length === 0) setClipboardCount(0);
 					}
-					showToast(batchToast(plan.op, result));
+					showBatch(batchToast(plan.op, result), result.failed.length);
 					refresh();
 				})
 				.catch(reportError);
@@ -1832,7 +1894,7 @@ export function useFinderController(
 			.then((outcome) => {
 				const message = historyToast(direction, outcome);
 				if (message === null) return;
-				showToast(message);
+				showBatch(message, outcome.failed.length);
 				refresh();
 			})
 			.catch(reportError);
@@ -1890,7 +1952,7 @@ export function useFinderController(
 				.setTags(targets, change)
 				.then((result) => {
 					const first = result.failed[0];
-					if (first !== undefined) showToast(t("finderComponents.tagChangeFailed", { name: basename(first.path), message: first.message }));
+					if (first !== undefined) showFailure(t("finderComponents.tagChangeFailed", { name: basename(first.path), message: errorReason(first.message) }));
 					const changed = viewEntries.filter((row) => result.ok.includes(row.path));
 					if (changed.length > 0) {
 						source
@@ -1904,6 +1966,7 @@ export function useFinderController(
 		});
 
 	const contextMenuSettings = useContextMenuSettings();
+	const playerState = usePlayerState();
 	const runMenuAction = useLatestCallback(
 		(
 			action: FinderMenuAction,
@@ -1960,6 +2023,18 @@ export function useFinderController(
 				case "quickLook":
 					presentQuickLook({ path: entry.path, name: entry.name, kind: entry.kind });
 					return;
+				case "playVideos":
+				case "addToPlaylist": {
+					// The playlist follows the listing's order, not the order the rows were clicked in.
+					const chosen = new Set(targets);
+					const videos = viewEntries.filter((row) => chosen.has(row.path) && row.kind === "file" && isPlayableVideoName(row.name)).map((row) => row.path);
+					if (videos.length === 0) return;
+					const replace = action === "playVideos";
+					window.autorag.player
+						?.open({ paths: videos, mode: replace ? "replace" : "append", ...(replace && videos.includes(entry.path) ? { start: entry.path } : {}) })
+						.catch(reportError);
+					return;
+				}
 				case "open":
 					navigate(entry.path);
 					return;
@@ -2068,7 +2143,7 @@ export function useFinderController(
 		const check = validateName(editing.draft, siblings, current);
 		setRename(null);
 		if (!check.ok) {
-			showToast(check.message);
+			showFailure(check.message);
 			return;
 		}
 		const next = editing.draft.trim();
@@ -2098,7 +2173,7 @@ export function useFinderController(
 						renameOnly();
 						return;
 					case "unsupported":
-						showToast(t("finder.convert.unsupported", { from: plan.from, to: plan.to }));
+						showFailure(t("finder.convert.unsupported", { from: plan.from, to: plan.to }));
 						return;
 					case "convert":
 						setConvertRename({ id: crypto.randomUUID(), path: editing.path, name: current, newName: next, from: plan.from, to: plan.to, working: false });
@@ -2138,12 +2213,12 @@ export function useFinderController(
 				}
 				const trashed = await source.trash([pending.path]);
 				dropRemoved(trashed.ok);
-				showToast(trashed.failed.length === 0 ? t("finder.convert.replaced", { name: basename(outcome.output) }) : batchToast("trash", trashed));
+				showBatch(trashed.failed.length === 0 ? t("finder.convert.replaced", { name: basename(outcome.output) }) : batchToast("trash", trashed), trashed.failed.length);
 			},
 		})
 			.catch((error: unknown) => {
 				if (error instanceof Error && error.message === "Task cancelled") return;
-				showToast(conversionErrorMessage(error));
+				showFailure(errorReason(error));
 			})
 			.finally(() => {
 				backgroundConvertRef.current.delete(pending.id);
@@ -2301,6 +2376,8 @@ export function useFinderController(
 		focusComposerRef.current?.();
 	});
 	const newTab = useLatestCallback(() => setTabsState((state) => openTab(state)));
+	const selectPreviousTab = useLatestCallback(() => setTabsState((state) => selectAdjacentTab(state, -1)));
+	const selectNextTab = useLatestCallback(() => setTabsState((state) => selectAdjacentTab(state, 1)));
 	// ⇧⌘T: the closed tab returns active in this pane; once it is the shown tab,
 	// scroll to the row it had selected (the scroll offset itself is not kept).
 	const revealOnReopenRef = useRef(false);
@@ -2319,7 +2396,12 @@ export function useFinderController(
 	}, [shownTabId]);
 	const back = useLatestCallback(() => setTabsState((state) => goBack(state)));
 	const forward = useLatestCallback(() => setTabsState((state) => goForward(state)));
+	const stepBack = useLatestCallback(() => {
+		if (stepBackRef.current?.() !== true) back();
+	});
 	const openSettings = useLatestCallback(() => updateWorkspace(openOrSelectSettingsInWorkspace));
+	const toggleSidebar = useLatestCallback(() => toggleSidebarRef.current?.());
+	const toggleInspector = useLatestCallback(() => toggleInspectorRef.current?.());
 	// Every member is a stable useLatestCallback, so this object is created once.
 	const keyActions = useMemo(
 		() => ({
@@ -2332,7 +2414,11 @@ export function useFinderController(
 			newFolder,
 			newFile,
 			closeTab: closeActiveTab,
+			selectPreviousTab,
+			selectNextTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2345,6 +2431,8 @@ export function useFinderController(
 			trash: trashPaths,
 			renameFocused,
 			goToParentFolder,
+			goBack: stepBack,
+			goForward: forward,
 			copySelection,
 			cutSelection,
 			pasteClipboard,
@@ -2364,6 +2452,8 @@ export function useFinderController(
 			newTab,
 			reopenClosedTab,
 			openSettings,
+			toggleSidebar,
+			toggleInspector,
 			focusComposer,
 			quickLookSelection,
 			closeOpenQuickLook,
@@ -2376,6 +2466,9 @@ export function useFinderController(
 			trashPaths,
 			renameFocused,
 			goToParentFolder,
+			stepBack,
+			selectPreviousTab,
+			selectNextTab,
 			copySelection,
 			cutSelection,
 			pasteClipboard,
@@ -2456,9 +2549,10 @@ export function useFinderController(
 			tags: { catalog: tagCatalog.catalog, shared: sharedTags(targetPaths.map((target) => tagsOf(target))) },
 			contextMenu: contextMenuSettings,
 			shortcuts: shortcutSettings,
+			...(playerState === undefined ? {} : { player: playerState }),
 		});
 		// `t` changes identity with the language, so the menu re-labels on a switch.
-	}, [contextMenu, menuTargets, viewEntries, sidecar, clipboardCount, path, t, inTrashLocation, actionCapabilities, canCreateIn, menuCreateDir, layout, panePaths, menuServices, tagCatalog, tagsOf, contextMenuSettings, shortcutSettings, sidebarPins]);
+	}, [contextMenu, menuTargets, viewEntries, sidecar, clipboardCount, path, t, inTrashLocation, actionCapabilities, canCreateIn, menuCreateDir, layout, panePaths, menuServices, tagCatalog, tagsOf, contextMenuSettings, shortcutSettings, sidebarPins, playerState]);
 
 	const sidebarSettings = useSidebarSettings();
 	const sidebarGroups = useMemo(
@@ -2493,13 +2587,17 @@ export function useFinderController(
 	const openDocumentEditor = useLatestCallback((filePath: string) => {
 		const ext = fileExtension(filePath);
 		if (documentEditorSurface(ext) === null) {
-			showToast(t("documentEditor.unsupportedFile", { name: basename(filePath) }));
+			showFailure(t("documentEditor.unsupportedFile", { name: basename(filePath) }));
 			return;
 		}
 		updateWorkspace((workspace) => openOrSelectDocumentEditorInWorkspace(workspace, filePath));
 	});
 	const leaveVirtualTab = useLatestCallback(() => setTabsState((state) => exitVirtualTab(state)));
-	const sortBy = useLatestCallback((key: SortKey) => setTabsState((state) => setActiveTabSort(state, cycleSort(activeTab(state).sort, key))));
+	const sortBy = useLatestCallback((key: SortKey) => {
+		const next = cycleSort(shownSort(activeTab(tabsState), searchingRef.current), key);
+		setTabsState((state) => setActiveTabSort(state, next));
+		rememberSort(next);
+	});
 	const focusFinder = useLatestCallback(() => setZone("finder"));
 	const clickRow = useLatestCallback((entry: FinderEntry, event: ReactMouseEvent<HTMLDivElement>) => {
 		setZone("finder");
@@ -2640,6 +2738,7 @@ export function useFinderController(
 		goToPath,
 		completePath,
 		navigateNav,
+		openNavInNewTab,
 		ejectNav,
 		selectTabId,
 		closeTabId,

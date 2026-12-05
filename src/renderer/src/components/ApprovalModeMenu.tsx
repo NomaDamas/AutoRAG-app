@@ -19,6 +19,7 @@ import { cn } from "../lib/cn";
 import { menuPlacement } from "../state/context-menu";
 import { modeDescriptionKey, modeLabelKey } from "../state/interaction";
 import { CheckIcon } from "./icons";
+import { PhoneChoiceSheet, phoneFrameOf } from "./primitives/PhoneSheet";
 
 /** Mirrors --w-interaction-menu (w-context-menu is too narrow for the mode descriptions); the placement math needs the number. */
 const MENU_WIDTH = 316;
@@ -39,6 +40,8 @@ export interface ApprovalModeMenuProps {
 	readonly onChange: (mode: ApprovalMode) => void;
 	/** Icon and chevron only (the inspector chat's narrow composer); the label stays the button's name. */
 	readonly compact?: boolean;
+	/** Phone layout: the pill is the shield alone and the two modes rise as a bottom sheet instead of a menu over the pill. */
+	readonly phone?: boolean;
 }
 
 /**
@@ -73,7 +76,7 @@ export function useApprovalMode(): { readonly mode: ApprovalMode; readonly setMo
 	return { mode, setMode };
 }
 
-export function ApprovalModeMenu({ mode, onChange, compact = false }: ApprovalModeMenuProps): ReactElement {
+export function ApprovalModeMenu({ mode, onChange, compact = false, phone = false }: ApprovalModeMenuProps): ReactElement {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -82,7 +85,8 @@ export function ApprovalModeMenu({ mode, onChange, compact = false }: ApprovalMo
 	const CurrentIcon = ShieldCheck;
 
 	useEffect(() => {
-		if (!open) return;
+		// The phone sheet closes itself (its scrim, Escape, a choice); the listeners below belong to the menu over the pill.
+		if (!open || phone) return;
 		const node = menuRef.current;
 		(node?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? node?.querySelector<HTMLButtonElement>("button"))?.focus();
 		const outside = (event: PointerEvent): void => {
@@ -96,13 +100,46 @@ export function ApprovalModeMenu({ mode, onChange, compact = false }: ApprovalMo
 			window.removeEventListener("pointerdown", outside);
 			window.removeEventListener("resize", onResize);
 		};
-	}, [open]);
+	}, [open, phone]);
 
 	const choose = (option: ApprovalMode): void => {
 		setOpen(false);
 		triggerRef.current?.focus();
 		if (option !== mode) onChange(option);
 	};
+
+	if (phone) {
+		const frame = open ? phoneFrameOf(triggerRef.current) : null;
+		return (
+			<>
+				<button
+					ref={triggerRef}
+					type="button"
+					className={cn("approval-mode-phone inline-flex size-32 flex-none items-center justify-center rounded-full border-0 p-0 cursor-pointer", triggerTone(mode))}
+					aria-haspopup="dialog"
+					aria-expanded={open}
+					aria-label={`${t("interaction.mode.triggerAria")}: ${t(modeLabelKey(mode))}`}
+					title={t(modeLabelKey(mode))}
+					data-mode={mode}
+					onClick={() => setOpen(true)}
+				>
+					<CurrentIcon size={17} strokeWidth={1.8} />
+				</button>
+				{frame === null ? null : (
+					<PhoneChoiceSheet
+						frame={frame}
+						title={t("interaction.mode.menuLabel")}
+						closeLabel={t("common.close")}
+						value={mode}
+						options={APPROVAL_MODES.map((option) => ({ value: option, label: t(`interaction.mode.${option}.option` as LocaleKey), description: t(modeDescriptionKey(option)) }))}
+						onChoose={(option) => onChange(option as ApprovalMode)}
+						onClose={() => setOpen(false)}
+						testId="phone-approval-sheet"
+					/>
+				)}
+			</>
+		);
+	}
 
 	const rect = triggerRef.current?.getBoundingClientRect();
 	const height = APPROVAL_MODES.length * MENU_ROW_HEIGHT + 8;

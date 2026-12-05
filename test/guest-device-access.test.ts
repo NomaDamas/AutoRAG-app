@@ -262,7 +262,8 @@ describe("resolveAnonymousDeviceId", () => {
 		const seedPath = join(root, ".autorag", "device-seed");
 		const seed = (await readFile(seedPath, "utf8")).trim();
 		expect(hashDeviceSeed(seed)).toBe(first);
-		expect((await stat(seedPath)).mode & 0o777).toBe(0o600);
+		// Windows has no POSIX modes (a file reads back 0o666); the seed is in the user's own profile there.
+		if (process.platform !== "win32") expect((await stat(seedPath)).mode & 0o777).toBe(0o600);
 	});
 
 	it("honors AUTORAG_DEV_DEVICE_SEED only when unpackaged", async () => {

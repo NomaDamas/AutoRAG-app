@@ -10,7 +10,13 @@ import { subscribeProfileProgress, type ReplyLanguage } from "./agents/profile-p
 import { errorText, modelFailure } from "./agents/session-failure";
 import type { WriteJudge } from "./agents/write-gate";
 import type { PdfEditorIo } from "./pdf-editor-io";
-import type { PdfAssetRequest, PdfAssetResult } from "../shared/document-editor-contract";
+import type {
+	ImageAssetRequest,
+	ImageAssetResult,
+	ImageChangedEvent,
+	PdfAssetRequest,
+	PdfAssetResult,
+} from "../shared/document-editor-contract";
 
 /** Files larger than this are not kept for undo, so they are not edited either. */
 const MAX_EDIT_BYTES = 64 * 1024 * 1024;
@@ -37,6 +43,10 @@ export interface DocumentEditIo {
 	readonly screenshot: () => Promise<Buffer | null>;
 	/** Asks the open editor to render content (text box, note, stamp, watermark, image) or find text; absent without a UI. */
 	readonly renderAsset?: (request: PdfAssetRequest) => Promise<PdfAssetResult>;
+	/** Asks the open image editor to inspect, preview, or apply operations via its canvas engine. */
+	readonly renderImageAsset?: (request: ImageAssetRequest) => Promise<ImageAssetResult>;
+	/** Pushes a live-reload notification when an AI image tool saves to disk. */
+	readonly onImageChanged?: (event: ImageChangedEvent) => void;
 }
 
 export interface DocumentEditOutcome {
@@ -114,6 +124,7 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 		const unsubscribe: Array<() => void> = [];
 		const aiPdfSnapshotIds: string[] = [];
 		let humanPdfEditedDuringRun = false;
+		let aiImageApplied = false;
 		if (mode === "pdf" && deps.pdfIo !== undefined) {
 			unsubscribe.push(
 				deps.pdfIo.onChanged((ev) => {
@@ -141,6 +152,8 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 					...(deps.pdfIo === undefined ? {} : { pdfIo: deps.pdfIo }),
 					supportsImage: model.model.input.includes("image"),
 					...(io.renderAsset === undefined ? {} : { renderAsset: io.renderAsset }),
+					...(io.renderImageAsset === undefined ? {} : { renderImageAsset: io.renderImageAsset }),
+					...(mode === "image" ? { onImageApplied: () => { aiImageApplied = true; } } : {}),
 					cancelled: () => active.cancelled,
 				}),
 				cwd: scratchDir,
@@ -189,11 +202,12 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			// back up the snapshot captured right before the AI's own first mutation so
 			// Undo preserves earlier human edits).
 			const pdfToolMutated = mode === "pdf" && deps.pdfIo !== undefined && aiPdfSnapshotIds.length > 0;
-			const changed =
+			const diskChanged =
 				mode === "pdf" && deps.pdfIo !== undefined
 					? pdfToolMutated || (!humanPdfEditedDuringRun && after !== null && !after.equals(before))
 					: after !== null && !after.equals(before);
-			if (changed && after !== null) {
+			const changed = diskChanged || aiImageApplied;
+			if (diskChanged && after !== null) {
 				const backupBytes =
 					pdfToolMutated && deps.pdfIo !== undefined
 						? ((await deps.pdfIo.readSnapshot(aiPdfSnapshotIds[0]!)) ?? before)
@@ -244,7 +258,7 @@ export function createDocumentEditService(deps: DocumentEditServiceDeps): Docume
 			const backupWrite = async (): Promise<boolean> => {
 				const current = await readFile(backup.path).catch(() => null);
 				if (current !== null && digest(current) !== backup.after) {
-					send({ type: "error", runId, message: `${backup.path} changed after the edit, so it was not rolled back.` });
+					send({ type: "error", runId, message: `${backup.path} changed after the edit, so it was not rolled back.`, reason: "changedSinceEdit" });
 					return false;
 				}
 				await writeFile(backup.path, await readFile(backup.file));

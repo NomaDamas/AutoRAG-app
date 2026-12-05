@@ -74,6 +74,7 @@ const BACKEND_BINARIES: Readonly<Record<string, string>> = {
 	lark: "lark-cli",
 	whatsapp: "wacrawl",
 	telegram: "telecrawl",
+	teams: "teamscrawl",
 	slack: "slacrawl",
 	discord: "discrawl",
 	notion: "notcrawl",
@@ -95,6 +96,7 @@ const CHUNK_STORE_TEMPLATES = new Set(["cloud-drive", "rss", "github", "github-g
  */
 const DESKTOP_APPS: Readonly<Record<string, string>> = {
 	slack: "Slack",
+	teams: "Microsoft Teams",
 	discord: "Discord",
 	kakao: "KakaoTalk",
 	whatsapp: "WhatsApp",

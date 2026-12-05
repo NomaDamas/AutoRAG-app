@@ -91,7 +91,28 @@ export async function scrollFinderList(page) {
  * `rmSync` with a short retry on Windows: right after the app closes, Electron
  * can still hold userData or a fixture briefly, so a single `rm` fails with
  * EBUSY/EPERM. Retries only on Windows; elsewhere one attempt, one throw.
+ * A temp folder Windows still holds after the retries (a scanner, a helper that
+ * outlives the window by seconds) is left behind with a note, not counted as the
+ * lane failing: the lane's checks are about the app, and they have run.
  */
+/**
+ * Force-end every process whose command line names `path` (a lane's temp work folder): an app the lane started, its
+ * helpers, and anything they spawned. Killing the launched process alone leaves the Electron app running on Windows.
+ * On Windows the PowerShell that does the killing names the path too; it skips itself (or it would stop before the rest), and the caller.
+ */
+export function killUnder(path) {
+	if (isWindows) {
+		const literal = path.replaceAll("'", "''");
+		execFileSync("powershell", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.ProcessId -ne ${process.pid} -and $_.CommandLine -and $_.CommandLine.Contains('${literal}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: "ignore", windowsHide: true });
+		return;
+	}
+	try {
+		execFileSync("pkill", ["-9", "-f", path], { stdio: "ignore" });
+	} catch {
+		// pkill exits 1 when nothing matched.
+	}
+}
+
 export function rmRetry(path) {
 	const attempts = isWindows ? 40 : 1;
 	for (let attempt = 1; ; attempt += 1) {
@@ -99,7 +120,12 @@ export function rmRetry(path) {
 			rmSync(path, { recursive: true, force: true });
 			return;
 		} catch (error) {
-			if (!isWindows || attempt >= attempts) throw error;
+			if (!isWindows) throw error;
+			if (attempt >= attempts) {
+				if (error.code !== "EBUSY" && error.code !== "EPERM") throw error;
+				console.warn(`cleanup: ${path} stayed behind (${error.code})`);
+				return;
+			}
 			// Synchronous pause; Atomics.wait is allowed on Node/Bun's main thread.
 			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
 		}

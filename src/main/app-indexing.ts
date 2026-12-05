@@ -10,6 +10,7 @@ import { DEFAULT_FILE_TIMEOUT_MS, kordocDefaultParse, withFileTimeout } from "./
 import { readCurrentIndexingTier } from "./hardware-probe";
 import { sharedParsePool } from "./parse-isolation";
 import { withIndexingPoliciesApplied } from "./indexing-policy";
+import { launchTiedToParent } from "./tied-launch";
 import { withSemanticPolicyApplied } from "./semantic-policy";
 
 /**
@@ -172,6 +173,8 @@ export interface ApplyAppIndexingOptions {
 	readonly indexingTier?: IndexingTier;
 	/** The `ffmpeg` audio and video search needs, if the machine has one (default: look for it). Tests inject it. */
 	readonly ffmpeg?: () => string | undefined;
+	/** Defaults to process.platform. Tests inject it. */
+	readonly platform?: NodeJS.Platform;
 }
 
 /**
@@ -232,7 +235,15 @@ export async function applyAppIndexing(
 		...(autoIncludeMedia ? { media: true } : {}),
 		kordoc: { ...kordoc, parse },
 	};
-	const withExcludes = jikji === undefined ? { ...config, excludePaths, parserOptions } : { ...config, excludePaths, parserOptions, jikji };
+	// Every refresh on Windows starts the workspace's Everything instance. The librarian launches it detached so it keeps
+	// watching between CLI calls; in the app it would outlive every quit and pin the workspace folder, so the app's
+	// process owns it. Like kordoc's parse above, the launcher is a function only a host can put in the config.
+	const everything =
+		(options.platform ?? process.platform) === "win32" && config.everything !== false
+			? { ...config.everything, launch: launchTiedToParent }
+			: config.everything;
+	const base = { ...config, excludePaths, parserOptions, ...(everything === undefined ? {} : { everything }) };
+	const withExcludes = jikji === undefined ? base : { ...base, jikji };
 	return configPath === undefined ? withExcludes : withLearnedEmbeddingBatch(withExcludes, configPath);
 }
 

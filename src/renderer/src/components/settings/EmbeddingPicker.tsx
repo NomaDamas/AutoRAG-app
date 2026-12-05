@@ -9,6 +9,7 @@
  * the list says so), so there is no separate checkbox.
  */
 
+import { errorReason } from "../../../../shared/error-reason";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { EmbeddingChangeRequest, EmbeddingChangeResult, EmbeddingSettingsSnapshot } from "../../../../shared/settings-contract";
@@ -63,7 +64,7 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 			setState(next);
 			setError(next.error);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : String(cause));
+			setError(errorReason(cause));
 		}
 	}, []);
 	useEffect(() => {
@@ -102,7 +103,7 @@ export function EmbeddingPicker({ name, hint }: { readonly name?: string; readon
 			// After the reload: it reports the stored config's own error and would otherwise erase why this change was refused.
 			setError(change.error);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : String(cause));
+			setError(errorReason(cause));
 		} finally {
 			setBusy(false);
 		}

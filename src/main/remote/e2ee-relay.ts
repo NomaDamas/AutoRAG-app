@@ -128,6 +128,8 @@ interface StoredState {
 	readonly relayUrl: string;
 	readonly enabled: boolean;
 	readonly agentTokens: readonly StoredToken[];
+	/** What AI apps connected through the relay's `/mcp` receive; personal data is masked unless turned off. */
+	readonly aiAppMode: RelayAgentAccessMode;
 }
 
 interface PendingRpc {
@@ -159,6 +161,7 @@ export interface E2eeRelayService {
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
+	setAiAppMode(mode: RelayAgentAccessMode): Promise<RemoteRelayStatus>;
 	stop(): Promise<void>;
 }
 
@@ -235,6 +238,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 							relayUrl: asString(parsed.relayUrl) || defaultUrl,
 							enabled: parsed.enabled === true,
 							agentTokens: Array.isArray(parsed.agentTokens) ? (parsed.agentTokens as StoredToken[]) : [],
+							aiAppMode: parsed.aiAppMode === "full-access" ? "full-access" : "pii-redacted",
 						};
 						return state;
 					}
@@ -251,6 +255,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 				relayUrl: defaultUrl,
 				enabled: true,
 				agentTokens: [],
+				aiAppMode: "pii-redacted",
 			};
 			await persist(fresh);
 			return fresh;
@@ -277,6 +282,8 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 					? { code: activePairing.code, url: activePairing.url, expiresAt: new Date(activePairing.expiresAtMs).toISOString() }
 					: null,
 			mcpEndpoint: `${base}/agent/${state.gatewayId}/mcp`,
+			aiAppEndpoint: `${base}/mcp`,
+			aiAppMode: state.aiAppMode,
 			searchEndpoint: `${base}/agent/${state.gatewayId}/api/search`,
 		};
 	}
@@ -635,16 +642,27 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return state.agentTokens.find((token) => token.hash === hash) ?? null;
 	}
 
+	/** Every tool only reads; directories (Claude, ChatGPT) require these hints on each tool. */
+	const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+
 	const MCP_TOOLS = [
 		{
 			name: "dazzi_search_files",
+			title: "Search files",
 			description: "Search file names on this computer.",
+			annotations: READ_ONLY,
 			inputSchema: { type: "object", properties: { query: { type: "string" }, scope: { type: "string" } }, required: ["query"] },
 		},
 		{
 			name: "dazzi_list_files",
-			description: "List a folder on this computer; omit path for the top-level locations.",
-			inputSchema: { type: "object", properties: { path: { type: "string" } } },
+			title: "List a folder",
+			description:
+				"List a folder on this computer. path must be an absolute path (for example /Users/name/Documents or C:\\Users\\name\\Documents); \"~\" and relative paths are not expanded. Omit path to get the top-level locations with their absolute paths, then list from there.",
+			annotations: READ_ONLY,
+			inputSchema: {
+				type: "object",
+				properties: { path: { type: "string", description: "Absolute path of the folder to list, as returned by this tool or dazzi_search_files. Omit for the top-level locations." } },
+			},
 		},
 	];
 
@@ -664,7 +682,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		const params = isJsonObject(rpc.params) ? rpc.params : {};
 		const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
 		if (method === "initialize") {
-			return ok({ protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "dazzi-relay", version: "1" } });
+			return ok({ protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "dazzi", version: "1" } });
 		}
 		if (method === "ping") return ok({});
 		if (method === "tools/list") return ok({ tools: MCP_TOOLS });
@@ -732,11 +750,21 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 		return { status: 200, body: { ok: true, token: created.token, id: created.id, deviceName, platform } };
 	}
 
-	async function routeTunnel(request: { method: string; path: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: unknown; mode?: RelayAgentAccessMode }> {
+	/**
+	 * An AI app connected at relay.dazziapp.com/mcp: the person signed in with Dazzi on the relay and picked this
+	 * computer, and the relay marks its calls with an `oauth-grant` principal (it strips any such field a client sends).
+	 * That opens `/mcp` only, with personal data masked unless the person turned masking off for AI apps.
+	 */
+	function grantOf(principal: unknown, route: string): Pick<StoredToken, "mode"> | null {
+		if (route !== "/mcp" || !isJsonObject(principal) || principal.kind !== "oauth-grant") return null;
+		return { mode: state?.aiAppMode === "full-access" ? "full-access" : "pii-redacted" };
+	}
+
+	async function routeTunnel(request: { method: string; path: string; headers: Record<string, string>; body: string; principal?: unknown }): Promise<{ status: number; body: unknown; mode?: RelayAgentAccessMode }> {
 		const url = new URL(request.path, "http://relay.local");
 		const route = url.pathname.replace(/^\/agent\/[^/]+/, "");
 		if (route === "/api/pair/claim" && request.method === "POST") return claimPairing(request.body);
-		const token = authorize(request.headers);
+		const token = grantOf(request.principal, url.pathname) ?? authorize(request.headers);
 		if (token === null) return { status: 401, body: { error: "unauthorized" } };
 		const redact = <T>(value: T): T => (token.mode === "pii-redacted" ? redactJson(value) : value);
 		try {
@@ -796,6 +824,7 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			path: reqPath,
 			headers,
 			body: bodyBuf.toString("utf8"),
+			principal: message.principal,
 		});
 		const text = reply.body === null ? "" : JSON.stringify(reply.body);
 		const resHeaders: Record<string, string> = { "content-type": "application/json; charset=utf-8" };
@@ -1205,6 +1234,12 @@ export function createE2eeRelayService(deps: E2eeRelayDeps): E2eeRelayService {
 			await persist({ ...current, agentTokens: next });
 			emit();
 			return true;
+		},
+		async setAiAppMode(mode) {
+			const current = await load();
+			await persist({ ...current, aiAppMode: mode === "full-access" ? "full-access" : "pii-redacted" });
+			emit();
+			return snapshot();
 		},
 		async stop() {
 			cancelReconnect();

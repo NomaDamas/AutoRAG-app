@@ -8,6 +8,7 @@ import {
 	chordFromKeyEvent,
 	DEFAULT_SHORTCUT_SETTINGS,
 	decomposeShortcutChord,
+	EDIT_PATH_LEGACY_CHORD,
 	resolveEffectiveShortcuts,
 	SHORTCUT_BY_ID,
 	SHORTCUT_CATALOG,
@@ -43,6 +44,8 @@ export type KeyAction =
 	| { readonly type: "trash" }
 	| { readonly type: "rename" }
 	| { readonly type: "parentFolder" }
+	| { readonly type: "goBack" }
+	| { readonly type: "goForward" }
 	| { readonly type: "copy" }
 	| { readonly type: "cut" }
 	| { readonly type: "paste"; readonly move: boolean }
@@ -50,6 +53,10 @@ export type KeyAction =
 	| { readonly type: "redo" }
 	| { readonly type: "moveSelection"; readonly delta: 1 | -1 }
 	| { readonly type: "moveSelectionSideways"; readonly delta: 1 | -1 }
+	/** ⇧↑ / ⇧↓: move the focus and select every row from the anchor to it. */
+	| { readonly type: "extendSelection"; readonly delta: 1 | -1 }
+	/** ⇧← / ⇧→ in the icon grid. */
+	| { readonly type: "extendSelectionSideways"; readonly delta: 1 | -1 }
 	| { readonly type: "moveEvidence"; readonly delta: 1 | -1 }
 	| { readonly type: "setViewMode"; readonly mode: ViewMode }
 	| { readonly type: "disclose"; readonly direction: "expand" | "collapse" }
@@ -61,9 +68,13 @@ export type KeyAction =
 	| { readonly type: "newTab" }
 	| { readonly type: "reopenTab" }
 	| { readonly type: "closeTab" }
+	| { readonly type: "prevTab" }
+	| { readonly type: "nextTab" }
 	| { readonly type: "newFolder" }
 	| { readonly type: "newFile"; readonly format: NewFileFormatId }
-	| { readonly type: "openSettings" };
+	| { readonly type: "openSettings" }
+	| { readonly type: "toggleSidebar" }
+	| { readonly type: "toggleInspector" };
 
 const FINDER_ZONE_ONLY: Readonly<Partial<Record<ShortcutId, true>>> = {
 	parentFolder: true,
@@ -95,10 +106,18 @@ function actionForShortcutId(id: ShortcutId): KeyAction | null {
 			return { type: "reopenTab" };
 		case "closeTab":
 			return { type: "closeTab" };
+		case "prevTab":
+			return { type: "prevTab" };
+		case "nextTab":
+			return { type: "nextTab" };
 		case "editPath":
 			return { type: "editPath" };
 		case "parentFolder":
 			return { type: "parentFolder" };
+		case "goBack":
+			return { type: "goBack" };
+		case "goForward":
+			return { type: "goForward" };
 		case "cycleMachine":
 		case "selectMachine1":
 		case "selectMachine2":
@@ -113,6 +132,10 @@ function actionForShortcutId(id: ShortcutId): KeyAction | null {
 			return { type: "setViewMode", mode: "columns" };
 		case "quickLook":
 			return { type: "quickLook" };
+		case "toggleSidebar":
+			return { type: "toggleSidebar" };
+		case "toggleInspector":
+			return { type: "toggleInspector" };
 		case "openItem":
 			return { type: "open" };
 		case "newFolder":
@@ -187,6 +210,31 @@ export function resolveKeyAction(
 			}
 			return actionForShortcutId(item.id);
 		}
+
+		// Finder's View menu shows ⌃⌘S for the sidebar. The chord grammar has a single Mod (⌃ and ⌘ are one key to
+		// it), so ⌃⌘S cannot be a binding of its own: it decodes as `Mod+S`. It is answered here as a second key for
+		// the sidebar, like Delete for the Trash: only while the sidebar keeps its default chord, and only because no
+		// action is bound to `Mod+S` (one that is was matched above).
+		if (
+			platform === "darwin" &&
+			event.meta &&
+			event.ctrl === true &&
+			recorded.chord === "Mod+S" &&
+			effective.toggleSidebar === SHORTCUT_BY_ID.toggleSidebar.defaultChord
+		) {
+			return { type: "toggleSidebar" };
+		}
+
+		// ⌘L keeps opening the path bar while ⇧⌘G is still the default and nothing else owns ⌘L.
+		const legacyItem = SHORTCUT_BY_ID.editPath;
+		if (
+			recorded.chord === EDIT_PATH_LEGACY_CHORD &&
+			effective.editPath === legacyItem.defaultChord &&
+			!Object.values(effective).includes(EDIT_PATH_LEGACY_CHORD) &&
+			!(context.typing && (!legacyItem.allowWhileTyping || !hasMod))
+		) {
+			return { type: "editPath" };
+		}
 	}
 
 	if (context.typing) {
@@ -209,6 +257,16 @@ export function resolveKeyAction(
 				return { type: "disclose", direction: event.key === "ArrowRight" ? "expand" : "collapse" };
 			}
 			return { type: "moveSelectionSideways", delta };
+		}
+	}
+	// Shift with an arrow grows or shrinks the selection from its anchor, as in Finder and Explorer. The list view keeps
+	// ⇧← / ⇧→ unused: plain ← / → open and close folders there.
+	if (event.shift && !event.meta && !mod && !event.alt && context.zone === "finder") {
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			return { type: "extendSelection", delta: event.key === "ArrowDown" ? 1 : -1 };
+		}
+		if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && (context.viewMode ?? "list") !== "list") {
+			return { type: "extendSelectionSideways", delta: event.key === "ArrowRight" ? 1 : -1 };
 		}
 	}
 

@@ -123,6 +123,9 @@ const panes = (page) =>
 const paneEl = (page, id) => page.locator(`[data-workspace-pane="${id}"]`);
 const tabIn = (page, paneId, index) => paneEl(page, paneId).locator(".tabs .tab").nth(index);
 /** Wait until the layout transition has settled (no pane moves for two frames). */
+/** A new tab slides into the strip (the tab-open animation); grab it once it has landed, or the press misses the drag. */
+const tabsLanded = (page) =>
+	page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 5000 });
 const settle = async (page) => {
 	await page.evaluate(
 		() =>
@@ -227,6 +230,7 @@ try {
 	// 3. Motion: the next structural change glides; a new pane fades in.
 	await page.keyboard.press(chord("t"));
 	await page.waitForFunction((id) => document.querySelectorAll(`[data-workspace-pane="${id}"] .tabs .tab`).length === 2, rightPane.id);
+	await tabsLanded(page);
 	const lower = await bodyPoint(page, rightPane.id, 0.5, 0.96);
 	const tab = tabIn(page, rightPane.id, 1);
 	const tabBox = await tab.boundingBox();
@@ -241,7 +245,7 @@ try {
 		const all = [...document.querySelectorAll("[data-workspace-pane]")];
 		return all.map((element) => ({ transition: getComputedStyle(element).transitionProperty, animation: getComputedStyle(element).animationName }));
 	});
-	check("panes glide: a size transition runs during the change", motion.some((entry) => entry.transition.includes("width")), JSON.stringify(motion));
+	check("panes glide: a size transition runs during the change", motion.some((entry) => entry.transition === "all" || entry.transition.includes("width")), JSON.stringify(motion));
 	check("the new pane fades in", motion.some((entry) => entry.animation === "paneIn"), JSON.stringify(motion));
 	await page.screenshot({ path: join(EVIDENCE, "04-mid-animation.png") });
 	await settle(page);
@@ -367,6 +371,7 @@ try {
 	const tabCountBefore = new Map(state.map((pane) => [pane.id, pane.tabs.length]));
 	await page.keyboard.press(chord("t"));
 	await page.waitForFunction(([ids]) => [...document.querySelectorAll("[data-workspace-pane]")].some((element) => ids[element.dataset.workspacePane] !== undefined && element.querySelectorAll(".tabs .tab").length > ids[element.dataset.workspacePane]), [Object.fromEntries(tabCountBefore)]);
+	await tabsLanded(page);
 	state = await panes(page);
 	const grown = state.find((pane) => pane.tabs.length > (tabCountBefore.get(pane.id) ?? 0));
 	await dragTab(page, tabIn(page, grown.id, grown.tabs.findIndex((entry) => entry.active)), [await bodyPoint(page, grown.id, 0.5, 0.04)]);

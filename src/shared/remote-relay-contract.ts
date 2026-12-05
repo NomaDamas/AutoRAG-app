@@ -17,6 +17,7 @@ export const REMOTE_RELAY_CHANNELS = {
 	preparePeerQuickLook: "remoteRelay:preparePeerQuickLook",
 	createAgentToken: "remoteRelay:createAgentToken",
 	revokeAgentToken: "remoteRelay:revokeAgentToken",
+	setAiAppMode: "remoteRelay:setAiAppMode",
 	changed: "remoteRelay:changed",
 } as const;
 
@@ -73,6 +74,13 @@ export interface RemoteRelayStatus {
 	readonly pairing: RelayPairingTicket | null;
 	/** `<relayUrl>/agent/<gatewayId>/mcp` */
 	readonly mcpEndpoint: string;
+	/**
+	 * `<relayUrl>/mcp`: the one address every AI app (Claude, ChatGPT, Grok) connects to with "Continue with Dazzi",
+	 * then picks this computer.
+	 */
+	readonly aiAppEndpoint: string;
+	/** What AI apps connected through `aiAppEndpoint` receive. `pii-redacted` unless the person turned masking off. */
+	readonly aiAppMode: RelayAgentAccessMode;
 	/** `<relayUrl>/agent/<gatewayId>/api/search` */
 	readonly searchEndpoint: string;
 }
@@ -128,5 +136,7 @@ export interface RemoteRelayBridge {
 	preparePeerQuickLook(peerDeviceId: string, remotePath: string, options?: { readonly forceDownload?: boolean }): Promise<RemoteQuickLookPrepared>;
 	createAgentToken(mode: RelayAgentAccessMode, label?: string): Promise<RelayAgentTokenCreated>;
 	revokeAgentToken(id: string): Promise<boolean>;
+	/** Masks (`pii-redacted`) or stops masking (`full-access`) what AI apps receive from this computer. */
+	setAiAppMode(mode: RelayAgentAccessMode): Promise<RemoteRelayStatus>;
 	onChange(listener: (status: RemoteRelayStatus) => void): () => void;
 }

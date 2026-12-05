@@ -443,12 +443,12 @@ describe("datasource-connections-customizer profile & toolkit", () => {
 		expect(profile.systemPrompt).not.toMatch(/[가-힯぀-ヿ一-鿿]/u);
 
 		const bash = kit.tools.find((t) => t.name === "bash")!;
-		const res = await bash.execute("call-1", { command: `ls -a ${vault}` } as never, undefined, undefined, undefined as never);
+		const res = await bash.execute("call-1", { command: `ls -a ${vault.replaceAll("\\", "/")}` } as never, undefined, undefined, undefined as never);
 		const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 		expect(text).toContain(".obsidian");
 
 		// Full read/write: a write outside the config file is no longer refused (v2.15 permission simplification).
-		await bash.execute("call-2", { command: `echo ok > ${join(root, "setup-note.txt")}` } as never, undefined, undefined, undefined as never);
+		await bash.execute("call-2", { command: `echo ok > ${join(root, "setup-note.txt").replaceAll("\\", "/")}` } as never, undefined, undefined, undefined as never);
 		expect(await readFile(join(root, "setup-note.txt"), "utf8")).toBe("ok\n");
 	});
 
