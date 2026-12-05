@@ -45,8 +45,8 @@ mkdirSync(EVIDENCE, { recursive: true });
 const HOME = join(tmpdir(), "ulw-actions-home");
 const QA_ROOT = join(HOME, "ActionsQA");
 const USER_DATA = join(tmpdir(), "ulw-actions-data");
-rmSync(HOME, { recursive: true, force: true });
-rmSync(USER_DATA, { recursive: true, force: true });
+rmRetry(HOME);
+rmRetry(USER_DATA);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
